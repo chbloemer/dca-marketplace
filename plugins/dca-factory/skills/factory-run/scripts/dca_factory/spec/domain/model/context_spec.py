@@ -27,8 +27,8 @@ class Statement(Value):
 
 
 class Subdomain(enum.Enum):
-    """How the designed domain classifies a context — what modelling effort it gets, how strict its rules and reviews
-    are; none where the description does not say."""
+    """How the designed domain classifies a context — what modelling effort it gets, never how good its code must
+    be; none where the description does not say."""
 
     CORE = "Core"
     SUPPORTING = "Supporting"

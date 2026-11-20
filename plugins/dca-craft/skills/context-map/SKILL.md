@@ -4,7 +4,7 @@ description: |
   Maintains the designed strategic DDD Context Map (where the project
   instructions name it — `docs/context-map.md` by default — with a Mermaid
   diagram): the bounded contexts with their subdomain type (Core/Supporting/
-  Generic — drives modelling effort and how strict rules and reviews are) and
+  Generic — drives modelling effort, never the code's quality) and
   the relationships between them (Customer/Supplier, Anti-Corruption Layer,
   Open Host Service, Shared Kernel, Published Language, Conformist, Separate
   Ways, Partnership) with the translation and the reason for each. Use when
@@ -55,13 +55,16 @@ These three columns are the minimum; a project tracking ownership adds `Owner`.
 
 **Subdomain** is one of:
 
-- **Core** — differentiator; most modelling effort, rich domain model, strictest rules and reviews.
+- **Core** — differentiator; most modelling effort, rich domain model.
 - **Supporting** — necessary, not differentiating; transaction script or active record with the structural
-  baseline is legitimate.
+  baseline is allowed, a rich domain model is too.
 - **Generic** — commodity; buy or adopt, integrate behind an ACL. May be qualified: `Generic (UI)`, `Generic (Ops)`.
 
 Where a decision record also declares each context's subdomain type and pattern style, map and record must agree;
 disagreement is a `validate` finding.
+
+The type decides how much is modelled, never how good the code is: rules, tests and reviews hold every context
+alike.
 
 ### 2. Relationships
 
