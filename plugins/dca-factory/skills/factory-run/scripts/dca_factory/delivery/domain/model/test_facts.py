@@ -133,10 +133,12 @@ class TestChange(enum.Enum):
 
 class TestEdit(enum.Enum):
     """What a story did to a test that existed before it: kept it (lines added only), arranged it anew with every
-    assertion kept, switched it off, or changed what it expects."""
+    assertion kept, moved the assertions it no longer makes itself into a test file it calls, switched it off, or
+    changed what it expects."""
 
     KEPT = "kept"
     ARRANGED = "arranged"
+    MOVED = "moved"
     SWITCHED_OFF = "switched off"
     CHANGED = "changed"
 
@@ -147,6 +149,13 @@ class TestDiff(Value):
     _switched_off: bool
     _lines_kept: bool
     _assertions_kept: bool
+    _moved: bool = False
+
+    @property
+    def moved(self) -> bool:
+        """Whether every assertion the test no longer makes itself is made, unweakened, in a test file the story
+        changed or added that the test calls — or, for a test file that is gone, that carries its test names."""
+        return self._moved
 
     @property
     def switched_off(self) -> bool:
@@ -165,12 +174,15 @@ class TestDiff(Value):
 
     def edit(self) -> TestEdit:
         """An added line that switches the test off outweighs all; every line still there in its order is kept;
-        every assertion still there is an arrangement; anything else changes what the test expects."""
+        every assertion still there is an arrangement; every missing one made where the test now calls it is a move;
+        anything else changes what the test expects."""
         if self.switched_off:
             return TestEdit.SWITCHED_OFF
         if self.lines_kept:
             return TestEdit.KEPT
-        return TestEdit.ARRANGED if self.assertions_kept else TestEdit.CHANGED
+        if self.assertions_kept:
+            return TestEdit.ARRANGED
+        return TestEdit.MOVED if self.moved else TestEdit.CHANGED
 
 
 class ChangedTest(Value):
@@ -205,16 +217,32 @@ class RenamedTest(Value):
     renames: typing.Tuple[Rename, ...]
 
 
+class MovedTest(Value):
+    """A test whose missing assertions are made in other test files of the story: the test, and where they went."""
+
+    place: Place
+    to: typing.Tuple[Place, ...]
+    #: whether the test file is gone — its tests carried on under their names in the destination
+    _gone: bool = False
+
+    @property
+    def gone(self) -> bool:
+        """Whether the test file is gone, its tests carried on under their names in the destination."""
+        return self._gone
+
+
 class KeptTests(Value):
     """The tests that existed before the story, against their baseline: the ones that no longer expect what they
     did, the ones whose baseline git lost, the ones changed only around their assertions, the ones that follow a
-    rename, the ones whose locators find the same stable markers on another path."""
+    rename, the ones whose locators find the same stable markers on another path, the ones whose assertions moved
+    into another test file."""
 
     changed: typing.Tuple[ChangedTest, ...]
     lost: typing.Tuple[Place, ...]
     arranged: typing.Tuple[Place, ...]
     renamed: typing.Tuple[RenamedTest, ...] = ()
     relocated: typing.Tuple[Place, ...] = ()
+    moved: typing.Tuple[MovedTest, ...] = ()
 
 
 class PlannedTestChange(Value):

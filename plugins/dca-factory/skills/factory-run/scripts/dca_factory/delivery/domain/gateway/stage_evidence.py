@@ -89,6 +89,10 @@ class StageEvidence(DomainGateway, typing.Protocol):
         """The defects the judge's last verdict confirmed, as its `## Confirmed defects` table lists them."""
         ...
 
+    def judge_sent_back(self, story: Story) -> bool:
+        """Whether the judge's last verdict sent the story back — the stages run a round."""
+        ...
+
     def decision_records(self, story: Story) -> typing.Sequence[DecisionRecord]:
         """The story's decision records, in id order — none where the store cannot be read (`decisions` says why)."""
         ...

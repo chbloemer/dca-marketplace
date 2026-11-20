@@ -11,6 +11,7 @@ from ..gateway.stage_evidence import StageEvidence
 from ..model.stage import StageName, Trait
 from ..model.story import Story
 from ..model.delivery_facts import Unobserved
+from ..model.judge_rows import BLOCKING
 from ..model.test_facts import MappedTest, TestChange
 from ..model.story_state import Detail
 from ..model.verdict import CheckName, Finding, Findings, Said
@@ -19,6 +20,7 @@ from ..model.workflow import Workflow
 FILES_LISTED = CheckName("files-listed")
 TESTS_KEPT = CheckName("tests-kept")
 RED_PROOF = CheckName("red-proof")
+ROUND_SCOPE = CheckName("round-scope")
 
 #: How a changed test is named in a finding.
 SUFFIX = {TestChange.CHANGED: "", TestChange.REMOVED: " (removed)", TestChange.SWITCHED_OFF: " (switched off)"}
@@ -89,6 +91,28 @@ class KeptChecks(DomainService):
                                           f"changed{put_back}")))
         return tuple(found)
 
+    @staticmethod
+    def round_scope(story: Story, stage: StageName, tests: typing.Tuple[MappedTest, ...],
+                    evidence: StageEvidence) -> Findings:
+        """In a round the judge sent back: the files the stage changed against the files of the blocking defects
+        the verdict confirmed — those beyond them named. A count, never a refusal: a fix may need a file beside
+        the one named, and how often a round reaches beyond is what decides whether more than a note is due."""
+        if not evidence.judge_sent_back(story):
+            return (ROUND_SCOPE.skip(Said("no round: the judge's last verdict did not send the story back")),)
+        refused = sorted({d.where.value.rsplit(":", 1)[0] for d in evidence.judged_defects(story)
+                          if d.severity.value in BLOCKING})
+        if not refused:
+            return (ROUND_SCOPE.skip(Said("the verdict that sent the story back names no blocking defect's file")),)
+        facts = evidence.stage_changes(story.id, stage, tests)
+        if facts.unobserved is not None:
+            return (ROUND_SCOPE.skip(Said(f"the {stage.value} stage's changes were not observed")),)
+        changed = [p.value for p in facts.changed if p not in facts.restored]
+        beyond = [p for p in changed if p.replace("\\", "/").rsplit("/", 1)[-1] not in refused]
+        named = f"; beyond: {', '.join(beyond[:8])}" + (" …" if len(beyond) > 8 else "") if beyond else ""
+        return (ROUND_SCOPE.note(Said(
+            f"round scope: {len(changed) - len(beyond)} of {len(changed)} changed file(s) within the verdict's "
+            f"{len(refused)} file(s), {len(beyond)} beyond{named}")),)
+
     def tests_kept(self, story: Story, evidence: StageEvidence) -> Findings:
         """A test that existed before the story keeps every line it expected; it changes only where a decision is
         about it, or where the story says that behaviour changes and the plan lists the test with what backs it."""
@@ -116,6 +140,13 @@ class KeptChecks(DomainService):
             found.append(TESTS_KEPT.note(Said(
                 f"{test.place.value} follows a rename the story made — {names}; every assertion it had holds under "
                 f"the new name")))
+        for went in kept.moved:
+            to = ", ".join(p.value for p in went.to)
+            found.append(TESTS_KEPT.note(Said(
+                f"{went.place.value} moved: {went.place.value} → {to} — "
+                + ("the file is gone; its tests carry on under their names there, every assertion they made as before"
+                   if went.gone else
+                   "every assertion it no longer makes itself is made there, unweakened, in what it calls"))))
         if not kept.changed:
             found.append(TESTS_KEPT.ok(Said("no test that existed before this story changed what it expects")))
             return tuple(found)

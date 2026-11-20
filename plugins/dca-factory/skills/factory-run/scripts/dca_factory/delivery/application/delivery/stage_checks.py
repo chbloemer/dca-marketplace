@@ -161,6 +161,11 @@ def _plan_files(run: Run) -> None:
         run.result.take(DesignChecks.plan_files(run.story, run.evidence))
 
 
+@check("round-scope", stages=("build",), rule="GATE-ROUND-SCOPE")
+def _round_scope(run: Run) -> None:
+    run.result.take(KeptChecks.round_scope(run.story, StageName(run.stage.name), mapped(run), run.evidence))
+
+
 @check("size", stages=weighed, rule="GATE-SIZE")
 def _size(run: Run) -> None:
     run.result.take(TestChecks.size(run.story, tuple(HandOverName(name) for name in run.stage.sizes), run.evidence))

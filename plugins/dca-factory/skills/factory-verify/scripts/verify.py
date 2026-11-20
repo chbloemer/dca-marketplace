@@ -6702,6 +6702,21 @@ def run_groups(args):
          dict(green=both_green, ledger=both_green, extra_sources=(
              (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Files\n- `src/main/Thing.java` — changes: new, "
               "the thing\n- `src/main/Page.java` — read: the pattern\n"),))),
+        # WP-226: a round the judge sent back is counted against the files its verdict named — a note, never a refusal
+        (Case("round-scope: a round's file beyond the verdict's named files is counted and named, the gate passes",
+              "build", 0, text=("gate:note round-scope", "1 of 2 changed file(s) within the verdict's 1 file(s), "
+                                "1 beyond; beyond: src/main/Other.java")),
+         dict(green=both_green, ledger=both_green, extra_sources=(
+             ("src/main/Thing.java", "class Thing {}\n"), ("src/main/Other.java", "class Other {}\n"),
+             (".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: `changes-requested`\n\n## Confirmed defects\n"
+              "| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n"
+              "| ddd | src/main/Thing.java:1 | major | w | domain-term: says Item | rename |\n"),
+             (".dca-factory/evidence/STORY-1/changed-build.txt",
+              "modified\tsrc/main/Thing.java\nmodified\tsrc/main/Other.java\n"),
+             (".dca-factory/runs/STORY-1/build.md", "## Files\n\n- `src/main/Thing.java` — the term\n"
+              "- `src/main/Other.java` — beside it\n")))),
+        (Case("round-scope: outside a round the check is skipped", "build", 0, must_skip=("round-scope",)),
+         dict(green=both_green, ledger=both_green)),
         # 0.188.1: what the build takes back stands in build.md; plan.md stays as its gate passed it
         (Case("plan-files: a planned file the build took back with its reason in build.md passes, noted for the judge",
               "build", 0, text=("gate:note plan-files", "src/main/Thing.java (one class was enough)")),
@@ -9173,6 +9188,36 @@ def run_groups(args):
                 handle.write(change(list_test))
             verdict, output = kept_verdict(root)
             noted = "gate:note tests-kept" in output and "same stable markers" in output
+            expectations.append((f"tests-kept: {label}", verdict == expected and (noted or expected == "fail"),
+                                 f"verdict {verdict}, noted {noted}; "
+                                 + "; ".join(l for l in output.splitlines() if "tests-kept" in l)))
+    # WP-207: an assertion that moved into a shared helper the test calls is kept, named with source and destination
+    helper = os.path.join("src", "test", "java", "com", "example", "support", "Widgets.java")
+    helper_rel = helper.replace(os.sep, "/")
+    with_helper = ("class WidgetUnitTest {\n  void showsNothingWhenEmpty() {\n    var list = load();\n"
+                   "    assertTrue(list.isEmpty());\n  }\n  private List<Widget> load() {\n    var list = repo.all();\n"
+                   "    assertNotNull(list, \"no list\");\n    return list;\n  }\n}\n")
+    calling = ("class WidgetUnitTest {\n  void showsNothingWhenEmpty() {\n    var list = Widgets.load(repo);\n"
+               "    assertTrue(list.isEmpty());\n  }\n}\n")
+    shared = ("class Widgets {\n  static List<Widget> load(Repo repo) {\n    var list = repo.all();\n"
+              "    assertNotNull(list, \"no list\");\n    return list;\n  }\n}\n")
+    for label, helper_text, expected in (
+            ("an assertion moved into a shared helper the test calls: passes, noted with source and destination",
+             shared, "pass"),
+            ("an assertion moved into a shared helper with its message dropped — refused",
+             shared.replace(", \"no list\"", ""), "fail")):
+        for root in throwaway():
+            build_project(root, extra_sources=((unit, with_helper),))
+            for command in (["init", "-q"], ["add", "-A"],
+                            ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base"]):
+                subprocess.run(["git", *command], cwd=root, capture_output=True)
+            subprocess.run([sys.executable, args.gate, "--story", "STORY-1", "--stage", "plan"], cwd=root,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+            write_file(root, unit, calling)
+            write_file(root, helper, helper_text)
+            verdict, output = kept_verdict(root)
+            unit_rel = unit.replace(os.sep, "/")
+            noted = f"gate:note tests-kept" in output and f"moved: {unit_rel} → {helper_rel}" in output
             expectations.append((f"tests-kept: {label}", verdict == expected and (noted or expected == "fail"),
                                  f"verdict {verdict}, noted {noted}; "
                                  + "; ".join(l for l in output.splitlines() if "tests-kept" in l)))

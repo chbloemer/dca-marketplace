@@ -18,6 +18,11 @@ class Edit(unittest.TestCase):
         self.assertIs(TestDiff(NO, NO, YES).edit(), TestEdit.ARRANGED)
         self.assertIs(TestDiff(NO, NO, NO).edit(), TestEdit.CHANGED)
 
+    def test_missing_assertions_made_where_the_test_calls_them_are_a_move(self):
+        self.assertIs(TestDiff(NO, NO, NO, YES).edit(), TestEdit.MOVED)
+        self.assertIs(TestDiff(NO, NO, YES, YES).edit(), TestEdit.ARRANGED)
+        self.assertIs(TestDiff(YES, NO, NO, YES).edit(), TestEdit.SWITCHED_OFF)
+
 
 if __name__ == "__main__":
     unittest.main()

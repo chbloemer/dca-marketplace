@@ -44,7 +44,8 @@ from ....domain.model.story_words import (
     Clause, Count, EventName, Place, RowId, ScenarioClauses, ScenarioKey, Selector)
 from ....domain.model.suite_run import CommandKey
 from ....domain.model.test_facts import (
-    AssertionAt, AssertionFact, ChangedTest, ClauseRow, KeptTests, MappedTest, PlannedTestChange, RedProof, Rename,
+    AssertionAt, AssertionFact, ChangedTest, ClauseRow, KeptTests, MappedTest, MovedTest, PlannedTestChange, RedProof,
+    Rename,
     RenamedTest, SpecDelta, SpecTests, SymbolName, TestChange, TestDiff, TestEdit, TestSource)
 from ....domain.gateway.stage_evidence import StageEvidence
 from ....domain.model.story import StoryContent, StoryId, StorySource
@@ -82,7 +83,7 @@ from ....domain.model.verdict import FindingState
 from ..git.repository import git, git_blob, head_blobs
 from .decision_record_files import answered_decisions, records_of
 from .kept_files import (
-    assertions_kept, marker_form, glossary_names, renames_in, changed_tests_in_plan, committed_by_a_stage, human_line, meaningful_lines, read_red_digests,
+    assertions_kept, marker_form, glossary_names, moved_to, renames_in, story_test_files, changed_tests_in_plan, committed_by_a_stage, human_line, meaningful_lines, read_red_digests,
     red_tree, switched_off, TESTS_BASELINE, tidy_moves, unproven_tests)
 from .run_marks import last_ended, stage_open, window_open
 from .snapshots import git_tree, listed_files, snapshot_reason, tree_changes
@@ -371,6 +372,9 @@ class StageEvidenceFiles(StageEvidence):
         return tuple(JudgedDefect(Detail(where), Detail(severity))
                      for where, severity in judged_defects(self._runs, story.id.value))
 
+    def judge_sent_back(self, story: Story) -> bool:
+        return judge_sent_back(self._runs, story.id.value)
+
     def decision_records(self, story: Story) -> typing.Sequence[DecisionRecord]:
         try:
             store = decisions_store(self.place_of(story.id).value or find_story(place("epics"), story.id.value))
@@ -572,12 +576,28 @@ class StageEvidenceFiles(StageEvidence):
         base_file = os.path.join(evidence_dir(runs, story_id), "base-tree")
         recorded = read_text(base_file).strip() if os.path.isfile(base_file) else ""
         base = recorded if recorded and recorded != "none" else None
+        moved: typing.List[MovedTest] = []
         listed = [line.split("  ", 1) for line in read_text(path).splitlines() if "  " in line]
         at_head = head_blobs(cwd, [rel for _blob, rel in listed])
+        destinations: typing.Optional[typing.Dict[str, str]] = None
+
+        def went(rel: str, was: typing.List[str], now: typing.Optional[typing.List[str]],
+                 renames: typing.Mapping[str, str]) -> typing.Optional[typing.List[str]]:
+            # Read once, and only where a test lost an assertion: the test files the story changed or added.
+            nonlocal destinations
+            if destinations is None:
+                destinations = story_test_files(cwd, base)
+            return moved_to(rel, "\n".join(was), "\n".join(now) if now is not None else None, destinations, renames)
+
         for blob, rel in listed:
             full = os.path.join(cwd, rel)
             if not os.path.isfile(full):
-                changed.append(ChangedTest(Place(rel), TestChange.REMOVED))
+                code, before = git_blob(cwd, blob)
+                gone_to = None if code else went(rel, meaningful_lines(before, rel), None, {})
+                if gone_to and TestDiff(False, False, False, True).edit() is TestEdit.MOVED:
+                    moved.append(MovedTest(Place(rel), tuple(Place(d) for d in gone_to), True))
+                else:
+                    changed.append(ChangedTest(Place(rel), TestChange.REMOVED))
                 continue
             # A run commits nothing while a story is open: a test committed since the baseline changed outside this
             # story. The story is held to its own changes — against what is committed now. Not in a story's
@@ -601,17 +621,18 @@ class StageEvidenceFiles(StageEvidence):
             kept = not off and all(any(old == new for new in remaining) for old in was)
             held = not off and not kept and assertions_kept("\n".join(was), "\n".join(now))
             renames: typing.Dict[str, str] = {}
-            moved = False
+            markers = False
             if not off and not kept and not held:
                 # A locator that finds the same stable markers on another path: every assertion, expected value and
                 # matcher as before (the person's decision B, WP-218).
-                moved = assertions_kept(marker_form("\n".join(was)), marker_form("\n".join(now)))
-                held = moved
+                markers = assertions_kept(marker_form("\n".join(was)), marker_form("\n".join(now)))
+                held = markers
             if not off and not kept and not held:
                 # A name the story renamed, read from the tree: the test holds its assertions under the new name.
                 renames = renames_in(cwd, base, "\n".join(was), "\n".join(now), os.path.splitext(rel)[1])
                 held = bool(renames) and assertions_kept("\n".join(was), "\n".join(now), renames)
-            edit = TestDiff(off, kept, held).edit()
+            went_to = went(rel, was, now, renames) if not off and not kept and not held else None
+            edit = TestDiff(off, kept, held, bool(went_to)).edit()
             if edit is TestEdit.SWITCHED_OFF:
                 changed.append(ChangedTest(Place(rel), TestChange.SWITCHED_OFF))
             elif edit is TestEdit.ARRANGED and renames:
@@ -619,13 +640,16 @@ class StageEvidenceFiles(StageEvidence):
                     Rename(SymbolName(old), SymbolName(new),
                            glossary_names(cwd, new))
                     for old, new in sorted(renames.items()))))
-            elif edit is TestEdit.ARRANGED and moved:
+            elif edit is TestEdit.ARRANGED and markers:
                 relocated.append(Place(rel))
             elif edit is TestEdit.ARRANGED:
                 arranged.append(Place(rel))
+            elif edit is TestEdit.MOVED and went_to:
+                moved.append(MovedTest(Place(rel), tuple(Place(d) for d in went_to)))
             elif edit is TestEdit.CHANGED:
                 changed.append(ChangedTest(Place(rel), TestChange.CHANGED))
-        return KeptTests(tuple(changed), tuple(lost), tuple(arranged), tuple(renamed), tuple(relocated))
+        return KeptTests(tuple(changed), tuple(lost), tuple(arranged), tuple(renamed), tuple(relocated),
+                         tuple(moved))
 
     def decided_tests(self, story: StoryId) -> typing.Tuple[DecidedRecord, ...]:
         ids = answered_decisions(self._cwd, story.value, "test")

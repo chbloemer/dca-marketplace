@@ -240,22 +240,138 @@ def assertions_kept(before: str, now: str, renames: typing.Optional[typing.Mappi
     expected value. A changed arrangement (a constructor that gained a field, a renamed local) passes; a changed
     expectation, a removed assertion or a weaker matcher does not. `renames` rewrites the old statements' names
     first — a type or a method the story renamed, never a literal."""
+    left = unmatched_assertions(before, now, renames)
+    return left is not None and not left
+
+
+def asserting(text: str) -> typing.List[typing.List[str]]:
+    """The assertion statements of a test source, each as its tokens."""
+    return [tokens for tokens in statements(text) if ASSERTION_STATEMENT.search(" ".join(tokens))]
+
+
+def within(small: typing.Sequence[str], large: typing.Sequence[str]) -> bool:
+    """Whether every token of `small` appears in `large`, in order — more arguments, never fewer."""
+    rest = iter(large)
+    return all(any(token == other for other in rest) for token in small)
+
+
+def unmatched_assertions(before: str, now: str, renames: typing.Optional[typing.Mapping[str, str]] = None
+                         ) -> typing.Optional[typing.List[typing.List[str]]]:
+    """The old assertion statements the new version does not make, one to one, after `renames` — None where the old
+    test made no assertion at all."""
     renames = renames or {}
-    old = [[renames.get(token, token) for token in tokens] for tokens in statements(before)
-           if ASSERTION_STATEMENT.search(" ".join(tokens))]
-    new = [tokens for tokens in statements(now) if ASSERTION_STATEMENT.search(" ".join(tokens))]
+    old = [[renames.get(token, token) for token in tokens] for tokens in asserting(before)]
     if not old:
-        return False
-    def within(small: typing.List[str], large: typing.List[str]) -> bool:
-        rest = iter(large)
-        return all(any(token == other for other in rest) for token in small)
+        return None
+    new = asserting(now)
     used: typing.Set[int] = set()
+    left = []
     for tokens in old:
         match = next((i for i, candidate in enumerate(new) if i not in used and within(tokens, candidate)), None)
         if match is None:
-            return False
-        used.add(match)
-    return True
+            left.append(tokens)
+        else:
+            used.add(match)
+    return left
+
+
+#: A line that declares a type, with its name.
+TYPE_DECLARATION = re.compile(r"\b(?:class|record|enum|interface|struct|object|trait)\s+([A-Za-z_]\w*)")
+#: A line that declares a method: a type or a keyword word before `<name>(`.
+METHOD_DECLARATION = re.compile(r"(?:^|[\s(])([A-Za-z_][\w<>\[\],.?]*)\s+([A-Za-z_]\w*)\s*(?:<[^>()]*>)?\s*\(")
+#: Words before `(` that open a block, never a method.
+CONTROL = frozenset(("if", "for", "foreach", "while", "switch", "catch", "using", "lock", "when", "fixed", "elif",
+                     "with", "except", "return", "sizeof", "typeof", "nameof"))
+
+
+class Held(typing.NamedTuple):
+    """An assertion statement and the type and method around it — the nearest declarations above it."""
+
+    type: str
+    method: str
+    tokens: typing.List[str]
+
+
+def held_assertions(text: str) -> typing.List[Held]:
+    """Each assertion statement of a test source with the type and the method that hold it."""
+    chunks: typing.List[typing.Tuple[str, str, typing.List[str]]] = []
+    kind, method, lines = "", "", []  # type: str, str, typing.List[str]
+    for line in text.splitlines():
+        stripped = line.strip()
+        declared_type = TYPE_DECLARATION.search(stripped)
+        declared = METHOD_DECLARATION.search(stripped)
+        name = declared.group(2) if declared is not None and declared.group(1) not in NOT_A_TYPE \
+            and declared.group(1) not in CONTROL and declared.group(2) not in CONTROL \
+            and not ASSERTION_STATEMENT.fullmatch(declared.group(2)) else ""
+        if declared_type or name:
+            chunks.append((kind, method, lines))
+            lines = []
+            if declared_type:
+                kind, method = declared_type.group(1), ""
+            if name:
+                method = name
+        lines.append(line)
+    chunks.append((kind, method, lines))
+    return [Held(k, m, tokens) for k, m, chunk in chunks for tokens in asserting("\n".join(chunk))]
+
+
+def story_test_files(cwd: str, base: typing.Optional[str]) -> typing.Dict[str, str]:
+    """The test files — tests and their support — the story changed or added since its base tree (since HEAD
+    without one), with their meaningful text: where an assertion a test no longer makes may have gone."""
+    _code, diffed = git(cwd, "diff", "--name-only", base or "HEAD")
+    _code, added = git(cwd, "ls-files", "--others", "--exclude-standard")
+    found: typing.Dict[str, str] = {}
+    for rel in sorted(set(diffed.splitlines()) | set(added.splitlines())):
+        full = os.path.join(cwd, rel)
+        if rel and is_test_path(rel) and os.path.isfile(full):
+            with open(full, encoding="utf-8", errors="replace") as handle:
+                found[rel] = "\n".join(meaningful_lines(handle.read(), rel))
+    return found
+
+
+def moved_to(source: str, before: str, now: typing.Optional[str], destinations: typing.Mapping[str, str],
+             renames: typing.Optional[typing.Mapping[str, str]] = None) -> typing.Optional[typing.List[str]]:
+    """Where the assertions a test no longer makes itself went — the destination files, or None where one is made
+    nowhere. Each missing old assertion statement must be made, unweakened (`within`), in an assertion of another
+    test file the story changed or added; the test must still call it — its new version names the method or the type
+    that holds that assertion — or, for a test file that is gone (`now` None), the destination declares the test
+    that held it under its name. Several sources may meet in one destination statement (a shared helper); within
+    one file the matching stays one to one."""
+    left = unmatched_assertions(before, now or "", renames)
+    if not left:
+        return None
+    renames = renames or {}
+    old_holders = held_assertions(before)
+    own = without_comments(now).splitlines() if now is not None else []
+    calls = set(TOKEN.findall("\n".join(own)))
+
+    def called(name: str) -> bool:
+        # a name the test only declares itself is no call of the destination's
+        return bool(name) and name in calls and not declares(own, name)
+
+    held = {rel: held_assertions(text) for rel, text in destinations.items() if rel != source}
+    found: typing.Set[str] = set()
+    for tokens in left:
+        holder = next((h for h in old_holders if [renames.get(t, t) for t in h.tokens] == tokens), None)
+        test_name = holder.method if holder is not None else ""
+        where = None
+        for rel, statements_there in sorted(held.items()):
+            for candidate in statements_there:
+                if not within(tokens, candidate.tokens):
+                    continue
+                if now is not None:
+                    reached = called(candidate.method) or called(candidate.type)
+                else:
+                    reached = bool(test_name) and declares(destinations[rel].splitlines(), test_name)
+                if reached:
+                    where = rel
+                    break
+            if where:
+                break
+        if where is None:
+            return None
+        found.add(where)
+    return sorted(found)
 
 
 #: A string literal of a test source.
