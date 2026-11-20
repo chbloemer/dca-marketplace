@@ -406,6 +406,7 @@ class SkillFolder:
             # the pipeline's skills. Per skill freezes the set: a skill added to the pipeline later needs another
             # install (or update), and the report says so.
             must(f"create {target}", makedirs(target))
+            prune_dangling(target, sources)
             names = []
             for skill in entries(self.source):
                 if not os.path.isdir(skill):
@@ -420,6 +421,7 @@ class SkillFolder:
             warn("factory:   'factory.sh update' after a skill is added to the pipeline")
         else:
             makedirs(target)
+            prune_dangling(target, sources)
             names = []
             own_kept = 0
             for skill in entries(self.source):
@@ -472,6 +474,21 @@ class SkillFolder:
             say(f"factory: carrier {name} → {target}")
 
 
+def prune_dangling(target: str, sources: typing.Sequence[str]) -> None:
+    """A link of the install's whose skill is gone from the pipeline — removed there, or renamed — goes with it: the
+    list no longer names it, and a link that points nowhere is nobody's skill. A renamed skill's old name is left to
+    the rename's own pruning, which names the new one."""
+    renamed = {old for old, _new, _plugin in RENAMED_SKILLS}
+    pruned = 0
+    for entry in entries(target):
+        if os.path.islink(entry) and not os.path.exists(entry) and os.path.basename(entry) not in renamed \
+                and ours_entry(target, os.path.basename(entry), sources):
+            remove(entry)
+            pruned += 1
+    if pruned > 0:
+        warn(f"factory: pruned {pruned} link(s) in {target} whose skill is gone from the pipeline")
+
+
 def makedirs(path: str) -> bool:
     try:
         os.makedirs(path, exist_ok=True)
@@ -512,7 +529,8 @@ def write_skill_ignores(target: str, mode: str) -> None:
                 if line in want and line in out:
                     changed = True
                     continue
-                if line not in want and (os.path.islink(target) or line[len(target) + 1:] in names):
+                if line not in want and (os.path.islink(target) or line[len(target) + 1:] in names
+                                         or gone_skill_line(target, line)):
                     changed = True
                     continue
             out.append(line)
@@ -531,6 +549,14 @@ def write_skill_ignores(target: str, mode: str) -> None:
     else:
         say(f"factory: .gitignore no longer ignores the skills under {target} — they are copies, committed with the "
             "project")
+
+
+def gone_skill_line(target: str, line: str) -> bool:
+    """An ignore line for one entry of the skill folder that is no longer there — the link of a skill the pipeline
+    dropped. A pattern or a deeper path is the project's own and stays."""
+    name = line[len(target) + 1:].rstrip("/")
+    return bool(name) and "/" not in name and not any(c in name for c in "*?[!") \
+        and not os.path.lexists(os.path.join(target, name))
 
 
 # --- renamed skills ----------------------------------------------------------------------------------------------------

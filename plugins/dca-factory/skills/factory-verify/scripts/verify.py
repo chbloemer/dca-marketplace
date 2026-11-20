@@ -2570,6 +2570,25 @@ def verify_runner(runner, verbose=False):
                   "gone-from-the-source" not in entries)
     if SYMLINKS:
         for root in throwaway():
+            # a folder of the pipeline's links only, one of them to a skill the pipeline dropped, its ignore line kept
+            build_project(root)
+            run_setup(runner, root, "--tool", "claude", "--from", source)
+            skills = os.path.join(root, ".claude", "skills")
+            dropped = os.path.join(skills, "stage-dropped")
+            os.symlink(os.path.join(source, "stage-dropped"), dropped)
+            with open(os.path.join(root, ".gitignore"), "a", encoding="utf-8") as handle:
+                handle.write(".claude/skills/stage-dropped\n.claude/skills/*.local\n")
+            code, output = run_runner(runner, root, "update", "--from", source)
+            with open(os.path.join(root, ".gitignore"), encoding="utf-8") as handle:
+                ignores = handle.read().splitlines()
+            check("update: a link of the pipeline's to a skill it dropped is pruned, its ignore line with it; a "
+                  "pattern of the project's own stays",
+                  not os.path.lexists(dropped) and ".claude/skills/stage-dropped" not in ignores
+                  and ".claude/skills/*.local" in ignores and ".claude/skills/factory-run" in ignores,
+                  f"exit {code}; link left {os.path.lexists(dropped)}; "
+                  f"{[i for i in ignores if 'dropped' in i or '*' in i or 'factory-run' in i]}")
+    if SYMLINKS:
+        for root in throwaway():
             build_project(root)
             skills = os.path.join(root, ".codex", "skills")
             os.makedirs(skills)
