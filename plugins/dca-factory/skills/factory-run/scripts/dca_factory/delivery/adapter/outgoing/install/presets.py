@@ -23,12 +23,12 @@ Values = typing.Dict[str, str]
 #: The roles a method skill fills, and what the role needs: the architecture governance a preset detects
 #: (`governance`), a browser surface (`frontend`), or nothing (`-`). A line is written only where the skill is
 #: installed beside the pipeline — a named carrier that is missing stops a run — and stays commented out otherwise, so
-#: resolution by description applies.
+#: resolution by description applies. No guard: the rule suite holds the invariants at the gate, and a skill read on
+#: every build costs more than what it adds there; a project that wants one names `carrier.guard:` itself.
 CARRIERS = (
     ("knowledge", "dca-knowledge", "governance"),
     ("carrier.plan", "dca-modelling", "governance"),
     ("carrier.build", "dca-modelling", "governance"),
-    ("carrier.guard", "dca-discipline", "governance"),
     ("review.ddd", "review-ddd", "-"),
     ("review.hexagonal", "review-hexagonal", "-"),
     ("review.clean-code", "review-clean-code", "-"),

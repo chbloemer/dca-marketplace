@@ -4344,8 +4344,7 @@ def verify_setup(runner, verbose=False):
             check("knowledge.read: setup takes the API node from the method's conventions file into the profile",
                   "knowledge.read: guide/language-mappings/building-blocks.md" in lines,
                   [l for l in lines if l.startswith("knowledge")])
-        wanted = [f"{key}: {skill}" for key, skill in (("carrier.guard", "dca-discipline"),
-                                                         ("knowledge", "dca-knowledge"), ("carrier.plan", "dca-modelling"),
+        wanted = [f"{key}: {skill}" for key, skill in (("knowledge", "dca-knowledge"), ("carrier.plan", "dca-modelling"),
                                                          ("carrier.build", "dca-modelling"),
                                                          ("carrier.glossary", "ubiquitous-language"),
                                                          ("carrier.domain", "context-map"), ("carrier.test", "testing"),
@@ -4357,6 +4356,8 @@ def verify_setup(runner, verbose=False):
         check("carriers: with the method plugins beside it, a line for every installed carrier, and the first run "
               "passes the carrier check", wanted and all(w in lines for w in wanted) and code == 0,
               f"want {wanted}; got {[l for l in lines if 'carrier' in l or 'review' in l]}; exit {code}")
+        check("carriers: setup names no guard — the rule suite holds the invariants at the gate",
+              not any(l.startswith("carrier.guard") for l in lines), [l for l in lines if "guard" in l])
         # a carrier line `setup --write` adds brings its skill along — the next run does not stop on it
         if "product-discovery" in installed:
             path = profile_of(root)

@@ -129,8 +129,8 @@ or rule package it recognises — the files that give it away and the profile li
 leaves a command no preset detects *out* rather than writing a placeholder the gate would try to
 run. A new stack is one more preset file, no change to the script. It names a **carrier** — the skill a
 stage takes its craft from, `carrier.<stage>:` in the profile — only where that skill is installed beside
-the pipeline (`dca-modelling`, `dca-discipline`
-where the project has the DCA rule packages; `frontend` as `carrier.frontend:` where it has a browser surface — build and tidy apply it to
+the pipeline (`dca-modelling` where the project has the DCA rule packages — no guard: the rule suite holds the
+invariants at the gate, and a project that wants one names `carrier.guard:` itself; `frontend` as `carrier.frontend:` where it has a browser surface — build and tidy apply it to
 every page, template, stylesheet and client script, in the styling method and for the browsers `tech.md` names; `ubiquitous-language`, `context-map`, `testing` (the test stage's craft, which points to `e2e-testing` for the browser)
 wherever they are installed) and installs it in the same run. The skills go into the tool's skill
 folder as **copies** when the source is a plugin cache (the marketplace install: a cache folder is
