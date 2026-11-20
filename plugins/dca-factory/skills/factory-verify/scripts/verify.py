@@ -6020,6 +6020,17 @@ def run_groups(args):
               after=lambda root: [] if "\tred" in open(os.path.join(root, ".dca-factory/evidence/STORY-1/"
                                                                        "invariant-breaks.tsv"), encoding="utf-8").read()
               else ["invariant-breaks.tsv holds no `red` verdict"])),
+        # WP-220 step 6: a rule's test the run reports under another name (a display name, a nested class) is held to
+        # the report as a criterion's test is — the file mentioning the method is not enough
+        (Case("test: a rule whose test the run never reports under its name is refused, not taken as proven", "test", 1,
+              must_fail=("invariant-breaks",), text=("WidgetNameTest#refusesLong", "no run gave it a verdict")),
+         dict(tests=TESTS + INVARIANT_TABLE,
+              profile=PROFILE.replace("test: sh runner.sh src/test/java", "test: sh renaming-runner.sh src/test/java"),
+              extra_sources=PLAN_AND_TEST + (("renaming-runner.sh",
+                  '#!/bin/sh\nsh runner.sh "$@"; code=$?\n'
+                  'for r in build/test-results/run/TEST-WidgetNameTest.refusesLong.xml; do\n'
+                  '  [ -f "$r" ] && sed \'s/name="refusesLong"/name="a long name is refused"/\' "$r" > "$r.x" '
+                  '&& mv "$r.x" "$r"\ndone\nexit $code\n'),))),
         (Case("test: a rule whose test is green already, with no break, is refused and names the break's place", "test", 1,
               must_fail=("invariant-breaks",),
               text=("WidgetNameTest#refusesMissing", "green before the build, so the rule exists already")),
