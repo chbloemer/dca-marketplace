@@ -11,7 +11,7 @@ from ...domain.model.moment import Moment
 from ...domain.model.story import StoryId
 from ...domain.model.stage import Role
 from ..shared.decision_record_repository import DecisionRecordRepository
-from .pipeline_workflow import role_of
+from ..shared.pipeline_workflow import role_of
 
 
 @dataclasses.dataclass(frozen=True)

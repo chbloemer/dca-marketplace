@@ -10,7 +10,7 @@ from ....building_blocks import UseCase
 from ...domain.gateway.stage_evidence import StageEvidence
 from ...domain.model.verdict import Findings
 from ...domain.service.profile_checks import ProfileChecks
-from ..delivery.pipeline_workflow import workflow
+from ..shared.pipeline_workflow import workflow
 
 
 @dataclasses.dataclass(frozen=True)

@@ -102,6 +102,17 @@ STATES = tuple(state.value for state in RequestState if state not in (RequestSta
 PENDING = ("queued", "running", "waiting")
 
 
+def counts_by_state(requests: typing.Iterable[RequestFacts]) -> typing.Dict[str, int]:
+    """How many requests stand in each state a person still sees, in the order of `STATES`."""
+    states = [r["state"] for r in requests]
+    return {s: states.count(s) for s in STATES}
+
+
+def pending_of(requests: typing.Iterable[RequestFacts]) -> typing.List[RequestFacts]:
+    """The requests not done - queued, running or waiting - in the order given."""
+    return [r for r in requests if r["state"] in PENDING]
+
+
 def operations_of(state: str) -> typing.List[str]:
     """What a person can do with a request in this state — `factory.sh requests --retry/--drop`, the page's buttons."""
     return [operation.value for operation in RequestState(state).operations()] if state in STATES \

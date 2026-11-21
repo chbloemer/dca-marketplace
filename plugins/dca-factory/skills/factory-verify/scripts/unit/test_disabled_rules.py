@@ -11,7 +11,7 @@ import support  # noqa: F401 — puts the package on the path
 from dca_factory.delivery.application.delivery import pass_actions, process_checks, stage_checks  # noqa: F401
 from dca_factory.delivery.application.delivery.check_stage import CHECKS, judging, switched_off
 from dca_factory.delivery.application.delivery.pipeline_rules import RULES
-from dca_factory.delivery.application.delivery.pipeline_workflow import workflow
+from dca_factory.delivery.application.shared.pipeline_workflow import workflow
 from dca_factory.delivery.adapter.outgoing.workflow.rule_files import RuleFiles
 from dca_factory.delivery.domain.model.jump import RuleId
 from dca_factory.delivery.domain.model.stage import StageName, StoryKind

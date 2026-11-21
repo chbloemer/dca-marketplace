@@ -21,7 +21,7 @@ from dca_factory.delivery.domain.model.route import Around, Move
 from dca_factory.delivery.domain.model.story_state import Judged, Refusal
 from dca_factory.delivery.domain.model.refusal_history import FreshRestart, GateRefusal, RefusalHistory
 from dca_factory.delivery.domain.model.story_words import Selector
-from dca_factory.delivery.application.delivery.pipeline_workflow import workflow
+from dca_factory.delivery.application.shared.pipeline_workflow import workflow
 
 
 def names(*words):

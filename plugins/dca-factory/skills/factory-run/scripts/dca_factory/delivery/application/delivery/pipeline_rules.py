@@ -19,7 +19,7 @@ from ...domain.model.jump import Jump, RuleId
 from ...domain.model.stage import StoryKind
 from ...domain.model.workflow_rule import OutcomeState, RulePart, WorkflowRule
 from ..shared.workflow_rule_repository import WorkflowRuleRepository
-from .pipeline_workflow import workflow
+from ..shared.pipeline_workflow import workflow
 
 Function = typing.TypeVar("Function", bound=typing.Callable[..., typing.Any])
 

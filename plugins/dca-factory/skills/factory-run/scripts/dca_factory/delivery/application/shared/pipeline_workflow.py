@@ -9,7 +9,7 @@ import typing
 
 from ...domain.model.stage import Role, StageName
 from ...domain.model.workflow import DELIVERY, Workflow
-from ..shared.workflow_repository import WorkflowRepository
+from .workflow_repository import WorkflowRepository
 
 #: The loaded workflow — filled by `load`.
 LOADED: typing.List[Workflow] = []

@@ -11,7 +11,7 @@ from ...domain.model.verdict import FindingState, Findings
 from ...domain.model.workflow import Workflow
 from ...domain.model.workflow_rule import OutcomeState, RulePart
 from .pipeline_rules import bind, Bound, DECIDED, restage, rule_of
-from .pipeline_workflow import loaded, on_load, workflow
+from ..shared.pipeline_workflow import loaded, on_load, workflow
 
 Entry = typing.Tuple[str, str, str]
 Run = typing.Any

@@ -110,7 +110,7 @@ from ..delivery.application.delivery.prove_delivery import ProveDeliveryUseCase
 from ..delivery.application.delivery.reopen_story import ReopenStoryUseCase
 from ..delivery.application.status.show_help import ShowHelpUseCase
 from ..delivery.adapter.outgoing.files.finding_class_files import FindingClassFiles
-from ..delivery.application.status.show_status import ShowStatusUseCase
+from ..delivery.application.status.show_status import ShowStatusUseCase, StatusOverview
 from ..delivery.application.status.show_story import ShowStoryUseCase
 
 
@@ -183,17 +183,22 @@ def list_decisions(cwd: str) -> ListDecisionsUseCase:
     return ListDecisionsUseCase(DecisionInboxFiles(cwd), RequestFiles(cwd), StoryFiles(cwd))
 
 
+def status_overview(cwd: str, epics: str, runs: str) -> StatusOverview:
+    return StatusOverview(status_facts(cwd, epics, runs), RequestFiles(cwd), DescriptionFiles.of_project(cwd))
+
+
 def show_story(cwd: str, epics: str, runs: str) -> ShowStoryUseCase:
-    return ShowStoryUseCase(show_status(cwd, epics, runs), status_facts(cwd, epics, runs), DetailFactFiles(epics, runs),
-                            pending_requests(cwd))
+    return ShowStoryUseCase(status_overview(cwd, epics, runs), status_facts(cwd, epics, runs),
+                            DetailFactFiles(epics, runs), RequestFiles(cwd))
 
 
 def show_epic(cwd: str, epics: str, runs: str) -> ShowEpicUseCase:
-    return ShowEpicUseCase(show_status(cwd, epics, runs), DetailFactFiles(epics, runs))
+    return ShowEpicUseCase(status_overview(cwd, epics, runs), DetailFactFiles(epics, runs))
 
 
 def show_help(cwd: str, epics: str, runs: str) -> ShowHelpUseCase:
-    return ShowHelpUseCase(show_status(cwd, epics, runs), ProjectFiles(cwd, epics, runs), status_facts(cwd, epics, runs))
+    return ShowHelpUseCase(status_overview(cwd, epics, runs), ProjectFiles(cwd, epics, runs),
+                           status_facts(cwd, epics, runs))
 
 
 def reopen_story(cwd: str, epics: str, runs: str) -> ReopenStoryUseCase:

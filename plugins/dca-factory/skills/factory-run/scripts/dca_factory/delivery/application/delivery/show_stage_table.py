@@ -11,7 +11,7 @@ import typing
 from ....building_blocks import UseCase
 from ...domain.model.stage import StoryKind, Trait
 from ..shared.runner_tables import RunnerTables
-from .pipeline_workflow import workflow
+from ..shared.pipeline_workflow import workflow
 
 Model = typing.Dict[str, typing.Any]
 

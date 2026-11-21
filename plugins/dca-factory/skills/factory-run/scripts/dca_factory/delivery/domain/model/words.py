@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from ....building_blocks import Value
+from ....building_blocks import DomainException, Value
 
 #: A control character other than a line break, a return and a tab (NUL among them) — never in a person's text.
 CONTROL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
@@ -14,7 +14,7 @@ DIRECTION = re.compile("[\u202a-\u202e\u2066-\u2069]")
 MAX_LENGTH = 20000
 
 
-class WordsRefused(ValueError):
+class WordsRefused(DomainException, ValueError):
     """Words a person may not hand the factory: too long, or carrying what is not read as it is shown."""
 
 

@@ -9,7 +9,7 @@ from ....building_blocks import UseCase
 from ..shared.project_facts import ProjectFacts
 from ..shared.status_facts import StatusFacts
 from ..shared.actions import make_action, RUNNER
-from .show_status import ShowStatusInputPort, ShowStatusQuery
+from .show_status import StatusOverview
 from ...domain.model.story_state import ENDED_WORDS
 
 Model = typing.Dict[str, typing.Any]
@@ -98,13 +98,13 @@ class ShowHelpUseCase(ShowHelpInputPort):
     """The factory explained in one fixed view: the text is the same everywhere; only the marks in the flow and the
     Next line come from the project."""
 
-    def __init__(self, status: ShowStatusInputPort, project: ProjectFacts, facts: StatusFacts) -> None:
-        self._status, self._project, self._facts = status, project, facts
+    def __init__(self, overview: StatusOverview, project: ProjectFacts, facts: StatusFacts) -> None:
+        self._overview, self._project, self._facts = overview, project, facts
 
     def execute(self, query: ShowHelpQuery) -> Model:
         project = self._project
         profile_file = project.profile_file()
-        status_view = self._status.execute(ShowStatusQuery())
+        status_view = self._overview.of()
         described = project.described()
         has_build = project.has_build()
         marks = {m["mark"] for m in status_view["waiting"]}

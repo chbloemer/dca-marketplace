@@ -9,7 +9,7 @@ import typing
 from ....building_blocks import UseCase, UseCaseException
 from ..shared.detail_facts import DetailFacts
 from ..shared.front import front_text
-from .show_status import ShowStatusInputPort, ShowStatusQuery
+from .show_status import StatusOverview
 from .show_story import said_alike
 
 Model = typing.Dict[str, typing.Any]
@@ -46,11 +46,11 @@ class ShowEpicUseCase(ShowEpicInputPort):
     """One epic as a person reads it (WP-146): its fields, its own text, its stories with their state — newest
     first, as the backlog shows them — and what comes next."""
 
-    def __init__(self, status: ShowStatusInputPort, detail: DetailFacts) -> None:
-        self._status, self._detail = status, detail
+    def __init__(self, overview: StatusOverview, detail: DetailFacts) -> None:
+        self._overview, self._detail = overview, detail
 
     def execute(self, query: ShowEpicQuery) -> Model:
-        overview = self._status.execute(ShowStatusQuery(query.live))
+        overview = self._overview.of(query.live)
         wanted = query.epic.lower()
         folders = self._detail.epic_folders()
         epic = next((e for e in overview["epics"] if e["epic"].lower() in (wanted, folders.get(wanted, "").lower())),

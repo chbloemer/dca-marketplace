@@ -32,7 +32,7 @@ from ..adapter.outgoing.workflow.rule_files import RuleFiles
 from ..adapter.outgoing.workflow.stage_files import StageFiles
 from ..application.delivery.check_stage import CHECKS, PASS_RULES
 from ..application.delivery.pipeline_rules import Bound, DECIDED, load, RULES
-from ..application.delivery.pipeline_workflow import load as load_stages, loaded, workflow
+from ..application.shared.pipeline_workflow import load as load_stages, loaded, workflow
 from ..application.profile import profile_rules  # noqa: F401
 from ..application.requests import request_queue, work_request  # noqa: F401
 from ..application.schedule import schedule_backlog, stand_story  # noqa: F401

@@ -16,7 +16,7 @@ from ....sharedkernel.application.profile_source import ProfileSource
 from ..shared.story_repository import StoryRepository
 from .check_stage import judging
 from .pipeline_rules import RULES
-from .pipeline_workflow import workflow
+from ..shared.pipeline_workflow import workflow
 
 
 @dataclasses.dataclass(frozen=True)

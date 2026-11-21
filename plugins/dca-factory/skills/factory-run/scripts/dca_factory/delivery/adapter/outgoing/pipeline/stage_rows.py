@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import typing
 
-from ....application.delivery.pipeline_workflow import workflow
+from ....application.shared.pipeline_workflow import workflow
 from ....domain.model.stage import Role, Stage as PipelineStage, StoryKind, TESTED_KINDS as DOMAIN_TESTED_KINDS, Trait
 from ....domain.model.verdict import FORM_CHECKS as DOMAIN_FORM_CHECKS
 

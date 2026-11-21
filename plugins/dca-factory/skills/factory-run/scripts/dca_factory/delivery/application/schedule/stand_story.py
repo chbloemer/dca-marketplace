@@ -6,7 +6,7 @@ from ...domain.model.story_state import Standing
 from ...domain.service.story_standing import StoryStanding
 from ..shared.story_facts import StoryFacts
 from ..delivery.pipeline_rules import decides
-from ..delivery.pipeline_workflow import workflow
+from ..shared.pipeline_workflow import workflow
 
 
 @decides(

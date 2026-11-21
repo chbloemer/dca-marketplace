@@ -9,9 +9,8 @@ import typing
 from ....building_blocks import UseCase
 from ...domain.model.story_state import RUNNABLE
 from ...domain.model.usage import USAGE_FIELDS
-from ..requests.list_requests import ListRequestsQuery, ListRequestsUseCase
 from ..shared.pending import mark_pending
-from ..shared.requests import PENDING, RequestStore, place_of
+from ..shared.requests import PENDING, RequestStore, counts_by_state, place_of
 from ..description.parts import parts_as_they_stand
 from ..shared.description_store import DescriptionStore
 from ..shared.status_facts import StatusFacts
@@ -48,17 +47,20 @@ class ShowStatusInputPort(UseCase[ShowStatusQuery, Model], typing.Protocol):
     """Where the factory stands."""
 
 
-class ShowStatusUseCase(ShowStatusInputPort):
-    """The status every view draws — the terminal, the page, the cockpit, a session's start: the order, the marks,
-    the words, the figures and every action are decided here, a view composes none of its own."""
+class StatusOverview:
+    """Where the factory stands, as every view draws it — the terminal, the page, the cockpit, a session's start: the
+    order, the marks, the words, the figures and every action are decided here, a view composes none of its own. The
+    status shows it whole; the story, the epic and the help each show a part of it, so they read it from here, never
+    through the status's input port (DCA-USE-016)."""
 
     def __init__(self, facts: StatusFacts, requests: RequestStore, description: DescriptionStore) -> None:
         self._facts = facts
         self._requests = requests
         self._description = description
 
-    def execute(self, query: ShowStatusQuery) -> Model:
-        facts, live = self._facts, query.live
+    def of(self, live: bool = False) -> Model:
+        """The whole picture; `live` adds what only a look now can say."""
+        facts = self._facts
         profile = facts.profile()
         data = facts.schedule()
         stories, order = data["stories"], data["order"]
@@ -204,7 +206,7 @@ class ShowStatusUseCase(ShowStatusInputPort):
         delivered_curve = self._curve([r for r in rows if r["done"] and r["delivered"]])
         next_line = self._next_line(data, stories, rows, empty, attention)
         extra = []
-        requests = ListRequestsUseCase(self._requests).execute(ListRequestsQuery())["counts"]
+        requests = counts_by_state(self._requests.all())
         if any(requests.values()):
             extra.append("requests: " + ", ".join(f"{n} {state}" for state, n in requests.items() if n)
                          + " — `factory.sh requests`")
@@ -460,6 +462,13 @@ class ShowStatusUseCase(ShowStatusInputPort):
                                          else ""),
                 shell=f"{RUNNER} release {story} --force" if stale else "")))
         return found
+
+
+class ShowStatusUseCase(StatusOverview, ShowStatusInputPort):
+    """The status, whole."""
+
+    def execute(self, query: ShowStatusQuery) -> Model:
+        return self.of(query.live)
 
 
 def is_acceptance(front: Model) -> bool:

@@ -29,7 +29,7 @@ from ...domain.service.test_checks import TestChecks
 from ...domain.service.then_checks import ThenChecks
 from .apply_answer import ApplyAnswerCommand
 from .check_stage import check, Run
-from .pipeline_workflow import workflow
+from ..shared.pipeline_workflow import workflow
 
 #: The contract that holds a build to the plan's files, and the one that holds a criterion's test to the real use case.
 PLAN_FILES_CONTRACT = ContractNumber(22)

@@ -34,8 +34,9 @@ class HandOver(Value):
             raise ValueError(f"{self.value!r} is no hand-over file name")
 
 
-class ProfileCommand(Value):
-    """A command the stack profile declares under this key — `architecture`, `format`."""
+class StageCommandKey(Value):
+    """The profile key of a command a stage's gate runs — `architecture`, `format`. Named a key, not a command: the
+    command is what the profile says under it."""
 
     value: str
 
@@ -132,7 +133,7 @@ class Stage(Value):
     traits: typing.FrozenSet[Trait] = frozenset((Trait.GATED, Trait.IN_ORDER))
     #: the profile's extra commands its gate runs, in this order; a key not declared is skipped and named — a gate
     #: failing on a command nobody configured gets switched off
-    commands: typing.Tuple[ProfileCommand, ...] = ()
+    commands: typing.Tuple[StageCommandKey, ...] = ()
     #: the hand-overs whose size its gate weighs against the criteria
     sizes: typing.Tuple[HandOver, ...] = ()
     #: what it is for, as a person reads it

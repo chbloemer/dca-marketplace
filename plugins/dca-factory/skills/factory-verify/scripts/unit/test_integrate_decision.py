@@ -11,7 +11,7 @@ from dca_factory.delivery.adapter.outgoing.files.stage_evidence_files import Dec
 from dca_factory.delivery.adapter.outgoing.files.story_files import StoryFiles
 from dca_factory.delivery.application.delivery.apply_answer import ApplyAnswerCommand, ApplyAnswerUseCase
 from dca_factory.delivery.domain.model.moment import Moment
-from dca_factory.delivery.application.delivery.pipeline_workflow import workflow
+from dca_factory.delivery.application.shared.pipeline_workflow import workflow
 from dca_factory.delivery.domain.model.stage import StageName, StoryKind
 from dca_factory.delivery.domain.service.decision_checks import Applying, DecisionChecks
 from dca_factory.sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter

@@ -17,7 +17,7 @@ import typing
 
 from ....application.shared.run_stop import SIGNAL_EXITS, Stopped
 from ....domain.model.stage import Trait
-from ....application.delivery.pipeline_workflow import workflow
+from ....application.shared.pipeline_workflow import workflow
 from ....application.requests.work_request import RequestWorked
 from ....application.shared.requests import RequestFacts
 

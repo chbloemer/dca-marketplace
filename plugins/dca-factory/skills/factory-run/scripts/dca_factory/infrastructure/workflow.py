@@ -6,7 +6,7 @@ from __future__ import annotations
 from ..delivery.adapter.outgoing.workflow.rule_files import RuleFiles
 from ..delivery.adapter.outgoing.workflow.stage_files import StageFiles
 from ..delivery.application.delivery.pipeline_rules import load as load_rules, RULES
-from ..delivery.application.delivery.pipeline_workflow import load as load_stages, loaded
+from ..delivery.application.shared.pipeline_workflow import load as load_stages, loaded
 
 
 def load_workflow() -> None:

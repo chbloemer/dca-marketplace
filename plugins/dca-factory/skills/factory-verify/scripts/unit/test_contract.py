@@ -244,10 +244,10 @@ class StageTable(unittest.TestCase):
             with self.assertRaises(ValueError, msg=name):
                 stage.HandOver(name)
         for key in ("architecture", "format", "e2eTest", "test.integration"):
-            self.assertEqual(key, stage.ProfileCommand(key).value)
+            self.assertEqual(key, stage.StageCommandKey(key).value)
         for key in ("", "Format", "test.", "a b"):
             with self.assertRaises(ValueError, msg=key):
-                stage.ProfileCommand(key)
+                stage.StageCommandKey(key)
 
 
 class Epics(unittest.TestCase):

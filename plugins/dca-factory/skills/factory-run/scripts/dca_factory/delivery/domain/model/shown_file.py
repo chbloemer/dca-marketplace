@@ -9,7 +9,7 @@ from __future__ import annotations
 import enum
 import typing
 
-from ....building_blocks import Value
+from ....building_blocks import DomainException, Value
 from .handed_file import MAX_BYTES, FileBytes, FileKind, FileName, kind_of
 from .project_path import ProjectPath
 
@@ -35,7 +35,7 @@ def shown_places(factory: ProjectPath) -> typing.Tuple[ProjectPath, ...]:
     return PRODUCT, factory
 
 
-class FileNotShown(ValueError):
+class FileNotShown(DomainException, ValueError):
     """A path the page may not show, or a file that is none of the kinds it shows."""
 
     def __init__(self, refusal: Refusal, message: str) -> None:
@@ -85,7 +85,9 @@ class ShownFile(Value):
     shown_as: ShownAs
 
     @staticmethod
-    def of(path: ShownPath, data: FileBytes) -> "ShownFile":
+    def of(path: ShownPath, data: typing.Optional[FileBytes]) -> "ShownFile":
+        if data is None:
+            raise FileNotShown(Refusal.NOTHING, "no such file beneath product/ or the factory's folder")
         raw = data.value
         if path.mockup:
             if len(raw) > MOCKUP_BYTES:

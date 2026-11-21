@@ -5,7 +5,7 @@ import unittest
 import support  # noqa: F401 — puts the package on the path
 from dca_factory.delivery.domain.model.journal_marks import JournalMarks, MarkKind, MarkName, Seq
 from dca_factory.delivery.domain.model.stage import StageName
-from dca_factory.delivery.application.delivery.pipeline_workflow import workflow
+from dca_factory.delivery.application.shared.pipeline_workflow import workflow
 
 ORDER = [StageName(s) for s in ("plan", "test", "build", "tidy")]
 

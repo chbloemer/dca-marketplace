@@ -20,7 +20,7 @@ from ..shared.stage_steps import StageSteps
 from ..shared.story_run_journal import StoryRunJournal
 from .check_stage import refusing
 from .pipeline_rules import decides, jump
-from .pipeline_workflow import role_of, workflow
+from ..shared.pipeline_workflow import role_of, workflow
 
 
 #: What one pass of the route ends with: the run's exit, or the stage a round runs the story again from.

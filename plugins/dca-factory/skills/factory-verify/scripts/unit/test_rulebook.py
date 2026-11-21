@@ -15,7 +15,7 @@ import support  # noqa: F401 — puts the package on the path
 
 from dca_factory.delivery.api.rules import pipeline_rules
 from dca_factory.delivery.application.delivery.check_stage import CHECKS, check, chosen_stages
-from dca_factory.delivery.application.delivery.pipeline_workflow import load as load_stages, workflow
+from dca_factory.delivery.application.shared.pipeline_workflow import load as load_stages, workflow
 from dca_factory.delivery.adapter.outgoing.workflow.rule_files import RuleFiles
 from dca_factory.delivery.adapter.outgoing.workflow.stage_files import StageFiles
 from dca_factory.delivery.domain.model.stage import HandOver, Role, Stage, StageName

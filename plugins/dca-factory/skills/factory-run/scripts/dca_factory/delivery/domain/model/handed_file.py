@@ -11,7 +11,7 @@ import enum
 import re
 import typing
 
-from ....building_blocks import Id, Value
+from ....building_blocks import DomainException, Id, Value
 from .words import CONTROL
 
 MAX_BYTES = 10 * 1024 * 1024
@@ -31,7 +31,7 @@ class FileBytes(Value):
     value: bytes
 
 
-class FileRefused(ValueError):
+class FileRefused(DomainException, ValueError):
     """A file the factory does not take: its kind, its size, its number, or nothing in it."""
 
 

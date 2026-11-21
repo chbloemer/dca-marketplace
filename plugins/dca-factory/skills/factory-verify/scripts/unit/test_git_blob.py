@@ -11,7 +11,7 @@ from dca_factory import contract
 from dca_factory.delivery.domain.service.kept_checks import KeptChecks
 from dca_factory.delivery.adapter.outgoing.git import repository
 from dca_factory.delivery.adapter.outgoing.files import delivery_writes
-from dca_factory.delivery.application.delivery.pipeline_workflow import workflow
+from dca_factory.delivery.application.shared.pipeline_workflow import workflow
 
 TEST = "src/test/java/com/example/ShopTest.java"
 INDENTED = "    package com.example;\nclass ShopTest {\n  @Test void opens() { assertTrue(shop.open()); }\n}\n"

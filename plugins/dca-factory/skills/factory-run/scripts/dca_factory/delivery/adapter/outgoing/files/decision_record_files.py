@@ -24,7 +24,7 @@ from ....domain.model.story_words import Detail
 from ....domain.model.story_state import AcceptanceVerdict
 from ....domain.model.story import StoryId
 from ....domain.model.acceptance import AcceptanceMode, acceptance_verdict, changed_story_verdict
-from ....application.delivery.pipeline_workflow import workflow
+from ....application.shared.pipeline_workflow import workflow
 from ....application.shared.decision_inbox import DecisionInbox
 from ....application.shared.decision_record_repository import DecisionRecordRepository
 from ....application.shared.request_records import RequestRecords

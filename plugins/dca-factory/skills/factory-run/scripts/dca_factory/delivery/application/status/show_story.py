@@ -10,12 +10,12 @@ import typing
 from ....building_blocks import UseCase, UseCaseException
 from ...domain.model.usage import USAGE_FIELDS
 from ..shared.pending import mark_pending
-from ..requests.pending_requests import PendingRequestsQuery, PendingRequestsUseCase
 from ..shared.detail_facts import DetailFacts
 from ..shared.front import accepted, created_of, front_text, is_acceptance
 from ..shared.status_facts import StatusFacts
 from ..shared.actions import make_action, offered
-from .show_status import ShowStatusInputPort, ShowStatusQuery
+from ..shared.requests import RequestStore, pending_of
+from .show_status import StatusOverview
 from .texts import figures, parse_time, stamp_text, took_text
 from ...domain.model.decision_record import DecisionState
 
@@ -46,13 +46,13 @@ class ShowStoryUseCase(ShowStoryInputPort):
     """A story's detail over the status: the row the status shows of it, and what its file, its journal and its
     records say beyond that — the passes, why a stage ran more than once, the decisions, what is up with it."""
 
-    def __init__(self, status: ShowStatusInputPort, facts: StatusFacts, detail: DetailFacts,
-                 pending: PendingRequestsUseCase) -> None:
-        self._status, self._facts, self._detail, self._pending = status, facts, detail, pending
+    def __init__(self, overview: StatusOverview, facts: StatusFacts, detail: DetailFacts,
+                 requests: RequestStore) -> None:
+        self._overview, self._facts, self._detail, self._requests = overview, facts, detail, requests
 
     def execute(self, query: ShowStoryQuery) -> Model:
         story_id, live = query.story, query.live
-        overview = self._status.execute(ShowStatusQuery(live))
+        overview = self._overview.of(live)
         row = next((r for r in overview["rows"] if r["story"] == story_id), None)
         if row is None:
             raise UnknownStory(story_id)
@@ -119,7 +119,7 @@ class ShowStoryUseCase(ShowStoryInputPort):
         actions = row["actions"] + (mark_pending(offered(make_action(
             facts.names_story, text="What should be different?",
             skill=f"/factory-decisions {story_id}: answer correction:", label="correct")),
-            self._pending.execute(PendingRequestsQuery()).requests) if row["done"] else [])
+            pending_of(self._requests.all())) if row["done"] else [])
         return dict(row=row, story=story_id, title=data.get("title", ""), epic=data.get("epic", ""),
                     path=facts.shown(data["path"]) if data.get("path") else "", kind=text["kind"],
                     created=created_of(front), intent=front_text(front.get("intent")),

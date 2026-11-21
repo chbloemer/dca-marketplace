@@ -31,7 +31,7 @@ from __future__ import annotations
 import os
 import typing
 
-from ....domain.model.stage import HandOver, ProfileCommand, Role, Stage, StageName, StageText, StoryKind, Trait, Window
+from ....domain.model.stage import HandOver, StageCommandKey, Role, Stage, StageName, StageText, StoryKind, Trait, Window
 from ....domain.model.workflow import DELIVERY, Workflow, WorkflowName
 from ....domain.model.workflow_rule import Written
 from ....application.shared.workflow_repository import WorkflowRepository
@@ -121,7 +121,7 @@ class StageFiles(WorkflowRepository):
             StageName(name), HandOver(str(hand_over)) if hand_over else None, Window(str(window)) if window else None,
             frozenset(StoryKind(k) for k in listed(front.get("kinds"))),
             frozenset(Trait(t) for t in listed(front.get("traits"))),
-            tuple(ProfileCommand(c) for c in listed(front.get("commands"))),
+            tuple(StageCommandKey(c) for c in listed(front.get("commands"))),
             tuple(HandOver(h) for h in listed(front.get("sizes"))), about_of(body.split(FRAME, 1)[0], name),
             frame_of(body), Role(str(front["role"])) if front.get("role") else None)
 

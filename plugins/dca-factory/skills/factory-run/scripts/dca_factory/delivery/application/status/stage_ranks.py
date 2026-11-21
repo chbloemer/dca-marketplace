@@ -5,7 +5,7 @@ from __future__ import annotations
 import typing
 
 from ...domain.model.stage import StoryKind, Window
-from ..delivery.pipeline_workflow import workflow
+from ..shared.pipeline_workflow import workflow
 
 
 def process_ranks() -> typing.Dict[str, typing.Tuple[str, float]]:

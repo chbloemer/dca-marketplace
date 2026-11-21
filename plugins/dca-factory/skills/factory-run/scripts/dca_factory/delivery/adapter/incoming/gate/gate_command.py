@@ -78,7 +78,7 @@ from .....sharedkernel.adapter.outgoing.profile.profile_files import (
 from ....application.delivery.check_stage import Verdict
 from ....application.delivery.pipeline_rules import decides
 from ....domain.model.stage import Trait
-from ....application.delivery.pipeline_workflow import workflow
+from ....application.shared.pipeline_workflow import workflow
 
 # What checks something is imported where it is used: the runner keeps its records through this command line many
 # times per story (`--owned`, `--record-base`, `--record-changes`), and such a call loads none of the checks.

@@ -102,7 +102,7 @@ from .story_view import render_story_md, render_story_text, stage_caption, stage
 from .epic_view import render_epic_md, render_epic_text
 from .schedule_view import schedule_lines, start_lines
 from .help_view import render_help_md, render_help_text
-from ....application.delivery.pipeline_workflow import workflow
+from ....application.shared.pipeline_workflow import workflow
 
 from . import checkout_commands, delivery_commands, root, session_commands, upkeep_commands
 from .common import placed

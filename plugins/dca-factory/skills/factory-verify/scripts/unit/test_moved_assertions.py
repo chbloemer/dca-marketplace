@@ -8,7 +8,7 @@ import unittest
 from support import evidence, gate_story, project, write
 from dca_factory.delivery.adapter.outgoing.files.kept_files import TESTS_BASELINE
 from dca_factory.delivery.domain.service.kept_checks import KeptChecks
-from dca_factory.delivery.application.delivery.pipeline_workflow import workflow
+from dca_factory.delivery.application.shared.pipeline_workflow import workflow
 
 
 def git(root, *args):

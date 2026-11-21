@@ -37,6 +37,7 @@ ALLOW_EMPTY = (
     ("DCA-ADV-016", "no factory: every aggregate is built by its own class"),
     ("DCA-ADV-017", "no specification: a rule of the model is a method of the object it is about"),
     ("DCA-ADV-018", "no specification: a rule of the model is a method of the object it is about"),
+    ("DCA-HEX-017", "no event listener: a domain event is journalled by its publisher, no listener reacts to it"),
     ("DCA-HEX-014", "no router framework: the page runs on http.server, which registers no handler by decorator"),
     ("DCA-HEX-018", "no router framework: the page runs on http.server, which registers no handler by decorator"),
     ("DCA-MAP-012", "no partnership: every relationship between the contexts is customer and supplier"),

@@ -6,7 +6,7 @@ import dataclasses
 import typing
 
 from ....building_blocks import UseCase
-from ..shared.requests import PENDING, RequestFacts, RequestStore
+from ..shared.requests import RequestFacts, RequestStore, pending_of
 
 
 @dataclasses.dataclass(frozen=True)
@@ -30,4 +30,4 @@ class PendingRequestsUseCase(PendingRequestsInputPort):
         self._store = store
 
     def execute(self, query: PendingRequestsQuery) -> PendingRequests:
-        return PendingRequests([r for r in self._store.all() if r["state"] in PENDING])
+        return PendingRequests(pending_of(self._store.all()))

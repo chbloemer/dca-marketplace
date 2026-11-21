@@ -21,7 +21,7 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from ....application.status.texts import parse_time
 from ....domain.model.journal_marks import JournalMarks, MarkKind, MarkName, Seq
 from ....domain.model.stage import StageName
-from ....application.delivery.pipeline_workflow import workflow
+from ....application.shared.pipeline_workflow import workflow
 
 
 OWNED_CHANGED = ".owned-changed"
