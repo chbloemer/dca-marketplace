@@ -207,9 +207,19 @@ def scenario_titles(body: str) -> typing.Dict[str, str]:
     return titles
 
 
+def words(text: str) -> str:
+    """A name or a title as lower-case words: `shows_version_line` and "Shows version line" read alike."""
+    return " ".join(re.findall(r"[a-z0-9]+", text.lower()))
+
+
 def carries_title(path: str, method: str, title: str) -> bool:
     """The test is reported under the title: its display name where the declaration gives one, else a string
-    literal that is the title — never the words somewhere in a comment or another test."""
+    literal that is the title — never the words somewhere in a comment or another test. A Rust test has no display
+    name — its harness and nextest report the function alone —, so there the function's name read in words is the
+    title (`shows_version_line` carries "Shows version line"); a title a function name cannot spell takes a `Title:`
+    line it can."""
+    if path.endswith(".rs"):
+        return bool(words(title)) and words(method) == words(title)
     display = display_name_of(path, method)
     if display is not None:
         return display == title

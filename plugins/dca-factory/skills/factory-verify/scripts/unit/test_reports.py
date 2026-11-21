@@ -9,6 +9,7 @@ from support import write
 from dca_factory.delivery.application.status import texts
 from dca_factory.delivery.adapter.outgoing.tools import streams
 from dca_factory.delivery.adapter.outgoing.stack import test_reports
+from dca_factory.delivery.adapter.outgoing.files import test_files
 
 JUNIT = """<?xml version="1.0" encoding="UTF-8"?>
 <testsuite name="com.example.WidgetTest" tests="5">
@@ -140,6 +141,13 @@ class OutcomeFor(Reports):
                                           '  void wrapped() {}\n}\n')
         self.assertEqual(test_reports.display_name_of(path, "wrapped"), "A title too long for one line")
         self.assertIsNone(test_reports.display_name_of(path, "before"))
+
+    def test_a_rust_test_carries_its_title_as_its_function_name_in_words(self):
+        path = self.file("show_the_version.rs", "#[test]\nfn shows_version_line() {}\n")
+        self.assertTrue(test_files.carries_title(path, "shows_version_line", "Shows version line"))
+        self.assertTrue(test_files.carries_title(path, "shows_json_view", "Shows JSON view"))
+        self.assertFalse(test_files.carries_title(path, "prints_version", "Shows version line"))
+        self.assertFalse(test_files.carries_title(path, "shows_version_line", ""))
 
 
 class Usage(Reports):
