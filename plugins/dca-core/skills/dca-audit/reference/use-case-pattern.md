@@ -170,7 +170,7 @@ public record PlaceOrderResult(
   confirmation field (`record CancelOrderResult(Instant cancelledAt) {}`). Avoids API breaks when fields are
   added later.
 - **A result with expected refusals** — in a context that returns its refusals (the style the technical description
-  records per context; the other contexts throw them, and both are equal): the result is sealed, one success case
+  records per context; the other contexts throw them - returned is preferred, thrown is allowed): the result is sealed, one success case
   named for what happened and one nested record per refusal named after it, implementing `Refusal`, carrying ids
   and figures. C#: a closed union (OneOf `OneOfBase<…>` until C# `union` is released), refusal cases `: IRefusal`.
   An operation with one outcome keeps the plain record above; one that ends in several successes and no refusal

@@ -99,7 +99,7 @@ Ask for what is missing: context, name (lowerCamelCase), Command or Query, outpu
 none). Per `reference/element-modes.md` § Mode usecase:
 
 1. **Refusal style** — `Refusals (<context>): …`, else `Refusals: …` in the technical description, else the
-   context's existing use cases; neither → ask (thrown or returned, equal) and write the line via `dca-describe`.
+   context's existing use cases; neither → ask (returned preferred, thrown allowed) and write the line via `dca-describe`.
 2. **Placement: flat or feature-grouped context** — inspect `{context}/application/` first; never mix
    (`DCA-USE-014`); `application/shared/` stays context-wide; a vertical slice is not a feature.
 3. **Generated files** — input port, command/query, result (values only, `DCA-USE-015`; closed with one `Refusal`
