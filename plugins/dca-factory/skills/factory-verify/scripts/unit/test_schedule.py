@@ -147,6 +147,13 @@ class RunnerSteps(unittest.TestCase):
             self.journal(p, "A-1", ("step-start", "integrate"), ("step-start", "format"), ("step-end", "format"))
             self.assertEqual([st for _s, st, _t in run_marks.running_stages(p.runs)], ["integrate"])
 
+    def test_the_runner_checking_a_gate_between_two_stages_runs(self):
+        with project() as p:
+            p.story("A-1")
+            self.journal(p, "A-1", ("stage-start", "builder"), ("stage-end", "builder"), ("step-start", "gate-build"))
+            self.assertEqual([(s, st) for s, st, _t in run_marks.running_stages(p.runs)], [("A-1", "gate-build")])
+            self.assertEqual(scheduled(p)["stories"]["A-1"]["state"], "running")
+
     def test_an_ended_step_runs_no_more_and_counts_as_no_stage_run(self):
         with project() as p:
             p.story("A-1")

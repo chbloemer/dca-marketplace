@@ -9,6 +9,7 @@ from ....domain.model.stage import Role
 from ..pipeline.stage_rows import stage_of
 
 from ....application.shared.run_outcome import GateOutcome, MergeOutcome, RunOutcome
+from ....application.status.show_status import GATE_STEP
 from .outcomes import gate_outcome_of, maybe_outcome_of, merge_outcome_of, outcome_of
 
 import contextlib
@@ -217,10 +218,14 @@ class RunnerStages(StoryRunJournal, StageSteps):
         self._run.between_stages(story, self._tool)
 
     def gate(self, stage: str, story: str) -> GateOutcome:
-        return gate_outcome_of(self._run.gate(stage, story))
+        """The runner checks a gate itself, between two stages: journaled as its step (`gate-<stage>`), so the status
+        shows the story running while it does."""
+        with self._run.step(story, GATE_STEP + stage):
+            return gate_outcome_of(self._run.gate(stage, story))
 
     def quiet_gate(self, stage: str, story: str) -> GateOutcome:
-        return gate_outcome_of(self._run.quiet_gate(stage, story))
+        with self._run.step(story, GATE_STEP + stage):
+            return gate_outcome_of(self._run.quiet_gate(stage, story))
 
     def report(self, story: str, stage: str) -> GateReport:
         path = f"{self._run.runs}/{story}/.gate-{stage}.txt"

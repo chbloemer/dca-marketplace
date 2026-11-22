@@ -36,6 +36,10 @@ LANES = dict(unreleased="draft", delivered="delivered", superseded="superseded",
              waiting="running", published="running", **{"in-progress": "running"}, resumable="running")
 
 
+#: The runner's step that checks a stage's gate itself, between two stages: `gate-<stage>`.
+GATE_STEP = "gate-"
+
+
 @dataclasses.dataclass(frozen=True)
 class ShowStatusQuery:
     """`live`: with what only a look now can say — the worker, the activity inside a running stage, how long ago."""
@@ -293,7 +297,8 @@ class StatusOverview:
         or its first."""
         kind = self._facts.story_kind(story["path"]) if story and story.get("path") else "story"
         stages = self._facts.stage_course(kind)
-        now = part or (windows[stage][0] if stage in windows else stage)
+        checked = stage[len(GATE_STEP):] if stage.startswith(GATE_STEP) else stage   # the runner checks its gate
+        now = part or (windows[checked][0] if checked in windows else checked)
         here = stages.index(now) if now in stages else -1
         return [dict(stage=s, state="done" if n < here else at if n == here else "open") for n, s in enumerate(stages)]
 
