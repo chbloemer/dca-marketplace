@@ -228,17 +228,25 @@ class Workflow(AggregateRoot[WorkflowName]):
             steps.append(RouteStep(stage.name, Move.STAGE, frozenset(around)))
         return tuple(steps)
 
-    def applying(self, asked: StageName, applies: StageName) -> StageName:
+    def applying(self, asked: StageName, applies: StageName, kind: StoryKind = StoryKind.STORY) -> StageName:
         """The stage that applies an answer: the one the answer names (`applies: test` — an answer that changes a
-        test goes back to the test stage, whoever asked), else the stage that asked."""
-        return applies if applies in self.order(StoryKind.STORY) else asked
+        test goes back to the test stage, whoever asked), else the stage that asked. A kind that runs no such stage —
+        a task has no test stage — applies it at its first own stage after it: a task's build may change a test."""
+        everything = self.order(StoryKind.STORY)
+        if applies not in everything:
+            return asked
+        own = self.order(kind)
+        if applies in own:
+            return applies
+        later = [stage for stage in everything[everything.index(applies) + 1:] if stage in own]
+        return later[0] if later else asked
 
-    def resumes_at(self, asked: StageName, applies: StageName) -> StageName:
+    def resumes_at(self, asked: StageName, applies: StageName, kind: StoryKind = StoryKind.STORY) -> StageName:
         """Where the story resumes for an answer: the earlier of the stage that asked and the one the answer names.
         A plan's question answered `applies: test` still re-plans — the plan lists the tests that change — and the
         test stage after it takes the changed expectation."""
-        order = self.order(StoryKind.STORY)
-        named = self.applying(asked, applies)
+        order = self.order(kind)
+        named = self.applying(asked, applies, kind)
         if asked not in order:
             return named
         return min((asked, named), key=lambda stage: order.index(stage) if stage in order else len(order))

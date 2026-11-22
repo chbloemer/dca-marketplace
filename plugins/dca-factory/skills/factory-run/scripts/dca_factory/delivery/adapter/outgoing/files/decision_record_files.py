@@ -9,7 +9,7 @@ import time
 import typing
 
 from .journal_files import mark_questioned
-from .story_layout import DECISIONS_DIR, find_story, story_digest, story_files, story_folder, story_id_of
+from .story_layout import DECISIONS_DIR, find_story, story_digest, story_files, story_folder, story_id_of, story_kind
 from .....sharedkernel.adapter.outgoing.profile.profile_files import DEFAULTS, place, PLACES_REL, shown
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import Front, MarkdownError, read_front_matter, read_text
 from .....sharedkernel.adapter.outgoing.markdown.sections import fields_of, section_of, sections_of
@@ -19,7 +19,7 @@ from ....application.shared.story_repository import StoryNotFound
 from ....domain.model.decision_record import (
     ANSWER_FIELDS as DOMAIN_ANSWER_FIELDS, AnswerField, Asker, DecisionRecord, DecisionState, OptionKey,
     Given, OptionLine, RecordContent, RecordId, RecordKind, Section)
-from ....domain.model.stage import StageName
+from ....domain.model.stage import StageName, StoryKind
 from ....domain.model.story_words import Detail
 from ....domain.model.story_state import AcceptanceVerdict
 from ....domain.model.story import StoryId
@@ -258,11 +258,24 @@ def read_decisions(store: str, story_id: str) -> Records:
     return records
 
 
+def kind_of_story(front: Front) -> StoryKind:
+    """The kind of the story a record belongs to — a story where it names none or cannot be read."""
+    story_id = str(front.get("story", "")).strip()
+    if not story_id:
+        return StoryKind.STORY
+    try:
+        return StoryKind(story_kind(read_front_matter(find_story(place("epics"), story_id))[0]))
+    except (GateError, ValueError, OSError):
+        return StoryKind.STORY
+
+
 def applying_stage(front: Front, answer: typing.Mapping[str, str]) -> str:
     """The stage that applies an answer: the one the answer names (`applies: test` — an answer that changes a
-    test goes back to the test stage, whoever asked), else the record's `stage:`, the stage that asked."""
+    test goes back to the test stage, whoever asked), else the record's `stage:`, the stage that asked; a kind
+    without the named stage takes its first own stage after it (a task's build for `applies: test`)."""
     return workflow().applying(StageName(str(front.get("stage", "")).strip()),
-                               StageName(str((answer or {}).get("applies", "")).strip().lower())).value
+                               StageName(str((answer or {}).get("applies", "")).strip().lower()),
+                               kind_of_story(front)).value
 
 
 def resume_stage(front: Front, answer: typing.Mapping[str, str]) -> typing.Optional[str]:
@@ -270,7 +283,8 @@ def resume_stage(front: Front, answer: typing.Mapping[str, str]) -> typing.Optio
     names. A plan's question answered `applies: test` still re-plans — the plan lists the tests that change —
     and the test stage after it takes the changed expectation."""
     return workflow().resumes_at(StageName(str(front.get("stage", "")).strip()),
-                                 StageName(str((answer or {}).get("applies", "")).strip().lower())).value
+                                 StageName(str((answer or {}).get("applies", "")).strip().lower()),
+                                 kind_of_story(front)).value
 
 
 def answered_decisions(cwd: str, story_id: str, stage: str) -> typing.List[str]:

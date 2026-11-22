@@ -36,6 +36,7 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     kept_places, place, PROFILE_FILE, read_profile, resolve_profile, set_places)
 from ..files.story_layout import find_story, is_delivered, story_kind
+from ..git.main_line import commit_on_main_line
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
 from ..tools.streams import tokens_of
 from .....infrastructure.schedule import start_of
@@ -629,6 +630,11 @@ class Run(ProfileSource):
                     f"{applies or stage}, or earlier where the answer's applies: names an earlier stage")
             else:
                 err(f"factory:   decision {rid} is named but its record {record or 'beside the story'} does not exist.")
+        # the question is the person's to answer in the main checkout: committed there now, never left for their
+        # next commit to meet
+        asked = [row[2] for row in rows if len(row) > 2 and row[2] not in ("", "-") and os.path.isfile(row[2])]
+        if asked:
+            commit_on_main_line(os.path.dirname(asked[0]), asked, f"chore({story}): ask {', '.join(ids)}\n\nStory: {story}\n")
         err(f"factory:   read {artefact} and decide; the stages after it were not run.")
         return 3 if ids else 1
 

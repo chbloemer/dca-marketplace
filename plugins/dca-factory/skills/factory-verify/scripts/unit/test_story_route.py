@@ -103,6 +103,14 @@ class Route(unittest.TestCase):
         self.assertEqual(workflow().resumes_at(build, test), test)
         self.assertEqual(workflow().resumes_at(StageName("integrate"), test), test)
 
+    def test_a_task_applies_an_answer_for_the_test_stage_at_its_build(self):
+        from dca_factory.delivery.domain.model.stage import StoryKind
+        plan, test, build = StageName("plan"), StageName("test"), StageName("build")
+        self.assertEqual(workflow().applying(build, test, StoryKind.TASK), build)
+        self.assertEqual(workflow().resumes_at(build, test, StoryKind.TASK), build)
+        self.assertEqual(workflow().resumes_at(plan, test, StoryKind.TASK), plan)
+        self.assertEqual(workflow().applying(build, test, StoryKind.STORY), test)
+
     def test_an_adoption_changes_nothing_so_its_judge_gets_no_reviews(self):
         for shared in (frozenset(), frozenset((Window.VERIFIER,))):
             judge = [s for s in workflow().steps(StoryKind.ADOPT, StageName("plan"), shared) if s.stage.value == "judge"]

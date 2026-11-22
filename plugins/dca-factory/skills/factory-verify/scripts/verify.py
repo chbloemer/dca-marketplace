@@ -10857,6 +10857,10 @@ def verify_worktrees(runner, verbose=False):
         rows, _nxt, _w, _listing = schedule_of(os.path.join(root, ".agents", "factory", "story-gate.py"), root)
         check("worktree: every stage of a story runs in its own worktree under .dca-factory/worktrees/",
               ran and all(f".dca-factory/worktrees/{l.split()[0]}" in l for l in ran), ran[:3])
+        asked_left = git_out(root, "status", "--porcelain", "--", "product")
+        check("worktree: the question a stage wrote is committed on main when the run stops for it — nothing of it "
+              "waits in the person's checkout", "chore(STORY-1): ask" in subjects and not asked_left.strip(),
+              f"{subjects[:300]!r} {asked_left!r}")
         prompt = read(root, ".git/stand-in.log.prompt")
         check("worktree: the stage's prompt names the cli as the allow-list does — relative, through the worktree's "
               "link — and says the stage works in its worktree",
