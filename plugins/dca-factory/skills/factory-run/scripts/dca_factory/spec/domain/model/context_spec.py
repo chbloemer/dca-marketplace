@@ -69,7 +69,7 @@ class TermKind(enum.Enum):
 KIND_WORDS: typing.Tuple[typing.Tuple[TermKind, typing.Tuple[str, ...]], ...] = (
     (TermKind.AGGREGATE, ("aggregate",)),
     (TermKind.IDENTITY, ("(identity", "(id)", "(id,")),
-    (TermKind.VALUE_OBJECT, ("value object",)),
+    (TermKind.VALUE_OBJECT, ("value object", "value")),     # the designed glossary's kind says `value`
     (TermKind.DOMAIN_EVENT, ("domain event", "event")),
     (TermKind.DOMAIN_SERVICE, ("domain service",)),
     (TermKind.DOMAIN_GATEWAY, ("domain gateway", "gateway")),

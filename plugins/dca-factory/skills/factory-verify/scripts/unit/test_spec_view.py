@@ -137,6 +137,13 @@ class SpecViewTest(unittest.TestCase):
                               ("TaskTitle", TermKind.VALUE_OBJECT, "What a task is called.")],
                              [(t.name.value, t.kind, t.meaning.value) for t in terms])
 
+    def test_the_designed_glossarys_kinds_are_read_too(self):
+        from dca_factory.spec.domain.model.context_spec import Statement
+        kind = lambda words: TermKind.named(Statement(words))
+        self.assertEqual(TermKind.AGGREGATE, kind("aggregate"))
+        self.assertEqual(TermKind.ENTITY, kind("entity"))
+        self.assertEqual(TermKind.VALUE_OBJECT, kind("value"))
+
     def test_an_identity_is_a_kind_of_its_own_and_a_name_in_code_names_no_kind(self):
         from dca_factory.spec.domain.model.context_spec import Statement
         kind = lambda words: TermKind.named(Statement(words))
