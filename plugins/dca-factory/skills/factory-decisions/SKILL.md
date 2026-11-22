@@ -55,7 +55,8 @@ verbatim> (<record id>)` under `## Assumptions`; write neither yourself.
    a test expects or drops an assertion — whichever stage asked — add `applies: test` to the block. The
    story then resumes at the test stage, whose red check accepts an expectation changed on a decision;
    resumed at the stage that asked, the changed test no longer matches its red proof and the build gate
-   refuses it round after round. An answer that changes only production code needs no `applies:` line. A task has no test stage: there its build takes the answer, whatever `applies:` names.
+   refuses it round after round. An answer that changes only production code needs no `applies:` line. A task has no test stage: never write `applies: test` for one — its build is where a test may change
+   (`applies: build`), and nothing sends a task to test.
 
 5b. **An answer that sets the story's status is written into the story too.** Where the chosen option is to set
    the story `superseded` or `adopted`, change the `status:` line in its `story.md` in the same breath, on the same

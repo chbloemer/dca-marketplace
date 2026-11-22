@@ -2453,6 +2453,13 @@ def verify_runner(runner, verbose=False):
             if os.path.isfile(os.path.join(root, ".dca-factory", "evidence", "STORY-1", ".rounds")) else "gone"
         check("runner: an unknown --from stage is refused (exit 2), invokes nothing and keeps the rounds",
               code == 2 and "INVOKED" not in output and rounds == "2", f"exit {code}; rounds {rounds}")
+    # a task runs no test stage: a --from test is refused for it, never run
+    for root in throwaway():
+        build_project(root, story=STORY.replace("status: approved", "kind: task\nstatus: approved"), tests=None)
+        code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--from", "test", "--tool", "stand-in",
+                                  env={"FACTORY_TOOL_CMD": "echo INVOKED"})
+        check("runner: --from test is refused for a task, which runs no test stage — nothing invoked",
+              code == 2 and "INVOKED" not in output and "a task runs no test stage" in output, output[-300:])
     # 1d3''. the stages are the workflow's: the cli prints them, and the runner's stages and --from names come from them
     #       — a stage file added to a copy of the workflow is a stage of that copy's runner, without a line of code changed
     for root in throwaway():

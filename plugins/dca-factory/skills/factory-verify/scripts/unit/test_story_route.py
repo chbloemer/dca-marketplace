@@ -110,6 +110,9 @@ class Route(unittest.TestCase):
         self.assertEqual(workflow().resumes_at(build, test, StoryKind.TASK), build)
         self.assertEqual(workflow().resumes_at(plan, test, StoryKind.TASK), plan)
         self.assertEqual(workflow().applying(build, test, StoryKind.STORY), test)
+        # a record a task's stage wrote as the test stage's is its build's question
+        self.assertEqual(workflow().applying(test, StageName(""), StoryKind.TASK), build)
+        self.assertEqual(workflow().resumes_at(test, StageName(""), StoryKind.TASK), build)
 
     def test_an_adoption_changes_nothing_so_its_judge_gets_no_reviews(self):
         for shared in (frozenset(), frozenset((Window.VERIFIER,))):

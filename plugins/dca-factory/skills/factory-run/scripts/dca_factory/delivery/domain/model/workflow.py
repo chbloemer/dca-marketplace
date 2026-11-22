@@ -232,14 +232,19 @@ class Workflow(AggregateRoot[WorkflowName]):
         """The stage that applies an answer: the one the answer names (`applies: test` — an answer that changes a
         test goes back to the test stage, whoever asked), else the stage that asked. A kind that runs no such stage —
         a task has no test stage — applies it at its first own stage after it: a task's build may change a test."""
-        everything = self.order(StoryKind.STORY)
-        if applies not in everything:
-            return asked
-        own = self.order(kind)
-        if applies in own:
-            return applies
-        later = [stage for stage in everything[everything.index(applies) + 1:] if stage in own]
-        return later[0] if later else asked
+        own_asked = self.own_stage(asked, kind)
+        if applies not in self.order(StoryKind.STORY):
+            return own_asked
+        return self.own_stage(applies, kind)
+
+    def own_stage(self, stage: StageName, kind: StoryKind) -> StageName:
+        """<stage> as a story of <kind> runs it: itself where the kind runs it, else the kind's first own stage after
+        it — a task has no test stage, so whatever names test means its build. A stage no order knows stays as it is."""
+        everything, own = self.order(StoryKind.STORY), self.order(kind)
+        if stage in own or stage not in everything:
+            return stage
+        later = [s for s in everything[everything.index(stage) + 1:] if s in own]
+        return later[0] if later else stage
 
     def resumes_at(self, asked: StageName, applies: StageName, kind: StoryKind = StoryKind.STORY) -> StageName:
         """Where the story resumes for an answer: the earlier of the stage that asked and the one the answer names.
