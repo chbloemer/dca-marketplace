@@ -3,13 +3,17 @@
 # is repeated per selector; nextest runs the union. A test in a module is named by its path
 # (`list::tests::it`), so the filter matches the method at the end of the path. The method alone selects:
 # two binaries may hold a test of the same name, and the report's class tells them apart.
+# The levels: unit tests live in the library and binary targets, integration tests in `tests/`; without an
+# `e2e` crate a command-line product's end-user tests are those `tests/` too. `--no-tests=pass`: a level
+# with no test yet is an empty level, not an error — the gate tells the two apart.
 kind: stack
 order: 25
 detect.exists: Cargo.toml
 detect.exists: .config/nextest.toml
 compile: cargo build --workspace --all-targets
-test: cargo nextest run --workspace --profile ci
-e2eTest: cargo nextest run --workspace --profile ci
+test: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(lib) | kind(bin)"
+test.integration: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(test)"
+e2eTest: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(test)"
 filterFlag: -E
 filterFormat: "test(/(^|::){method}$/)"
 testReport: target/nextest/ci/junit.xml

@@ -365,6 +365,14 @@ def setup(options: Options) -> int:
         print("factory: the pipeline is installed here — setup installs nothing ('factory.sh update' replaces its "
               "files)")
         wiring.check_detected().execute(CheckDetectedProfile(Proposal.FULL))
+        return 0
+    if not os.path.isfile("dca-factory.profile.yaml") or not any(
+            line.startswith("compile:") for line in open("dca-factory.profile.yaml", encoding="utf-8")):
+        print("factory: no build file found yet — start the stack first (`cargo init`, `gradle init`, `dotnet new …`),")
+        print("factory:   then `bash .agents/factory/factory.sh setup --write` takes its commands into the profile")
+    print("factory: next — `bash .agents/factory/factory.sh status` says what comes next;")
+    print("factory:   `bash .agents/factory/factory.sh up` keeps the factory working in the background (`down` ends it),")
+    print("factory:   `bash .agents/factory/factory.sh run` works what is ready, then ends.")
     return 0
 
 

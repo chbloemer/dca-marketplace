@@ -1,0 +1,17 @@
+# cargo-nextest with an `e2e` crate (`crates/e2e/` or `e2e/`) for the end-user tests: the three levels apart —
+# unit in the library and binary targets, integration in every other crate's `tests/`, end-user in `e2e`.
+# nextest refuses a filter whose `package(…)` matches nothing, so this preset applies only where the crate is.
+kind: stack
+order: 24
+detect.exists: Cargo.toml
+detect.exists: .config/nextest.toml
+detect.exists: e2e/Cargo.toml crates/e2e/Cargo.toml
+compile: cargo build --workspace --all-targets
+test: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(lib) | kind(bin)"
+test.integration: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(test) & !package(e2e)"
+e2eTest: cargo nextest run --workspace --profile ci --no-tests=pass -E "package(e2e)"
+filterFlag: -E
+filterFormat: "test(/(^|::){method}$/)"
+testReport: target/nextest/ci/junit.xml
+covers.test: **
+covers.e2eTest: e2e/** crates/e2e/**

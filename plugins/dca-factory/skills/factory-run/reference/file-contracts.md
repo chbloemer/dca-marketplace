@@ -145,6 +145,7 @@ nothing rewrites it. A line without `seq=` takes its position in the file.
 | `fresh` | the stage a round restarts fresh at | `rule=RUN-ROUNDS-3` | the runner, on a refusal that repeats the one before |
 | `stop` | the stage whose fresh restart was refused as before | `rule=RUN-ROUNDS-4` | the runner |
 | `mutation` | `-` | `exit=<n>` and `score=<percent>` where the tool's output states one; `skipped=no-key` (the profile names no `mutation:`) or `skipped=no-files` (the story changed no production file) | the runner, after the judge passed the story — a measure, never a refusal |
+| `suite` | the test command's key (`test`, `test.integration`, `e2eTest`, …) | `executed=<n>` — the cases its reports show ran | a gate, for each whole run of a test command it judges for the story; once the story is delivered, a level with a run that executed a test is tested — before the first such story, a required level that runs no test is `gate:skip … no test of this level yet` |
 | `contradiction` | the stage that stopped because the story, the plan and the tests cannot all hold | `decision=<id>,…` | the runner, when the stage's `## needs-human` carries a `contradiction:` line |
 | `pipeline-changed` | the stage before whose gate the installed pipeline differed | — | the runner |
 | `owned-confirmed` | the parts a person confirmed, comma-separated | — | `--owned-confirm` |
@@ -154,7 +155,7 @@ nothing rewrites it. A line without `seq=` takes its position in the file.
 | `signal` | `plan`, `rules` or `judge` | `run=<id>` shared with its items; `open=<n>` (what the plan's `## Open assumptions` leaves open) for `plan`; `named=<n>` for `rules`; `sha=` of judge.md and `findings=<n>` for `judge` | the plan gate's pass; the test gate's rule check; the document gate when it reads a judge's `pass` (once per judge.md) |
 | `rule` | the rule's test selector | `run=`, `element=`, `rules=<numbers>`, `verdict=red\|killed\|survived\|no-break\|unchecked` | the test gate, with its `signal rules` |
 | `finding` | the perspective of a confirmed defect | `run=`, `severity=`, `file=`, `code=domain-concept\|domain-boundary\|domain-invariant\|domain-term` or empty | the document gate, with its `signal judge` |
-| `record` | the record's version (`1`) | `unknown=plan,judge,streams` for the facts whose material was gone | `factory.sh update` once per story (`migrate_record`), the prune before it deletes |
+| `record` | the record's version (`1`) | `unknown=plan,judge,streams` for the facts whose material was gone | the delivery, before its commit; `factory.sh update` once for a story from before (`migrate_record`), the prune before it deletes |
 | `pruned` | `-` | `files=<n>`, `days=<n>` | the prune, on every writing command |
 
 **The journal is the story's record** (WP-150). Every fact the views and the signals read about a story is a line

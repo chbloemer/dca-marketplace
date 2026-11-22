@@ -365,12 +365,25 @@ class StatusOverview:
             return dict(text=f"The epic {empty[0]} has no story yet — cut its stories.",
                         action=self._action(skill=f"/factory-backlog stories {empty[0]}", shell="",
                                             label="suggest stories", primary=True))
+        undescribed = [p["part"] for p in parts_as_they_stand(self._description)
+                       if p["part"] in ("product", "tech") and not p["present"]]
+        if undescribed and not any(r["state"] in ENDED_WORDS for r in rows):
+            # setting the factory up needs no description; the first story's plan reads it — so it is asked for here,
+            # before that story, never as a stop in the middle of its run
+            return dict(text=f"The {' and '.join(undescribed)} description is not written yet — the first story's "
+                             f"plan reads it. Say in a few words what is built and for whom; the factory writes it "
+                             f"(worked by `factory.sh up`).",
+                        action=self._action(skill="/factory-setup",
+                                            shell=f'{RUNNER} request describe "<what is built, for whom>"',
+                                            label="describe it", primary=True))
         if not rows:
-            return dict(text="The backlog is empty — write the first story.",
-                        action=self._action(skill="/factory-backlog", shell="", label="write a wish", primary=True))
+            return dict(text="The backlog is empty — write the first story (worked by `factory.sh up`).",
+                        action=self._action(skill="/factory-backlog", shell=f'{RUNNER} request wish "<what you want>"',
+                                            label="write a wish", primary=True))
         if all(r["state"] in ENDED_WORDS for r in rows):
             return dict(text="Every story is delivered — write the next one.",
-                        action=self._action(skill="/factory-backlog", shell="", label="write a wish", primary=True))
+                        action=self._action(skill="/factory-backlog", shell=f'{RUNNER} request wish "<what you want>"',
+                                            label="write a wish", primary=True))
         holder = next((r for r in rows if r["mark"] in ("look", "question", "stopped")), None)
         busy = next((r for r in rows if r["mark"] == "running"), None)
         action = self._action()

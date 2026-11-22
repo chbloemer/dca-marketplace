@@ -1,6 +1,7 @@
 # `cargo test` writes no report, so the gate takes the exit code as its evidence, one process per selector,
 # and says so on every test. Add cargo-nextest and a `.config/nextest.toml` with a junit path for the stronger
-# check (the cargo-nextest preset then applies).
+# check (the cargo-nextest preset then applies, with the levels apart). Here the levels share one run: the
+# scenarios' integration level is the end-user one (`integration: none`).
 kind: stack
 order: 26
 detect.exists: Cargo.toml
@@ -10,3 +11,4 @@ e2eTest: cargo test --workspace
 filterFormat: "{method}"
 testEvidence: exit-code
 covers.test: **
+integration: none

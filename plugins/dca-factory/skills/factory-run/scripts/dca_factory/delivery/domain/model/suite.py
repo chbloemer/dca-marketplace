@@ -44,6 +44,10 @@ class SuiteJudged(Value):
         elif executed:
             found.append(TEST.ok(Said(f"`{run.command.value}` ({key}) ran {executed} case(s), none "
                                       f"failed{run.reused.value}")))
+        elif suite.level_untested and requirement is Requirement.REQUIRED:
+            found.append(TEST.skip(Said(f"`{run.command.value}` ({key}) ran no test — no test of this level yet: no "
+                                        f"delivered story has run one; from the first that does, the level needs an "
+                                        f"executed test")))
         elif suite.exit_code_only:
             found.append(TEST.skip(Said(f"`{run.command.value}` ({key}) exited 0 and writes no report "
                                         f"(`testEvidence: exit-code`) — nothing shows a test ran")))

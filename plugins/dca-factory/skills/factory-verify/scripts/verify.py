@@ -984,6 +984,15 @@ def flaky_journal(story):
             "2026-10-17T10:00:00Z\tgate\tbuild\texit=0\tby=runner\tflaky=com.example.OtherTest#holds\tseq=1\n")
 
 
+def delivered_journal(story, suite=None, executed=1):
+    """A delivered story's journal; with `suite`, its gate ran that test command and it executed `executed` case(s)."""
+    lines = "2026-10-17T10:00:00Z\tgate\tbuild\texit=0\tby=runner\tseq=1\n"
+    if suite:
+        lines += f"2026-10-17T10:00:01Z\tsuite\t{suite}\texecuted={executed}\tseq=2\n"
+    lines += "2026-10-17T10:00:02Z\tevent\tStoryDeliveredByGate\tseq=3\n"
+    return (f".dca-factory/evidence/{story}/journal.tsv", lines)
+
+
 def read_or_empty(path):
     return open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
 
@@ -3809,6 +3818,8 @@ PRESET_FIXTURES = {
     "npm-playwright": {"package.json": '{"devDependencies": {"@playwright/test": "1.62.0"}}\n'},
     # cargo-nextest with a junit path: the report is the evidence; plain cargo: the exit code is
     "cargo-nextest": {"Cargo.toml": "[workspace]\n", ".config/nextest.toml": '[profile.ci.junit]\npath = "junit.xml"\n'},
+    "cargo-nextest-e2e": {"Cargo.toml": "[workspace]\n", ".config/nextest.toml": '[profile.ci.junit]\npath = "junit.xml"\n',
+                          "crates/e2e/Cargo.toml": '[package]\nname = "e2e"\n'},
     "cargo": {"Cargo.toml": "[package]\n"},
     # the DCA rule suite for Rust is the architecture governance; with nextest its tests run by name
     "cargo-dca": {"Cargo.toml": "[workspace]\n", "crates/arch/Cargo.toml": '[dev-dependencies]\ndca-rules = "0.1"\n'},
@@ -3852,26 +3863,53 @@ PRESET_GOLDEN = {
                                       "format: {py} -m ruff format --check .", "formatFix: {py} -m ruff format .",
                                       "covers.test: **"],
     "npm-playwright": ["browser: playwright"],
-    "cargo-nextest": ["compile: cargo build --workspace --all-targets", "test: cargo nextest run --workspace --profile ci",
-                      "e2eTest: cargo nextest run --workspace --profile ci", "filterFlag: -E",
+    "cargo-nextest": ["compile: cargo build --workspace --all-targets",
+                      'test: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(lib) | kind(bin)"',
+                      'e2eTest: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(test)"', "filterFlag: -E",
                       'filterFormat: "test(/(^|::){method}$/)"', "format: cargo fmt --all --check", "formatFix: cargo fmt --all",
+                      'test.integration: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(test)"',
                       "testReport: target/nextest/ci/junit.xml", "covers.test: **"],
     "cargo": ["compile: cargo build --workspace --all-targets", "test: cargo test --workspace",
               "e2eTest: cargo test --workspace", 'filterFormat: "{method}"', "format: cargo fmt --all --check",
-              "formatFix: cargo fmt --all", "testEvidence: exit-code", "covers.test: **"],
+              "formatFix: cargo fmt --all", "testEvidence: exit-code", "covers.test: **", "integration: none"],
     "cargo-dca": ["compile: cargo build --workspace --all-targets", "test: cargo test --workspace",
                   "e2eTest: cargo test --workspace", 'filterFormat: "{method}"',
                   "architecture: cargo test --workspace dca_ && cargo clippy --workspace --all-targets -- -D clippy::disallowed_types -D clippy::disallowed_methods",
                   "format: cargo fmt --all --check", "formatFix: cargo fmt --all", "testEvidence: exit-code",
-                  "covers.test: **"],
+                  "covers.test: **", "integration: none"],
     "cargo-nextest-dca": ["compile: cargo build --workspace --all-targets",
-                          "test: cargo nextest run --workspace --profile ci",
-                          "e2eTest: cargo nextest run --workspace --profile ci", "filterFlag: -E",
+                          'test: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(lib) | kind(bin)"',
+                          'e2eTest: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(test)"', "filterFlag: -E",
                           'filterFormat: "test(/(^|::){method}$/)"',
                           'architecture: cargo nextest run --workspace --profile ci -E "test(/^dca_[a-z]+_[0-9]+$/)" && cargo clippy --workspace --all-targets -- -D clippy::disallowed_types -D clippy::disallowed_methods',
                           "format: cargo fmt --all --check", "formatFix: cargo fmt --all",
+                          'test.integration: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(test)"',
                           "testReport: target/nextest/ci/junit.xml", "covers.test: **"],
+    "cargo-nextest-e2e": ["compile: cargo build --workspace --all-targets",
+                          'test: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(lib) | kind(bin)"',
+                          'e2eTest: cargo nextest run --workspace --profile ci --no-tests=pass -E "package(e2e)"', "filterFlag: -E",
+                          'filterFormat: "test(/(^|::){method}$/)"', "format: cargo fmt --all --check",
+                          "formatFix: cargo fmt --all",
+                          'test.integration: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(test) & !package(e2e)"',
+                          "testReport: target/nextest/ci/junit.xml", "covers.test: **",
+                          "covers.e2eTest: e2e/** crates/e2e/**"],
     "empty": [],
+}
+
+#: The `required:` line setup writes from what it detected (WP-228): every level, the architecture and the format
+#: check — a browser suite stays out. Compared apart from the other lines: the template's slot decides its place.
+PRESET_REQUIRED = {
+    "gradle": "compile test architecture", "gradle-playwright": "compile test architecture",
+    "gradle-conventions": "compile test architecture", "gradle-integration": "compile test test.integration architecture",
+    "maven": "compile test architecture", "maven-playwright": "compile test architecture",
+    "maven-integration": "compile test test.integration architecture",
+    "dotnet": "compile test architecture", "dotnet-playwright": "compile test architecture",
+    "dotnet-integration": "compile test test.integration architecture",
+    "dotnet-levels": "compile test test.integration architecture",
+    "cargo": "compile test format", "cargo-dca": "compile test architecture format",
+    "cargo-nextest": "compile test test.integration e2eTest format",
+    "cargo-nextest-e2e": "compile test test.integration e2eTest format",
+    "cargo-nextest-dca": "compile test test.integration e2eTest architecture format",
 }
 
 
@@ -3978,8 +4016,12 @@ def verify_setup(runner, verbose=False):
             # what judges a stage beside the profile (WP-190): the hook folder the installer made, and what the
             # fixture holds of the architecture suite's selection
             wanted += ["guarded: " + PRESET_GUARDED.get(name, ".githooks/**")]
+            required = [l for l in lines if l.startswith("required:")]
+            lines = [l for l in lines if not l.startswith("required:")]
+            want_required = [f"required: {PRESET_REQUIRED[name]}"] if name in PRESET_REQUIRED else None
             check(f"presets: the {name} fixture gets the profile the installer wrote before the presets",
-                  code == 0 and lines == wanted, f"exit {code}; got {lines}; want {wanted}")
+                  code == 0 and lines == wanted and (want_required is None or required == want_required),
+                  f"exit {code}; got {lines} {required}; want {wanted} {want_required}")
 
     # a profile without an integration level is named until someone decides one
     for name, want in (("gradle", True), ("gradle-integration", False)):
@@ -6537,8 +6579,18 @@ def run_groups(args):
               must_pass=("documented",), absent=("flaky test(s) noted in two stories",)),
          dict(document=DOCUMENT, extra_sources=(flaky_journal("STORY-1"),),
               after=lambda root: flaky_status(args, root))),
-        (Case("build: a required suite that ran nothing fails the build gate, though the story's tests are green",
+        (Case("build: a required suite that ran nothing fails the build gate, though the story's tests are green — "
+              "once a delivered story has run a test of it",
               "build", 1, must_fail=("suite",), text=("no report written by this run shows an executed test",)),
+         dict(green=both_green, ledger=both_green, profile=PROFILE + "required: test\n",
+              extra_sources=(delivered_journal("STORY-0", "test"),))),
+        (Case("build: a required suite that ran nothing fails as before where a delivered story is from before the "
+              "suite lines — nothing tells the level is empty",
+              "build", 1, must_fail=("suite",), text=("no report written by this run shows an executed test",)),
+         dict(green=both_green, ledger=both_green, profile=PROFILE + "required: test\n",
+              extra_sources=(delivered_journal("STORY-0"),))),
+        (Case("build: a required suite that runs no test before any delivered story has run one is skipped — an empty "
+              "level, not a broken one", "build", 0, must_skip=("suite",), text=("no test of this level yet",)),
          dict(green=both_green, ledger=both_green, profile=PROFILE + "required: test\n")),
         (Case("build: a required test command the profile does not declare fails the build gate", "build", 1,
               must_fail=("suite",), text=("no `test.integration:` command",)),
@@ -7426,12 +7478,21 @@ def run_groups(args):
                              and "`architecture` is required" in output, output.strip().splitlines()[-3:]))
     for root in throwaway():
         change_project(root, "compile: true\ntest: sh suite.sh\nrequired: compile test\n", state="empty")
+        write_file(root, *delivered_journal("STORY-0", "test"))
         code, output = run_change(args.gate, root)
-        expectations.append(("change: a required test command that ran no test fails, though it exited 0",
+        expectations.append(("change: a required test command that ran no test fails, though it exited 0, once a "
+                             "delivered story has run a test of it",
                              code == 1 and "no report written by this run shows an executed test" in output,
                              output.strip().splitlines()[-3:]))
     for root in throwaway():
+        change_project(root, "compile: true\ntest: sh suite.sh\nrequired: compile test\n", state="empty")
+        code, output = run_change(args.gate, root)
+        expectations.append(("change: in a project before its first test the required test command that ran none "
+                             "passes the commit — the first commit of a new project is green",
+                             code == 0 and "no test of this level yet" in output, output.strip().splitlines()[-3:]))
+    for root in throwaway():
         change_project(root, "compile: true\ntest: sh suite.sh\nrequired: compile test\n")
+        write_file(root, *delivered_journal("STORY-0", "e2eTest"))     # the end-user level has had a test
         code, output = run_change(args.gate, root)
         expectations.append(("change: a required suite that ran and passed passes",
                              code == 0 and "ran 1 case(s), none failed" in output, output.strip().splitlines()[-3:]))

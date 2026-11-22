@@ -3,6 +3,7 @@ alone, once."""
 
 from __future__ import annotations
 
+import glob
 import os
 import re
 import subprocess
@@ -13,7 +14,8 @@ from ..files.run_shots import collect_shots
 from ....domain.model.shot import Instant, RunOrigin, taken_since
 from ..files.hand_over_patterns import SELECTOR
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
-from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, runs_top
+from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, evidence_rel, JOURNAL, runs_top
+from ..files.journal_files import append_event, journal_path, read_events
 from ....domain.model.story_words import Count
 from ....domain.model.suite_run import CommandKey, CommandRun, Retried, SuiteCommands, SuiteRun
 from ....domain.model.suite import FLAKY_LIMIT, SuiteJudged
@@ -144,6 +146,30 @@ def retry_outside(cwd: str, profile: Profile, command: str, code: int, ran: Ran,
     return 0, ran, [Retried(Detail(f"{c}#{m}"), Detail(a)) for c, m, a in flaky], []
 
 
+#: A journal line per whole run of a test command at a story's gate: `suite <key> executed=<n>` — what makes a level
+#: tested once the story is delivered.
+SUITE_EVENT = "suite"
+
+
+def level_untested(cwd: str, key: str) -> bool:
+    """Whether the project is before its first test of the level `key`: no delivered story's journal shows a run of it
+    that executed a test. A delivered story whose journal holds no suite run at all is from before these lines: then
+    nothing can be told, and the level counts as tested — the gate stays as strict as it was."""
+    delivered = 0
+    for path in glob.glob(os.path.join(cwd, evidence_rel(), "*", JOURNAL)):
+        events = read_events(path)
+        if not any(e["kind"] == "event" and e["name"].startswith("StoryDelivered") for e in events):
+            continue
+        delivered += 1
+        runs = [e for e in events if e["kind"] == SUITE_EVENT]
+        if not runs:
+            return False
+        if any(e["name"] == key and (e["fields"].get("executed") or "0").isdigit()
+               and int(e["fields"]["executed"]) > 0 for e in runs):
+            return False
+    return True
+
+
 def suite_run(cwd: str, profile: Profile, key: str, command: str, owner: typing.Optional[SuiteOwner] = None,
               already: typing.Optional[typing.Tuple[int, str, Ran]] = None, reused: str = "") -> SuiteRun:
     """The test command run whole — or the run the mapped tests were read from (`already`) — with a red test outside
@@ -159,10 +185,13 @@ def suite_run(cwd: str, profile: Profile, key: str, command: str, owner: typing.
         collect_shots(cwd, str(profile["screenshots"]), os.path.join(owner.runs, owner.story_id), key,
                       taken_since(started, origin))
     code, ran, flaky, still = retry_outside(cwd, profile, command, code, ran, owner)
+    executed = sum(1 for outcome in ran.values() if outcome != "skipped")
+    if owner:
+        append_event(journal_path(owner.runs, owner.story_id), SUITE_EVENT, key, f"executed={executed}")
     return SuiteRun(Detail(key), CommandRun(Detail(command), Count(code), Detail(tail(output)), Detail(reused)),
                     Count(sum(1 for outcome in ran.values() if outcome != "skipped")),
                     Count(sum(1 for outcome in ran.values() if outcome == "failed")), tuple(flaky), tuple(still),
-                    profile.get("testEvidence") == "exit-code")
+                    profile.get("testEvidence") == "exit-code", not executed and level_untested(cwd, key))
 
 
 def command_run(cwd: str, command: str) -> CommandRun:

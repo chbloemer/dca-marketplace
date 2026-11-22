@@ -186,11 +186,18 @@ class SuiteRun(Value):
     flaky: typing.Tuple[Retried, ...]
     still: typing.Tuple[Retried, ...]
     _exit_code_only: bool
+    #: no delivered story has run a test of this command yet: a project before its first test of the level
+    _level_untested: bool = False
 
     @property
     def exit_code_only(self) -> bool:
         """Whether the exit code is the only evidence the profile allows."""
         return self._exit_code_only
+
+    @property
+    def level_untested(self) -> bool:
+        """Whether no delivered story has run a test of this command yet — an empty level, not a broken one."""
+        return self._level_untested
 
 
 class SuiteCommands(Value):

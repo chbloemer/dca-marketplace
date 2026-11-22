@@ -49,6 +49,7 @@ DEPTH = 4
 LOCATIONS = {"product": "product/overview.md", "tech": "product/tech.md", "domain": "product/domain.md"}
 #: Which check or stage a profile key switches on — what `--check` says beside a proposed line.
 SWITCHES = {
+    "required": "the gates refuse a change that breaks one of these — an empty test level counts as green until its first test",
     "knowledge": "every stage cites that catalog instead of recalling",
     "knowledge.read": "a stage reads these catalog nodes once before it writes code",
     "compile": "the test, build and tidy gates compile the tests",
@@ -337,8 +338,27 @@ def run(detection: Detection, mode: str, rest: typing.Sequence[str]) -> int:
         return 1
 
 
+def required_of(values: Values) -> str:
+    """What a project's gates require from the start, from what detection found: the build, every test level, the
+    architecture and the format check. A browser suite stays out — it may need a system someone starts; `setup
+    --check` proposes it where the suite starts the application itself. A level with no test yet does not make the
+    gates red (the suite run tells an empty level from a broken one), so nothing is left out for a new project and
+    written back after its first story."""
+    browser = values.get("browser", "none") not in ("", "none")
+    keys = [k for k in ("compile", "test") if values.get(k)]
+    keys += sorted(k for k in values if k.startswith("test.") and values[k])
+    if values.get("e2eTest") and not browser and values["e2eTest"] not in (values.get("test"),):
+        keys.append("e2eTest")
+    keys += [k for k in ("architecture", "format") if values.get(k)]
+    return " ".join(keys)
+
+
 def modes(detection: Detection, mode: str, rest: typing.List[str]) -> int:
     values, applied, governance = detection.detect()
+    if applied and values.get("test"):
+        required = required_of(values)
+        if required:
+            values["required"] = required
     if mode == "detect":
         for key, value in values.items():
             print(f"{key}\t{value}")
@@ -388,7 +408,8 @@ def check_profile(values: Values, applied: typing.List[str], rest: typing.List[s
     missing, differing = proposals(values, profile)
     # Every scenario but a story's happy path runs at the integration level (contract 9), so a profile without one
     # stops the first plan. Nothing detects a decision, so it is named until it is taken.
-    no_level = not any(k.startswith("test.") for k in list(profile) + list(values)) and "integration" not in profile
+    no_level = not any(k.startswith("test.") for k in list(profile) + list(values)) and "integration" not in profile \
+        and "integration" not in values
     # A browser suite outside `required:` never runs whole at a gate: each story runs its own tests, so a test that
     # depends on another's data or on the order passes every gate and fails the first full run.
     browser = str(profile.get("e2eTest", "")).strip()
