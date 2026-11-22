@@ -40,6 +40,9 @@ class SpecChecks(DomainService):
                     f"`## Changed expectations` in the story, no answered decision. The plan stage asks (one record "
                     f"naming the keys); the answer backs it.")),)
             return (SPEC_DELTA.ok(Said(f"{touched} changed or removed in {target}, backed by {backing.value}")),)
+        if delta.moved.value and not delta.adds.value and not delta.holds.value:
+            return (SPEC_DELTA.ok(Said(f"{delta.moved.value} moved between features in {target} — nothing that holds "
+                                       f"changes")),)
         return (SPEC_DELTA.ok(Said(f"{delta.adds.value} added, {delta.holds.value} held in {target} — nothing that "
                                    f"holds changes")),)
 

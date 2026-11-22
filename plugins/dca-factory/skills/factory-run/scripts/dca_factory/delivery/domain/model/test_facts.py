@@ -269,7 +269,8 @@ class RedProof(Value):
 
 class SpecDelta(Value):
     """The plan's `## Spec delta` against the story and the spec as it stands, as the spec's rules read it: what is
-    wrong with it, the criteria that hold and that the story changes or removes, how many it adds and leaves."""
+    wrong with it, the criteria that hold and that the story changes or removes, how many it adds and leaves, and how
+    many criteria it moves between features."""
 
     plan: Place
     target: Place
@@ -277,6 +278,7 @@ class SpecDelta(Value):
     touched: typing.Tuple[ScenarioKey, ...]
     adds: Count
     holds: Count
+    moved: Count = Count(0)
 
 
 class SpecTests(Value):

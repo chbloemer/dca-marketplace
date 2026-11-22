@@ -15,5 +15,6 @@ refuses a task with one. What it does stands in the body, in a sentence or two. 
 settles, `<story>#<n>` (the row's number in that story's `findings.md`) or `<name>#<n>` for a project finding
 (`product/findings/<name>.md`, such as `flaky#1`), each open; the delivering gate sets them to `done`. It runs plan, build, tidy, judge and document — no test stage —, and its evidence is the existing suite: the
 build and tidy gates run every test command the profile declares, whole, with the architecture and format checks; a
-test that existed before the task may not change (`tests-kept`), a new one may be added. No spec delta: what holds is
-what held. Taking a feature away is not a task — an actor sees it gone — but a story whose criterion is the absence.
+test that existed before the task may not change (`tests-kept`), a new one may be added. What holds is what held: its
+plan's spec delta may only move criteria between features of its context, word for word, where the task regroups its
+code by feature (`- moves <key>: <from> → <to>`, `- adds feature <name>`). Taking a feature away is not a task — an actor sees it gone — but a story whose criterion is the absence.

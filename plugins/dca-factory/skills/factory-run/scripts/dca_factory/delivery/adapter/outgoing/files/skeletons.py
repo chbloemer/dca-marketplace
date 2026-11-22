@@ -74,7 +74,8 @@ plan — {folder}/plan.md (gate before the stage: story, epic, context map, deci
   `- adds <key>` / `- holds <key>` / `- changes <key>` as the comparison says; add `- removes <key>: <why>` for a
   criterion the story takes away and `- rule "<old>" → "<new>"` for a renamed rule (the criteria under it follow it;
   a rule `## Changed expectations` quotes that the story no longer writes needs one). The test gate reads it (`spec-delta`): a change or removal of what holds needs the story's
-  `## Changed expectations` or an answered decision — where neither says it, ask (`## needs-human`)
+  `## Changed expectations` or an answered decision — where neither says it, ask (`## needs-human`). A task's delta
+  only moves criteria (`- moves <key>: <from> → <to>`, `- adds feature <name>`); the plan gate refuses any other line
 - `## Changed tests` (only when the story contradicts an existing test): `| <path from the project root> | <backing line or decision id> |`
 - `## Files`: `- <path from the project root> — <changes|read>: <why>` (the path in backticks) — the next stages open these first
 - `## Glossary proposals`: `- <term>: <definition>` — the document gate checks each term landed in a glossary or is named open
@@ -373,9 +374,11 @@ PLAN_SKELETON = ("# Plan — {story} · source: {source}\n\n## Context\n\n## Cha
                  "## Open assumptions\n")
 
 
-#: A task's plan (WP-106): what changes in the code and where — no criteria, no levels, no spec delta.
+#: A task's plan (WP-106): what changes in the code and where — no criteria, no levels; a spec delta only of criteria
+#: moved between features, where the task regroups its context by feature.
 TASK_PLAN_SKELETON = ("# Plan — {story} · source: {source}\n\n## Context\n\n## Changes\n| Element | Kind | Location | New or changed | Evidence |\n"
-                      "| --- | --- | --- | --- | --- |\n\n## Invariants\n\n## Files\n\n## Open assumptions\n")
+                      "| --- | --- | --- | --- | --- |\n\n## Spec delta\n\n## Invariants\n\n## Files\n\n## Glossary proposals\n\n"
+                      "## Open assumptions\n")
 
 
 def source_word(story_path: str) -> str:
@@ -402,7 +405,7 @@ def plan_skeleton(runs: str, story_id: str, cwd: str = ".") -> int:
         os.makedirs(folder, exist_ok=True)
         with open(target, "w", encoding="utf-8") as handle:
             handle.write(TASK_PLAN_SKELETON.format(story=story_id, source=source_word(story_path)))
-        print(f"factory: {runs}/{story_id}/plan.md — a task's skeleton: no criteria, no spec delta")
+        print(f"factory: {runs}/{story_id}/plan.md — a task's skeleton: no criteria; a spec delta only of moves")
         return 0
     rows = "\n".join(f"- {key}  →  level: " for key, _text in criteria)
     # The spec delta as far as it follows from the story and the spec: added, held, changed by key. A removal and

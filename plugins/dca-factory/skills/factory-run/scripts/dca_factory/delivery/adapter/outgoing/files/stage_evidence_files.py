@@ -78,7 +78,9 @@ from ..git.integration import (
     CONFLICT_MARKER, integration_target, lost_text, MAIN_TESTS, main_tests_adapted, main_tests_lost, main_tests_waiver,
     merge_target)
 from .test_files import locate_tests, plan_levels, stage_bytes, unfinished_levels
-from .....spec.api import delta_problems, derived, placement_problems, read_delta, rule_problems, story_entries, touches
+from .....spec.api import (
+    delta_problems, derived, placement_problems, read_delta, rule_problems, story_entries, task_delta_lines,
+    task_delta_problems, touches)
 from ..spec.story_spec_files import adopt_rows, moved_tests, spec_backing, story_spec
 from ....domain.model.verdict import FindingState
 from ..git.repository import git, git_blob, head_blobs
@@ -701,6 +703,8 @@ class StageEvidenceFiles(StageEvidence):
             return None
         front, body = spec_front(story), read_front_matter(self.place_of(story.id).value)[1]
         target, spec, features, feature = story_spec(front)
+        if story.kind is StoryKind.TASK:
+            return self._task_delta(plan_path, target, spec, features)
         if not target:
             return None
         entries = story_entries(body)
@@ -713,6 +717,20 @@ class StageEvidenceFiles(StageEvidence):
         return SpecDelta(Place(shown(plan_path)), Place(shown(target)), tuple(Detail(p) for p in problems),
                          tuple(ScenarioKey(k) for k in (touches(entries, spec, delta) if not problems else [])),
                          Count(sum(v == "adds" for v in found.values())), Count(sum(v == "holds" for v in found.values())))
+
+    @staticmethod
+    def _task_delta(plan_path: str, target: typing.Optional[str], spec: typing.List[typing.Dict[str, typing.Any]],
+                    features: typing.Set[str]) -> typing.Optional[SpecDelta]:
+        """A task's delta: only criteria moved between its context's features — None where it moves nothing."""
+        text = read_text(plan_path)
+        if not task_delta_lines(text):
+            return None
+        if not target:
+            return SpecDelta(Place(shown(plan_path)), Place(shown(plan_path)),
+                             (Detail("a task that moves criteria names its `context:`"),), (), Count(0), Count(0))
+        problems = task_delta_problems(text, spec, features)
+        return SpecDelta(Place(shown(plan_path)), Place(shown(target)), tuple(Detail(p) for p in problems), (),
+                         Count(0), Count(0), Count(len(read_delta(text)["moves"])))
 
     def spec_backing(self, story: Story) -> typing.Optional[Detail]:
         body = read_front_matter(self.place_of(story.id).value)[1]

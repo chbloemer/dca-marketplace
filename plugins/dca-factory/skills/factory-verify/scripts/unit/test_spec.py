@@ -163,6 +163,47 @@ class Delta(unittest.TestCase):
         self.assertEqual(spec.context_folder("Product Catalog"), "product-catalog")
 
 
+class TaskMoves(unittest.TestCase):
+    """A task's delta only moves criteria between its context's features, word for word."""
+
+    def setUp(self):
+        self.held = [dict(spec.entry("a", "R", "line", ["- a: one"], ["x.T#a"]), feature=""),
+                     dict(spec.entry("b", "R", "line", ["- b: two"], ["x.T#b"]), feature="listing"),
+                     dict(spec.entry("c", "S", "line", ["- c: three"]), feature="listing")]
+
+    def test_moves_and_a_new_feature_hold(self):
+        plan = "## Spec delta\n- adds feature detail\n- moves a: context → listing\n- moves b: listing → detail\n"
+        self.assertEqual(spec.task_delta_problems(plan, self.held, {"listing"}), [])
+        self.assertEqual(spec.task_delta_lines("## Spec delta\n\n## Files\n"), [])
+
+    def test_anything_but_a_move_is_refused(self):
+        plan = ('## Spec delta\n- adds z\n- changes a\n- removes c: gone\n- rule "R" → "Q"\n'
+                '- regroups everything\n')
+        problems = spec.task_delta_problems(plan, self.held, {"listing"})
+        for said in ("`adds z` — a task only moves", "`changes a` — a task only moves", "`removes c` — a task only",
+                     'rule "R" — a task only moves', "`- regroups everything` — a task's delta only moves"):
+            self.assertTrue(any(said in p for p in problems), (said, problems))
+
+    def test_a_move_names_where_the_criterion_stands_and_a_feature_that_is_there(self):
+        plan = ("## Spec delta\n- moves a: listing → context\n- moves b: listing → detail\n- moves q: context → listing\n"
+                "- moves c: listing → listing\n- adds feature listing\n- adds feature other\n")
+        problems = " | ".join(spec.task_delta_problems(plan, self.held, {"listing"}))
+        for said in ("`moves a: listing → context` — it stands under context",
+                     "the context has no feature `detail`: `adds feature detail`", "the spec has no `q`",
+                     "it stays where it stands", "`adds feature listing` — the context has it already",
+                     "`adds feature other` — no criterion moves there"):
+            self.assertIn(said, problems)
+
+    def test_the_regrouped_context_carries_each_criterion_word_for_word_with_its_test(self):
+        delta = spec.read_delta("## Spec delta\n- adds feature detail\n- moves b: listing → detail\n"
+                                "- moves c: listing → context\n")
+        merged = spec.regroup_context(self.held, delta)
+        self.assertEqual(merged["listing"], [])
+        self.assertEqual([(e["key"], e["rule"], e["lines"], e["tests"]) for e in merged["detail"]],
+                         [("b", "R", ["- b: two"], ["x.T#b"])])
+        self.assertEqual([(e["key"], e["rule"]) for e in merged[""]], [("a", "R"), ("c", "S")])
+
+
 class HandAndMigration(unittest.TestCase):
 
     def quiet(self, *args):

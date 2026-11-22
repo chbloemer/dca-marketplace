@@ -16,7 +16,8 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     FLAKY_FINDINGS, JOURNAL, evidence_dir, evidence_rel, factory_home, place, places_in, shown)
 from .....spec.api import (
-    derived, lint_context, merge, merge_context, read_delta, read_spec, render_spec, scenarios_path, story_entries)
+    derived, lint_context, merge, merge_context, read_delta, read_spec, regroup_context, render_spec, scenarios_path,
+    story_entries)
 from ....domain.model.backlog_facts import DONE_ROW, OPEN_ROW
 from ....domain.model.story import Delivery, StoryId
 from ....domain.model.story_state import Detail
@@ -205,6 +206,46 @@ def commit_delivery(result: typing.Any, home: str, story_id: str, front: Front,
     result.ok("committed", f"the delivery's files committed on the main line: {', '.join(paths)}")
 
 
+def write_context(result: typing.Any, context: str, target: str, merged: typing.Dict[str, typing.List[typing.Any]],
+                  journey: bool = False) -> typing.Optional[typing.List[str]]:
+    """The context's files as <merged> says ({feature: [entry]}), checked first — a delivery never leaves the spec
+    malformed; a feature file left without a criterion goes. The files written as shown, None where the check
+    refused and nothing was written."""
+    if not journey:
+        # The spec as it will stand, checked before a line is written: a delivery never leaves it malformed.
+        texts = {name: render_spec(read_spec(scenarios_path(context, name))[0], entries,
+                                   f"{context} — {name}" if name else context)
+                 for name, entries in merged.items() if entries or not name}
+        problems = lint_context(context, texts)
+        if problems:
+            result.fail("spec", f"the spec after this story would not hold its shape: {'; '.join(problems[:6])}"
+                                + (" …" if len(problems) > 6 else "") + " — nothing written")
+            return None
+    written: typing.List[str] = []
+    for name, entries in sorted(merged.items()):
+        path = target if journey else scenarios_path(context, name)
+        if not entries and name:
+            if os.path.isfile(path):
+                os.remove(path)
+                with contextlib.suppress(OSError):
+                    os.rmdir(os.path.dirname(path))
+                written.append(f"{shown(path)} (gone — no criterion left)")
+                result.written.append(path)
+            continue
+        if not entries and not os.path.isfile(path):
+            continue
+        preamble = read_spec(path)[0]
+        title = "Journeys" if journey else f"{context} — {name}" if name else context or "Spec"
+        text = render_spec(preamble, entries, title)
+        if not os.path.isfile(path) or read_text(path) != text:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(text)
+            written.append(shown(path))
+            result.written.append(path)
+    return written
+
+
 def merge_spec(result: typing.Any, story_path: str, story_id: str, front: Front, runs: str) -> typing.Optional[bool]:
     """The delivering gate's merge (WP-98, WP-105): the story's delta into its context's spec, by key, with the test
     lines from tests.md — the story's criteria into its feature's file, a moved one out of the file it stood in, a
@@ -231,43 +272,34 @@ def merge_spec(result: typing.Any, story_path: str, story_id: str, front: Front,
         for item in entries:
             if item["key"] in tests and item["key"] not in {s["key"] for s in story}:
                 item["tests"] = tests[item["key"]]
-    if not journey:
-        # The spec as it will stand, checked before a line is written: a delivery never leaves it malformed.
-        texts = {name: render_spec(read_spec(scenarios_path(context, name))[0], entries,
-                                   f"{context} — {name}" if name else context)
-                 for name, entries in merged.items() if entries or not name}
-        problems = lint_context(context, texts)
-        if problems:
-            result.fail("spec", f"the spec after this story would not hold its shape: {'; '.join(problems[:6])}"
-                                + (" …" if len(problems) > 6 else "") + " — nothing written")
-            return False
-    written: typing.List[str] = []
-    for name, entries in sorted(merged.items()):
-        path = target if journey else scenarios_path(context, name)
-        if not entries and name:
-            if os.path.isfile(path):
-                os.remove(path)
-                with contextlib.suppress(OSError):
-                    os.rmdir(os.path.dirname(path))
-                written.append(f"{shown(path)} (gone — no criterion left)")
-                result.written.append(path)
-            continue
-        if not entries and not os.path.isfile(path):
-            continue
-        preamble = read_spec(path)[0]
-        title = "Journeys" if journey else f"{context} — {name}" if name else context or "Spec"
-        text = render_spec(preamble, entries, title)
-        if not os.path.isfile(path) or read_text(path) != text:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8") as handle:
-                handle.write(text)
-            written.append(shown(path))
-            result.written.append(path)
+    written = write_context(result, context, target, merged, journey)
+    if written is None:
+        return False
     found = derived(story, spec)
     result.ok("spec", f"{', '.join(written) or shown(target)}: {sum(v == 'adds' for v in found.values())} added, "
                       f"{sum(v == 'changes' for v in found.values())} changed, {len(delta['removes'])} removed"
                       + (f", {len(delta['moves'])} moved" if delta["moves"] else "")
                       + (f", {len(delta['renames'])} rule(s) renamed" if delta["renames"] else ""))
+    return None
+
+
+def merge_task_spec(result: typing.Any, front: Front, story_id: str, runs: str) -> typing.Optional[bool]:
+    """The delivering gate's merge of a task's delta: the criteria it moves between its context's features, each
+    out of the file it stood in and into its new one, key, rule, lines and tests word for word. A task that moves
+    nothing writes nothing."""
+    target, spec, _features, _feature = story_spec(front)
+    plan = os.path.join(runs, story_id, "plan.md")
+    if not target or journeys_hold(front) or not os.path.isfile(plan):
+        return None
+    delta = read_delta(read_text(plan))
+    if not delta["moves"]:
+        return None
+    context = str(front.get("context", "")).strip()
+    written = write_context(result, context, target, regroup_context(spec, delta))
+    if written is None:
+        return False
+    result.ok("spec", f"{', '.join(written) or shown(target)}: {len(delta['moves'])} moved between features"
+                      + (f", {len(delta['features'])} feature(s) added" if delta["features"] else ""))
     return None
 
 
@@ -322,11 +354,11 @@ def publish_story(result: typing.Any, cwd: str, story_path: str, story_id: str, 
 
 def prepare_delivery(result: typing.Any, story_path: str, story_id: str, front: Front, runs: str) -> bool:
     """What a delivering gate writes before the story says delivered — the document gate, the adopt gate and the
-    integrate gate alike: a task's findings closed, a story's delta merged into its context's spec. False where the
+    integrate gate alike: a task's findings closed and its moves merged, a story's delta merged into its context's spec. False where the
     merge refused."""
     if story_kind(front) == "task":
         close_findings(result, front)
-        return True
+        return merge_task_spec(result, front, story_id, runs) is not False
     return merge_spec(result, story_path, story_id, front, runs) is not False
 
 

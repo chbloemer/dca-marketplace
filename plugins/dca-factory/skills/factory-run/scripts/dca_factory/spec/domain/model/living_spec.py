@@ -13,7 +13,7 @@ import re
 import typing
 
 from ....building_blocks import Value
-from .criterion import Criterion, CriterionKey, FeatureName, Line, RuleText, Selector
+from .criterion import CONTEXT_WIDE, Criterion, CriterionKey, FeatureName, Line, RuleText, Selector
 from .delta import Delta, Move, Problem, Verdict
 
 Criteria = typing.Sequence[Criterion]
@@ -202,4 +202,60 @@ class Change(Value):
             else:
                 kept = [item for item in entries if item.key not in leaving]
                 merged[name] = Change((), self.delta).merge(kept, {})
+        return merged
+
+    def regroup_problems(self, held: Criteria, features: typing.AbstractSet[FeatureName]) -> typing.List[Problem]:
+        """What is wrong with a task's delta: a task changes no behaviour, so it only moves criteria of its context
+        between features — `moves <key>: <from> → <to>`, from where the criterion stands — and brings in a feature
+        one moves to (`adds feature <name>`). Adding, holding, changing, removing or rewording is a story's.
+        <held> is the context's criteria with their feature, <features> the context's feature folders."""
+        problems: typing.List[Problem] = []
+        story = "a task changes no behaviour — that is a story"
+        for verdict in (Verdict.ADDS, Verdict.HOLDS, Verdict.CHANGES):
+            for key in sorted(self.delta.named(verdict), key=lambda k: k.value):
+                problems.append(Problem(f"`{verdict.value} {key.value}` — a task only moves criteria; {story}"))
+        for key in sorted(self.delta.removes, key=lambda k: k.value):
+            problems.append(Problem(f"`removes {key.value}` — a task only moves criteria; {story}"))
+        for rename in self.delta.renames:
+            problems.append(Problem(f'rule "{rename.old.value}" — a task only moves criteria, word for word; {story}'))
+        where = {item.key: item.feature for item in held}
+        reachable = {name.place() for name in features | set(self.delta.features)} | {FeatureName("").place()}
+        for key, move in sorted(self.delta.moves.items(), key=lambda pair: pair[0].value):
+            line = f"`moves {key.value}: {move.source.value} → {move.destination.value}`"
+            if key not in where:
+                problems.append(Problem(f"{line} — the spec has no `{key.value}`"))
+            elif move.source != where[key].place():
+                problems.append(Problem(f"{line} — it stands under {where[key].place().value}"))
+            elif move.destination == move.source:
+                problems.append(Problem(f"{line} — it stays where it stands"))
+            elif move.destination not in reachable:
+                problems.append(Problem(f"{line} — the context has no feature `{move.destination.value}`: "
+                                        f"`adds feature {move.destination.value}`"))
+        destinations = {move.destination for move in self.delta.moves.values()}
+        for name in sorted(self.delta.features, key=lambda f: f.value):
+            if name in features:
+                problems.append(Problem(f"`adds feature {name.value}` — the context has it already"))
+            elif name.place() not in destinations:
+                problems.append(Problem(f"`adds feature {name.value}` — no criterion moves there"))
+        return problems
+
+    def regroup(self, held: Criteria) -> typing.Dict[FeatureName, typing.List[Criterion]]:
+        """Every file of the context after a task's moves: a moved criterion out of the file it stood in and into its
+        destination's — its key, rule, lines and tests word for word —, under its rule where the destination has it,
+        else at the end. A file left without a criterion maps to []."""
+        moved = {key: FeatureName(move.destination.value if move.destination.value != CONTEXT_WIDE else "")
+                 for key, move in self.delta.moves.items()}
+        files: typing.Dict[FeatureName, typing.List[Criterion]] = {}
+        for item in held:
+            files.setdefault(item.feature, []).append(item)
+        arriving: typing.Dict[FeatureName, typing.List[Criterion]] = {}
+        for item in held:
+            if item.key in moved:
+                arriving.setdefault(moved[item.key], []).append(item)
+        merged: typing.Dict[FeatureName, typing.List[Criterion]] = {}
+        for name in list(files) + [name for name in arriving if name not in files]:
+            kept = [item for item in files.get(name, []) if item.key not in moved]
+            coming = arriving.get(name, [])
+            merged[name] = Change(tuple(coming)).merge(kept, {item.key: item.tests for item in coming}) \
+                if coming else kept
         return merged

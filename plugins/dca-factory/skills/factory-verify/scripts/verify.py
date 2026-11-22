@@ -334,6 +334,20 @@ TASK_SOURCES = (
      "| 2 | ddd | src/main/Page.java:30 | minor | already handled | — | done |\n"),
 )
 
+#: A task's context spec: two criteria in the context's own file, and the glossary naming the feature one moves to.
+TASK_MOVED_CRITERION = ("### Rule: A widget is shown\n\n- shows-the-name: The reader sees the widget's name.\n"
+                        "Test: com.example.WidgetPageTest#showsTheThing\n")
+TASK_REGROUP = (
+    ("product/spec/widgets/scenarios.md", "# Widgets\n\n" + TASK_MOVED_CRITERION
+     + "\n- lists-in-order: The widgets are listed by name.\n"),
+    ("product/spec/widgets/glossary.md", "# Glossary — Widgets\n\n### Detail (detail)\n**Type:** Feature\n"
+     "What a reader sees of one widget.\n"),
+)
+#: A task's plan that moves one criterion into a feature it brings in.
+TASK_MOVE_PLAN = (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Spec delta\n- adds feature detail\n"
+                  "- moves shows-the-name: context → detail\n\n## Glossary proposals\n"
+                  "- Detail (detail): what a reader sees of one widget — Type: Feature\n")
+
 #: A project finding (WP-146): a flaky test's row in product/findings/flaky.md, which a task closes as `flaky#1`.
 FLAKY_FINDING = ("product/findings/flaky.md",
                  "---\nfindings: flaky\n---\n\n# Findings — flaky\n\n"
@@ -6834,6 +6848,30 @@ def run_groups(args):
               after=lambda root: [] if open(os.path.join(root, "product/epics/sample/STORY-0/findings.md"),
                                             encoding="utf-8").read().count("| done |") == 2
               and not os.path.isdir(os.path.join(root, "product/spec")) else ["the row is not done, or a spec was written"])),
+        # a task regroups its spec by feature: it moves criteria, word for word, and nothing else
+        (Case("task: a task whose spec delta only moves a criterion into a new feature passes the plan gate", "plan", 0,
+              must_pass=("task",), text=("moves 1 criterion(s) in",)),
+         dict(story=TASK, tests=None, extra_sources=TASK_SOURCES + TASK_REGROUP + (TASK_MOVE_PLAN,))),
+        (Case("task: a task whose spec delta adds or changes a criterion is refused — that is a story", "plan", 1,
+              must_fail=("task",), text=("`adds shows-more` — a task only moves criteria",
+                                         "`changes lists-in-order` — a task only moves criteria")),
+         dict(story=TASK, tests=None, extra_sources=TASK_SOURCES + TASK_REGROUP + (
+             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Spec delta\n- adds shows-more\n"
+              "- changes lists-in-order\n"),))),
+        (Case("task: a move from a feature the criterion does not stand under is refused, named", "plan", 1,
+              must_fail=("task",), text=("`moves lists-in-order: detail → context` — it stands under context",)),
+         dict(story=TASK, tests=None, extra_sources=TASK_SOURCES + TASK_REGROUP + (
+             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Spec delta\n- moves lists-in-order: detail → context\n"),))),
+        (Case("task: delivered, the criterion it moves stands in its new feature, key, text and test line word for word",
+              "document", 0, must_pass=("delivered", "spec"), text=("1 moved between features",)),
+         dict(story=TASK, tests=None, document="# Document\n\n## Glossary\n(none)\n",
+              extra_sources=TASK_SOURCES + TASK_REGROUP + (TASK_MOVE_PLAN,),
+              after=lambda root: [] if TASK_MOVED_CRITERION in read_or_empty(
+                  os.path.join(root, "product/spec/widgets/detail/scenarios.md"))
+              and "shows-the-name" not in read_or_empty(os.path.join(root, "product/spec/widgets/scenarios.md"))
+              and "lists-in-order" in read_or_empty(os.path.join(root, "product/spec/widgets/scenarios.md"))
+              else ["the criterion did not move word for word: "
+                    + read_or_empty(os.path.join(root, "product/spec/widgets/detail/scenarios.md"))[-300:]])),
         # WP-102: the plan's file list holds after the build
         (Case("plan-files: a file the plan says removed and the build left is refused, named, though build.md "
               "explains it", "build", 1, must_fail=("plan-files",), text=("src/main/static/index.html",)),

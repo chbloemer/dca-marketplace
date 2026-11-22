@@ -94,7 +94,8 @@ class StoryChecks(DomainService):
     @staticmethod
     def task(story: Story, evidence: StageEvidence) -> Findings:
         """A task changes nothing an actor sees — so it has no criterion (a criterion is behaviour, and behaviour is a
-        story's, with a red test), and the finding rows it closes are there and open."""
+        story's, with a red test), the finding rows it closes are there and open, and its spec delta only moves
+        criteria between features."""
         if story.content.criteria:
             return (TASK.fail(Said(
                 f"{evidence.place_of(story.id).value}: a `kind: task` has acceptance criteria "
@@ -111,8 +112,15 @@ class StoryChecks(DomainService):
             return (TASK.fail(Said(
                 f"`closes:` names rows a task cannot close: {'; '.join(wrong)} — `<story>#<n>`, an open row of that "
                 f"story's findings.md, or `<name>#<n>` of a project finding file")),)
+        delta = evidence.spec_delta(story)
+        if delta is not None and delta.problems:
+            return (TASK.fail(Said(
+                f"{delta.plan.value} `## Spec delta` against {delta.target.value}: "
+                f"{'; '.join(p.value for p in delta.problems)}")),)
         closes = [row.value for row in story.content.closes]
         return (TASK.ok(Said("a task: no criterion, the existing suite is its evidence"
+                             + (f"; moves {delta.moved.value} criterion(s) in {delta.target.value}"
+                                if delta is not None else "")
                              + (f"; closes {', '.join(closes)}" if closes else ""))),)
 
     @staticmethod

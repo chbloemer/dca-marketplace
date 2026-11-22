@@ -215,5 +215,31 @@ def merge_context(held: Entries, story: Entries, delta: DeltaEntry, tests: Tests
     return {name.value: entries_of(items, story, held) for name, items in merged.items()}
 
 
+def task_delta_problems(plan_text: str, held: Entries, features: typing.Iterable[str]) -> typing.List[str]:
+    """What is wrong with a task's `## Spec delta`: every line moves a criterion between the context's features or
+    brings in a feature one moves to — any other line is refused, a criterion added, held, changed, removed or reworded
+    included. `held` is the context's entries with their feature, `features` the context's feature folders."""
+    foreign = [line.strip() for line in section_of(plan_text, "spec delta") or []
+               if line.strip() and not line.strip().startswith("<!--")
+               and not any(p.match(line.strip()) for p in (MOVE_LINE, FEATURE_LINE, RENAME_LINE, DELTA_LINE))]
+    return [f"`{line}` — a task's delta only moves criteria: `- moves <key>: <from> → <to>`, `- adds feature <name>`"
+            for line in foreign] + \
+        [p.value for p in change([], read_delta(plan_text)).regroup_problems(
+            criteria(held), {FeatureName(name) for name in features})]
+
+
+def task_delta_lines(plan_text: str) -> typing.List[str]:
+    """The non-empty lines of a plan's `## Spec delta`, comments left out — none where a task regroups nothing."""
+    return [line.strip() for line in section_of(plan_text, "spec delta") or []
+            if line.strip() and not line.strip().startswith("<!--")]
+
+
+def regroup_context(held: Entries, delta: DeltaEntry) -> typing.Dict[str, typing.List[Entry]]:
+    """{feature: [entry]} after a task's moves — every file of the context, a moved criterion word for word in its new
+    file; a file left without a criterion maps to []."""
+    merged = change([], delta).regroup(criteria(held))
+    return {name.value: entries_of(items, [], held) for name, items in merged.items()}
+
+
 def selectors_of(entries: Entries) -> typing.Dict[str, typing.Any]:
     return {item["key"]: item["tests"] for item in entries if item["tests"]}
