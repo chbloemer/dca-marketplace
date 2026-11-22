@@ -26,6 +26,10 @@ class LessonRecords(OutputPort, typing.Protocol):
         first — and say where, as a person reads it."""
         ...
 
+    def keep(self, records: typing.Sequence[RecordId]) -> None:
+        """The records written or withdrawn now, committed — a lesson never waits uncommitted in a person's checkout."""
+        ...
+
 
 class LessonProposals:
     """Every candidate the signals make that nobody was asked yet becomes an open lesson record, beside the stories;
@@ -39,12 +43,14 @@ class LessonProposals:
     def propose(self, at: Moment) -> typing.List[typing.Tuple[str, LessonKind, str]]:
         """[(record id, kind, where)] of each record written now."""
         written = []
+        touched: typing.List[RecordId] = []
         signals = Signals(tuple(self._signals.signals()))
         decided = self._signals.decided()
         stale = signals.stale(decided)
         for lesson in stale:
             if lesson.record is not None:
                 self._records.withdraw(RecordId(lesson.record.value))
+                touched.append(RecordId(lesson.record.value))
         decided = [d for d in decided if d not in stale]
         waiting = Count(sum(1 for d in decided if d.place is None))
         drawn = signals.candidates(decided, self._signals.back_after())
@@ -54,4 +60,7 @@ class LessonProposals:
                 n += 1
                 record = RecordId(f"{candidate.id.value}-{n}")
             written.append((record.value, candidate.kind, self._records.write(record, candidate, at)))
+            touched.append(record)
+        if touched:
+            self._records.keep(touched)
         return written

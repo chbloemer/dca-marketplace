@@ -120,3 +120,6 @@ class DeliveryLessons(LessonRecords):
     def write(self, record: RecordId, candidate: Candidate, asked: Moment) -> str:
         profile = read_profile(resolve_profile(None, self._cwd))
         return delivery.ask_lesson(self._cwd, record.value, lesson_text(record, candidate, asked, profile))
+
+    def keep(self, records: typing.Sequence[RecordId]) -> None:
+        delivery.keep_lessons(self._cwd, [record.value for record in records])

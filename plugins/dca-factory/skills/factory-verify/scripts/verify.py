@@ -7328,6 +7328,19 @@ def run_groups(args):
                              same.get("candidates") == [] and "lesson-question-widgets-test-level-2" in grown
                              and os.path.isfile(os.path.join(root, "product/decisions/lesson-question-widgets-test-level-2.md")),
                              (same, grown)))
+    for root in throwaway():
+        lesson_project(root, 3)
+        subprocess.run(["git", "init", "-q"], cwd=root, capture_output=True)
+        subprocess.run(["git", "add", "-A"], cwd=root, capture_output=True)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-qm", "start"], cwd=root,
+                       capture_output=True)
+        cli_text(root, "--lessons", "--write")
+        left = subprocess.run(["git", "status", "--porcelain", "--", "product/decisions"], cwd=root, capture_output=True,
+                              text=True).stdout
+        subject = subprocess.run(["git", "log", "-1", "--format=%s"], cwd=root, capture_output=True, text=True).stdout
+        expectations.append(("lessons: a record written is committed at once, never left in the person's checkout",
+                             left == "" and subject.startswith("chore(lessons): ask lesson-question-widgets-test-level"),
+                             (left, subject)))
     # the place is written by the skill that owns it — here the line the description skill would write — and the
     # record links it; the next story's brief sends the plan to that description
     for root in throwaway():

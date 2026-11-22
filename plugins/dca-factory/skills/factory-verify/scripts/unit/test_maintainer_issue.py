@@ -37,6 +37,17 @@ class MaintainerIssueTest(unittest.TestCase):
                 self.assertNotIn(key.split()[0], text)
                 self.assertIn("nothing beyond the kind of signal and its count", text)
 
+    def test_a_finding_by_its_class_names_the_perspective_and_the_class(self):
+        text = issue(LessonKind.FINDING, "clean-code/test/comment/extraneous").text().value
+        self.assertIn("perspective: `clean-code`", text)
+        self.assertIn("class: `test/comment/extraneous`", text)
+
+    def test_a_refusal_names_a_check_of_the_template_and_never_one_of_the_project(self):
+        self.assertIn("check: `architecture`", issue(LessonKind.REFUSAL, "architecture").text().value)
+        own = issue(LessonKind.REFUSAL, "acme-licences").text().value
+        self.assertNotIn("acme", own)
+        self.assertIn("check: one of the project's own", own)
+
     def test_only_a_place_of_the_maintainers_is_a_target(self):
         with self.assertRaises(ValueError):
             IssueTarget(LessonPlace.DESCRIPTION)

@@ -19,6 +19,7 @@ from ..adapter.outgoing.files.findings_files import findings_path, findings_rows
 from ..adapter.outgoing.files.journal_files import journal_events
 from ..adapter.outgoing.files.status_facts import correction_code
 from ..adapter.outgoing.files.story_layout import story_files, story_id_of
+from ..adapter.outgoing.git.main_line import commit_on_main_line
 from ..application.shared.front import is_acceptance
 from ..domain.model.decision_record import DecisionState
 from ..domain.model.question_tag import QuestionTag
@@ -151,6 +152,13 @@ def ask_lesson(cwd: str, record: str, text: str) -> str:
     with open(path, "x", encoding="utf-8") as handle:
         handle.write(text)
     return shown(path)
+
+
+def keep_lessons(cwd: str, records: typing.Sequence[str]) -> None:
+    """The lesson records written or withdrawn now, committed on their own: a lesson is the project's record, never a
+    file left for a person's next commit to meet."""
+    paths = [os.path.join(cwd, project_decisions_dir(), record + ".md") for record in records]
+    commit_on_main_line(cwd, paths, "chore(lessons): ask " + ", ".join(records) + "\n")
 
 
 def pipeline() -> str:

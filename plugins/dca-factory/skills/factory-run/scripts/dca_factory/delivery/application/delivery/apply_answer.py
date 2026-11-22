@@ -63,4 +63,5 @@ class ApplyAnswerUseCase(ApplyAnswerInputPort):
                 self._events.publish_and_clear_events(story)
 
         self._transactions.in_transaction(save)
+        self._stamps.keep(command.story, command.record)
         return AnswerApplied(self._stamps.regard(command.story) if taken else None)
