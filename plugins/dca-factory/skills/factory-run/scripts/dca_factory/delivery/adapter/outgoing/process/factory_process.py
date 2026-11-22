@@ -230,12 +230,12 @@ def up(cwd: str, run_args: typing.Sequence[str] = (), serve_too: bool = False, p
             os.replace(log_path, log_path + ".1")
     by = by or default_by(cwd)
     with open(log_path, "a", encoding="utf-8") as log:
-        log.write(f"\n== {stamp_utc()} {'up' if backlog else 'requests'} by {by}: factory.sh run --watch --stay --lane "
+        log.write(f"\n== {stamp_utc()} {'up' if backlog else 'requests'} by {by}: factory.sh run --watch --stay --lane --keep-going "
                   f"{' '.join(run_args)}\n")
         log.flush()
         # the bash the gate runs profile commands with: on Windows Git Bash, never System32's WSL launcher
         process = detached([posix_shell() or os.environ.get("FACTORY_BASH") or "bash", runner_path(), "run", "--watch",
-                            "--stay", "--lane", *run_args], cwd, log, session_free_env())
+                            "--stay", "--lane", "--keep-going", *run_args], cwd, log, session_free_env())
     started = stamp_utc()
     record = dict(pid=process.pid, started=started, log=log_path.replace(os.sep, "/"), by=by, args=list(run_args))
     write_json(own_file(FACTORY_FILE), record)

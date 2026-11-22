@@ -1915,7 +1915,7 @@ def verify_runner(runner, verbose=False):
                     'if [ -n "${FIXTURE_VERDICT:-}" ]; then mkdir -p .dca-factory/runs/STORY-1; '
                     'printf "## Verdict\\nverdict: %s\\n" "$FIXTURE_VERDICT" > .dca-factory/runs/STORY-1/judge.md; '
                     'else FACTORY_STAGE=judge sh -c "$FIXTURE_STAND_IN"; fi; '
-                    'if grep -q "verdict: pass" .dca-factory/runs/STORY-1/judge.md; then '
+                    'if grep -q "verdict: pass" .dca-factory/runs/STORY-1/judge.md && [ -z "${FIXTURE_NO_DOCUMENT:-}" ]; then '
                     '"$FIXTURE_PY" .agents/factory/factory-cli.py --document-skeleton STORY-1 >/dev/null; '
                     'FACTORY_STAGE=document sh -c "$FIXTURE_STAND_IN"; fi; '
                     'elif [ "$FACTORY_STAGE" = builder ]; then for s in plan test build tidy; do '
@@ -1923,7 +1923,7 @@ def verify_runner(runner, verbose=False):
                     'if [ "$s" = test ]; then "$FIXTURE_PY" .agents/factory/story-gate.py --story STORY-1 --stage test >/dev/null; fi; done; '
                     'else sh -c "$FIXTURE_STAND_IN"; fi')
     for _ in one_shard():
-        def verifier_run(verdict="", dry=False, builder=False, **project):
+        def verifier_run(verdict="", dry=False, builder=False, no_document=False, **project):
             with tmpdir() as root:
                 build_project(root, **project)
                 copy_scripts(runner, root)
@@ -1938,6 +1938,8 @@ def verify_runner(runner, verbose=False):
                        "FIXTURE_GREEN": shell_path(os.path.join(root, "greens.txt"))}
                 if verdict:
                     env["FIXTURE_VERDICT"] = verdict
+                if no_document:
+                    env["FIXTURE_NO_DOCUMENT"] = "1"
                 args = ["run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in", "--shared-verifier"] \
                     + (["--shared-builder"] if builder else []) + (["--dry-run"] if dry else [])
                 code, output = run_runner(runner, root, *args, env=env)
@@ -1958,6 +1960,12 @@ def verify_runner(runner, verbose=False):
               f"exit {code}; starts {starts}; {stage_lines}; {output.strip().splitlines()[-3:]}")
         check("shared verifier: the runner re-checks the document gate itself",
               "── gate document  (re-checked by the runner)" in output, [l for l in output.splitlines() if l.startswith("── gate")])
+        code, output, starts, delivered, paths = verifier_run(no_document=True)
+        check("shared verifier: a session that ends after judging leaves the document stage to its own process, once — "
+              "the story is delivered, the judge not run again (RUN-WINDOW-3)",
+              code == 0 and delivered and starts.count("verifier") == 1 and starts[-1] == "document"
+              and "the document stage runs once on its own" in output,
+              f"exit {code}; starts {starts}; {output.strip().splitlines()[-4:]}")
         code, output, starts, delivered, paths = verifier_run(verdict="changes-requested")
         check("shared verifier: a judge that asks for changes goes back to the build stage, and no document is written",
               code == 1 and not delivered and starts.count("verifier") == 3 and starts.count("build") == 3
@@ -11926,6 +11934,9 @@ def verify_requests(runner, verbose=False):
               os.path.isfile(backlog) and "--lane" in open(os.path.join(root, started.get("log", "")), encoding="utf-8").read()
               if started.get("log") and os.path.isfile(os.path.join(root, started.get("log", ""))) else False,
               f"{os.path.isfile(backlog)} {started}")
+        upped = read_or_empty(os.path.join(root, started.get("log", ""))) if started.get("log") else ""
+        check("lifecycle: `up` keeps going past a story that stops — it is set aside with what depends on it, the "
+              "factory goes on", "--keep-going" in upped, upped[-300:])
         second = run_runner(runner, root, "up", env=env)
         check("lifecycle: a second `up` names the worker that runs and starts no second one",
               second[0] == 0 and "the backlog is on" in second[1] and owner in second[1], second[1])

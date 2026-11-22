@@ -240,9 +240,9 @@ class RunStoryUseCase(RunStoryInputPort):
             return self._sent_back(story, kind)
         for stage in stages:
             if not self._journal.holds(story, stage):
-                self._lines.err(f"factory: the shared stages produced no {self._journal.artefact(story, stage)} — "
-                                f"stage '{stage}' is not finished.")
-                return RunOutcome.FAILED
+                unfinished = self._finish_alone(story, stage)
+                if unfinished is not None:
+                    return unfinished
             if self._journal.asks_human(story, stage):
                 return self._steps.stopped_for_human(story, stage)
         # Checked, not believed: a story's tests were seen red; a journey's and an adoption's are green at their
@@ -299,9 +299,9 @@ class RunStoryUseCase(RunStoryInputPort):
         if self._runs(kind, role_of(Role.ADOPTS)):
             return self._adopt(command)
         if not self._journal.holds(story, role_of(Role.DELIVERS).value):
-            self._lines.err(f"factory: the shared stages produced no {self._journal.artefact(story, role_of(Role.DELIVERS).value)} — "
-                            "stage 'document' is not finished.")
-            return RunOutcome.FAILED
+            unfinished = self._finish_alone(story, role_of(Role.DELIVERS).value)
+            if unfinished is not None:
+                return unfinished
         if self._journal.asks_human(story, role_of(Role.DELIVERS).value):
             return self._steps.stopped_for_human(story, role_of(Role.DELIVERS).value)
         self._lines.out("── gate document  (re-checked by the runner)")
@@ -311,6 +311,21 @@ class RunStoryUseCase(RunStoryInputPort):
         if gate is not GateOutcome.PASSED:
             return self._refused(story, kind, role_of(Role.DELIVERS), "gate 'document' refused")
         return RunOutcome.RAN_THROUGH
+
+    @decides("RUN-WINDOW-3")
+    def _finish_alone(self, story: str, stage: str) -> typing.Optional[Ended]:
+        """A stage a shared session ended without: run once in a process of its own. None once its file is there —
+        the gates the run re-checks next decide —, else how the run ends."""
+        self._lines.out(f"factory: the shared session ended without {self._journal.artefact(story, stage)} — the "
+                        f"{stage} stage runs once on its own.")
+        ran = self._steps.stage(story, stage)
+        if ran is not RunOutcome.RAN_THROUGH:
+            return ran
+        if not self._journal.holds(story, stage):
+            self._lines.err(f"factory: the {stage} stage's own process produced no {self._journal.artefact(story, stage)} "
+                            f"either — stage '{stage}' is not finished.")
+            return RunOutcome.FAILED
+        return None
 
     @decides("RUN-VERDICT-1")
     def _judged(self, story: str, kind: StoryKind) -> typing.Optional[Ended]:
