@@ -37,5 +37,26 @@ class RepeatsTest(unittest.TestCase):
         self.assertNotIn("let x = 1;", said)
 
 
+    def test_a_copy_of_what_already_stood_is_listed_and_a_moved_line_is_not(self):
+        root = tempfile.mkdtemp()
+        git(root, "init", "-q")
+        with open(os.path.join(root, "clock.rs"), "w") as handle:
+            handle.write("let since_epoch = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();\n")
+        with open(os.path.join(root, "old.rs"), "w") as handle:
+            handle.write('// the lock is read through its repository and nowhere else\n')
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "start")
+        with open(os.path.join(root, "other_clock.rs"), "w") as handle:
+            handle.write("let since_epoch = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();\n")
+        os.remove(os.path.join(root, "old.rs"))
+        with open(os.path.join(root, "new.rs"), "w") as handle:
+            handle.write('// the lock is read through its repository and nowhere else\n')
+        found = repeats(root, os.path.join(root, ".dca-factory", "runs"), "S-1")
+        said = {line: (count, paths) for line, count, paths in found}
+        self.assertEqual((2, ["clock.rs", "other_clock.rs"]),
+                         said["let since_epoch = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();"])
+        self.assertNotIn("// the lock is read through its repository and nowhere else", said)
+
+
 if __name__ == "__main__":
     unittest.main()

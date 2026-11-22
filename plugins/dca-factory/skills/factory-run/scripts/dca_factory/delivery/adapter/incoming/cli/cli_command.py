@@ -713,7 +713,7 @@ def main(argv: typing.Sequence[str]) -> int:
                         help=f"the exact shape the gate holds that stage's file to ({', '.join(s.value for s in workflow().order(StoryKind.STORY))}), or "
                              "review or glossary, from the gate's own constants, and exit")
     parser.add_argument("--repeats", metavar="STORY",
-                        help="the lines the story's change added that stand twice or more — for the tidy stage to lift "
+                        help="the lines the story's change added that stand twice or more in the project — for the tidy stage to lift "
                              "into one place")
     parser.add_argument("--files-skeleton", nargs=2, metavar=("STORY", "STAGE"),
                         help="write the test, build or tidy hand-over's file list from what the tree changed "

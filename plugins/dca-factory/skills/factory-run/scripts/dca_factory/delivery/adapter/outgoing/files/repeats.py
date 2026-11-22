@@ -1,5 +1,6 @@
-"""What a story wrote twice: the lines its change added that stand more than once — a sentence, a literal, a list of
-bounds written out again —, for the tidy stage to lift into one place. Read from the change, not judged."""
+"""What a story wrote twice: the lines its change added that stand more than once in the project — a sentence, a
+literal, a list of bounds written out again, or a copy of what already stood elsewhere —, for the tidy stage to lift
+into one place. Read from the change and the tree, not judged."""
 
 from __future__ import annotations
 
@@ -46,16 +47,43 @@ def added_lines(cwd: str, base: str) -> typing.List[typing.Tuple[str, str]]:
 
 
 def repeats(cwd: str, runs: str, story_id: str) -> typing.List[typing.Tuple[str, int, typing.List[str]]]:
-    """(line, how often, where) for every added line that stands twice or more, the most frequent first."""
+    """(line, how often, where) for every added line that stands twice or more in the project — twice in the change,
+    or once in it beside a copy that already stood —, the most frequent first."""
     base_file = os.path.join(evidence_dir(runs, story_id), "base-tree")
     base = read_text(base_file).strip() if os.path.isfile(base_file) else "HEAD"
-    seen: typing.Dict[str, typing.List[str]] = {}
+    untracked = set(subprocess.run(["git", "ls-files", "--others", "--exclude-standard"], cwd=cwd,
+                                   capture_output=True, text=True, encoding="utf-8",
+                                   errors="replace").stdout.splitlines())
+    added: typing.Dict[str, typing.List[str]] = {}
     for path, line in added_lines(cwd, base if base and base != "none" else "HEAD"):
         said = line.strip()
         if len(said) < SHORTEST or SHAPE.match(said) or path.startswith(".dca-factory/"):
             continue
         if not SAID.search(said) and len(said) < LONG_CODE:
             continue                       # a short code line repeats by the language's shape, not by a decision
-        seen.setdefault(said, []).append(path)
-    found = [(said, len(paths), sorted(set(paths))) for said, paths in seen.items() if len(paths) > 1]
+        added.setdefault(said, []).append(path)
+    standing = tracked_places(cwd, list(added))
+    found = []
+    for said, paths in added.items():
+        places = standing.get(said, []) + [p for p in paths if p in untracked]
+        if len(places) > 1:
+            found.append((said, len(places), sorted(set(places))))
     return sorted(found, key=lambda row: (-row[1], row[0]))
+
+
+def tracked_places(cwd: str, lines: typing.Sequence[str]) -> typing.Dict[str, typing.List[str]]:
+    """{line: [path, …]} — each tracked file of the working tree a line stands in, once per time it stands there; the
+    pipeline's own files left out."""
+    found: typing.Dict[str, typing.List[str]] = {}
+    if not lines:
+        return found
+    wanted = set(lines)
+    done = subprocess.run(["git", "grep", "-F", "-I", "--no-color", "--null", "-H", "-f", "-", "--", "."],
+                          cwd=cwd, input="\n".join(lines) + "\n", capture_output=True, text=True, encoding="utf-8",
+                          errors="replace")
+    for row in done.stdout.splitlines():
+        path, _, text = row.partition("\0")
+        said = text.strip()
+        if said in wanted and not path.startswith(".dca-factory/"):
+            found.setdefault(said, []).append(path)
+    return found
