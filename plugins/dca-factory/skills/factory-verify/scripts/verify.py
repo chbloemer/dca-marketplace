@@ -5344,6 +5344,23 @@ def verify_places(args):
                              and all(rows.get(sid, ("",))[0] == "blocked" for sid in ("ZZZ-1", "AAA-1", "BBB-1")),
                              f"{checked.stdout.strip()[-400:]} || {listing.strip()}"))
 
+    # a criterion key that already holds in the spec with another text is said when the story is written, not when it
+    # is planned: the plan would read it as a change and the delivery would replace what holds
+    held = ("product/spec/widgets/scenarios.md", "# Widgets\n\n- shows-the-thing: The reader sees the old thing.\n"
+            "Test: com.example.WidgetPageTest#showsTheThing\n")
+    for root in throwaway():
+        build_project(root, extra_sources=(held,))
+        refused = gate_run(root, "--check-backlog")
+        write_file(root, "product/epics/sample/STORY-1/story.md", STORY.replace(
+            "## Assumptions", "## Changed expectations\n\n- The reader sees the thing, no longer the old thing.\n\n"
+                              "## Assumptions"))
+        backed = gate_run(root, "--check-backlog")
+        expectations.append(("backlog: a criterion whose key holds in the spec with another text is refused at the "
+                             "backlog check; the story's `## Changed expectations` backs it",
+                             refused.returncode == 1 and "spec-delta" in refused.stdout
+                             and "shows-the-thing" in refused.stdout and "gate:fail STORY-1 spec-delta" not in backed.stdout,
+                             f"{refused.stdout.strip()[-300:]} || {backed.stdout.strip()[-300:]}"))
+
     # one configuration of the method below the factory's (WP-99): `dca.profile.yaml` gives the architecture
     # command and the places the factory's profile does not name; the factory's profile wins where it names one
     for root in throwaway():

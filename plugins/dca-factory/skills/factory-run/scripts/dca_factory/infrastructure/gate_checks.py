@@ -21,6 +21,7 @@ from ..delivery.adapter.outgoing.files.delivery_writes import checkout_epics
 from ..delivery.adapter.outgoing.files.journal_events import FileTransactions, JournalEventPublisher
 from ..delivery.adapter.outgoing.files.stage_delivery_files import StageDeliveryFiles
 from ..delivery.adapter.outgoing.files.story_files import StoryFiles
+from ..delivery.adapter.outgoing.spec.story_spec_files import StorySpecFiles
 from ..delivery.adapter.outgoing.files.stage_evidence_files import (
     DecisionStampFiles, MainLineEvidence, StageEvidenceFiles)
 from ..delivery.adapter.outgoing.files.story_files import story_of
@@ -59,7 +60,8 @@ Report = typing.Callable[[typing.Optional[str]], int]
 
 
 def check_backlog(cwd: str, epics: str, profile: typing.Mapping[str, typing.Any]) -> CheckBacklogUseCase:
-    return CheckBacklogUseCase(BacklogEntryFiles(epics), StageEvidenceFiles(cwd, "", epics, profile))
+    return CheckBacklogUseCase(BacklogEntryFiles(epics), StageEvidenceFiles(cwd, "", epics, profile),
+                               StorySpecFiles(epics))
 
 
 def check_change(cwd: str, profile: typing.Mapping[str, typing.Any]) -> CheckChangeUseCase:

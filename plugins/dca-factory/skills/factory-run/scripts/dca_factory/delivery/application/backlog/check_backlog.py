@@ -7,13 +7,17 @@ import typing
 
 from ....building_blocks import UseCase
 from ...domain.gateway.stage_evidence import StageEvidence
-from ...domain.model.story import StoryId
+from ...domain.model.story import Story, StoryId
 from ...domain.model.verdict import CheckName, Finding, Findings, FindingState, Said
 from ...domain.service.backlog_checks import BacklogChecks
 from ...domain.service.story_checks import StoryChecks
 from ..shared.backlog_entries import BacklogEntries
+from ..shared.story_spec import StorySpec
 
 STORY = CheckName("story")
+#: A criterion whose key already holds in the spec with another text, or under another feature: the plan gate's
+#: `spec-delta` check, said when the story is written.
+SPEC_KEY = CheckName("spec-delta")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -56,9 +60,10 @@ class CheckBacklogUseCase(CheckBacklogInputPort):
     criteria, the status, the context on the map — so a story that passes here passes there. A draft is named, not
     refused. Nothing is written: the plan gate's marks belong to the run that plans the story."""
 
-    def __init__(self, entries: BacklogEntries, evidence: StageEvidence) -> None:
+    def __init__(self, entries: BacklogEntries, evidence: StageEvidence, spec: StorySpec) -> None:
         self._entries = entries
         self._evidence = evidence
+        self._spec = spec
 
     def execute(self, command: CheckBacklogCommand) -> BacklogChecked:
         twice = self._entries.twice()
@@ -87,6 +92,19 @@ class CheckBacklogUseCase(CheckBacklogInputPort):
                 found.extend(BacklogChecks.epic(story, self._evidence))
                 found.extend(BacklogChecks.outcome(story, contract, self._evidence))
                 found.extend(StoryChecks.happy_path(story, contract, self._evidence))
+                found.extend(self._held_keys(story))
             checked += 1
             verdicts.append(StoryVerdict(entry.label, tuple(found)))
         return BacklogChecked(tuple(verdicts), checked)
+
+    def _held_keys(self, story: Story) -> typing.List[Finding]:
+        """A criterion key that already holds in the spec with another text, or under another feature, is a change of
+        what holds: the plan would read it so and the story would replace what holds. Said when it is written, not when
+        it is planned — unless the story's `## Changed expectations` or an answered decision backs the change."""
+        keys = self._spec.changing(story.id).keys
+        if not keys or self._evidence.spec_backing(story) is not None:
+            return []
+        return [SPEC_KEY.fail(Said(
+            f"{', '.join(keys)} already {'holds' if len(keys) == 1 else 'hold'} in the spec with another text or under "
+            "another feature; give the story's criterion a key of its own, or say under `## Changed expectations` what "
+            "changes"))]
