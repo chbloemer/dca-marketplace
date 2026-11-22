@@ -49,6 +49,12 @@ DDD reviewer (Evans, Vernon). Static review of a path, diff or file list; report
 - Store: operational / append-only data (`record`, `count`, `exists`); may look up records by id.
 - `*Repository` for a value object or non-root entity → finding (a store). Aggregate `save`/`delete` belongs to a
   repository.
+- The other direction, and the code's own marker is no answer: a concept marked a value, or kept behind a store, is an
+  aggregate when it has an identity for life, a lifecycle of domain operations, an invariant that must hold on each
+  change, and a transaction of its own. Signs: a store method that writes a whole state back (`replace(x)`, `write(text)`
+  after a read), the same concept written through two ports, the rule a change must keep sitting in a use case → finding
+  (a missed aggregate: root, repository, version). Where it lies — one file, several, one row of a file — is the
+  adapter's and decides nothing.
 
 **Domain services, factories, specifications**
 - Service: stateless, in the domain; logic that belongs in an aggregate is a smell. Facts come in as parameters
@@ -117,7 +123,7 @@ Quote line numbers and glossary entries. Nothing found in a section → say so p
 ## Severity
 
 - **must-fix**: code dishonest about what it represents — anemic aggregate with rules outside, repository for a
-  non-aggregate, cross-context import past the boundary. Always must-fix, whatever a plan says:
+  non-aggregate, an aggregate hidden as a value behind a store, cross-context import past the boundary. Always must-fix, whatever a plan says:
   - a rule over an aggregate's state decided outside it (use case, controller, query);
   - a precondition the command does not check again after an earlier read (a choice shown on one request and acted
     on by the next, a snapshot and its reload, a remote answer and the step that confirms it);

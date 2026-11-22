@@ -185,7 +185,7 @@ project uses where they differ.
 ### DESC-GLOSSARY
 - look up: the `## Glossary` section — a `### <context>` table per designed context, or the context's own glossary (`product/spec/<context>/glossary.md`) where it has code; drafts per context from the lookup of how its field names its operations (SKILL step 5), each with its source
 - asked: when open, once per designed context
-- question: What happens in each context — the main events, in the past tense and in your words? For each: which operation causes it, on which term, and what does a person look at to decide — and what do you call looking at it (a read has no event, so its verb is asked on its own)? Give every word the code should use, and where a word could name more than one effect — creating or adding a thing, deleting or cancelling it — say which.
+- question: What happens in each context — the main events, in the past tense and in your words? For each: which operation causes it, on which term, and what does a person look at to decide — and what do you call looking at it (a read has no event, so its verb is asked on its own)? Give every word the code should use, and where a word could name more than one effect — creating or adding a thing, deleting or cancelling it — say which. For each thing that is changed over time: does it keep one identity for its whole life, is a rule to hold on every change, and is it changed on its own? All three yes — an aggregate; else a value or a part of another.
 - options: none yet — each story asks for the words it needs
 - default: —
 - answer goes to: `product/domain.md → ## Glossary → ### <context>`, or the context's own glossary (`product/spec/<context>/glossary.md`) where it already has one
