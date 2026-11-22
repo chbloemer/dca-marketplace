@@ -4,6 +4,7 @@ already asked."""
 
 from __future__ import annotations
 
+import dataclasses
 import re
 import typing
 
@@ -12,7 +13,7 @@ from .....sharedkernel.adapter.outgoing.profile.profile_files import read_profil
 from ....application.shared.lesson_signals import LessonSignals
 from ....domain.model.lesson import (BACK_AFTER, Decided, Evidence, LessonKind, LessonPlace, OPEN_AT_ONCE, Signal,
                                      SignalKey)
-from ....domain.model.words import Count, Detail, StoryId
+from ....domain.model.words import Count, Detail, Moment, StoryId
 
 #: A rule id as a finding names it: two or more upper-case words and a number — `DCA-HEX-014`, `STAGE-PLAN-9B`; a
 #: story id (`US-3`) is not one.
@@ -131,7 +132,10 @@ class DeliverySignals(LessonSignals):
             if record["tag"]:
                 found.append(Signal(LessonKind.QUESTION,
                                     SignalKey(f"{contexts.get(story.value, '-')}/{record['tag']}"), Evidence(story, rid)))
-        return found
+        began = {s["id"]: Moment(s["began"]) for s in stories if s.get("began")}
+        return [dataclasses.replace(signal, evidence=dataclasses.replace(
+                    signal.evidence, began=began.get(signal.evidence.story.value)))
+                for signal in found]
 
     def back_after(self) -> Count:
         return self._count("lessons.backAfter", BACK_AFTER)
@@ -154,5 +158,5 @@ class DeliverySignals(LessonSignals):
             said = lesson["answer"]
             found.append(Decided(kind, SignalKey(lesson["key"]),
                                  LessonPlace.named(Detail(said)) if said is not None else None, stories,
-                                 Detail(lesson["id"])))
+                                 Detail(lesson["id"]), Moment(lesson["at"]) if lesson.get("at") else None))
         return found

@@ -39,7 +39,8 @@ def stories(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Publish
     question about the pipeline (`tag: pipeline`, the record the line cites) left out; `findings` each row of its findings.md —
     {n, perspective, defect, outcome, target, type, qualifier}, the class only where all three are of delivery's lists;
     `refusals` each check a gate refused it on, from its journal — {stage, check}; a check whose refusal named its
-    rules is one refusal per rule, `<check>/<rule id>`."""
+    rules is one refusal per rule, `<check>/<rule id>`; `began` when its latest run began the plan stage (UTC ISO
+    8601, from its journal; "" where the journal does not say)."""
     folder = epics or os.path.join(cwd, place("epics"))
     about_pipeline: typing.Dict[str, typing.Set[str]] = {}
     for record in records(cwd, epics):
@@ -69,7 +70,8 @@ def stories(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Publish
                              target=kind.target.value if kind else "", type=kind.type.value if kind else "",
                              qualifier=kind.qualifier.value if kind else ""))
         refusals = []
-        for event in journal_events(runs, story):
+        events = journal_events(runs, story)
+        for event in events:
             fields = event.get("fields", {})
             if event.get("kind") == "gate" and fields.get("exit") == "1":
                 ruled = [r.strip() for r in str(fields.get("rules", "")).split(",") if "/" in r]
@@ -78,8 +80,16 @@ def stories(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Publish
                     refusals += [dict(stage=event.get("name", ""), check=r) for r in by_rule] \
                         or [dict(stage=event.get("name", ""), check=c)]
         found.append(dict(id=story, context=str(front.get("context", "")).strip() or "-", answered=answered,
-                          findings=rows, refusals=refusals))
+                          findings=rows, refusals=refusals, began=began_plan(events)))
     return found
+
+
+def began_plan(events: typing.Sequence[typing.Mapping[str, typing.Any]]) -> str:
+    """When the latest run of a story began its plan stage: the last stage start that runs plan, alone or in a shared
+    window; a journal without one, its first event; "" for none."""
+    starts = [e["at"] for e in events if e.get("kind") == "stage-start"
+              and (e.get("name") == "plan" or "plan" in str(e.get("fields", {}).get("stages", "")).split(","))]
+    return starts[-1] if starts else (events[0]["at"] if events else "")
 
 
 def cites(said: str, records_: typing.Set[str]) -> bool:
@@ -122,8 +132,9 @@ def records(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Publish
 
 
 def lessons(cwd: str) -> typing.List[Published]:
-    """Every lesson record of the project: {id, lesson, key, stories, answer} — `answer` the answer's first line where
-    a person answered it, else None; `lesson`, `key` and `stories` as its front matter says them."""
+    """Every lesson record of the project: {id, lesson, key, stories, answer, at} — `answer` the answer's first line
+    where a person answered it, else None; `at` when they answered ("" while it waits); `lesson`, `key` and `stories`
+    as its front matter says them."""
     found = []
     for name, front, body, state, error, _path in project_decision_files(cwd):
         if error or not is_lesson(front):
@@ -131,8 +142,15 @@ def lessons(cwd: str) -> typing.List[Published]:
         said = record_of(name, front, body, state, decision_state(body)[1]).answer_sentence()
         found.append(dict(id=str(front.get("id", name)).strip(), lesson=str(front.get("lesson", "")).strip().lower(),
                           key=str(front.get("key", "")), stories=str(front.get("stories", "0")).strip(),
-                          answer=said.value if said is not None else None))
+                          answer=said.value if said is not None else None,
+                          at=answered_at(body) if said is not None else ""))
     return found
+
+
+def answered_at(body: str) -> str:
+    """The `at:` line of a record's `## Answer` section, "" where there is none."""
+    match = re.search(r"^at:\s*(\S+)", "\n".join(section_of(body, "answer") or []), re.M)
+    return match.group(1) if match else ""
 
 
 def lesson_taken(cwd: str, record: str) -> bool:

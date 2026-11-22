@@ -7,7 +7,7 @@ import support  # noqa: F401 — puts the package on the path
 
 from dca_factory.learning.domain.model.lesson import (Decided, Evidence, LessonId, LessonKind, LessonPlace, Signal,
                                                       SignalKey, Signals, THRESHOLDS)
-from dca_factory.learning.domain.model.words import Count, Detail, StoryId
+from dca_factory.learning.domain.model.words import Count, Detail, Moment, StoryId
 
 SIGNALS = "dca_factory.learning.adapter.outgoing.delivery.delivery_signals"
 
@@ -75,6 +75,22 @@ class LessonCandidatesTest(unittest.TestCase):
         self.assertEqual(1, len(back))
         self.assertIs(LessonPlace.DESCRIPTION, back[0].placed.place)
         self.assertEqual((), drawn(signals(LessonKind.QUESTION, 9), (waiting,)))
+
+    def test_an_answer_lets_back_only_on_stories_begun_after_it(self):
+        key = SignalKey(KEYS[LessonKind.QUESTION])
+        at = Moment("2026-11-22T17:49:26Z")
+        later = Decided(LessonKind.QUESTION, key, LessonPlace.NOT_NOW, Count(3), answered=at)
+        placed = Decided(LessonKind.QUESTION, key, LessonPlace.DESCRIPTION, Count(3), answered=at)
+
+        def begun(stories, after):
+            return [Signal(LessonKind.QUESTION, key, Evidence(StoryId(f"s-{n}"), Detail(f"s-{n}-01"),
+                                                             Moment("2026-11-22T18:13:30Z" if n > stories - after
+                                                                    else "2026-11-22T17:21:00Z")))
+                    for n in range(1, stories + 1)]
+        self.assertEqual((), drawn(begun(5, 0), (later,)))                  # grown, but every story began before
+        self.assertEqual(1, len(drawn(begun(4, 1), (later,))))
+        self.assertEqual((), drawn(begun(9, 2), (placed,)))
+        self.assertEqual(1, len(drawn(begun(6, 3), (placed,))))
 
     def test_a_finding_is_drawn_at_the_finest_level_that_repeats(self):
         def classed(story, fine, coarse):
@@ -288,3 +304,21 @@ class HonestCountTest(unittest.TestCase):
         found = drawn(signals(LessonKind.REFUSAL, 3))
         text = lesson_text(RecordId(found[0].id.value), found[0], Moment("2026-11-18T10:00:00Z"), {})
         self.assertIn("the gate refuses the same check story after story", text)
+
+
+class LessonTimesTest(unittest.TestCase):
+
+    def test_a_story_began_at_its_latest_plan_start_and_a_lesson_was_answered_at_its_at_line(self):
+        from dca_factory.delivery.api.learning import answered_at, began_plan
+        events = [{"at": "2026-11-22T10:00:00Z", "kind": "signal", "name": "plan", "fields": {}},
+                  {"at": "2026-11-22T10:00:01Z", "kind": "stage-start", "name": "builder",
+                   "fields": {"stages": "plan,build,tidy"}},
+                  {"at": "2026-11-22T11:00:00Z", "kind": "stage-start", "name": "verifier",
+                   "fields": {"stages": "judge,document"}},
+                  {"at": "2026-11-22T12:00:00Z", "kind": "stage-start", "name": "plan", "fields": {}}]
+        self.assertEqual("2026-11-22T12:00:00Z", began_plan(events))
+        self.assertEqual("2026-11-22T10:00:00Z", began_plan(events[:1]))
+        self.assertEqual("", began_plan([]))
+        body = "## Question\nat: no\n\n## Answer\nanswer: c\nby: someone\nat: 2026-11-22T17:49:26Z\n"
+        self.assertEqual("2026-11-22T17:49:26Z", answered_at(body))
+        self.assertEqual("", answered_at("## Question\nat: no\n"))

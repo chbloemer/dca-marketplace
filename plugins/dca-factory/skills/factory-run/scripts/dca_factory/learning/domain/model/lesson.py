@@ -12,7 +12,7 @@ import re
 import typing
 
 from ....building_blocks import Id, Value
-from .words import Count, Detail, StoryId
+from .words import Count, Detail, Moment, StoryId
 
 
 class Target(Value):
@@ -213,10 +213,17 @@ class SignalKey(Value):
 
 
 class Evidence(Value):
-    """Where a signal was seen: the story, and the record, finding row or line that carries it."""
+    """Where a signal was seen: the story, and the record, finding row or line that carries it; when the story's
+    latest run began its plan, where its journal says."""
 
     story: StoryId
     source: Detail
+    began: typing.Optional[Moment] = None
+
+    def began_after(self, moment: Moment) -> bool:
+        """Whether the story's run began after <moment> — what it was told then included an answer given at it. Both
+        are UTC ISO 8601 of one shape, so their text orders them."""
+        return self.began is not None and self.began.value > moment.value
 
 
 class Signal(Value):
@@ -284,20 +291,44 @@ class Decided(Value):
     stories: Count
     #: the record it was asked in
     record: typing.Optional[Detail] = None
+    #: when the person answered it, where the record says
+    answered: typing.Optional[Moment] = None
 
-    def lets_back(self, stories: Count, back_after: Count = BACK_AFTER) -> bool:
-        """A `not now` lets its candidate come back on more evidence than it was answered on; a place, once its signal
-        came back in <back_after> stories more — the place did not hold it; `never` and an open record never."""
-        if self.place is LessonPlace.NOT_NOW:
-            return stories.value > self.stories.value
+    def lets_back(self, evidence: typing.Sequence[Evidence], back_after: Count = BACK_AFTER) -> bool:
+        """A `not now` lets its candidate come back on new evidence; a place, once its signal came back in
+        <back_after> new stories — the place did not hold it; `never` and an open record never. New is a story whose
+        run began after the answer: one that began before it was not told the answer and proves nothing about it.
+        Where the answer's time or no story's start is known, new is what the evidence holds beyond the stories it
+        was asked on."""
         if self.place is None or self.place is LessonPlace.NEVER:
             return False
-        return stories.value >= self.stories.value + back_after.value
+        if self.answered is not None and any(e.began is not None for e in evidence):
+            since = len({e.story for e in evidence if e.began_after(self.answered)})
+        else:
+            since = len({e.story for e in evidence}) - self.stories.value
+        return since >= (1 if self.place is LessonPlace.NOT_NOW else back_after.value)
+
+    def later_than(self, other: Decided) -> bool:
+        """Whether this answer came after <other>'s: by the time both were given, else by the stories asked on."""
+        if self.answered is not None and other.answered is not None:
+            return self.answered.value > other.answered.value
+        return self.stories.value > other.stories.value
 
     @property
     def placed(self) -> bool:
         """Answered with a place — neither waiting, nor `not now`, nor `never`."""
         return self.place not in (None, LessonPlace.NOT_NOW, LessonPlace.NEVER)
+
+
+def latest(decided: typing.Iterable[Decided]) -> typing.Dict[typing.Tuple[LessonKind, SignalKey], Decided]:
+    """The record that speaks for each candidate asked several times (`<id>`, `<id>-2`, …): one still waiting, else
+    the answer given last; without times, the one asked on the most stories."""
+    found: typing.Dict[typing.Tuple[LessonKind, SignalKey], Decided] = {}
+    for d in decided:
+        held = found.get((d.kind, d.key))
+        if held is None or held.place is not None and (d.place is None or d.later_than(held)):
+            found[(d.kind, d.key)] = d
+    return found
 
 
 class Signals(Value):
@@ -311,8 +342,8 @@ class Signals(Value):
         drawn from — one item per story, the first seen. Below the threshold nothing is drawn. A finding counted on
         several levels is drawn at the finest that repeats: a coarser key only where no key within it was drawn. A
         candidate already asked is not drawn again while its record waits; `never` stops it for good; `not now` lets
-        it back once its evidence holds more stories than when it was asked; a placed one once its signal came back
-        in <back_after> stories more. An answered assumption copied from one decision into several stories is one
+        it back on a story whose run began after the answer; a placed one once its signal came back in <back_after>
+        such stories (`Decided.lets_back`). An answered assumption copied from one decision into several stories is one
         answer: it counts its different sources, not its stories."""
         grouped: typing.Dict[typing.Tuple[LessonKind, SignalKey], typing.List[Evidence]] = {}
         within: typing.Dict[typing.Tuple[LessonKind, SignalKey], SignalKey] = {}
@@ -329,13 +360,13 @@ class Signals(Value):
             while parent is not None:
                 covered.add((kind, parent))
                 parent = within.get((kind, parent))
-        last = {(d.kind, d.key): d for d in decided}
+        last = latest(decided)
         drawn = []
         for (kind, key), evidence in grouped.items():
             if (kind, key) not in repeating or (kind, key) in covered:
                 continue
             before = last.get((kind, key))
-            if before is not None and not before.lets_back(Count(len(evidence)), back_after):
+            if before is not None and not before.lets_back(evidence, back_after):
                 continue
             first = [s for s in self.items if s.kind is kind and s.key == key]
             drawn.append(Candidate(kind, key, tuple(evidence), places_of(kind, key),
