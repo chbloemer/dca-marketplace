@@ -712,6 +712,9 @@ def main(argv: typing.Sequence[str]) -> int:
     parser.add_argument("--contract", metavar="STAGE",
                         help=f"the exact shape the gate holds that stage's file to ({', '.join(s.value for s in workflow().order(StoryKind.STORY))}), or "
                              "review or glossary, from the gate's own constants, and exit")
+    parser.add_argument("--repeats", metavar="STORY",
+                        help="the lines the story's change added that stand twice or more — for the tidy stage to lift "
+                             "into one place")
     parser.add_argument("--files-skeleton", nargs=2, metavar=("STORY", "STAGE"),
                         help="write the test, build or tidy hand-over's file list from what the tree changed "
                              "(the file's skeleton when it is missing, the missing paths when the stage wrote it)")
@@ -774,6 +777,13 @@ def main(argv: typing.Sequence[str]) -> int:
             print(f"factory-cli: --contract takes one of {', '.join(s.value for s in workflow().order(StoryKind.STORY))}, review or glossary, not {args.contract!r}", file=sys.stderr)
             return 2
         print(text)
+        return 0
+    if args.repeats:
+        found = root.wiring.repeats(cwd, args.runs, args.repeats)
+        for said, count, paths in found:
+            print(f"{count}x  {said}\n    in {', '.join(paths)}")
+        print(f"repeats: {len(found)} line(s) the change added more than once" if found
+              else "repeats: no line the change added stands twice")
         return 0
     if args.files_skeleton:
         return delivery_commands.skeleton(cwd, args.runs, Skeleton.FILES, args.files_skeleton[0], args.files_skeleton[1])

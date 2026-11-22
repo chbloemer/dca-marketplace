@@ -8,6 +8,7 @@ from ..pipeline.stage_rows import stage_of
 
 import contextlib
 import os
+import re
 import typing
 
 from ....application.delivery.check_stage import Verdict
@@ -18,6 +19,8 @@ from .plan_stamp import plan_stamp_fields
 
 #: How many failing tests a refused gate's journal line names at most.
 FAILING_TESTS_KEPT = 20
+#: A rule id as a refused check's report names it in brackets — `[DCA-USE-021]`, `[GATE-RED-PROOF]`, a project's own.
+RULE_ID = re.compile(r"\[([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)\]")
 
 
 def close_record(run: typing.Any) -> None:
@@ -40,6 +43,11 @@ def gate_fields(result: Verdict, args: typing.Any, code: int) -> typing.List[str
     fields = [f"exit={code}"] + ([f"fail={','.join(failed)}"] if failed else []) + [f"by={by}"]
     if result.flaky:
         fields.append(f"flaky={','.join(dict.fromkeys(result.flaky))}")
+    refused_rules = list(dict.fromkeys(f"{check}/{rule}" for state, check, said in result.entries if state == "fail"
+                                       for rule in RULE_ID.findall(str(said))))
+    if refused_rules:
+        # a refusal lesson counts by the rule that refused, not by the check that ran it: two rules are two places
+        fields.append(f"rules={','.join(refused_rules[:FAILING_TESTS_KEPT])}")
     if failed and result.failing_tests:
         fields.append(f"tests={','.join(list(dict.fromkeys(result.failing_tests))[:FAILING_TESTS_KEPT])}")
     return fields

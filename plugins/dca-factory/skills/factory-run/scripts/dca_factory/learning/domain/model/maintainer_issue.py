@@ -93,8 +93,12 @@ class MaintainerIssue(Value):
                                else "perspective: one of the project's own"))
             said.append(Detail(f"class: `{'/'.join(parts[1:])}`"))
         elif self.kind is LessonKind.REFUSAL:
-            known = self.key.value in GENERAL_CHECKS or Detail(self.key.value) in self.gate_checks
-            said.append(Detail(f"check: `{self.key.value}`" if known else "check: one of the project's own"))
+            check, _, rule = self.key.value.partition("/")
+            known = check in GENERAL_CHECKS or Detail(check) in self.gate_checks
+            said.append(Detail(f"check: `{check}`" if known else "check: one of the project's own"))
+            if rule:
+                said.append(Detail(f"rule: `{rule.upper()}`" if GENERAL_RULE.match(rule.lower())
+                                   else "rule: one of the project's own"))
         elif self.kind is LessonKind.CORRECTION and self.key.value in GENERAL_CODES:
             said.append(Detail(f"reason code: `{self.key.value}`"))
         return tuple(said)

@@ -53,6 +53,14 @@ class MaintainerIssueTest(unittest.TestCase):
                                 Detail("dca-factory 9.9.9, contract 99"), (Detail("brief"), Detail("files-listed")))
         self.assertIn("check: `brief`", named.text().value)
 
+    def test_a_refusal_by_a_rule_names_the_check_and_a_method_rule_but_never_a_project_rule(self):
+        text = issue(LessonKind.REFUSAL, "architecture/dca-use-021").text().value
+        self.assertIn("check: `architecture`", text)
+        self.assertIn("rule: `DCA-USE-021`", text)
+        own = issue(LessonKind.REFUSAL, "architecture/acme-7").text().value
+        self.assertNotIn("acme", own.lower())
+        self.assertIn("rule: one of the project's own", own)
+
     def test_only_a_place_of_the_maintainers_is_a_target(self):
         with self.assertRaises(ValueError):
             IssueTarget(LessonPlace.DESCRIPTION)

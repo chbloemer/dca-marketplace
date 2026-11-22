@@ -94,7 +94,7 @@ def refusal_signals(story: StoryId, refusals: typing.Sequence[Published]) -> typ
     found: typing.Dict[str, Signal] = {}
     for refusal in refusals:
         check = refusal["check"]
-        if check in ASKING_CHECKS:
+        if check.split("/", 1)[0] in ASKING_CHECKS:
             continue
         found.setdefault(check, Signal(LessonKind.REFUSAL, SignalKey(check), Evidence(
             story, Detail(f"{story.value} journal: {refusal['stage']} gate refused {check}"))))

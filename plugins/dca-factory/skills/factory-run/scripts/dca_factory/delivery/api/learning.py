@@ -38,7 +38,8 @@ def stories(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Publish
     assumption after `answered:`, a wrapped line read whole, the factory's own process marks and the answers to a
     question about the pipeline (`tag: pipeline`, the record the line cites) left out; `findings` each row of its findings.md —
     {n, perspective, defect, outcome, target, type, qualifier}, the class only where all three are of delivery's lists;
-    `refusals` each check a gate refused it on, from its journal — {stage, check}."""
+    `refusals` each check a gate refused it on, from its journal — {stage, check}; a check whose refusal named its
+    rules is one refusal per rule, `<check>/<rule id>`."""
     folder = epics or os.path.join(cwd, place("epics"))
     about_pipeline: typing.Dict[str, typing.Set[str]] = {}
     for record in records(cwd, epics):
@@ -71,8 +72,11 @@ def stories(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Publish
         for event in journal_events(runs, story):
             fields = event.get("fields", {})
             if event.get("kind") == "gate" and fields.get("exit") == "1":
-                refusals += [dict(stage=event.get("name", ""), check=c.strip())
-                             for c in str(fields.get("fail", "")).split(",") if c.strip()]
+                ruled = [r.strip() for r in str(fields.get("rules", "")).split(",") if "/" in r]
+                for c in (c.strip() for c in str(fields.get("fail", "")).split(",") if c.strip()):
+                    by_rule = [r for r in ruled if r.split("/", 1)[0] == c]
+                    refusals += [dict(stage=event.get("name", ""), check=r) for r in by_rule] \
+                        or [dict(stage=event.get("name", ""), check=c)]
         found.append(dict(id=story, context=str(front.get("context", "")).strip() or "-", answered=answered,
                           findings=rows, refusals=refusals))
     return found

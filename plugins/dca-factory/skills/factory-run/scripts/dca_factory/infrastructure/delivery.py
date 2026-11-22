@@ -320,6 +320,12 @@ def show_story_kind(cwd: str) -> ShowStoryKindUseCase:
     return ShowStoryKindUseCase(StoryFiles(cwd))
 
 
+def repeats(cwd: str, runs: str, story: str) -> typing.List[typing.Tuple[str, int, typing.List[str]]]:
+    """The lines a story's change added more than once — what the tidy stage lifts into one place."""
+    from ..delivery.adapter.outgoing.files.repeats import repeats as found
+    return found(cwd, runs, story)
+
+
 def write_skeleton(cwd: str, runs: str) -> WriteSkeletonUseCase:
     return WriteSkeletonUseCase(HandOverSkeletonFiles(cwd, runs))
 

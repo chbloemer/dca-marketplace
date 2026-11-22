@@ -43,6 +43,7 @@ change what the code *does*.
 <!-- rule: STAGE-TIDY-2 -->
 <!-- rule: STAGE-TIDY-3 -->
 <!-- rule: STAGE-TIDY-4 -->
+<!-- rule: STAGE-TIDY-4A -->
 <!-- rule: STAGE-TIDY-5 -->
 <!-- rule: STAGE-TIDY-6 -->
 <!-- rule: STAGE-TIDY-7 -->
