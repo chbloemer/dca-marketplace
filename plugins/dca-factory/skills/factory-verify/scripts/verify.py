@@ -10733,6 +10733,9 @@ def verify_worktrees(runner, verbose=False):
               and "\tgate\tintegrate\texit=0" in committed and "\tstep-end\tintegrate\texit=0" in committed
               and committed.count("\tstep-end\tintegrate\t") == 1,
               f"exit {code}; dirty {dirty!r}; tail {committed.splitlines()[-3:]}")
+        check("integrate: the journal is the story's record in the delivery commit — no later update writes the "
+              "`record` line into a delivered story's journal", "\trecord\t1" in committed,
+              f"tail {committed.splitlines()[-3:]}")
 
     # one slot: a story that waits with code in its worktree does not stop the next; answered, it resumes there,
     # meets the other story's change in a file both touched, and the integrate step makes both hold
