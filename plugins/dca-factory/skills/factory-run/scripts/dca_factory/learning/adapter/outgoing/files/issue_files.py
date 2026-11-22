@@ -40,6 +40,9 @@ class LessonIssueFiles(LessonIssues):
     def pipeline(self) -> Detail:
         return Detail(delivery.pipeline())
 
+    def gate_checks(self) -> typing.Tuple[Detail, ...]:
+        return tuple(Detail(name) for name in delivery.gate_checks())
+
     def write(self, record: RecordId, issue: MaintainerIssue, text: Detail) -> str:
         name = f"{issue.target.place.value}-{issue.kind.value}-" \
             + hashlib.sha256(record.value.encode("utf-8")).hexdigest()[:10]

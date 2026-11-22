@@ -223,10 +223,27 @@ def agents_block() -> None:
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(text)
     say("factory: AGENTS.md carries the pipeline's section (between its dca-factory markers)")
-    if os.path.isfile("CLAUDE.md") and not re.search("AGENTS.md", read("CLAUDE.md")):
-        warn("factory: CLAUDE.md does not import AGENTS.md — a Claude Code before 2.1.277 (it reads AGENTS.md")
-        warn("factory:   natively since) gets the section through the SessionStart hook only; add '@AGENTS.md'")
-        warn("factory:   to CLAUDE.md if such a version should read the rest too.")
+    claude_imports_agents()
+
+
+def claude_imports_agents() -> None:
+    """A stage the runner starts in Claude Code reads CLAUDE.md, not AGENTS.md: the project's rules for the code stood
+    in AGENTS.md and reached no stage — the same finding came back story after story until CLAUDE.md imported it. Where
+    the project uses Claude Code (a `.claude` folder), CLAUDE.md carries the import: written where there is none, the
+    one line added where it lacks it; the rest of the file is the project's."""
+    if not os.path.isdir(".claude"):
+        return
+    if not os.path.isfile("CLAUDE.md"):
+        with open("CLAUDE.md", "w", encoding="utf-8") as handle:
+            handle.write("@AGENTS.md\n")
+        say("factory: CLAUDE.md imports AGENTS.md (`@AGENTS.md`) — a stage in Claude Code reads the project's rules")
+        return
+    text = read("CLAUDE.md")
+    if re.search(r"^@AGENTS\.md\s*$", text, re.M):
+        return
+    with open("CLAUDE.md", "w", encoding="utf-8") as handle:
+        handle.write("@AGENTS.md\n\n" + text)
+    say("factory: CLAUDE.md gained the line `@AGENTS.md` at its top — a stage in Claude Code reads the project's rules")
 
 
 def claude_permissions(python: str, heads: typing.Sequence[str]) -> None:

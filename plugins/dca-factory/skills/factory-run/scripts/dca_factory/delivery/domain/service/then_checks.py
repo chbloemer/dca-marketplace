@@ -64,11 +64,18 @@ SURFACE = re.compile(rf"(?:^|\W)(?:{CONTROL_NOUNS}|messages?|hints?|notices?|pag
                      rf"Meldung(?:en)?|Hinweis(?:e)?|Nachricht(?:en)?|Seite(?:n)?)(?:\W|$)", re.IGNORECASE)
 #: A status a `Then` names — a three-digit code from 100 to 599 standing on its own.
 STATUS = re.compile(r"(?<![\w.,])[1-5]\d\d(?![\w.,])")
+#: What only a command line produces: an exit status ("exits with 1", "exit code 2", "beendet sich mit 0"), its two
+#: streams, what it prints, and a machine-readable rendering of its answer. A use case returns a value; the command
+#: turns it into these.
+COMMAND_LINE = re.compile(r"(?:^|\W)(?:exit(?:s|ed)?\s+(?:with\s+)?(?:code\s+|status\s+)?\d+|exit\s+(?:code|status)\b|"
+                          r"beendet\s+sich\s+mit\s+\d+|Exit-?(?:Code|Status)\b|stdout|stderr|standard\s+(?:output|error)|"
+                          r"prints?|printed|json|terminal|gibt\s+\S+\s+aus|Ausgabe)(?:\W|$)", re.IGNORECASE)
 
 
 def adapter_produced(scenario: ScenarioClauses) -> bool:
     """Whether a scenario's expectations name something only an incoming adapter produces: a control, a message, a
-    hint or a page; a text quoted as shown that the person did not enter in a `When` step; or a status. A text the
+    hint or a page; a command line's exit status, its streams or what it prints; a text quoted as shown that the person
+    did not enter in a `When` step; or a status. A text the
     `When` already holds — trimmed, counted or kept as entered — is the use case's outcome, which the page merely
     shows; the port test proves it."""
     entered = {next(g for g in m.groups() if g is not None).strip()
@@ -76,7 +83,7 @@ def adapter_produced(scenario: ScenarioClauses) -> bool:
     entered_numbers = {m.group(0) for action in scenario.actions for m in STATUS.finditer(action.value)}
     for clause in scenario.clauses:
         text = CODE_SPAN.sub(" ", clause.text.value)
-        if SURFACE.search(text):
+        if SURFACE.search(text) or COMMAND_LINE.search(text):
             return True
         if any(literal.value.strip() not in entered for literal in shown_literals(clause)):
             return True

@@ -14,4 +14,6 @@ note: a listed path is one the stage did not change
 
 **When:** a gate of a stage that lists its files runs (test, build, tidy)
 
-**Why:** the judge and the next stage read the list, not the tree
+**Why:** the judge and the next stage read the list, not the tree. At the test stage the gate first adds what the
+stage changed and did not list — a compile stub in a production file, written after the list — so only build and tidy
+meet the refusal.

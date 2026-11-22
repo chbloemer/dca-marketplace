@@ -243,7 +243,7 @@ def changed_for_skeleton(cwd: str, runs: str, story_id: str, stage: str) -> typi
     return None
 
 
-def _files_skeleton(runs: str, story_id: str, stage: str, cwd: str = ".") -> int:
+def files_list(runs: str, story_id: str, stage: str, cwd: str = ".") -> int:
     """The stage's hand-over with its file list written by the pipeline: created with the stage's headings
     when the file is missing, or the missing paths added to its list when the stage wrote the file first.
     The stage fills in the why; it never types the list — the one refusal that cost the test stage a
@@ -293,7 +293,7 @@ def _files_skeleton(runs: str, story_id: str, stage: str, cwd: str = ".") -> int
 def files_skeleton(runs: str, story_id: str, stage: str, cwd: str = ".") -> int:
     """The stage's file list (below), and at the test stage the `gate:invariants` table with one row per rule the
     plan names — element, number, the rule's text — so the stage fills in only each row's test."""
-    code = _files_skeleton(runs, story_id, stage, cwd)
+    code = files_list(runs, story_id, stage, cwd)
     if code == 0 and stage == stage_of(Role.TESTS):
         invariants_skeleton(runs, story_id)
         clauses_skeleton(runs, story_id, cwd)

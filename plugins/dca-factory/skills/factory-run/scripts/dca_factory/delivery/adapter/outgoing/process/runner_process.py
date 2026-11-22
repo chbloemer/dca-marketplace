@@ -67,7 +67,7 @@ from ..files.stage_evidence_files import source_of
 from ..files.status_facts import changed_production
 from ..stack.mutation_runs import mutation_command, run_mutation, score_of
 from ....domain.service.stage_brief import Brief, written
-from ..files.brief_files import brief_dir, EVERY_STAGE, write_brief, write_every_stage, write_file, write_told_everywhere
+from ..files.brief_files import brief_dir, EVERY_STAGE, given_digest, write_brief, write_every_stage, write_file, write_told_everywhere
 
 #: The process the reviewers are, and the brief it is told.
 REVIEW_PROCESS = "review"
@@ -739,7 +739,20 @@ class Run(ProfileSource):
         """The prompt's first sentence for one stage: the stage, the story and the brief it works by."""
         every, (own,) = self.briefs(story, [stage], dry)
         return (f"Carry out the {stage} stage of the delivery pipeline for backlog story {story}. Its brief: {own}; "
-                f"what every stage is told: {every} — read both whole, then work by them. {READ_ONCE}")
+                f"what every stage is told: {every} — read both whole, then work by them.{self.brief_lines(story, [stage], dry)} "
+                f"{READ_ONCE}")
+
+    def brief_lines(self, story: str, stages: typing.Sequence[str], dry: bool) -> str:
+        """The first line each stage's hand-over carries, said in the prompt itself: a session that works two stages
+        reads the second brief less carefully than the first, and the gate refuses a hand-over without its line."""
+        if dry:
+            return ""
+        said = [(stage, given_digest(self.runs, story, stage)) for stage in stages]
+        said = [(stage, digest) for stage, digest in said if digest]
+        if not said:
+            return ""
+        return " The first line of each hand-over, before its heading: " + ", ".join(
+            f"{stage} `brief: {digest}`" for stage, digest in said) + "."
 
     def fresh_sentence(self, story: str, stages: typing.Sequence[str], dry: bool) -> typing.Optional[str]:
         """What a fresh restart (RUN-ROUNDS-3) is told in place of the earlier attempt's account: where it works from.
@@ -815,6 +828,7 @@ class Run(ProfileSource):
         if self.guard_pipeline(stage, story):
             raise Stopped(7)
         return self.gates.gate(stage, story, gate_path)
+
 
     # --- the budget before a dispatch ------------------------------------------------------------------------
     def used_tokens(self, story: str) -> int:
@@ -911,7 +925,8 @@ class Run(ProfileSource):
     def window_briefs(self, story: str, stages: typing.Sequence[str], dry: bool) -> str:
         every, own = self.briefs(story, stages, dry)
         return (f"What every stage is told: {every} — read it whole first; each stage's brief, read whole before the "
-                f"stage: {', '.join(f'{stage} {path}' for stage, path in zip(stages, own))}. {READ_ONCE}")
+                f"stage: {', '.join(f'{stage} {path}' for stage, path in zip(stages, own))}."
+                f"{self.brief_lines(story, stages, dry)} {READ_ONCE}")
 
     def run_reviews(self, story: str, tool: str, dry: bool) -> int:
         """One tool process per perspective, started at once, each writing reviews/<perspective>.md; the judge then

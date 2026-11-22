@@ -45,6 +45,7 @@ Output: `.dca-factory/runs/<story>/plan.md` only. No test, no production code, n
 <!-- rule: STAGE-PLAN-9A -->
 <!-- rule: STAGE-PLAN-9B -->
 <!-- rule: STAGE-PLAN-9C -->
+<!-- rule: STAGE-PLAN-9D -->
 <!-- rule: STAGE-PLAN-10 -->
 <!-- rule: STAGE-PLAN-11 -->
 <!-- rule: STAGE-PLAN-12 -->

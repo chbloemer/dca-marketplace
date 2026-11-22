@@ -39,6 +39,10 @@ class LessonIssues(OutputPort, typing.Protocol):
         """The pipeline that saw it: `dca-factory <version>, contract <n>`."""
         ...
 
+    def gate_checks(self) -> typing.Tuple[Detail, ...]:
+        """The names of the gate's own checks — the pipeline's words, never the project's."""
+        ...
+
     def write(self, record: RecordId, issue: MaintainerIssue, text: Detail) -> str:
         """Keep the text as `<factory folder>/issues/<target>-<signal>-<digest of the record's id>.md` — a name with
         no word of the project; where, as a person reads it."""

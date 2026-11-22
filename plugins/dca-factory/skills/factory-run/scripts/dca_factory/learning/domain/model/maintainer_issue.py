@@ -69,6 +69,8 @@ class MaintainerIssue(Value):
     stories: Count
     #: the pipeline that saw it: `dca-factory <version>, contract <n>`
     pipeline: Detail
+    #: the gate's own checks, by the names the pipeline gives them — a refusal of one of these is named
+    gate_checks: typing.Tuple[Detail, ...] = ()
 
     def shape(self) -> typing.Tuple[Detail, ...]:
         """The parts of the key that are the factory's own words — never the project's."""
@@ -91,8 +93,8 @@ class MaintainerIssue(Value):
                                else "perspective: one of the project's own"))
             said.append(Detail(f"class: `{'/'.join(parts[1:])}`"))
         elif self.kind is LessonKind.REFUSAL:
-            said.append(Detail(f"check: `{self.key.value}`" if self.key.value in GENERAL_CHECKS
-                               else "check: one of the project's own"))
+            known = self.key.value in GENERAL_CHECKS or Detail(self.key.value) in self.gate_checks
+            said.append(Detail(f"check: `{self.key.value}`" if known else "check: one of the project's own"))
         elif self.kind is LessonKind.CORRECTION and self.key.value in GENERAL_CODES:
             said.append(Detail(f"reason code: `{self.key.value}`"))
         return tuple(said)

@@ -38,6 +38,16 @@ class AdapterProducedTest(unittest.TestCase):
         self.assertTrue(adapter_produced(scenario("the person records „Alpha“", "no message is shown")))
         self.assertTrue(adapter_produced(scenario("the person records „Alpha“", "das Feld Titel ist leer")))
 
+    def test_a_command_lines_exit_status_streams_and_rendering_are_the_adapters(self):
+        for then in ("it explains the verbs and exits with 0", "it names the flag on stderr", "the exit code is 2",
+                     "it prints the version line", "it answers as JSON with a `schema` field",
+                     "es beendet sich mit 1"):
+            with self.subTest(then=then):
+                self.assertTrue(adapter_produced(scenario("the person runs `dcf help`", then)))
+
+    def test_a_use_cases_outcome_on_a_command_line_stays_the_ports(self):
+        self.assertFalse(adapter_produced(scenario("the person runs `dcf pin 0.2.0`", "the lock holds version 0.2.0")))
+
 
 if __name__ == "__main__":
     unittest.main()

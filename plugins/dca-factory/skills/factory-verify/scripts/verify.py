@@ -2355,6 +2355,38 @@ def verify_runner(runner, verbose=False):
               and f"`brief: {digest}`" in output and "refused (GATE-BRIEF)" in output,
               [l for l in output.splitlines() if "brief" in l][:3])
 
+    # the line each hand-over begins with stands in the prompt itself, not only at the end of its brief: a session
+    # that works two stages reads the second brief less carefully, and its hand-over came without the line
+    for root in throwaway():
+        build_project(root, extra_sources=(("tests.fixture", TESTS),))
+        copy_scripts(runner, root)
+        keep = ('mkdir -p .dca-factory/runs/STORY-1; printf "%s\\n" "$FACTORY_PROMPT" >> prompts.log; '
+                'if [ "$FACTORY_STAGE" = plan ]; then '
+                'printf "# Plan\\n## Context\\n## Changes\\n## Acceptance criteria\\n" > .dca-factory/runs/STORY-1/plan.md; '
+                'else cp tests.fixture .dca-factory/runs/STORY-1/tests.md; fi')
+        run_runner(runner, root, "run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in",
+                   env={"FACTORY_TOOL_CMD": keep, "FIXTURE_NO_BRIEF": "1"})
+        digest = read_or_empty(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "brief", "plan.digest")).strip()
+        prompts = read_or_empty(os.path.join(root, "prompts.log"))
+        check("brief: the prompt names the line the stage's hand-over begins with",
+              bool(digest) and f"plan `brief: {digest}`" in prompts, prompts[:600])
+
+    # what the test stage changed after it listed its files — a compile stub in a production file — the runner adds to
+    # its `## Files` before the gate: the list is the factory's to know
+    for root in throwaway():
+        build_project(root, extra_sources=(("tests.fixture", TESTS + "\n## Files\n"),))
+        copy_scripts(runner, root)
+        for command in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "start"]):
+            subprocess.run(["git", *command], cwd=root, capture_output=True)
+        stub = ('mkdir -p .dca-factory/runs/STORY-1; if [ "$FACTORY_STAGE" = plan ]; then '
+                'printf "# Plan\\n## Context\\n## Changes\\n## Acceptance criteria\\n" > .dca-factory/runs/STORY-1/plan.md; '
+                'else cp tests.fixture .dca-factory/runs/STORY-1/tests.md; mkdir -p src; echo stub > src/stub.txt; fi')
+        run_runner(runner, root, "run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in",
+                   "--separate-stages", "--max-stages", "2", env={"FACTORY_TOOL_CMD": stub})
+        listed = read_or_empty(os.path.join(root, ".dca-factory", "runs", "STORY-1", "tests.md"))
+        check("files: a file the test stage changed but did not list is added to its `## Files` before the gate",
+              "- `src/stub.txt`" in listed, listed[-400:])
+
     # 1d. a stage that escalates stops the run
     for root in throwaway():
         build_project(root)
@@ -2543,6 +2575,22 @@ def verify_runner(runner, verbose=False):
                     if any(os.path.isdir(os.path.join(plugins_dir, plugin, "skills", name))
                            for plugin in os.listdir(plugins_dir))), None) \
         if os.path.isdir(plugins_dir := os.path.dirname(os.path.dirname(source))) else None
+    # a stage in Claude Code reads CLAUDE.md, not AGENTS.md: setup makes CLAUDE.md import it, keeping the rest
+    for root in throwaway():
+        build_project(root)
+        run_setup(runner, root, "--tool", "claude", "--from", source)
+        fresh = read_or_empty(os.path.join(root, "CLAUDE.md"))
+        other = os.path.join(root, "other")
+        os.makedirs(other)
+        build_project(other, extra_sources=(("CLAUDE.md", "# Ours\n\nKeep this.\n"),))
+        run_setup(runner, other, "--tool", "claude", "--from", source)
+        kept = read_or_empty(os.path.join(other, "CLAUDE.md"))
+        run_runner(runner, other, "update", "--from", source)
+        again = read_or_empty(os.path.join(other, "CLAUDE.md"))
+        check("install: for Claude Code, CLAUDE.md imports AGENTS.md — written where there is none, one line added at "
+              "the top of the project's own, never twice",
+              fresh == "@AGENTS.md\n" and kept == "@AGENTS.md\n\n# Ours\n\nKeep this.\n" and again == kept,
+              (fresh, kept, again))
     if carrier:
         for root in throwaway():
             build_project(root, profile=PROFILE + f"carrier.build: {carrier}\n")
@@ -6032,14 +6080,14 @@ def run_groups(args):
               must_fail=("tests-assert-then", "tests-exist"), text=("no source file holds their test",)),
          dict(story=QUOTED_SCENARIOS, profile=PROFILE + "contract: 14\n",
               tests=TESTS.replace("com.example.WidgetPageTest#showsTheThing", "com.example.GoneTest#showsTheThing"))),
-        (Case("test: a tests.md without `## Files` is refused once the stage's changes are recorded", "test", 1,
-              must_fail=("files-listed",)),
+        (Case("test: a tests.md without `## Files` gets the stage's recorded changes from the gate — the list is the "
+              "factory's to know", "test", 0, must_pass=("files-listed",)),
          dict(tests=TESTS.split("\n## Files")[0] + "\n", extra_sources=(
              (".dca-factory/evidence/STORY-1/changed-test.txt", "modified\tsrc/test/java/com/example/WidgetUnitTest.java\n"),))),
         # WP-79 A2: the cheap checks come first, and a refusal among them leaves every process unstarted.
         (Case("test: a refusal before the suites leaves the runner uncalled", "test", 1,
-              must_fail=("files-listed",), must_skip=("compiles", "tests-red"), text=("refused first",)),
-         dict(tests=TESTS.split("\n## Files")[0] + "\n", extra_sources=(
+              must_fail=("tests-mapped",), must_skip=("compiles", "tests-red"), text=("refused first",)),
+         dict(tests=TESTS.replace("| shows-the-thing | com.example.WidgetPageTest#showsTheThing |\n", ""), extra_sources=(
              (".dca-factory/evidence/STORY-1/changed-test.txt", "modified\tsrc/test/java/com/example/WidgetUnitTest.java\n"),),
               after=lambda root: [] if not os.path.isfile(os.path.join(root, "build/runner-calls.log"))
               else ["the runner was called: " + open(os.path.join(root, "build/runner-calls.log")).read()])),

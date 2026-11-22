@@ -21,6 +21,7 @@ from ..adapter.outgoing.files.status_facts import correction_code
 from ..adapter.outgoing.files.story_layout import story_files, story_id_of
 from ..adapter.outgoing.git.main_line import commit_on_main_line
 from ..application.shared.front import is_acceptance
+from ..application.delivery.check_stage import ORDER
 from ..domain.model.decision_record import DecisionState
 from ..domain.model.question_tag import QuestionTag
 from ..domain.model.story import Assumption
@@ -159,6 +160,11 @@ def keep_lessons(cwd: str, records: typing.Sequence[str]) -> None:
     file left for a person's next commit to meet."""
     paths = [os.path.join(cwd, project_decisions_dir(), record + ".md") for record in records]
     commit_on_main_line(cwd, paths, "chore(lessons): ask " + ", ".join(records) + "\n")
+
+
+def gate_checks() -> typing.Tuple[str, ...]:
+    """The names the gate's own checks report under — the pipeline's words, never a project's."""
+    return ORDER
 
 
 def pipeline() -> str:

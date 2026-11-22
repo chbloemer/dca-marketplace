@@ -48,6 +48,11 @@ class MaintainerIssueTest(unittest.TestCase):
         self.assertNotIn("acme", own)
         self.assertIn("check: one of the project's own", own)
 
+    def test_a_refusal_of_a_gate_check_names_it(self):
+        named = MaintainerIssue(IssueTarget(LessonPlace.FACTORY), LessonKind.REFUSAL, SignalKey("brief"), Count(5),
+                                Detail("dca-factory 9.9.9, contract 99"), (Detail("brief"), Detail("files-listed")))
+        self.assertIn("check: `brief`", named.text().value)
+
     def test_only_a_place_of_the_maintainers_is_a_target(self):
         with self.assertRaises(ValueError):
             IssueTarget(LessonPlace.DESCRIPTION)

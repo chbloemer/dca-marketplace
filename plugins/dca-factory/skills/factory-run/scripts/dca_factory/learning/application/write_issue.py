@@ -49,6 +49,6 @@ class WriteIssueUseCase(WriteIssueInputPort):
                               f"({lesson.place.value if lesson.place else 'no place'}) — only `factory`, "
                               "`rule-library` and `knowledge-catalog` go up to the maintainers")
         issue = MaintainerIssue(IssueTarget(lesson.place), lesson.kind, lesson.key, lesson.stories,
-                                self._issues.pipeline())
+                                self._issues.pipeline(), self._issues.gate_checks())
         text = issue.text()
         return IssueWritten(self._issues.write(command.record, issue, text), text.value)

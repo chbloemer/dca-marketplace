@@ -5,6 +5,9 @@ record never imports the checks."""
 
 from __future__ import annotations
 
+import contextlib
+import os
+
 import typing
 
 from ..delivery.adapter.outgoing.files.owned_files import owned_end, record_owned
@@ -108,6 +111,17 @@ def story_base(cwd: str, runs: str, story_id: str, checkouts: typing.Optional[Ch
     record_base(cwd, runs, story_id, checkouts)
 
 
+def list_test_files(cwd: str, runs: str, story_id: str, stage: str) -> None:
+    """The test stage's `## Files`, completed from what it changed — only paths added, to a hand-over that exists."""
+    from ..delivery.adapter.outgoing.files.skeletons import files_list          # the checks' side, loaded on use
+    from ..delivery.adapter.outgoing.pipeline.stage_rows import stage_files, stage_of
+    from ..delivery.domain.model.stage import Role
+    if stage != stage_of(Role.TESTS) or not os.path.isfile(os.path.join(runs, story_id, stage_files()[stage])):
+        return
+    with open(os.devnull, "w") as null, contextlib.redirect_stdout(null), contextlib.redirect_stderr(null):
+        files_list(runs, story_id, stage, cwd)
+
+
 def stage_changes(cwd: str, runs: str, story_id: str, stage: str) -> None:
     """What a stage changed, from the snapshots."""
     record_changes(cwd, runs, story_id, stage)
@@ -149,6 +163,9 @@ class GateCall:
 
     def stage_changes(self, cwd: str, runs: str, story_id: str, stage: str) -> None:
         stage_changes(cwd, runs, story_id, stage)
+
+    def list_changed_files(self, cwd: str, runs: str, story_id: str, stage: str) -> None:
+        list_test_files(cwd, runs, story_id, stage)
 
     def story_base(self, cwd: str, runs: str, story_id: str) -> None:
         story_base(cwd, runs, story_id, self._checkouts)

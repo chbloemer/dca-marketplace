@@ -95,8 +95,8 @@ nothing else from the file:
   its level. Fill after the tests are written and formatted. Refused: a clause without a line, a line asserting
   nothing, a stored-state clause at `adapter` level. A missing `And` row = a missing assertion: write it, then the row.
 - `## Files`: when your changes are done run `factory-cli.py --files-skeleton <story> test` (creates the file or adds
-  missing paths); never type the list. Fill `gate:tests` first, **then** run the gate — a bare skeleton is refused
-  and wastes a suite run.
+  missing paths); never type the list. The gate adds what you changed after that — a compile stub included — before
+  it checks the list. Fill `gate:tests` first, **then** run the gate — a bare skeleton is refused and wastes a suite run.
 - At least one row per criterion. A criterion without a test goes under `uncovered`, never silently missing: the
   build gate fails only on what a test covers.
 
