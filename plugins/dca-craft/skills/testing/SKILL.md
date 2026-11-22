@@ -39,6 +39,8 @@ The ways a test lies, most frequent first. Any "yes" in the left column: fix as 
   WireMock.Net), base classes, builders, page objects, store reset, class/method naming. Follow the local idiom;
   never a second convention beside it.
 - **Find the existing helper before writing one**, and call it.
+- **A helper a second test file needs moves to the suite's one shared place** — a support module, a test-fixtures
+  source set, a shared test project — the moment it would be copied; never a second copy beside the first.
 - A new dependency, source set or runner is the person's stack decision, never part of writing a test.
 - Nothing said: JUnit 5 in `src/test/java/` (Java) or xUnit in `tests/<Root>.UnitTests/` (.NET), production package
   mirrored, classes suffixed `Test`/`Tests`.
