@@ -232,11 +232,6 @@ def migrate_glossaries(cwd: str, say: Say) -> None:
         say(f"{rel} → {dst} ({move_path(cwd, rel, dst)})")
 
 
-#: The kinds the designed domain's word table said, as a glossary entry's `**Type:**` says them; an operation, a read
-#: model or a thing still open is a `Concept` whose note keeps what the table said.
-DESIGNED_KINDS = {"aggregate": "Aggregate Root", "aggregate root": "Aggregate Root", "entity": "Entity",
-                  "value": "Value Object", "value object": "Value Object", "event": "Domain Event",
-                  "domain event": "Domain Event"}
 #: A row of the designed domain's word table: | Word | In the code | Kind | Meaning |
 WORD_ROW = re.compile(r"^\|(.*)\|\s*$")
 ENTRY_HEADING = re.compile(r"^###\s+(.+?)\s*$", re.M)
@@ -249,27 +244,23 @@ def entry_words(heading: str) -> typing.Set[str]:
     return {w.strip().strip("`").lower() for w in words if w.strip()}
 
 
-def designed_entry(cells: typing.Sequence[str]) -> typing.Tuple[typing.Set[str], str]:
-    """A row of the designed word table as the words it is found by and a glossary entry."""
-    word, code, kind, meaning = (list(cells) + ["", "", "", ""])[:4]
-    code = code.strip("`").strip()
-    heading = f"{word} ({code})" if code and code.lower() != word.lower() else word
-    said = kind.strip().lower()
-    entry = [f"### {heading}", "", f"**Definition:** {meaning}", "", f"**Type:** {DESIGNED_KINDS.get(said, 'Concept')}"]
-    if said == "operation":
-        entry += ["", "**Notes:** an operation — its line belongs under `**Operations:**` of the term it acts on"]
-    elif said in ("", "term"):
-        entry += ["", "**Notes:** its kind is still open"]
-    elif said not in DESIGNED_KINDS:
-        entry += ["", f"**Notes:** a {said}"]
-    return entry_words(heading), "\n".join(entry) + "\n"
+#: Where a context's designed words wait in its glossary until a story confirms each as an entry.
+UNCONFIRMED = "## Words not yet confirmed by a story"
+UNCONFIRMED_HEAD = ("Drafted with the designed domain; each becomes an entry when a story confirms it.\n\n"
+                    "| Word | In the code | Kind | Meaning |\n|---|---|---|---|")
+
+
+def code_named(text: str, code: str) -> bool:
+    """Whether a glossary's text names <code> as a word of its own."""
+    return bool(code) and re.search(r"(?<![\w-])" + re.escape(code) + r"(?![\w-])", text) is not None
 
 
 def migrate_designed_glossaries(cwd: str, say: Say) -> None:
     """Each designed context's words out of the designed domain into its own glossary: a `### <context>` section under
-    `## Glossary` in `domain:` becomes entries of `<spec>/<context>/glossary.md` in the glossary's format, and leaves
-    the designed domain — moved, not copied. A row whose word the context's glossary defines already stays where it
-    is, for a person to settle; a line that only names the glossary file goes. What the section says before its
+    `## Glossary` in `domain:` leaves the designed domain — moved, not copied: a row whose code word the context's
+    glossary `<spec>/<context>/glossary.md` names already goes (its entry holds), a row whose word it defines under
+    another code stays, for a person to settle, and every other row joins its table of words not yet confirmed by a
+    story; a line that only names the glossary file goes. What the section says before its
     first context is about the domain as a whole and stays as `## Language`."""
     domain_rel = place("domain")
     domain = domain_rel if os.path.isabs(domain_rel) else os.path.join(cwd, domain_rel)
@@ -309,21 +300,25 @@ def migrate_designed_glossaries(cwd: str, say: Say) -> None:
             if set("".join(cells)) <= set("-: ") or cells[0].lower() == "word":
                 header.append(line)
                 continue
-            words, entry = designed_entry(cells)
-            if words & defined:
-                conflicts.append(line)
+            code = cells[1].strip("`").strip() if len(cells) > 1 else ""
+            if code_named(existing, code):
+                continue                                # the context's own entry holds
+            if cells[0].lower() in {w.lower() for w in defined}:
+                conflicts.append(line)                  # the same word under another code: a person settles it
             elif cells[0]:
-                entries.append(entry)
+                entries.append(line.strip())
         if not entries and not prose and not conflicts:
             say(f"{shown(domain)}: `### {context}` named its glossary only — the section goes")
             continue
         if entries or prose:
             os.makedirs(os.path.dirname(target), exist_ok=True)
-            text = existing.rstrip("\n") + "\n\n" if existing else f"# {context} — glossary\n\n"
-            text += "".join(p + "\n\n" for p in prose) + "\n".join(entries)
+            text = existing.rstrip("\n") + "\n" if existing else f"# {context} — glossary\n"
+            text += "".join("\n" + p + "\n" for p in prose)
+            if entries:
+                text += ("\n" if UNCONFIRMED in text else f"\n{UNCONFIRMED}\n\n{UNCONFIRMED_HEAD}\n") + "\n".join(entries)
             with open(target, "w", encoding="utf-8") as handle:
                 handle.write(text.rstrip("\n") + "\n")
-            say(f"{shown(domain)} `### {context}` → {shown_target} ({len(entries)} entr{'y' if len(entries) == 1 else 'ies'})"
+            say(f"{shown(domain)} `### {context}` → {shown_target} ({len(entries)} word(s) not yet confirmed by a story)"
                 + (f" — kept {len(conflicts)} row(s) whose word {shown_target} defines already, for a person to settle"
                    if conflicts else ""))
         else:

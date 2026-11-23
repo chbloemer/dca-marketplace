@@ -356,10 +356,10 @@ class DesignedGlossary(unittest.TestCase):
             migrations.migrate_designed_glossaries(p.root, said.append)
             glossary = read(os.path.join(p.root, "product", "spec", "widgets", "glossary.md"))
             domain = read(os.path.join(p.root, "product", "domain.md"))
-            self.assertIn("### Teil (Widget)\n\n**Definition:** a thing on the shelf\n\n**Type:** Aggregate Root", glossary)
-            self.assertIn("### Teil angelegt (WidgetCreated)", glossary)
-            self.assertIn("**Type:** Domain Event", glossary)
-            self.assertIn("### anlegen (create)", glossary)
+            self.assertIn("## Words not yet confirmed by a story", glossary)
+            self.assertIn("| Teil | `Widget` | aggregate | a thing on the shelf |", glossary)
+            self.assertIn("| anlegen | `create` | operation | a new widget comes into existence |", glossary)
+            self.assertIn("| Teil angelegt | `WidgetCreated` | event | raised by anlegen |", glossary)
             self.assertNotIn("## Glossary", domain)
             self.assertNotIn("| Teil |", domain)
             self.assertIn("## Language\n\nThe product speaks German; the code speaks English.\n\n## Diagram", domain)
@@ -369,22 +369,24 @@ class DesignedGlossary(unittest.TestCase):
             migrations.migrate_designed_glossaries(p.root, again.append)
             self.assertEqual([], again)
 
-    def test_a_word_the_glossary_defines_already_stays_for_a_person_the_others_move(self):
+    def test_a_word_its_glossary_names_goes_one_under_another_code_stays_for_a_person_the_others_move(self):
         with project() as p:
             profiles.set_places({})
             write(os.path.join(p.root, "product", "domain.md"), DESIGNED)
             write(os.path.join(p.root, "product", "spec", "widgets", "glossary.md"),
-                  "# Widgets\n\n### Teil (Widget)\n\n**Definition:** a part\n\n**Type:** Entity\n")
+                  "# Widgets\n\n### Teil (Part)\n\n**Definition:** a part\n\n**Type:** Entity\n\n"
+                  "### Teil angelegt (WidgetCreated)\n\n**Definition:** raised\n\n**Type:** Domain Event\n")
             said = []
             migrations.migrate_designed_glossaries(p.root, said.append)
             glossary = read(os.path.join(p.root, "product", "spec", "widgets", "glossary.md"))
             domain = read(os.path.join(p.root, "product", "domain.md"))
-            self.assertEqual(1, glossary.count("### Teil (Widget)"))
-            self.assertIn("**Definition:** a part", glossary)
-            self.assertIn("### anlegen (create)", glossary)
+            self.assertEqual(1, glossary.count("WidgetCreated"))
+            self.assertIn("| anlegen | `create` | operation | a new widget comes into existence |", glossary)
+            self.assertNotIn("| Teil |", glossary)
             self.assertIn("## Glossary", domain)
             self.assertIn("| Teil | `Widget` | aggregate | a thing on the shelf |", domain)
             self.assertNotIn("| anlegen |", domain)
+            self.assertNotIn("WidgetCreated", domain)
             self.assertIn("kept 1 row(s)", said[0])
 
     def test_a_section_that_only_names_the_file_goes(self):
