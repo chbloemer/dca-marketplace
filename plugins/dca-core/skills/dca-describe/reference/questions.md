@@ -1,6 +1,6 @@
 # dca-describe — the questions
 
-One entry per heading of the three templates, in the order they are asked. The skill looks each
+One entry per heading of the three templates, and one for the contexts' glossaries, in the order they are asked. The skill looks each
 answer up first and asks **only the open ones — all at once, in this order, word for word**. The
 answer goes under the heading the entry names, in the person's words; an entry whose answer is
 already there is not asked again.
@@ -18,7 +18,7 @@ A question that depends on an answer still open in the same pass is asked with i
 ("Where the product has pages: …"); its answer is dropped where the condition turns out false.
 
 "Open" means the heading is missing, empty, or holds only the template's comment or a `{{…}}`
-placeholder. A heading drafted — from existing code, or from what the person said with the call — counts
+placeholder; a context's glossary is open while its file holds no entry. A heading drafted — from existing code, or from what the person said with the call — counts
 as open until the person confirms it: its question is asked word for word all the same, with the draft
 offered as the first option. The
 paths are the defaults; `dca.profile.yaml` (`root:`, `overview:`, `tech:`, `domain:`, `spec:`) holds the places a
@@ -172,7 +172,7 @@ project uses where they differ.
 - question: Which bounded contexts does the product have — each with its responsibility and its subdomain type (core, supporting, generic)?
 - options: one context for now
 - default: —
-- answer goes to: `product/domain.md → ## Bounded contexts`
+- answer goes to: `product/domain.md → ## Bounded contexts`; each context named gets its glossary file, `product/spec/<context>/glossary.md` (a title until DESC-GLOSSARY fills it)
 
 ### DESC-RELATIONSHIPS
 - look up: the `## Relationships` table
@@ -183,9 +183,9 @@ project uses where they differ.
 - answer goes to: `product/domain.md → ## Relationships`
 
 ### DESC-GLOSSARY
-- look up: the `## Glossary` section — a `### <context>` table per designed context, or the context's own glossary (`product/spec/<context>/glossary.md`) where it has code; drafts per context from the lookup of how its field names its operations (SKILL step 5), each with its source
+- look up: each designed context's own glossary (`product/spec/<context>/glossary.md`), with code or without — never `product/domain.md`; a `## Glossary` left in an older `domain.md` is moved first (SKILL step 5); drafts per context from the lookup of how its field names its operations (SKILL step 5), each with its source
 - asked: when open, once per designed context
 - question: What happens in each context — the main events, in the past tense and in your words? For each: which operation causes it, on which term, and what does a person look at to decide — and what do you call looking at it (a read has no event, so its verb is asked on its own)? Give every word the code should use, and where a word could name more than one effect — creating or adding a thing, deleting or cancelling it — say which. For each thing that is changed over time: does it keep one identity for its whole life, is a rule to hold on every change, and is it changed on its own? All three yes — an aggregate; else a value or a part of another.
 - options: none yet — each story asks for the words it needs
 - default: —
-- answer goes to: `product/domain.md → ## Glossary → ### <context>`, or the context's own glossary (`product/spec/<context>/glossary.md`) where it already has one
+- answer goes to: the context's own glossary (`product/spec/<context>/glossary.md`), entries through `ubiquitous-language` — never `product/domain.md`

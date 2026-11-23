@@ -305,6 +305,11 @@ def report(root, mode, generator="", proof=None):
         count = len(facts["in_code"])
         open_items.append(f"{count} {'glossary' if count == 1 else 'glossaries'} beside the domain code, not in "
                           f"{place(root, conv, lines, 'spec').rstrip('/')}/<context>/ — factory.sh update, or git mv")
+    domain = place(root, conv, lines, "domain")
+    if os.path.isfile(os.path.join(root, domain)) and re.search(r"^## Glossary\b", read(os.path.join(root, domain)), re.M):
+        open_items.append(f"a `## Glossary` in {domain} — each context's words belong in "
+                          f"{place(root, conv, lines, 'spec').rstrip('/')}/<context>/{GLOSSARY}: factory.sh update, "
+                          f"or by hand through /ubiquitous-language")
     if kind and not has_formatter:
         open_items.append("no formatter — /dca-add formatter")
     if kind and pages and not has_runner:
@@ -425,6 +430,7 @@ def self_test():
         "src/Shop.Web/SharedKernel/SharedKernelContext.cs": "[SharedKernel] public sealed class SharedKernelContext {}",
         "src/Shop.Web/Pages/Index.cshtml": "<title>x</title>",
         "src/Shop.Web/Cart/Domain/glossary.md": "### Cart\n",
+        "product/domain.md": "# D\n\n## Bounded contexts\n\n## Glossary\n\n### cart\n\n| Word | In the code | Kind | Meaning |\n",
         ".editorconfig": "root = true\n",
     })
     net = report(dotnet, "init", proof={"architecture": "green"})
@@ -436,6 +442,9 @@ def self_test():
     check("a glossary beside the domain code named as open", field(net, "DCA part", "glossaries") == "product/spec/<context>/glossary.md; 0 of 1 contexts"
           and "1 glossary beside the domain code, not in product/spec/<context>/ — factory.sh update, or git mv"
           in [v for _k, v in net["sections"][-1]["fields"]])
+    check("a glossary left in the designed domain named as open",
+          any("`## Glossary` in product/domain.md" in v for _k, v in net["sections"][-1]["fields"])
+          and not any("## Glossary" in v for v in opens))
     check("init names an existing project", field(net, "Generator", "generator") == "— (an existing project)")
     names = lambda m: [(x["name"], [f for f, _v in x["fields"] if x["name"] != "Open"]) for x in m["sections"]]
     check("the same fields in Java and .NET, and on an empty directory",

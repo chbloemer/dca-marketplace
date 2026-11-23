@@ -81,8 +81,10 @@ dependencies and the architecture source set or project.
 - **Glossaries beside the code.** A context's glossary lives in the spec, `<spec>/<context>/glossary.md`
   (`spec:` in `dca.profile.yaml`, `product/spec` by default; `<context>` the context's name in lowercase,
   words joined by `-`). One still beside the domain code (`…/domain/glossary.md`, `…/Domain/glossary.md`) is
-  named in the report's Open section; a migration moves it — `factory.sh update` in a project with a
-  delivery pipeline, otherwise `git mv` to its place in the spec on the person's confirmation.
+  named in the report's Open section, and so is a `## Glossary` left in the designed domain (`domain:`): each
+  context's words belong in its glossary from the moment it is designed. A migration moves either —
+  `factory.sh update` in a project with a delivery pipeline, otherwise `git mv` (the code's file) or the rows
+  as entries through `ubiquitous-language` (the designed domain's), on the person's confirmation.
 - `templates/agents/AGENTS-dca-section.md.tmpl` → the block between `<!-- dca-core: start -->` and
   `<!-- dca-core: end -->` in `AGENTS.md`: added where there is none, replaced where there is one, never
   duplicated. Only this block is the skill's; the rest of `AGENTS.md` — the `dca-describe` section, a delivery

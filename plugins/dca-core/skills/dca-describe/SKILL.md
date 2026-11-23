@@ -1,12 +1,12 @@
 ---
 name: dca-describe
-description: Writes the project description with the person who decides what is built — the product (what, for whom, surfaces, how it works, how it looks, qualities, what it is not), the technical decisions (stack, how expected refusals reach callers, frontend approach, persistence, runtime, integrations, version policy) and the designed domain (bounded contexts, subdomain types, relationships and why, the glossary of terms and operations with their code words) — under product/, and the AGENTS.md line that makes every implementation read them first. Use before the first line of code or the first story, when a project has code but no description, when a description is incomplete, on "/dca-describe", or on "/dca-describe <change>" to change one statement in the person's words. Never invents an answer; writes no code and no story.
+description: Writes the project description with the person who decides what is built — the product (what, for whom, surfaces, how it works, how it looks, qualities, what it is not), the technical decisions (stack, how expected refusals reach callers, frontend approach, persistence, runtime, integrations, version policy), the designed domain (bounded contexts, subdomain types, relationships and why) and each designed context's glossary of terms, operations and events with their code words — under product/, and the AGENTS.md line that makes every implementation read them first. Use before the first line of code or the first story, when a project has code but no description, when a description is incomplete, on "/dca-describe", or on "/dca-describe <change>" to change one statement in the person's words. Never invents an answer; writes no code and no story.
 ---
 
 # Describe the project
 
 Writes `product/overview.md`, `product/tech.md`, `product/domain.md` (or where `dca.profile.yaml` puts them), the
-`AGENTS.md` section naming them, and a context's own glossary `product/spec/<context>/glossary.md` through
+`AGENTS.md` section naming them, and each designed context's glossary `product/spec/<context>/glossary.md` through
 `ubiquitous-language`. Nothing else under `spec/` (`scenarios.md`, `journeys.md` change only by delivery). No
 story, plan or code.
 
@@ -24,7 +24,7 @@ generated maps) goes to `docs/`. Not yet built → `product/`; the code could sh
      place needs no line.
    - Read what exists. A complete file: check it, do not rewrite it unless the person wants a change.
 2. **One question per heading, from the catalogue.** Headings are fixed by `templates/` (product's six, tech's
-   six, domain's contexts, relationships, one glossary table per context); `reference/questions.md` holds each
+   six, domain's contexts and relationships; each context's glossary in its own file); `reference/questions.md` holds each
    heading's question word for word, with options and default. Look every heading up; ask **only the open ones —
    all at once, in catalogue order, word for word**; write answers in the person's words.
    - DESC-REFUSALS offers both styles as equals, never recommends one.
@@ -43,16 +43,21 @@ generated maps) goes to `docs/`. Not yet built → `product/`; the code could sh
    questions. One context → the designed map is optional; say so, never invent a second.
    - Glossary: terms **and operations**, each with the code's word, before the code exists. Ask events first
      (DESC-GLOSSARY). An operation whose word could name more than one effect (create vs add, delete vs
-     cancel) is asked which, never translated.
+     cancel) is asked which, never translated. A kind is asked, never guessed: an aggregate keeps one identity
+     for life, holds a rule on every change and is changed on its own; a kind still open is `Concept`.
    - Before asking, where the session can search: per context, look up how its field names its operations
      (published standard, widely used systems' vocabulary, look-alikes they keep apart; `ubiquitous-language`
      describes the lookup); offer findings with source as DESC-GLOSSARY drafts. A draft is open until confirmed.
-   - **Per context, one place per entry.** Each designed context: a `### <context>` section under `## Glossary`.
-     A context with code and its own `product/spec/<context>/glossary.md` (`<context>` lowercase, words joined
-     by `-`) gets its entries there (through `ubiquitous-language` where installed); its section is one line
-     naming the file. Code created later → the section moves into that file (`dca-new context` does it): moved,
-     not copied. A glossary still beside domain code is migrated: `factory.sh update` with a delivery pipeline,
-     else `git mv`.
+   - **Per context, its own file, from the moment it is designed.** A context's terms, operations and events —
+     with their code words and kinds — live only in `<spec>/<context>/glossary.md` (`<context>` lowercase, words
+     joined by `-`), written through `ubiquitous-language` where installed, else in its entry format; also for a
+     context with no code yet. A context entered under DESC-CONTEXTS gets its file at once (a title until
+     DESC-GLOSSARY fills it). `domain.md` holds no glossary: the contexts, their subdomain types, their
+     relationships and the domain as a whole.
+   - An older `domain.md` with `## Glossary`: each `### <context>` section's rows move into that context's file —
+     moved, not copied, one place per word; a word the file already defines otherwise is shown to the person,
+     never chosen. Then `## Glossary` leaves `domain.md`. With a delivery pipeline `factory.sh update` moves it. A
+     glossary still beside domain code moves the same way (`factory.sh update`, else `git mv`).
    - Shared-kernel words → `product/spec/shared-kernel/glossary.md`, never a context's file; a context names a
      shared term where used, never redefines it.
 6. **One designed map, never two.** An earlier designed map (`docs/context-map.md` or another name) is moved:
@@ -73,7 +78,7 @@ generated maps) goes to `docs/`. Not yet built → `product/`; the code could sh
    - tech: `product/tech.md` — stack, frontend approach, persistence, runtime, integrations,
      version policy
    - domain: `product/domain.md` — the designed bounded contexts, their subdomain types and
-     relationships, and the glossary of their terms and operations until a context has its own
+     relationships; each context's terms, operations and events are in its own glossary
      (`product/spec/<context>/glossary.md`); the map generated from the code shows what was built
    <!-- dca-describe: end -->
    ```
@@ -91,7 +96,8 @@ generated maps) goes to `docs/`. Not yet built → `product/`; the code could sh
 to PostgreSQL"), or a released change from a discovery report as
 `<overview.md | tech.md | domain.md> — <section>: <change>`. Find its heading, show the line as is and as it
 would read, write on yes; ask only what it leaves open; name other headings it touches (new persistence →
-`## Runtime`). No argument → look up every heading, ask the open ones. Exception: a capability's line under
+`## Runtime`). A context's word, operation or event → its glossary file, never `domain.md` (a released change
+`domain.md — Glossary …` included). No argument → look up every heading, ask the open ones. Exception: a capability's line under
 `## Stack` is written by `dca-add`.
 
 A story needing a surface not listed, a persistence the tech excludes, or a context the map lacks is a question
@@ -112,5 +118,6 @@ commit.
 - Write a story, epic, plan or code.
 - Fill a heading the person did not answer, or keep an answer taken back.
 - Create a second designed map beside the one the instructions name.
+- Write a glossary, a term table or a code word into `domain.md` — a context's words are in its glossary file.
 - Read a delivery pipeline's configuration for the places — they come from `dca.profile.yaml` (step 1). Treat the
   `AGENTS.md` section as the source — it points to `product/`, which is.

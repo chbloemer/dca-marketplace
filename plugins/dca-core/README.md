@@ -79,8 +79,8 @@ their keys to it.
 
 `spec` is the living spec: per bounded context `<spec>/<context>/scenarios.md` (what holds — written
 only by a delivery, through a pipeline's gate or by hand, never by a skill) and
-`<spec>/<context>/glossary.md` (the context's language — the one file there that skills write, through
-`/ubiquitous-language`), and `<spec>/journeys.md` for the flows across contexts. `<context>` is the
+`<spec>/<context>/glossary.md` (the context's language, from the moment the context is designed — the one
+file there that skills write, through `/ubiquitous-language`; the designed domain holds none), and `<spec>/journeys.md` for the flows across contexts. `<context>` is the
 context's name in lowercase, words joined by `-` (`Product Catalog` → `product-catalog`).
 
 A project with the earlier conventions file (`.agents/dca/conventions.md`)

@@ -87,8 +87,8 @@ context the map lacks is a question for `dca-describe`, never added silently. Pe
 4. **Declare the context** — `package-info.java` with `@BoundedContext`; C#: `{Context}Context` marker class +
    `Add{Context}Context()` DI extension.
 5. **Add the Gradle module** if multi-module.
-6. **Move the context's glossary** from the designed domain into `<spec>/<context>/glossary.md` via
-   `ubiquitous-language` — moved, not copied.
+6. **The context's glossary** is already at `<spec>/<context>/glossary.md` — nothing moves (an older
+   `### <context>` section under `## Glossary` in the designed domain: moved there, not copied).
 7. **Verify:** run the architecture tests if they exist.
 
 ---

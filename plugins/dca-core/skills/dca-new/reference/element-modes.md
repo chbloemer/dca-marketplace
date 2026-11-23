@@ -44,12 +44,12 @@ Detail of `dca-new`'s code modes: parameters, placement, files per language, wir
    (`templates/bounded-context/Context.cs.tmpl`) and the DI extension `Add{Context}Context()` in `Infrastructure/`
    (`ContextRegistration.cs.tmpl`); tell the user to call it from the host's `Program.cs`.
 5. **Add Gradle module** if multi-module: create `build.gradle.kts` from `templates/bounded-context/build.gradle.kts.tmpl` and add `include("{context}")` to `settings.gradle.kts`.
-6. **Move the context's glossary.** Where the designed domain (`domain:` in `dca.profile.yaml`, `product/domain.md` by
-   default) has a `### {context}` section under `## Glossary`, write its rows as entries of the new context's
-   glossary through `ubiquitous-language` — at `<spec>/<context>/glossary.md` (`spec:` in `dca.profile.yaml`,
-   `product/spec/<context>/glossary.md` by default, `<context>` the context's name in lowercase, words joined by
-   `-`), never beside the domain code — and replace the section with one line naming that file. Moved, not
-   copied: one place per word.
+6. **The context's glossary is already there.** A designed context has its glossary at `<spec>/<context>/glossary.md`
+   (`spec:` in `dca.profile.yaml`, `product/spec/<context>/glossary.md` by default, `<context>` lowercase, words
+   joined by `-`) since `dca-describe` designed it; nothing moves, and none is written beside the domain code. No
+   file → create it through `ubiquitous-language`. An older designed domain (`domain:`, `product/domain.md` by
+   default) with a `### {context}` section under `## Glossary`: move its rows into that file as entries and take
+   the section out — moved, not copied, one place per word.
 7. **Verify:** run the architecture tests if they exist; the empty context must not break them.
 
 ---

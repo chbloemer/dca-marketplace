@@ -2,7 +2,9 @@
 
 <!-- The designed cut, written before the code: which bounded contexts there are, what kind of
 subdomain each is, and how they relate — and why. The map generated from the code shows what was
-built; a difference between the two is a finding. These comments do not count as content. -->
+built; a difference between the two is a finding. Each context's words — terms, operations, events, their
+code words and kinds — are in its own glossary, product/spec/<context>/glossary.md, never here. These comments
+do not count as content. -->
 
 ## Bounded contexts
 
@@ -16,20 +18,3 @@ built; a difference between the two is a finding. These comments do not count as
 |---|---|---|---|---|
 <!-- Customer/Supplier, Anti-Corruption Layer, Open Host Service, Shared Kernel, Published Language,
 Conformist, Separate Ways, Partnership — with the reason the relationship has this shape -->
-
-## Glossary
-
-<!-- One section per designed context, `### <context>`, with this table. The words of the context as the
-people who own the domain say them, with the word the code uses: asked event first — what happens, in the
-past tense — then the operation that causes it, the term it acts on and what a person looks at to decide,
-with the verb for looking at it: a read has no event, so its verb is asked on its own.
-Kind is aggregate, entity, value, operation, event or read model — the kind of a thing asked, not guessed:
-an aggregate keeps an identity for life, is changed by operations, holds a rule on every change and is changed
-in a transaction of its own; where it is stored decides nothing. A thing whose kind is still open is term. An operation whose word could name more than one effect
-(create or add, delete or cancel) says which. A word nobody can decide yet stays out; a story asks for it.
-Once the context has code, its rows move into the context's own glossary, product/spec/<context>/glossary.md,
-and the section keeps one line naming that file — moved, not copied.
-
-| Word | In the code | Kind | Meaning |
-|---|---|---|---|
--->
