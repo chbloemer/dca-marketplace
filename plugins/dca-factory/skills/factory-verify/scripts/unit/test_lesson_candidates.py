@@ -254,6 +254,22 @@ class HonestCountTest(unittest.TestCase):
         self.assertEqual("product/spec/tasks/glossary.md", word[0].file.value)   # a word goes to its context's glossary
         self.assertEqual("domain.md", assumption_signals(StoryId("s-1"), ["x (s-1-03)"], {"s-1-03": "domain-boundary"})[0].file.value)
 
+    def test_a_run_question_its_sources_showed_counts_as_a_miss_of_the_review(self):
+        import os
+        import tempfile
+        from dca_factory.learning.adapter.outgoing.delivery.delivery_signals import DeliverySignals, SEEN_AT_WRITING
+        with tempfile.TemporaryDirectory() as root:
+            story = os.path.join(root, "product", "epics", "e", "S-1")
+            os.makedirs(os.path.join(story, "decisions"))
+            with open(os.path.join(story, "story.md"), "w", encoding="utf-8") as handle:
+                handle.write("---\nid: S-1\nepic: e\nstatus: approved\ncontext: c\ntitle: t\n---\n\n# t\n")
+            for n, seen in (("01", "yes"), ("02", "no")):
+                with open(os.path.join(story, "decisions", f"S-1-{n}.md"), "w", encoding="utf-8") as handle:
+                    handle.write(f"---\nid: S-1-{n}\nstory: S-1\nstage: plan\nseen_at_writing: {seen}\n---\n\n"
+                                 "# Question\n\nWhich word?\n")
+            keys = [(s.key.value, s.evidence.source.value) for s in DeliverySignals(root).signals()]
+        self.assertEqual([(SEEN_AT_WRITING, "S-1-01")], [k for k in keys if k[0] == SEEN_AT_WRITING])
+
     def test_a_word_lesson_offers_the_contexts_glossary_not_the_designed_domain(self):
         from dca_factory.learning.adapter.outgoing.delivery.delivery_lessons import option_text
         from dca_factory.learning.domain.model.lesson import LessonPlace

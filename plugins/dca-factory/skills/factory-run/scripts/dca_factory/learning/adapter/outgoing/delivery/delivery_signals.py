@@ -93,6 +93,11 @@ def assumption_signals(story: StoryId, answered: typing.Sequence[str],
     return found
 
 
+#: A run's question its story's sources already showed: a miss of the review by fresh readers (WP-230). Its
+#: correction goes into the readers' brief or into a script of the backlog check.
+SEEN_AT_WRITING = "story-review/missed"
+
+
 #: The check a gate refuses on while a question waits for a person — the question itself, counted as its own kind.
 ASKING_CHECKS = frozenset({"decisions"})
 
@@ -136,6 +141,8 @@ class DeliverySignals(LessonSignals):
                 if record["correction"]:
                     found.append(Signal(LessonKind.CORRECTION, SignalKey(record["correction"]), Evidence(story, rid)))
                 continue
+            if record.get("seen"):
+                found.append(Signal(LessonKind.QUESTION, SignalKey(SEEN_AT_WRITING), Evidence(story, rid)))
             if record["tag"]:
                 found.append(Signal(LessonKind.QUESTION,
                                     SignalKey(f"{contexts.get(story.value, '-')}/{record['tag']}"), Evidence(story, rid)))

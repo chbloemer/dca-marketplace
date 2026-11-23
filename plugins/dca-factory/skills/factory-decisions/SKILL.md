@@ -58,6 +58,8 @@ verbatim> (<record id>)` under `## Assumptions`; write neither yourself.
    refuses it round after round. An answer that changes only production code needs no `applies:` line. A task has no test stage: never write `applies: test` for one — its build is where a test may change
    (`applies: build`), and nothing sends a task to test.
 
+5d. **A run's question: did its sources show it?** Write `seen_at_writing: yes|no` into the record on the same
+   confirmation, naming the source for a `yes` — lessons count a `yes` as a miss of the story's review.
 5b. **An answer that sets the story's status is written into the story too.** Where the chosen option is to set
    the story `superseded` or `adopted`, change the `status:` line in its `story.md` in the same breath, on the same
    confirmation — show that line beside the block. The status is the person's to write, never a stage's: left

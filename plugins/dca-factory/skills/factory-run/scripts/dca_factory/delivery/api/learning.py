@@ -145,8 +145,10 @@ def assumption_items(lines: typing.Sequence[str]) -> typing.List[str]:
 
 
 def records(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Published]:
-    """Every decision record of a story, a request's left out: {id, story, acceptance, tag, correction} — `tag` the
-    stage's question tag where it is one of delivery's list, `correction` an answered acceptance's reason code."""
+    """Every decision record of a story, a request's left out: {id, story, acceptance, tag, correction, seen} — `tag`
+    the stage's question tag where it is one of delivery's list, `correction` an answered acceptance's reason code,
+    `seen` whether the person, answering a run's question, said its story's sources showed it (`seen_at_writing:
+    yes`, WP-230)."""
     found = []
     for name, front, body, state, error, _path in decision_files(cwd, epics):
         story = str(front.get("story", "")).strip() if not error else ""
@@ -157,7 +159,8 @@ def records(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Publish
             if acceptance and DecisionState(state).answered else None
         tag = QuestionTag.written(Detail(str(front.get("tag", "") or ""))) if not acceptance else None
         found.append(dict(id=str(front.get("id", name)).strip(), story=story, acceptance=acceptance,
-                          tag=tag.value if tag else "", correction=code if code and code != "uncoded" else ""))
+                          tag=tag.value if tag else "", correction=code if code and code != "uncoded" else "",
+                          seen=str(front.get("seen_at_writing", "")).strip().lower() == "yes"))
     return found
 
 

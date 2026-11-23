@@ -15,7 +15,8 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, place, read_profile, resolve_profile
 from .journal_files import append_event, journal_writer, read_events
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
-from ..tools.streams import current_session, log_kind, session_usage_allowed, usage_fields, WINDOWS
+from ..tools.streams import (current_session, log_kind, READER_MARK, session_usage, session_usage_allowed,
+                             usage_fields, WINDOWS)
 from ....application.status.texts import parse_time
 from ....domain.model.usage import USAGE_FIELDS
 from .snapshots import Edge, observe_edge, record_changes
@@ -168,9 +169,35 @@ def freeze_windows(journal: str) -> None:
             if not window_logs(fields):
                 continue                        # the log is not here: another machine may read it
             read = {"model": "", **{k: 0 for k in USAGE_FIELDS}}
+        if event["name"] == "backlog":
+            review = reader_usage(fields)
+            if review is not None:
+                append_event(journal, "usage", "backlog-review", f"tool={fields.get('tool', '')}",
+                             *usage_fields(review).split("\t"), f"window={fields['window']}", at=event["at"])
+                read = subtracted(read, review)
         append_event(journal, "usage", event["name"], f"tool={fields.get('tool', '')}", *usage_fields(read).split("\t"),
                      f"window={fields['window']}", at=event["at"])
         frozen.add((event["name"], fields["window"]))
+
+
+def reader_usage(fields: typing.Dict[str, str]) -> typing.Optional[typing.Dict[str, typing.Any]]:
+    """The share of a `backlog` window the fresh readers spent: the subagent logs whose text carries the readers'
+    mark, read over the window — None where no such log is here."""
+    logs = window_logs(fields)[1:]
+    readers = [p for p in logs if READER_MARK in read_text(p)[:20000]]
+    if not readers:
+        return None
+    start, _, end = fields.get("window", "").partition("/")
+    return session_usage(fields.get("tool", ""), readers, parse_time(start), parse_time(end))
+
+
+def subtracted(whole: typing.Dict[str, typing.Any], part: typing.Dict[str, typing.Any]) -> typing.Dict[str, typing.Any]:
+    """<whole> without <part>, field by field, never below zero — the window's own share once the readers' is booked."""
+    left = dict(whole)
+    for key in USAGE_FIELDS + ("cost",):
+        if key in whole and key in part:
+            left[key] = max(0, whole[key] - part[key])
+    return left
 
 
 def freeze_all(runs: str) -> None:

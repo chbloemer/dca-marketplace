@@ -8615,6 +8615,47 @@ def run_groups(args):
             print(f"          {detail}")
             failures.append((name, [], ""))
 
+    # --- WP-230: the fresh readers' share of a backlog window is booked apart as `backlog-review` -------------
+    for root in throwaway():
+        home = os.path.join(root, "claude-home")
+        session = "0000-review"
+        log_dir = os.path.join(home, "projects", "-some-project")
+        os.makedirs(os.path.join(log_dir, session, "subagents"))
+        def said(stamp, mid, out, text=""):
+            return json.dumps({"type": "assistant", "timestamp": stamp, "message": {
+                "id": mid, "model": "claude-x", "content": [{"type": "text", "text": text}],
+                "usage": {"input_tokens": 1, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0,
+                          "output_tokens": out}}})
+        with open(os.path.join(log_dir, f"{session}.jsonl"), "w", encoding="utf-8") as handle:
+            handle.write(said("2026-09-23T10:01:00.000Z", "w1", 50) + "\n")
+        with open(os.path.join(log_dir, session, "subagents", "agent-r.jsonl"), "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"type": "user", "timestamp": "2026-09-23T10:02:00.000Z",
+                                     "message": {"content": "factory-reader: critic"}}) + "\n"
+                         + said("2026-09-23T10:02:01.000Z", "r1", 7) + "\n")
+        with open(os.path.join(log_dir, session, "subagents", "agent-o.jsonl"), "w", encoding="utf-8") as handle:
+            handle.write(said("2026-09-23T10:03:00.000Z", "o1", 3) + "\n")
+        journal = os.path.join(root, ".dca-factory", "evidence", "S-1", "journal.tsv")
+        os.makedirs(os.path.dirname(journal))
+        with open(journal, "w", encoding="utf-8") as handle:
+            handle.write("2026-09-23T10:00:00.000Z\twindow-start\tbacklog\ttool=claude-session\n"
+                         "2026-09-23T10:05:00.000Z\twindow-end\tbacklog\n"
+                         "2026-09-23T10:05:00.000Z\tusage\tbacklog\ttool=claude-session\t"
+                         f"window=2026-09-23T10:00:00.000Z/2026-09-23T10:05:00.000Z\tsession=claude:{session}\n")
+        environment = dict(os.environ, CLAUDE_CODE_SESSION_ID=session, CLAUDE_CONFIG_DIR=home)
+        subprocess.run([sys.executable, args.cli, "--window-start", "decisions", "--story", "S-1"], cwd=root,
+                       env=environment, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        booked = usage_json(args.gate, root, "S-1", environment)
+        expectations = [("usage: the readers' subagent logs inside a backlog window are booked as backlog-review and "
+                         "subtracted from backlog; another subagent stays in backlog",
+                         booked.get("backlog-review", {}).get("output") == 7
+                         and booked.get("backlog", {}).get("output") == 53, booked)]
+        for name, ok, detail in drain(expectations):
+            print(f"  {'ok   ' if ok else 'FAIL '} {name}")
+            note_result(name, ok, detail)
+            if not ok:
+                print(f"          {detail}")
+                failures.append((name, [], ""))
+
     # --- usage inside a session: the tool's own log, read for the window between two marks ------------
     for root in throwaway():
         home = os.path.join(root, "claude-home")

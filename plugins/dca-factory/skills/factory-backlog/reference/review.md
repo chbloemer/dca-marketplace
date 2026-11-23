@@ -13,7 +13,8 @@ person is there. Every question it raises is asked now; a run asks no one.
 ## The readers
 
 Each runs in a context of its own — the tool's subagent, started fresh, never this conversation — and is read-only.
-Hand each its brief and the paths, nothing of what was said here:
+Start each with a prompt whose first line is `factory-reader: <name>` (the mark that books its tokens apart), then
+its brief and the paths, nothing of what was said here:
 
 - **comprehension** (`reader-comprehension.md`): the story alone, explained back.
 - **critic and readiness** (`reader-critic.md`): the story, the context's glossary, its spec, the profile, the code files

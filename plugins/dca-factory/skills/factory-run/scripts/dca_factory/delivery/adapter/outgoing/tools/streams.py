@@ -277,7 +277,11 @@ def log_kind(path: str) -> str:
 #: Work on a story outside its stages: writing it (the backlog skill) and answering its questions (the
 #: decisions skill). Measured like a stage — a window over the session log — but it is not a stage: it
 #: claims no checkout and makes no story "running", so a runner working another story is not held up.
-WINDOWS = ("backlog", "decisions")
+WINDOWS = ("backlog", "decisions", "backlog-review")
+
+#: The readers that review a story while it is written (WP-230) open their brief with this mark, so their subagent
+#: logs can be told apart inside the `backlog` window and booked as `backlog-review`.
+READER_MARK = "factory-reader:"
 
 
 def usage_lines(fmt: str, path: str, model: typing.Optional[str] = None) -> typing.List[str]:
