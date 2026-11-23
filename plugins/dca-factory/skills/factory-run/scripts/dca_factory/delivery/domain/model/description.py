@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import enum
+import re
 import typing
 
 from ....building_blocks import Value
@@ -37,6 +38,19 @@ class Section(Value):
 
     heading: Heading
     body: Body
+
+    def subheadings(self) -> typing.Tuple[Heading, ...]:
+        """The `### ` headings the section says, in its order."""
+        return tuple(Heading(found.strip()) for found in re.findall(r"^###\s+(.+?)\s*$", self.body.value, re.M))
+
+    def holds_words(self) -> bool:
+        """Whether this is a glossary that says something — the designed domain holds none: a context's terms,
+        operations and events are in its own glossary from the moment it is designed."""
+        return self.heading.key() == GLOSSARY and bool(self.body.value)
+
+
+#: The heading of a glossary written into the designed domain before every designed context had its own file.
+GLOSSARY = Heading("glossary")
 
 
 #: The headings a part must fill — the product: what is built, for whom, through which surfaces; the technical

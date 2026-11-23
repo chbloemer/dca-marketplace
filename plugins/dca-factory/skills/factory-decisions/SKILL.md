@@ -110,7 +110,8 @@ it. Explaining one takes more than the record:
 Once the human has answered and the `## Answer` is written, bring the description in line **in the
 same step** — this is the one place you write beyond the record: the designed map through the
 skill the profile names as `carrier.domain:` (the context-map skill, where installed; by hand in its
-format otherwise), a new surface in the product description's `## Surfaces`. A decision that is not
+format otherwise) — a new context with its glossary file, `product/spec/<context>/glossary.md`, through the
+glossary skill, never words in the map —, a new surface in the product description's `## Surfaces`. A decision that is not
 on the map is one the next plan cannot read: the plan gate checks the story's context against the
 designed map first. Where the answer still waits on the domain contact, the map stays as it is —
 say so, so it reads as a state and not as an oversight. Then say what changes for the story; the

@@ -249,6 +249,18 @@ class HonestCountTest(unittest.TestCase):
         found = assumption_signals(StoryId("s-1"), ["prices are gross (s-1-01)"], {"s-1-01": "failure"})
         self.assertEqual("tech.md", found[0].file.value)
         self.assertIsNone(assumption_signals(StoryId("s-1"), ["prices are gross"])[0].file)
+        word = assumption_signals(StoryId("s-1"), ["anlegen is create (s-1-02)"], {"s-1-02": "domain-term"},
+                                  "product/spec/tasks/glossary.md")
+        self.assertEqual("product/spec/tasks/glossary.md", word[0].file.value)   # a word goes to its context's glossary
+        self.assertEqual("domain.md", assumption_signals(StoryId("s-1"), ["x (s-1-03)"], {"s-1-03": "domain-boundary"})[0].file.value)
+
+    def test_a_word_lesson_offers_the_contexts_glossary_not_the_designed_domain(self):
+        from dca_factory.learning.adapter.outgoing.delivery.delivery_lessons import option_text
+        from dca_factory.learning.domain.model.lesson import LessonPlace
+        from dca_factory.learning.domain.model.words import RecordId
+        said = option_text(LessonPlace.DESCRIPTION, {}, RecordId("lesson-x"), "product/spec/tasks/glossary.md")
+        self.assertIn("`product/spec/tasks/glossary.md`", said)
+        self.assertIn("`product/tech.md`", option_text(LessonPlace.DESCRIPTION, {}, RecordId("lesson-x"), "tech.md"))
 
     def test_a_wrapped_assumption_is_one_line_and_a_pipeline_answer_is_left_out(self):
         from dca_factory.delivery.api.learning import assumption_items, cites

@@ -26,10 +26,13 @@ CITATION = re.compile(r"\s*\(([^()]*)\)\s*$")
 #: The option a person chose, where the answer opens with it (`a — …`): the same words after another key are the
 #: same answer.
 OPTION_KEY = re.compile(r"^[a-z]\s+[—-]+\s+")
-#: The file of the project description a question's tag points to — where its answer would be said once.
+#: The file of the project description a question's tag points to — where its answer would be said once. A word of a
+#: context is said in its own glossary (`GLOSSARY`), never in the designed domain, which holds the contexts and how
+#: they relate.
+GLOSSARY = "glossary"
 TAG_FILES = {
     "scope": "overview.md", "behaviour": "overview.md", "page-layout": "overview.md",
-    "domain-term": "domain.md", "domain-boundary": "domain.md",
+    "domain-term": GLOSSARY, "domain-boundary": "domain.md",
     "failure": "tech.md", "test-level": "tech.md", "test-data": "tech.md", "persistence": "tech.md",
     "integration": "tech.md", "dependency": "tech.md",
 }
@@ -67,10 +70,11 @@ def finding_signals(story: StoryId, row: Published) -> typing.List[Signal]:
 
 
 def assumption_signals(story: StoryId, answered: typing.Sequence[str],
-                       tags: typing.Optional[typing.Mapping[str, str]] = None) -> typing.List[Signal]:
+                       tags: typing.Optional[typing.Mapping[str, str]] = None, glossary: str = "") -> typing.List[Signal]:
     """The story's answered assumptions, each its own key — the source it ends with aside, as its evidence: the same
     source in several stories is one answer. A line without one is its story's own. Where the source is a record of
-    a known tag (<tags>: record id → tag), the file of the description that tag points to."""
+    a known tag (<tags>: record id → tag), the file of the description that tag points to — for a word, the story's
+    context's <glossary>."""
     found = []
     for text in answered:
         line = text.strip().rstrip(".")
@@ -80,6 +84,8 @@ def assumption_signals(story: StoryId, answered: typing.Sequence[str],
             continue
         source = cited.group(1).strip() if cited else ""
         file = TAG_FILES.get((tags or {}).get(source, ""))
+        if file == GLOSSARY:
+            file = glossary or None
         found.append(Signal(LessonKind.ASSUMPTION, SignalKey(said),
                             Evidence(story, Detail(f"answered in {source}" if source else f"{story.value} assumptions")),
                             said=Detail(said), file=Detail(file) if file else None))
@@ -118,7 +124,7 @@ class DeliverySignals(LessonSignals):
         for story in stories:
             sid = StoryId(story["id"])
             contexts[sid.value] = story["context"]
-            found += assumption_signals(sid, story["answered"], tags)
+            found += assumption_signals(sid, story["answered"], tags, story.get("glossary", ""))
             for row in story["findings"]:
                 found += finding_signals(sid, row)
         for story in sorted(stories, key=lambda s: s["id"]):

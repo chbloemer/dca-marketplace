@@ -5,9 +5,10 @@ part: check
 reports:
 - product
 - tech
+- domain
 pass: both parts are there with their headings
 fail: a part the profile names is missing, or a heading is empty
-note: a part is missing and the profile names none — `/factory-setup` writes it
+note: a part is missing and the profile names none — `/factory-setup` writes it; or the designed domain still holds a `## Glossary`, read by no stage — `factory.sh update` moves it
 ---
 
 # GATE-DESCRIPTION

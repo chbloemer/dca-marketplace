@@ -13,6 +13,7 @@ from ...contract import CONTRACT, VERSION
 from ...sharedkernel.adapter.outgoing.markdown.front_matter import MarkdownError, read_front_matter
 from ...sharedkernel.adapter.outgoing.markdown.sections import section_of
 from ...sharedkernel.adapter.outgoing.profile.profile_files import place, shown
+from ..adapter.outgoing.spec.story_spec_files import glossary_place
 from ..adapter.outgoing.files.decision_record_files import (
     decision_files, decision_state, is_lesson, project_decision_files, project_decisions_dir, record_of)
 from ..adapter.outgoing.files.findings_files import findings_path, findings_rows, row_class
@@ -34,7 +35,8 @@ LESSON_KIND = "lesson"
 
 
 def stories(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Published]:
-    """Every story that reads: {id, context, answered, findings, refusals}. `answered` the text of each answered
+    """Every story that reads: {id, context, glossary, answered, findings, refusals}. `glossary` the project path of
+    its context's glossary, where the context's words are said once ("" for a story without a context). `answered` the text of each answered
     assumption after `answered:`, a wrapped line read whole, the factory's own process marks and the answers to a
     question about the pipeline (`tag: pipeline`, the record the line cites) left out; `findings` each row of its findings.md —
     {n, perspective, defect, outcome, target, type, qualifier}, the class only where all three are of delivery's lists;
@@ -79,8 +81,8 @@ def stories(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Publish
                     by_rule = [r for r in ruled if r.split("/", 1)[0] == c]
                     refusals += [dict(stage=event.get("name", ""), check=r) for r in by_rule] \
                         or [dict(stage=event.get("name", ""), check=c)]
-        found.append(dict(id=story, context=str(front.get("context", "")).strip() or "-", answered=answered,
-                          findings=rows, refusals=refusals, began=began_plan(events)))
+        found.append(dict(id=story, context=str(front.get("context", "")).strip() or "-", glossary=glossary_place(front),
+                          answered=answered, findings=rows, refusals=refusals, began=began_plan(events)))
     return found
 
 

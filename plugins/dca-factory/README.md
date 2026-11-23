@@ -153,7 +153,9 @@ The description skill writes `product/overview.md` and `product/tech.md` with yo
 heading: what is built and for whom, through which surfaces, how it works (where state lives, what
 is persisted), how it looks, the qualities it needs, what it will not do — and the stack, the
 frontend approach, the persistence, where it runs, what it talks to, how versions are chosen. The
-designed domain, `product/domain.md`, is optional. Decisions only, no code design. It also writes a
+designed domain, `product/domain.md`, is optional; it holds the contexts and how they relate, and each designed
+context's terms, operations and events go into its own glossary, `product/spec/<context>/glossary.md`, from the
+moment it is designed. Decisions only, no code design. It also writes a
 line into `AGENTS.md` that makes every implementation — a stage or a person in a session — read the
 three files first. `/factory-backlog` writes nothing while product or tech is missing, and reads
 all three before it writes a story; the plan stage plans within them and the judge stage reports a

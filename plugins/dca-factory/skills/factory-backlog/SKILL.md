@@ -120,9 +120,9 @@ that smuggles the decision in.
    already answers is not asked again; answers go into rules, scenarios or `answered:` assumptions,
    what stays open is an `open:` assumption.
 
-7. **Use the project's own words.** Read the context's glossary and the description's `## Glossary`
-   first and write the story in those terms and operations. A term or a verb the story needs that
-   neither carries goes into `## Assumptions` as a question for the domain contact, not into the story
+7. **Use the project's own words.** Read the context's glossary (`product/spec/<context>/glossary.md`,
+   the one place its words are — `domain.md` holds none) first and write the story in its terms and
+   operations. A term or a verb the story needs that it does not carry goes into `## Assumptions` as a question for the domain contact, not into the story
    as if it were established.
 8. **Assumptions are questions, never decisions.** Each line is `open:` or `answered:`. What the
    team decided itself belongs in the criteria or in a plan, not here. A story whose criterion

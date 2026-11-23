@@ -31,7 +31,9 @@ a report of what changed. You commit nothing; the human reviews and commits.
    `.dca-factory/runs/<story>/` — anything else under `tasks/` is the project's and stays — and the
    delivery mark into the story as `status: delivered` and `delivered:`; `project/` to `product/` and
    `product.md` to `overview.md` (contract 19), each context's glossary out of the code into
-   `product/spec/<context>/glossary.md`, every delivered story merged into its context's spec in delivery order
+   `product/spec/<context>/glossary.md`, each `### <context>` section under `## Glossary` in `product/domain.md`
+   into that context's glossary as entries — moved, not copied; a row whose word the glossary defines already
+   stays in `domain.md` for the person to settle, so name it —, every delivered story merged into its context's spec in delivery order
    (a story without a test mapping named), a delivered story's `delivered_by:` line, and an older conventions file
    into `dca.profile.yaml`. Show the moves; a second run moves nothing. A `backlog/` at the project root is named,
    not moved.

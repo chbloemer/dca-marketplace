@@ -76,6 +76,7 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     location, place, PROFILE_FILE, read_profile, resolve_profile, set_places)
 from ....application.delivery.check_stage import Verdict
+from ....application.description.check_description import ADVICE
 from ....application.delivery.pipeline_rules import decides
 from ....domain.model.stage import Trait
 from ....application.shared.pipeline_workflow import workflow
@@ -341,7 +342,7 @@ def main(argv: typing.Sequence[str]) -> int:
             result.fail("project", str(error))
         for state, check, message in result.entries:
             print(f"gate:{state} {check} — {message}")
-        return 1 if result.failed else (3 if any(e[0] == "note" for e in result.entries) else 0)
+        return 1 if result.failed else (3 if any(e[0] == "note" and e[1] not in ADVICE for e in result.entries) else 0)
     if args.change or args.parity:
         result, label = ReportedVerdict(), "change" if args.change else "parity"
         try:

@@ -1,7 +1,7 @@
 """The layout migrations an update runs, one idempotent move each: a file or folder moved through the repository, the
 evidence out of the run folders, the delivered state of a story, the journals read into records, the delivered
-stories merged into the living spec, the glossaries out of the code, the method's configuration into one file, and
-`migrate_layout` that runs them all in order and prints every move."""
+stories merged into the living spec, the glossaries out of the code and out of the designed domain, the method's
+configuration into one file, and `migrate_layout` that runs them all in order and prints every move."""
 
 from __future__ import annotations
 
@@ -230,6 +230,120 @@ def migrate_glossaries(cwd: str, say: Say) -> None:
             print(f"migrate: kept {rel} — {dst} exists already")
             continue
         say(f"{rel} → {dst} ({move_path(cwd, rel, dst)})")
+
+
+#: The kinds the designed domain's word table said, as a glossary entry's `**Type:**` says them; an operation, a read
+#: model or a thing still open is a `Concept` whose note keeps what the table said.
+DESIGNED_KINDS = {"aggregate": "Aggregate Root", "aggregate root": "Aggregate Root", "entity": "Entity",
+                  "value": "Value Object", "value object": "Value Object", "event": "Domain Event",
+                  "domain event": "Domain Event"}
+#: A row of the designed domain's word table: | Word | In the code | Kind | Meaning |
+WORD_ROW = re.compile(r"^\|(.*)\|\s*$")
+ENTRY_HEADING = re.compile(r"^###\s+(.+?)\s*$", re.M)
+
+
+def entry_words(heading: str) -> typing.Set[str]:
+    """The words a glossary entry is found by: the heading, the word before a parenthesis and the one inside it."""
+    found = re.match(r"^(.*?)\s*\(([^)]*)\)\s*$", heading)
+    words = {heading, found.group(1), found.group(2)} if found else {heading}
+    return {w.strip().strip("`").lower() for w in words if w.strip()}
+
+
+def designed_entry(cells: typing.Sequence[str]) -> typing.Tuple[typing.Set[str], str]:
+    """A row of the designed word table as the words it is found by and a glossary entry."""
+    word, code, kind, meaning = (list(cells) + ["", "", "", ""])[:4]
+    code = code.strip("`").strip()
+    heading = f"{word} ({code})" if code and code.lower() != word.lower() else word
+    said = kind.strip().lower()
+    entry = [f"### {heading}", "", f"**Definition:** {meaning}", "", f"**Type:** {DESIGNED_KINDS.get(said, 'Concept')}"]
+    if said == "operation":
+        entry += ["", "**Notes:** an operation — its line belongs under `**Operations:**` of the term it acts on"]
+    elif said in ("", "term"):
+        entry += ["", "**Notes:** its kind is still open"]
+    elif said not in DESIGNED_KINDS:
+        entry += ["", f"**Notes:** a {said}"]
+    return entry_words(heading), "\n".join(entry) + "\n"
+
+
+def migrate_designed_glossaries(cwd: str, say: Say) -> None:
+    """Each designed context's words out of the designed domain into its own glossary: a `### <context>` section under
+    `## Glossary` in `domain:` becomes entries of `<spec>/<context>/glossary.md` in the glossary's format, and leaves
+    the designed domain — moved, not copied. A row whose word the context's glossary defines already stays where it
+    is, for a person to settle; a line that only names the glossary file goes. What the section says before its
+    first context is about the domain as a whole and stays as `## Language`."""
+    domain_rel = place("domain")
+    domain = domain_rel if os.path.isabs(domain_rel) else os.path.join(cwd, domain_rel)
+    if not os.path.isfile(domain):
+        return
+    lines = read_text(domain).splitlines()
+    start = next((i for i, line in enumerate(lines) if re.match(r"^##\s+Glossary\s*$", line, re.I)), None)
+    if start is None:
+        return
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    spec_rel = place("spec")
+    spec = spec_rel if os.path.isabs(spec_rel) else os.path.join(cwd, spec_rel)
+    intro: typing.List[str] = []
+    sections: typing.List[typing.Tuple[str, typing.List[str]]] = []
+    for line in lines[start + 1:end]:
+        found = re.match(r"^###\s+(.+?)\s*$", line)
+        if found:
+            sections.append((found.group(1).strip().strip("`"), []))
+        elif sections:
+            sections[-1][1].append(line)
+        else:
+            intro.append(line)
+    kept: typing.List[str] = []
+    for context, body in sections:
+        target = os.path.join(spec, context_folder(context), "glossary.md")
+        shown_target = os.path.relpath(target, cwd).replace(os.sep, "/")
+        existing = read_text(target) if os.path.isfile(target) else ""
+        defined = set().union(*(entry_words(h) for h in ENTRY_HEADING.findall(existing))) if existing else set()
+        prose, entries, conflicts, header = [], [], [], []
+        for line in body:
+            row = WORD_ROW.match(line.strip())
+            if not row:
+                if line.strip() and "glossary.md" not in line and not line.strip().startswith("<!--"):
+                    prose.append(line.strip())
+                continue
+            cells = [c.strip() for c in row.group(1).split("|")]
+            if set("".join(cells)) <= set("-: ") or cells[0].lower() == "word":
+                header.append(line)
+                continue
+            words, entry = designed_entry(cells)
+            if words & defined:
+                conflicts.append(line)
+            elif cells[0]:
+                entries.append(entry)
+        if not entries and not prose and not conflicts:
+            say(f"{shown(domain)}: `### {context}` named its glossary only — the section goes")
+            continue
+        if entries or prose:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            text = existing.rstrip("\n") + "\n\n" if existing else f"# {context} — glossary\n\n"
+            text += "".join(p + "\n\n" for p in prose) + "\n".join(entries)
+            with open(target, "w", encoding="utf-8") as handle:
+                handle.write(text.rstrip("\n") + "\n")
+            say(f"{shown(domain)} `### {context}` → {shown_target} ({len(entries)} entr{'y' if len(entries) == 1 else 'ies'})"
+                + (f" — kept {len(conflicts)} row(s) whose word {shown_target} defines already, for a person to settle"
+                   if conflicts else ""))
+        else:
+            print(f"migrate: kept {shown(domain)} `### {context}` — every word in it is defined in {shown_target} "
+                  f"already; settle each row there, then take it out")
+        if conflicts:
+            kept += ["", f"### {context}", "", *header, *conflicts]
+    said = re.sub(r"<!--.*?-->", "", "\n".join(intro), flags=re.S).strip()
+    rest = lines[:start]
+    if kept:
+        while intro and not intro[-1].strip():
+            intro.pop()
+        rest += [lines[start], *intro, *kept, ""]
+    elif said:
+        rest += ["## Language", "", said, ""]
+        say(f"{shown(domain)}: what `## Glossary` said about the domain as a whole stays, as `## Language`")
+    elif not sections:
+        say(f"{shown(domain)}: the empty `## Glossary` goes — each context's words are in its own glossary")
+    with open(domain, "w", encoding="utf-8") as handle:
+        handle.write("\n".join(line.rstrip() for line in rest + lines[end:]).rstrip("\n") + "\n")
 
 
 #: Where `dca-init` wrote the method's conventions before `dca.profile.yaml` (WP-99).
@@ -466,6 +580,7 @@ def migrate_layout(cwd: str) -> int:
     migrate_delivery(cwd, epics, runs, say)
     migrate_configuration(cwd, say)
     migrate_glossaries(cwd, say)
+    migrate_designed_glossaries(cwd, say)
     migrate_spec(cwd, epics, runs, say)
     migrate_record(runs, say)
     attributes = ".gitattributes"

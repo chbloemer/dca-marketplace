@@ -10232,6 +10232,13 @@ def run_groups(args):
                              and "/factory-setup" in none.stdout,
                              f"exits {none.returncode}/{only_product.returncode}/{incomplete.returncode}/"
                              f"{complete.returncode}; {none.stdout.strip()}"))
+        write_file(root, "product/domain.md", "# D\n\n## Glossary\n\n### widgets\n\n| Word | In the code | Kind | Meaning |\n"
+                                              "|---|---|---|---|\n| Teil | `Widget` | term | a part |\n")
+        left = check()
+        expectations.append(("project: a `## Glossary` left in the designed domain is a note that names the update "
+                             "and blocks nothing — a context's words are in its own glossary",
+                             left.returncode == 0 and "gate:note domain" in left.stdout and "`widgets`" in left.stdout
+                             and "factory.sh update" in left.stdout, f"exit {left.returncode}; {left.stdout.strip()}"))
     for root in throwaway():
         # the layout before `project/`: named with the move, never read
         write_file(root, "backlog/product.md", PRODUCT)

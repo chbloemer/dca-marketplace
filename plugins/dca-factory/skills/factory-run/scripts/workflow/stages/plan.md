@@ -24,8 +24,9 @@ Read what every stage is told first (its file: in the prompt).
 
 Input, nothing else (no chat history, no earlier run): the story; `product/overview.md`, `product/tech.md`,
 `product/domain.md` (or the profile's `product:`, `tech:`, `domain:`); `dca.profile.yaml` at the root — layout,
-naming suffixes, the configuration the architecture suite holds code to (missing key → default); the glossary and the
-generated context map (`contextMap:`) where present.
+naming suffixes, the configuration the architecture suite holds code to (missing key → default); the story's context's
+glossary (`<spec>/<context>/glossary.md`, the one place its terms, operations and events are — `domain.md` holds the
+contexts and their relationships, no words) and the generated context map (`contextMap:`) where present.
 Output: `.dca-factory/runs/<story>/plan.md` only. No test, no production code, no build run.
 
 ## Do

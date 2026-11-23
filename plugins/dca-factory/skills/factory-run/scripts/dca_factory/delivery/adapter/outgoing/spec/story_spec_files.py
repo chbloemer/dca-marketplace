@@ -9,8 +9,9 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from ..files.hand_over_patterns import MAPPING_ROW, SELECTOR
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
 from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
+from .....sharedkernel.adapter.outgoing.profile.profile_files import place, shown
 from .....spec.api import (
-    context_files, derived, feature_name, journeys_path, merge, read_context, read_delta, read_spec, render_spec,
+    context_files, context_folder, derived, GLOSSARY_FILE, feature_name, journeys_path, merge, read_context, read_delta, read_spec, render_spec,
     scenarios_path, story_entries)
 from ....application.shared.story_spec import SpecChange
 from ....domain.model.story import StoryId
@@ -64,6 +65,13 @@ def spec_target(front: Front) -> typing.Optional[str]:
     if journeys_hold(front):
         return journeys_path()
     return scenarios_path(front["context"], front.get("feature")) if str(front.get("context", "")).strip() else None
+
+
+def glossary_place(front: Front) -> str:
+    """The project path of the glossary a story's context keeps its words in — "" for a story that names no
+    context."""
+    context = str(front.get("context", "")).strip()
+    return shown(os.path.join(place("spec"), context_folder(context), GLOSSARY_FILE)) if context else ""
 
 
 def story_spec(front: Front) -> typing.Tuple[typing.Optional[str], Entries, typing.Set[str], str]:

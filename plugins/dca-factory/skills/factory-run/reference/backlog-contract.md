@@ -69,7 +69,9 @@ spelling so the gate can read them; the text under them is in the project's lang
 | `## Version policy` | how dependencies are chosen and kept current |
 
 `domain.md` — the designed cut: the bounded contexts with their responsibility and subdomain type,
-and the relationships with pattern, translation and reason. The map generated from the code
+and the relationships with pattern, translation and reason. It holds no glossary: a context's terms,
+operations and events are in its own `spec/<context>/glossary.md` from the moment it is designed, code
+or not (`story-gate.py --project` notes a `## Glossary` left in `domain.md`; `factory.sh update` moves it). The map generated from the code
 (`contextMap:`) shows what was built; a difference between the two is a finding. The plan gate reads
 the designed map first, so a story for a context that is designed and not built yet passes.
 

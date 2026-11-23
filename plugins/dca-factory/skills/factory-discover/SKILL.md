@@ -69,7 +69,9 @@ Write `.gitignore` with the line `originals/` before anything lands in the folde
    through — and write the answer into `metric:`; while nobody has answered, the question stands under
    `## Risks and open questions` and the metric says it cannot yet tell the cases apart. Where the findings change what the project description says — other users, a new "what it is
    not", a new quality — add `## Proposed description changes` before `## Sources`: one
-   `### <overview.md | tech.md | domain.md> — <section>` per change, with `- change:` (cited) and `- why:`.
+   `### <overview.md | tech.md | domain.md> — <section>` per change, with `- change:` (cited) and `- why:`;
+   a context's word is `### domain.md — <context> glossary`, which the description skill writes into that
+   context's own glossary, never into `domain.md`.
    Leave the section out when nothing changes. **Mockups only where the person asked for them** — to see an
    option or a proposed epic before it is one: each one static page in the topic's folder, `mockups/<name>.html`
    (HTML and inline CSS, no script, nothing loaded from elsewhere, the project's look where the description names

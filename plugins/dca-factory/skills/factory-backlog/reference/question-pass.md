@@ -59,7 +59,7 @@ later, when nobody is there to answer.
 - **repeated or abusive use:** a rule a user can probe or exhaust;
 - **coverage:** a rule without a scenario, a scenario with two causes, a `Then` no test can observe;
 - **out of scope:** what this story leaves to another → `## Out of scope`.
-- **operations:** is every scenario's `When` an operation the glossary or the description names,
+- **operations:** is every scenario's `When` an operation the context's glossary names,
   with the word the code uses? Ask a missing one as its effect — what exists before the step and
   after it, and whose state changes (e.g. does the thing exist before, or does the step create it?
   is it gone afterwards, or kept with a state?) — never as a translation. Where the session can

@@ -318,5 +318,102 @@ class Layout(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(p.root, "product", "overview.md")))
 
 
+DESIGNED = """# Shop — the designed domain
+
+## Bounded contexts
+
+| Context | Responsibility | Subdomain |
+|---|---|---|
+| Widgets | the widgets | Core |
+
+## Glossary
+
+The product speaks German; the code speaks English.
+
+### Widgets
+
+| Word | In the code | Kind | Meaning |
+|---|---|---|---|
+| Teil | `Widget` | aggregate | a thing on the shelf |
+| anlegen | `create` | operation | a new widget comes into existence |
+| Teil angelegt | `WidgetCreated` | event | raised by anlegen |
+
+## Diagram
+
+none
+"""
+
+
+class DesignedGlossary(unittest.TestCase):
+    """A designed context's words live in its own glossary only: a `## Glossary` left in the designed domain is
+    named by the description check and moved by the update — moved, not copied."""
+
+    def test_the_update_moves_each_contexts_words_into_its_glossary_and_out_of_the_designed_domain(self):
+        with project() as p:
+            profiles.set_places({})
+            write(os.path.join(p.root, "product", "domain.md"), DESIGNED)
+            said = []
+            migrations.migrate_designed_glossaries(p.root, said.append)
+            glossary = read(os.path.join(p.root, "product", "spec", "widgets", "glossary.md"))
+            domain = read(os.path.join(p.root, "product", "domain.md"))
+            self.assertIn("### Teil (Widget)\n\n**Definition:** a thing on the shelf\n\n**Type:** Aggregate Root", glossary)
+            self.assertIn("### Teil angelegt (WidgetCreated)", glossary)
+            self.assertIn("**Type:** Domain Event", glossary)
+            self.assertIn("### anlegen (create)", glossary)
+            self.assertNotIn("## Glossary", domain)
+            self.assertNotIn("| Teil |", domain)
+            self.assertIn("## Language\n\nThe product speaks German; the code speaks English.\n\n## Diagram", domain)
+            self.assertIn("## Bounded contexts", domain)
+            self.assertEqual(2, len(said), said)
+            again = []
+            migrations.migrate_designed_glossaries(p.root, again.append)
+            self.assertEqual([], again)
+
+    def test_a_word_the_glossary_defines_already_stays_for_a_person_the_others_move(self):
+        with project() as p:
+            profiles.set_places({})
+            write(os.path.join(p.root, "product", "domain.md"), DESIGNED)
+            write(os.path.join(p.root, "product", "spec", "widgets", "glossary.md"),
+                  "# Widgets\n\n### Teil (Widget)\n\n**Definition:** a part\n\n**Type:** Entity\n")
+            said = []
+            migrations.migrate_designed_glossaries(p.root, said.append)
+            glossary = read(os.path.join(p.root, "product", "spec", "widgets", "glossary.md"))
+            domain = read(os.path.join(p.root, "product", "domain.md"))
+            self.assertEqual(1, glossary.count("### Teil (Widget)"))
+            self.assertIn("**Definition:** a part", glossary)
+            self.assertIn("### anlegen (create)", glossary)
+            self.assertIn("## Glossary", domain)
+            self.assertIn("| Teil | `Widget` | aggregate | a thing on the shelf |", domain)
+            self.assertNotIn("| anlegen |", domain)
+            self.assertIn("kept 1 row(s)", said[0])
+
+    def test_a_section_that_only_names_the_file_goes(self):
+        with project() as p:
+            profiles.set_places({})
+            write(os.path.join(p.root, "product", "domain.md"),
+                  "# D\n\n## Glossary\n\n### Widgets\n\nSee `product/spec/widgets/glossary.md`.\n\n## Diagram\n\nnone\n")
+            said = []
+            migrations.migrate_designed_glossaries(p.root, said.append)
+            self.assertEqual("# D\n\n## Diagram\n\nnone\n", read(os.path.join(p.root, "product", "domain.md")))
+            self.assertFalse(os.path.exists(os.path.join(p.root, "product", "spec", "widgets", "glossary.md")))
+
+    def test_the_description_check_notes_a_glossary_left_in_the_designed_domain_and_blocks_nothing(self):
+        from dca_factory.delivery.adapter.outgoing.files.description_files import DescriptionFiles
+        from dca_factory.delivery.application.description.check_description import (
+            ADVICE, CheckDescriptionCommand, CheckDescriptionUseCase)
+        from dca_factory.sharedkernel.application.profile import Profile
+        with project() as p:
+            write(os.path.join(p.root, "product", "domain.md"), DESIGNED)
+            checked = CheckDescriptionUseCase(DescriptionFiles(p.root, Profile({}))).execute(CheckDescriptionCommand())
+            left = [v for v in checked.verdicts if v.part == "domain"]
+            self.assertEqual(["note"], [v.state for v in left])
+            self.assertIn("`Widgets`", left[0].said)
+            self.assertIn("factory.sh update", left[0].said)
+            self.assertIn("domain", ADVICE)
+            write(os.path.join(p.root, "product", "domain.md"), DESIGNED.split("## Glossary")[0])
+            checked = CheckDescriptionUseCase(DescriptionFiles(p.root, Profile({}))).execute(CheckDescriptionCommand())
+            self.assertEqual([], [v for v in checked.verdicts if v.part == "domain"])
+
+
 if __name__ == "__main__":
     unittest.main()
