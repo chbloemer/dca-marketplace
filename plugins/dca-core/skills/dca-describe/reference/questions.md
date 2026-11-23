@@ -18,7 +18,7 @@ A question that depends on an answer still open in the same pass is asked with i
 ("Where the product has pages: …"); its answer is dropped where the condition turns out false.
 
 "Open" means the heading is missing, empty, or holds only the template's comment or a `{{…}}`
-placeholder; a context's glossary is open while its file holds no entry. A heading drafted — from existing code, or from what the person said with the call — counts
+placeholder; a context's glossary is open while its file holds no word. A heading drafted — from existing code, or from what the person said with the call — counts
 as open until the person confirms it: its question is asked word for word all the same, with the draft
 offered as the first option. The
 paths are the defaults; `dca.profile.yaml` (`root:`, `overview:`, `tech:`, `domain:`, `spec:`) holds the places a

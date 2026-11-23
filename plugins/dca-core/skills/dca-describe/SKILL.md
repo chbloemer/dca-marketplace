@@ -50,13 +50,15 @@ generated maps) goes to `docs/`. Not yet built → `product/`; the code could sh
      describes the lookup); offer findings with source as DESC-GLOSSARY drafts. A draft is open until confirmed.
    - **Per context, its own file, from the moment it is designed.** A context's terms, operations and events —
      with their code words and kinds — live only in `<spec>/<context>/glossary.md` (`<context>` lowercase, words
-     joined by `-`), written through `ubiquitous-language` where installed, else in its entry format; also for a
-     context with no code yet. A context entered under DESC-CONTEXTS gets its file at once (a title until
+     joined by `-`), written through `ubiquitous-language` where installed: a word designed here stands in the file's
+     table of words not yet confirmed by a story, until the first change that uses it makes it an entry; also for
+     a context with no code yet. A context entered under DESC-CONTEXTS gets its file at once (a title until
      DESC-GLOSSARY fills it). `domain.md` holds no glossary: the contexts, their subdomain types, their
      relationships and the domain as a whole.
    - An older `domain.md` with `## Glossary`: each `### <context>` section's rows move into that context's file —
-     moved, not copied, one place per word; a word the file already defines otherwise is shown to the person,
-     never chosen. Then `## Glossary` leaves `domain.md`. With a delivery pipeline `factory.sh update` moves it. A
+     a word the file names already stays as the file says it, every other row joins its table of words not yet
+     confirmed; moved, not copied, one place per word; a word the file defines under another code is shown to the
+     person, never chosen. Then `## Glossary` leaves `domain.md`. With a delivery pipeline `factory.sh update` moves it. A
      glossary still beside domain code moves the same way (`factory.sh update`, else `git mv`).
    - Shared-kernel words → `product/spec/shared-kernel/glossary.md`, never a context's file; a context names a
      shared term where used, never redefines it.

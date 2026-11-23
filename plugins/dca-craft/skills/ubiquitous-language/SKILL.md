@@ -33,9 +33,13 @@ disable-model-invocation: false
   `**Identity:**` line names its shared id) and never defines it again.
 - **A context has its file from the moment it is designed**, code or not: its words are written there and in no
   other document — a project description names the contexts and how they relate, never their words.
+- **Words designed, not yet built:** a word decided before any change used it stands at the end of the context's
+  file under `## Words not yet confirmed by a story`, one row each (`| Word | In the code | Kind | Meaning |`); the
+  first change that uses it turns its row into an entry. Drafts and entries never mix.
 - **Words of a context found in another document** (a table of terms in a project description from before):
-  move them into the context's file as entries, then take them out there — moved, not copied, one place per word.
-  A word the file already defines otherwise is shown to the user, never chosen.
+  move them into the context's file — a word its file already names stays as the file says it, every other row joins
+  the table of words not yet confirmed —, then take them out there: moved, not copied, one place per word. A word
+  the file defines under another code is shown to the user, never chosen.
 
 ## Glossary entry format
 

@@ -48,8 +48,8 @@ Detail of `dca-new`'s code modes: parameters, placement, files per language, wir
    (`spec:` in `dca.profile.yaml`, `product/spec/<context>/glossary.md` by default, `<context>` lowercase, words
    joined by `-`) since `dca-describe` designed it; nothing moves, and none is written beside the domain code. No
    file → create it through `ubiquitous-language`. An older designed domain (`domain:`, `product/domain.md` by
-   default) with a `### {context}` section under `## Glossary`: move its rows into that file as entries and take
-   the section out — moved, not copied, one place per word.
+   default) with a `### {context}` section under `## Glossary`: move its rows into that file's table of words not yet
+   confirmed (a word the file names already stays as the file says it) and take the section out — moved, not copied, one place per word.
 7. **Verify:** run the architecture tests if they exist; the empty context must not break them.
 
 ---
