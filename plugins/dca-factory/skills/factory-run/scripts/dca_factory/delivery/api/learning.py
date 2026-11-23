@@ -21,6 +21,7 @@ from ..adapter.outgoing.files.journal_files import journal_events
 from ..adapter.outgoing.files.status_facts import correction_code
 from ..adapter.outgoing.files.story_layout import story_files, story_id_of
 from ..adapter.outgoing.git.main_line import commit_on_main_line
+from ..adapter.outgoing.git.repository import git
 from ..application.shared.front import is_acceptance
 from ..application.delivery.check_stage import ORDER
 from ..domain.model.decision_record import DecisionState
@@ -92,6 +93,33 @@ def began_plan(events: typing.Sequence[typing.Mapping[str, typing.Any]]) -> str:
     starts = [e["at"] for e in events if e.get("kind") == "stage-start"
               and (e.get("name") == "plan" or "plan" in str(e.get("fields", {}).get("stages", "")).split(","))]
     return starts[-1] if starts else (events[0]["at"] if events else "")
+
+
+#: What a story changed that is not its code: the description and the spec, the factory's protocol and pipeline, and
+#: prose, and lock files — a line there says nothing about how much code a finding was found in.
+NOT_CODE = re.compile(r"^(product/|\.dca-factory/|\.agents/|docs/)|\.md$|\.lock$|(^|/)(package-lock\.json|go\.sum)$")
+#: The trailer every commit of a story carries.
+STORY_TRAILER = re.compile(r"^Story:\s*(\S+)\s*$", re.M)
+
+
+def changed_lines(cwd: str) -> typing.Dict[str, int]:
+    """{story: lines} — the lines each story's commits added and removed in code, read from the main line's history by
+    the `Story:` trailer; the description, the spec, the factory's own files and prose are not counted."""
+    code, out = git(cwd, "log", "--numstat", "--format=%x1e%B%x1f")
+    found: typing.Dict[str, int] = {}
+    if code != 0:
+        return found
+    for commit in out.split("\x1e")[1:]:
+        body, _, stat = commit.partition("\x1f")
+        named = STORY_TRAILER.search(body)
+        if not named:
+            continue
+        for row in stat.strip().splitlines():
+            parts = row.split("\t")
+            if len(parts) != 3 or not parts[0].isdigit() or not parts[1].isdigit() or NOT_CODE.search(parts[2]):
+                continue
+            found[named.group(1)] = found.get(named.group(1), 0) + int(parts[0]) + int(parts[1])
+    return found
 
 
 def cites(said: str, records_: typing.Set[str]) -> bool:

@@ -13,6 +13,9 @@ open whose candidate the factory no longer draws is withdrawn — its file remov
 placed before and came back: the place did not hold it — say so, and weigh another place.
 `factory.sh lessons` lists the candidates with their counts; `factory-run/reference/file-contracts.md`, *A lesson*,
 holds the record's shape.
+`factory.sh lessons --effect` measures what each answer did: its key's findings per thousand changed lines of code in
+the stories before the answer and in those begun after it, and the run of all findings over the stories. Before a
+lesson asked again, read its line there — an answer whose rate did not fall did not hold, whatever the count says.
 
 ## Explain it
 

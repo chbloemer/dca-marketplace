@@ -334,3 +334,47 @@ class LessonTimesTest(unittest.TestCase):
         body = "## Question\nat: no\n\n## Answer\nanswer: c\nby: someone\nat: 2026-11-22T17:49:26Z\n"
         self.assertEqual("2026-11-22T17:49:26Z", answered_at(body))
         self.assertEqual("", answered_at("## Question\nat: no\n"))
+
+
+class LessonEffectTest(unittest.TestCase):
+
+    def test_an_answer_is_measured_before_and_in_the_stories_begun_after_it(self):
+        from dca_factory.learning.domain.model.effect import StoryRun, effects, trend
+        key = SignalKey("code/duplication")
+        decided = Decided(LessonKind.FINDING, key, LessonPlace.NOT_NOW, Count(2), Detail("lesson-x"),
+                          Moment("2026-11-22T12:00:00Z"))
+
+        def finding(story, began):
+            return Signal(LessonKind.FINDING, key, Evidence(StoryId(story), Detail(f"{story}#1"), Moment(began)))
+        signals = [finding("A-1", "2026-11-22T10:00:00Z"), finding("A-1", "2026-11-22T10:00:00Z"),
+                   finding("A-3", "2026-11-22T14:00:00Z")]
+        runs = [StoryRun(StoryId("A-1"), Moment("2026-11-22T10:00:00Z"), Count(1000)),
+                StoryRun(StoryId("A-2"), Moment("2026-11-22T11:00:00Z"), Count(1000)),
+                StoryRun(StoryId("A-3"), Moment("2026-11-22T14:00:00Z"), Count(500)),
+                StoryRun(StoryId("A-4"), None, Count(9000))]
+        (effect,) = effects([decided], signals, runs)
+        self.assertEqual((2, 2, 2000, 1.0), (effect.before.stories.value, effect.before.findings.value,
+                                             effect.before.lines.value, effect.before.per_thousand.value))
+        self.assertEqual((1, 1, 500, 2.0), (effect.after.stories.value, effect.after.findings.value,
+                                            effect.after.lines.value, effect.after.per_thousand.value))
+        windows = trend(signals, runs, window=Count(2))
+        self.assertEqual([["A-1", "A-2"], ["A-3"]], [[s.value for s in ids] for ids, _r in windows])
+        self.assertEqual(3, sum(r.findings.value for _ids, r in windows))
+
+    def test_a_story_changes_only_its_code_lines(self):
+        import os
+        import subprocess
+        import tempfile
+        from dca_factory.delivery.api.learning import changed_lines
+        root = tempfile.mkdtemp()
+        run = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=root,
+                                        capture_output=True, text=True)
+        run("init", "-q")
+        for name, lines in (("src/a.rs", 10), ("Cargo.lock", 50), ("product/spec/x.md", 7), ("README.md", 3)):
+            os.makedirs(os.path.dirname(os.path.join(root, name)) or root, exist_ok=True)
+            with open(os.path.join(root, name), "w") as handle:
+                handle.write("x\n" * lines)
+        run("add", "-A")
+        run("commit", "-qm", "feat: a\n\nStory: A-1\n")
+        run("commit", "-q", "--allow-empty", "-m", "chore: other")
+        self.assertEqual({"A-1": 10}, changed_lines(root))

@@ -5,6 +5,7 @@ from __future__ import annotations
 import typing
 
 from ....building_blocks import OutputPort
+from ...domain.model.effect import StoryRun
 from ...domain.model.lesson import Decided, Signal
 from ...domain.model.words import Count
 
@@ -29,4 +30,8 @@ class LessonSignals(OutputPort, typing.Protocol):
 
     def open_at_once(self) -> Count:
         """How many lesson records stand open at a time."""
+        ...
+
+    def runs(self) -> typing.Sequence[StoryRun]:
+        """Every delivered story with when its latest run began and the lines of code its commits changed."""
         ...

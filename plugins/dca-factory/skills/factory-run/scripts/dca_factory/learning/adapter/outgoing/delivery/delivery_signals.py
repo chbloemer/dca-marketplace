@@ -11,6 +11,7 @@ import typing
 from .....delivery.api import learning as delivery
 from .....sharedkernel.adapter.outgoing.profile.profile_files import read_profile, resolve_profile
 from ....application.shared.lesson_signals import LessonSignals
+from ....domain.model.effect import StoryRun
 from ....domain.model.lesson import (BACK_AFTER, Decided, Evidence, LessonKind, LessonPlace, OPEN_AT_ONCE, Signal,
                                      SignalKey)
 from ....domain.model.words import Count, Detail, Moment, StoryId
@@ -166,3 +167,9 @@ class DeliverySignals(LessonSignals):
                                  LessonPlace.named(Detail(said)) if said is not None else None, stories,
                                  Detail(lesson["id"]), Moment(lesson["at"]) if lesson.get("at") else None))
         return found
+
+    def runs(self) -> typing.Sequence[StoryRun]:
+        changed = delivery.changed_lines(self._cwd)
+        return [StoryRun(StoryId(s["id"]), Moment(s["began"]) if s.get("began") else None,
+                         Count(changed.get(s["id"], 0)))
+                for s in delivery.stories(self._cwd, self._epics) if s["id"] in changed]

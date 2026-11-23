@@ -8,6 +8,7 @@ from ..learning.adapter.outgoing.delivery.delivery_lessons import DeliveryLesson
 from ..learning.adapter.outgoing.delivery.delivery_signals import DeliverySignals
 from ..learning.adapter.outgoing.files.issue_files import LessonIssueFiles
 from ..learning.application.shared.lesson_records import LessonProposals
+from ..learning.application.show_effect import ShowEffectUseCase
 from ..learning.application.show_lessons import ShowLessonsUseCase
 from ..learning.application.write_issue import WriteIssueUseCase
 from ..learning.application.write_lessons import WriteLessonsUseCase
@@ -16,6 +17,10 @@ from ..learning.domain.model.words import Moment
 
 def show_lessons(cwd: str, epics: typing.Optional[str] = None) -> ShowLessonsUseCase:
     return ShowLessonsUseCase(DeliverySignals(cwd, epics))
+
+
+def show_effect(cwd: str, epics: typing.Optional[str] = None) -> ShowEffectUseCase:
+    return ShowEffectUseCase(DeliverySignals(cwd, epics))
 
 
 def write_lessons(cwd: str) -> WriteLessonsUseCase:
