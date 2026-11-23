@@ -31,9 +31,11 @@ disable-model-invocation: false
 - **Shared kernel** (model several contexts share identically): `{spec}/shared-kernel/glossary.md`, same format;
   no context — no scenarios, no features. A context names a shared term where it uses it (an aggregate's
   `**Identity:**` line names its shared id) and never defines it again.
-- **Designed context without a glossary file:** its section of words in the project description is its glossary.
-  The first entry written to the file moves the section's rows with it and leaves one line naming the file —
-  moved, not copied.
+- **A context has its file from the moment it is designed**, code or not: its words are written there and in no
+  other document — a project description names the contexts and how they relate, never their words.
+- **Words of a context found in another document** (a table of terms in a project description from before):
+  move them into the context's file as entries, then take them out there — moved, not copied, one place per word.
+  A word the file already defines otherwise is shown to the user, never chosen.
 
 ## Glossary entry format
 
