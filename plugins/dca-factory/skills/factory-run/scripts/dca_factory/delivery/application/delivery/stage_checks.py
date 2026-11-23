@@ -116,6 +116,11 @@ def _story_words(run: Run) -> None:
     run.result.take(BacklogChecks.words(run.story, run.evidence))
 
 
+@check("story-review", stages=("plan",), kinds=TESTED_KINDS, rule="GATE-STORY-REVIEW")
+def _story_review(run: Run) -> None:
+    run.result.take(BacklogChecks.review(run.story, run.evidence))
+
+
 @check("rounds", rule="GATE-ROUNDS")
 def _rounds(run: Run) -> None:
     run.result.take(StoryChecks.rounds(run.story, run.evidence))

@@ -161,7 +161,9 @@ STATE_KEYS = ("status", "delivered", "delivered_by")
 
 
 #: The front-matter lines a story's digest leaves out: its state and when it was written.
-DIGEST_LEFT_OUT = STATE_KEYS + (CREATED_KEY,)
+#: `approved_contract:` is written when the story is released, after its review was made on its digest.
+APPROVED_CONTRACT_KEY = "approved_contract"
+DIGEST_LEFT_OUT = STATE_KEYS + (CREATED_KEY, APPROVED_CONTRACT_KEY)
 
 
 def story_digest(path: str) -> str:

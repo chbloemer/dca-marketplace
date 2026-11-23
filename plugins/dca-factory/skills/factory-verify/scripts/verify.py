@@ -5381,6 +5381,43 @@ def verify_places(args):
                              and "ThingGone" not in said.stdout and "`back`" not in said.stdout,
                              said.stdout.strip()[-500:]))
 
+    # a story released under contract 40 waits for its review by fresh readers (WP-230): `review.md` on its digest,
+    # no row open, a cited source checked, never believed; a story released before, or without the stamp, passes
+    for root in throwaway():
+        gloss = ("product/spec/widgets/glossary.md", "# Glossary — Widgets\n\n| Thing | Thing | term | A thing. |\n")
+        build_project(root, extra_sources=(gloss,))
+        story_file = os.path.join(root, "product/epics/sample/STORY-1/story.md")
+        write_file(root, "product/epics/sample/STORY-1/story.md", STORY.replace("status: approved",
+                                                                                "status: approved\napproved_contract: 40"))
+        digest = subprocess.run(
+            [sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); from dca_factory.delivery.adapter."
+             "outgoing.files.story_layout import story_digest; print(story_digest(sys.argv[2]))",
+             os.path.dirname(os.path.abspath(args.gate)), story_file], capture_output=True, text=True).stdout.strip()
+        def review(on, row):
+            write_file(root, "product/epics/sample/STORY-1/review.md",
+                       f"---\nstory: STORY-1\ndigest: {on}\nreaders:\n  comprehension: ran\n  critic: ran\n---\n\n"
+                       "# Review\n\n## Findings\n\n| # | line | source | cites | kind | proposed | became |\n"
+                       f"|---|---|---|---|---|---|---|\n{row}\n")
+            return gate_run(root, "--check-backlog")
+        missing = gate_run(root, "--check-backlog")
+        corrected = "| 1 | 12 | product/spec/widgets/glossary.md:3 | Thing | source-decides | thing | corrected |"
+        held = review(digest, corrected)
+        stale = review("0" * 64, corrected)
+        invented = review(digest, corrected.replace(":3 |", ":3 |").replace("| Thing |", "| Widget |"))
+        asked = review(digest, "| 1 | 12 | — | — | open | Does an archived thing count? | asked |")
+        write_file(root, "product/epics/sample/STORY-1/story.md", STORY)
+        os.remove(os.path.join(root, "product/epics/sample/STORY-1/review.md"))
+        older = gate_run(root, "--check-backlog")
+        expectations.append(("backlog: a story released from contract 40 needs `review.md` on its digest with nothing "
+                             "open; a cited source that does not hold is open; one released before passes",
+                             missing.returncode == 1 and "story-review" in missing.stdout
+                             and held.returncode == 0 and "gate:fail" not in held.stdout
+                             and stale.returncode == 1 and "earlier text" in stale.stdout
+                             and invented.returncode == 1 and "`Widget`" in invented.stdout
+                             and asked.returncode == 1 and "archived" in asked.stdout
+                             and "story-review" not in older.stdout,
+                             " || ".join(r.stdout.strip()[-200:] for r in (missing, held, stale, invented, asked, older))))
+
     # one configuration of the method below the factory's (WP-99): `dca.profile.yaml` gives the architecture
     # command and the places the factory's profile does not name; the factory's profile wins where it names one
     for root in throwaway():

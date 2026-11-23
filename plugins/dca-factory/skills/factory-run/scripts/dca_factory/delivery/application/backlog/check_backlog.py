@@ -94,6 +94,7 @@ class CheckBacklogUseCase(CheckBacklogInputPort):
                 found.extend(StoryChecks.happy_path(story, contract, self._evidence))
                 found.extend(self._held_keys(story))
                 found.extend(BacklogChecks.words(story, self._evidence))
+                found.extend(BacklogChecks.review(story, self._evidence))
             checked += 1
             verdicts.append(StoryVerdict(entry.label, tuple(found)))
         return BacklogChecked(tuple(verdicts), checked)

@@ -28,6 +28,7 @@ from ..model.test_facts import (
 from ..model.story import StoryId
 from ..model.story_state import Detail
 from ..model.strange_word import StrangeWord
+from ..model.story_review import ReviewFacts
 
 
 class StageEvidence(DomainGateway, typing.Protocol):
@@ -192,6 +193,10 @@ class StageEvidence(DomainGateway, typing.Protocol):
     def strange_words(self, story: Story) -> typing.Tuple[StrangeWord, ...]:
         """The words of the story's `publishes:` and of its criteria's backticked code words that its source does not
         know — an event the context's glossary lacks, a profile key the schema lacks."""
+        ...
+
+    def review_facts(self, story: Story) -> ReviewFacts:
+        """The contract the story was released under (`approved_contract:`) and its review record (`review.md`)."""
         ...
 
     def spec_backing(self, story: Story) -> typing.Optional[Detail]:

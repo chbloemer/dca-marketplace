@@ -27,6 +27,8 @@ from ....domain.model.schedule import ContextName
 from ....domain.model.stage import StageName, StoryKind
 from ....domain.model.strange_word import StrangeWord
 from ..spec.story_words_files import strange_words
+from ....domain.model.story_review import ReviewFacts
+from .review_files import review_facts
 from ....domain.model.story import Story
 from ....domain.model.backlog_facts import (
     DecidedRecord, DecisionsFacts, EpicFacts, EpicField, HandOverAsk, Metric, OutcomeEventPlaces, OutcomeFacts,
@@ -737,6 +739,10 @@ class StageEvidenceFiles(StageEvidence):
     def strange_words(self, story: Story) -> typing.Tuple[StrangeWord, ...]:
         place = self.place_of(story.id).value
         return strange_words(self._cwd, place) if place else ()
+
+    def review_facts(self, story: Story) -> ReviewFacts:
+        place = self.place_of(story.id).value
+        return review_facts(self._cwd, place) if place else ReviewFacts(None, None)
 
     def spec_backing(self, story: Story) -> typing.Optional[Detail]:
         body = read_front_matter(self.place_of(story.id).value)[1]

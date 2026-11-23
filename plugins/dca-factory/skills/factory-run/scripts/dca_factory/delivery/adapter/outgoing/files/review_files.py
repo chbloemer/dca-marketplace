@@ -1,0 +1,96 @@
+"""A story's review record, `<story>/review.md` beside its `decisions/`: front matter with the digest it was made on
+and each reader's state, and one table row per finding. A `source-decides` row is checked here, never believed: its
+cited file and line must exist and hold the cited word, or the row counts as open."""
+
+from __future__ import annotations
+
+import os
+import re
+import typing
+
+from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
+from ....domain.model.profile_facts import ContractNumber
+from ....domain.model.story_review import ReviewFacts, ReviewStanding, StoryReview
+from ....domain.model.story_words import Detail
+from .story_layout import APPROVED_CONTRACT_KEY, story_digest
+
+REVIEW_FILE = "review.md"
+#: The states a row ends in that leave nothing to ask.
+SETTLED = ("corrected", "answered")
+#: `<file>:<line>` of a cited source.
+CITED = re.compile(r"^`?([^`:\s]+):(\d+)`?$")
+
+
+def review_facts(cwd: str, story_path: str) -> ReviewFacts:
+    """The contract the story at <story_path> was released under and its review record."""
+    front = read_front_matter(story_path)[0]
+    stamp = str(front.get(APPROVED_CONTRACT_KEY, "")).strip()
+    approved = ContractNumber(int(stamp)) if stamp.isdigit() else None
+    path = os.path.join(os.path.dirname(story_path), REVIEW_FILE)
+    if not os.path.isfile(path):
+        return ReviewFacts(approved, None)
+    return ReviewFacts(approved, read_review(cwd, path, story_digest(story_path)))
+
+
+def read_review(cwd: str, path: str, digest: str) -> StoryReview:
+    """The review at <path> against the story's digest now."""
+    front, body = read_front_matter(path)
+    readers = front.get("readers") or {}
+    states = [str(v).strip().lower() for v in readers.values()] if isinstance(readers, dict) else []
+    standing = ReviewStanding.STALE if str(front.get("digest", "")).strip() != digest \
+        else ReviewStanding.NOT_RUN if not states or any(state != "ran" for state in states) else ReviewStanding.READ
+    return StoryReview(standing, tuple(Detail(row) for row in open_rows(cwd, body)))
+
+
+def rows_of(body: str) -> typing.List[typing.Dict[str, str]]:
+    """The table under `## Findings`, one dict per row by its lowercased header."""
+    rows: typing.List[typing.Dict[str, str]] = []
+    header: typing.List[str] = []
+    inside = False
+    for line in body.splitlines():
+        if line.startswith("## "):
+            inside = line[3:].strip().lower() == "findings"
+            continue
+        if not inside or not line.strip().startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if not header:
+            header = [cell.lower() for cell in cells]
+        elif not set("".join(cells)) <= set("-: "):
+            rows.append(dict(zip(header, cells)))
+    return rows
+
+
+def open_rows(cwd: str, body: str) -> typing.List[str]:
+    """Each row that leaves something to ask, as `<n>: <why>`."""
+    found = []
+    for row in rows_of(body):
+        number, kind, became = row.get("#", "?"), row.get("kind", "").lower(), row.get("became", "").lower()
+        if became == "answered":
+            continue
+        if kind == "source-decides":
+            why = source_fails(cwd, row.get("source", ""), row.get("cites", ""))
+            if why:
+                found.append(f"{number}: {why}")
+            elif became not in SETTLED:
+                found.append(f"{number}: the source decides, the story is not corrected yet")
+        elif became not in SETTLED:
+            found.append(f"{number}: open — {row.get('proposed', '') or 'a question for the person'}")
+    return found
+
+
+def source_fails(cwd: str, source: str, cites: str) -> str:
+    """Why a cited source does not hold — "" where its file and line exist and the cited word stands on that line."""
+    match = CITED.match(source.strip())
+    if not match:
+        return f"cites no `<file>:<line>` ({source or 'empty'})"
+    path, line = os.path.join(cwd, match.group(1)), int(match.group(2))
+    if not os.path.isfile(path):
+        return f"cites {match.group(1)}, which does not exist"
+    lines = read_text(path).splitlines()
+    if not 1 <= line <= len(lines):
+        return f"cites line {line} of {match.group(1)}, which has {len(lines)}"
+    word = cites.strip().strip("`")
+    if not word or word not in lines[line - 1]:
+        return f"cites `{word}` on {match.group(1)}:{line}, which does not say it"
+    return ""
