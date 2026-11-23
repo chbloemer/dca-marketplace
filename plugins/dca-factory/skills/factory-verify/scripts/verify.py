@@ -5361,6 +5361,26 @@ def verify_places(args):
                              and "shows-the-thing" in refused.stdout and "gate:fail STORY-1 spec-delta" not in backed.stdout,
                              f"{refused.stdout.strip()[-300:]} || {backed.stdout.strip()[-300:]}"))
 
+    # a word the story names that its source does not know is said while the story is written (WP-230): an event its
+    # context's glossary lacks, a profile key the schema lacks — each with the nearest known word; free prose, a
+    # known event and a field outside a profile line are not read
+    words = ("product/spec/widgets/glossary.md", "# Glossary — Widgets\n\n| Thing recorded | ThingRecorded | event | "
+             "A thing was recorded. |\n")
+    for root in throwaway():
+        build_project(root, extra_sources=(words,))
+        write_file(root, "product/epics/sample/STORY-1/story.md", STORY.replace(
+            "- shows-the-thing: The reader sees the thing.",
+            "- shows-the-thing: The reader sees the thing once `ThingRecordd` and `ThingRecorded` came, ThingGone "
+            "did not, and `back: build` stands.\n- uses-the-judge-model: With `model.judge: opus` in the profile the "
+            "judge runs on it."))
+        said = gate_run(root, "--check-backlog")
+        expectations.append(("backlog: an event the glossary lacks and a profile key the schema lacks are noted with "
+                             "the nearest known word; a known event, free prose and a field are not",
+                             said.returncode == 0 and "`ThingRecordd`" in said.stdout and "`ThingRecorded`?" in said.stdout
+                             and "`model.judge`" in said.stdout and "`model.claude.judge`" in said.stdout
+                             and "ThingGone" not in said.stdout and "`back`" not in said.stdout,
+                             said.stdout.strip()[-500:]))
+
     # one configuration of the method below the factory's (WP-99): `dca.profile.yaml` gives the architecture
     # command and the places the factory's profile does not name; the factory's profile wins where it names one
     for root in throwaway():

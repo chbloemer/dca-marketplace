@@ -93,6 +93,7 @@ class CheckBacklogUseCase(CheckBacklogInputPort):
                 found.extend(BacklogChecks.outcome(story, contract, self._evidence))
                 found.extend(StoryChecks.happy_path(story, contract, self._evidence))
                 found.extend(self._held_keys(story))
+                found.extend(BacklogChecks.words(story, self._evidence))
             checked += 1
             verdicts.append(StoryVerdict(entry.label, tuple(found)))
         return BacklogChecked(tuple(verdicts), checked)
@@ -108,3 +109,4 @@ class CheckBacklogUseCase(CheckBacklogInputPort):
             f"{', '.join(keys)} already {'holds' if len(keys) == 1 else 'hold'} in the spec with another text or under "
             "another feature; give the story's criterion a key of its own, or say under `## Changed expectations` what "
             "changes"))]
+

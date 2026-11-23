@@ -111,6 +111,11 @@ def _outcome_named(run: Run) -> None:
     run.result.take(BacklogChecks.outcome(run.story, run.contract, run.evidence))
 
 
+@check("story-words", stages=("plan",), kinds=TESTED_KINDS, rule="GATE-STORY-WORDS")
+def _story_words(run: Run) -> None:
+    run.result.take(BacklogChecks.words(run.story, run.evidence))
+
+
 @check("rounds", rule="GATE-ROUNDS")
 def _rounds(run: Run) -> None:
     run.result.take(StoryChecks.rounds(run.story, run.evidence))

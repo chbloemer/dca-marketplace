@@ -16,6 +16,8 @@ APPROVED = CheckName("approved")
 CONTEXT_MAP = CheckName("context-map")
 EPIC = CheckName("epic")
 OUTCOME = CheckName("outcome")
+#: A word the story names that its source does not know (GATE-STORY-WORDS).
+WORDS = CheckName("story-words")
 
 #: The fields an epic states: why it exists, what changes for the user, which outcome event measures it, and who
 #: answers domain questions.
@@ -71,6 +73,13 @@ class BacklogChecks(DomainService):
         if epic.dependency_problem is not None:
             found.append(EPIC.fail(Said(f"{where}: {epic.dependency_problem.value}")))
         return tuple(found)
+
+    @staticmethod
+    def words(story: Story, evidence: StageEvidence) -> Findings:
+        """An event or a profile key the story names that its source does not know: the plan stage would stop for it
+        hours later, so it is said while the story is written, with the word the source has nearest — a note, never a
+        refusal: the plan may add the word on purpose."""
+        return tuple(WORDS.note(word.said()) for word in evidence.strange_words(story))
 
     @staticmethod
     def outcome(story: Story, contract: ContractNumber, evidence: StageEvidence) -> Findings:

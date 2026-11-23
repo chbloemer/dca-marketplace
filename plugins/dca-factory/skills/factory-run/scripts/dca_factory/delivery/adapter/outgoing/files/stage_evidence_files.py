@@ -25,6 +25,8 @@ from ....domain.model.decision_record import (
 from ....domain.model.epic import EpicId
 from ....domain.model.schedule import ContextName
 from ....domain.model.stage import StageName, StoryKind
+from ....domain.model.strange_word import StrangeWord
+from ..spec.story_words_files import strange_words
 from ....domain.model.story import Story
 from ....domain.model.backlog_facts import (
     DecidedRecord, DecisionsFacts, EpicFacts, EpicField, HandOverAsk, Metric, OutcomeEventPlaces, OutcomeFacts,
@@ -731,6 +733,10 @@ class StageEvidenceFiles(StageEvidence):
         problems = task_delta_problems(text, spec, features)
         return SpecDelta(Place(shown(plan_path)), Place(shown(target)), tuple(Detail(p) for p in problems), (),
                          Count(0), Count(0), Count(len(read_delta(text)["moves"])))
+
+    def strange_words(self, story: Story) -> typing.Tuple[StrangeWord, ...]:
+        place = self.place_of(story.id).value
+        return strange_words(self._cwd, place) if place else ()
 
     def spec_backing(self, story: Story) -> typing.Optional[Detail]:
         body = read_front_matter(self.place_of(story.id).value)[1]

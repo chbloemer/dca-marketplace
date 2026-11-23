@@ -27,6 +27,7 @@ from ..model.test_facts import (
     AssertionFact, ClauseRow, KeptTests, MappedTest, PlannedTestChange, RedProof, SpecDelta, SpecTests, TestSource)
 from ..model.story import StoryId
 from ..model.story_state import Detail
+from ..model.strange_word import StrangeWord
 
 
 class StageEvidence(DomainGateway, typing.Protocol):
@@ -186,6 +187,11 @@ class StageEvidence(DomainGateway, typing.Protocol):
 
     def spec_delta(self, story: Story) -> typing.Optional[SpecDelta]:
         """The plan's spec delta as the spec reads it — None where there is no plan or the story changes no spec."""
+        ...
+
+    def strange_words(self, story: Story) -> typing.Tuple[StrangeWord, ...]:
+        """The words of the story's `publishes:` and of its criteria's backticked code words that its source does not
+        know — an event the context's glossary lacks, a profile key the schema lacks."""
         ...
 
     def spec_backing(self, story: Story) -> typing.Optional[Detail]:
