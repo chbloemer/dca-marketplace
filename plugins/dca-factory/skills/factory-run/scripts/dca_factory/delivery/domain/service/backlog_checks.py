@@ -120,6 +120,8 @@ class BacklogChecks(DomainService):
                                      f"{facts.digest.value}")),)
         if review.open_rows:
             return (REVIEW.note(Said("`review.md` leaves rows open — " + "; ".join(r.value for r in review.open_rows))),)
+        if review.standing is ReviewStanding.NOT_RUN:
+            return (REVIEW.note(Said("the readers did not run — the review records it; say so before releasing")),)
         return (REVIEW.note(Said("reviewed on the story as it stands, nothing open — ready to release")),)
 
     @staticmethod

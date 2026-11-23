@@ -5412,6 +5412,7 @@ def verify_places(args):
                              "open; a cited source that does not hold is open; one released before passes",
                              missing.returncode == 1 and "story-review" in missing.stdout
                              and held.returncode == 0 and "gate:fail" not in held.stdout
+                             and "did not run" not in held.stdout
                              and stale.returncode == 1 and "earlier text" in stale.stdout
                              and invented.returncode == 1 and "`Widget`" in invented.stdout
                              and asked.returncode == 1 and "archived" in asked.stdout

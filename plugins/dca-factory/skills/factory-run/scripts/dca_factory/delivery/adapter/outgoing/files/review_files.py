@@ -36,11 +36,20 @@ def review_facts(cwd: str, story_path: str) -> ReviewFacts:
 def read_review(cwd: str, path: str, digest: str) -> StoryReview:
     """The review at <path> against the story's digest now."""
     front, body = read_front_matter(path)
-    readers = front.get("readers") or {}
-    states = [str(v).strip().lower() for v in readers.values()] if isinstance(readers, dict) else []
+    states = reader_states(front.get("readers"))
     standing = ReviewStanding.STALE if str(front.get("digest", "")).strip() != digest \
         else ReviewStanding.NOT_RUN if not states or any(state != "ran" for state in states) else ReviewStanding.READ
     return StoryReview(standing, tuple(Detail(row) for row in open_rows(cwd, body)))
+
+
+def reader_states(readers: typing.Any) -> typing.List[str]:
+    """Each reader's state as written under `readers:` — a map, or the `name: state` lines the front-matter reader
+    hands back as a list."""
+    if isinstance(readers, dict):
+        return [str(v).strip().lower() for v in readers.values()]
+    if isinstance(readers, list):
+        return [str(item).partition(":")[2].strip().lower() for item in readers if ":" in str(item)]
+    return []
 
 
 def rows_of(body: str) -> typing.List[typing.Dict[str, str]]:
