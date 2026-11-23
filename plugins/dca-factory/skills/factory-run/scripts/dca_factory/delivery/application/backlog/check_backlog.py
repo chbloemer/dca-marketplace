@@ -95,6 +95,8 @@ class CheckBacklogUseCase(CheckBacklogInputPort):
                 found.extend(self._held_keys(story))
                 found.extend(BacklogChecks.words(story, self._evidence))
                 found.extend(BacklogChecks.review(story, self._evidence))
+                if entry.status is not None and entry.status.value == "draft":
+                    found.extend(BacklogChecks.draft_review(story, self._evidence))
             checked += 1
             verdicts.append(StoryVerdict(entry.label, tuple(found)))
         return BacklogChecked(tuple(verdicts), checked)

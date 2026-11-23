@@ -23,7 +23,7 @@ The same words from a person, a view that sends them, or another tool — one me
 | `/factory-backlog epic <id> --from <report>` | the person releases the proposal `### <id>` of that discovery report: write it as an epic (step 2a) |
 | `/factory-backlog stories <epic>` | cut the next stories of that epic, each `status: draft` |
 | `/factory-backlog journey <epic>` | the epic is delivered and unguarded: propose its journey (section *A journey*) — the `## Journey` timeline from the delivered stories' operations and events, ending in the outcome event, and the journey item as `status: draft` — or the `- none: <why>` line, if the person decides against one |
-| `/factory-backlog release <story> [<story> …]` | the person releases these drafts: run the question pass (step 6) for each, set `status: approved` where it leaves nothing open, and say which stay drafts and why |
+| `/factory-backlog release <story> [<story> …]` | the person releases these drafts: run the review (step 5a) where none stands on the story's digest, then the question pass (step 6) for each, set `status: approved` and `approved_contract:` where nothing is left open, and say which stay drafts and why |
 | `/factory-backlog release <epic>` | the person releases a whole epic: the same for every draft story of it — an id that names a folder under the epics with an `epic.md` is an epic, one that names a story's folder a story |
 | `/factory-backlog <story>: <finding>` | a judge's finding to settle (the cockpit sends it so): a story where it changes behaviour, a task where it does not (section *A task*) |
 | `/factory-backlog <name>#<n>: <finding>` | a finding of the project's own (`product/findings/<name>.md` — a test flaky in more than one story is `flaky#<n>`): the same, the task's `closes:` names that row |
@@ -108,6 +108,12 @@ that smuggles the decision in.
    is a criterion waiting for its answer, not a footnote: the plan stage builds the next best shape
    around an open assumption, and that shape then reaches delivery unconfirmed. Ask for it before
    the story is released, or write the answer in as a criterion.
+5a. **Have it read by fresh readers** — `reference/review.md`: two readers in contexts of their own (the tool's
+   subagent, never this conversation) read the drafted story against its sources — comprehension
+   (`reference/reader-comprehension.md`) and critic with readiness (`reference/reader-critic.md`). What a source
+   decides you correct and name in one line; what is open joins the question pass. Record it in `review.md` beside the
+   story. A story released from contract 40 on needs it: the gate refuses one without a review on its digest or with a
+   row left open.
 6. **Run the question pass before the story is released** — `reference/question-pass.md`, every item,
    against the story, the three files of the project description, the glossary and the code it touches:
    context on the
@@ -137,7 +143,8 @@ that smuggles the decision in.
    it; never change it on an item that has one.
 9. **Leave `status: draft` unless the human releases it.** The gate refuses to plan a draft story,
    which is the one check no script can replace. Say plainly that the story is waiting for their
-   release, and set `approved` only when they say so. Commit the story once it is released, the release
+   release, and set `approved` only when they say so — with `approved_contract: <the profile's contract:>` in the same
+   edit, and `review.md` committed beside it. Commit the story once it is released, the release
    line included: the runner starts a story from the main line's commit and leaves one the checkout
    holds uncommitted, or changed since its commit, `blocked`.
 10. **Check it with the gate, not with your own judgement:**

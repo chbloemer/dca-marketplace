@@ -59,7 +59,7 @@ class StageDeliveryFiles(StageDelivery):
 
     def acceptance(self, story: str, story_path: str) -> AcceptanceFacts:
         try:
-            if not acceptance_applies(self._cwd, self._runs, story, self._profile):
+            if not acceptance_applies(self._cwd, self._runs, story, self._profile, story_path):
                 return AcceptanceFacts(False, None, None)
             verdict, rid = acceptance_state(self._cwd, story, story_path)
         except GateError as error:

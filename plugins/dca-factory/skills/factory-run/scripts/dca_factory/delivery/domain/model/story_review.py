@@ -24,6 +24,15 @@ class ReviewStanding(enum.Enum):
     STALE = "stale"
 
 
+class StoryRisk(enum.Enum):
+    """Where the critic placed the story: one right solution with its context in the sources, several by taste or
+    knowledge the sources lack — or not placed (no review, or none that says)."""
+
+    SWEET_SPOT = "sweet-spot"
+    DANGER_ZONE = "danger-zone"
+    UNPLACED = ""
+
+
 class StoryReview(Value):
     """What the review record says about the story as it stands now."""
 
@@ -38,6 +47,8 @@ class ReviewFacts(Value):
 
     approved_under: typing.Optional[ContractNumber]
     review: typing.Optional[StoryReview]
+    #: the story's digest now — what a review made on it names
+    digest: Detail
 
     def needs_review(self) -> bool:
         """A story released under the contract that brings the review is held to it; one released before, or without

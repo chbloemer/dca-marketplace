@@ -9898,6 +9898,20 @@ def run_groups(args):
         expectations.append(("acceptance: pages — a project without a browser delivers without asking",
                              given.returncode == 0 and delivered(root), given.stdout.strip()[-200:]))
 
+    # WP-230: the review's placement decides the look — a sweet-spot story is delivered without one, a danger-zone
+    # story waits for it
+    for risk, waits in (("sweet-spot", False), ("danger-zone", True)):
+        for root in throwaway():
+            accept_fixture(root, "acceptance: all\n")
+            write_file(root, os.path.join(os.path.dirname(os.path.relpath(story_file(root), root)), "review.md"),
+                       f"---\nstory: STORY-1\ndigest: x\nrisk: {risk} — one reason\n---\n")
+            given = gate_run(root, "--story", "STORY-1", "--stage", "document")
+            expectations.append((f"acceptance: all — a {risk} story {'waits for' if waits else 'is delivered without'} "
+                                 "a look",
+                                 (given.returncode == 3 and not delivered(root)) if waits
+                                 else (given.returncode == 0 and delivered(root)),
+                                 f"exit {given.returncode}; {given.stdout.strip()[-200:]}"))
+
     # WP-190: a story whose plan announced a guarded change waits for a person whatever `acceptance:` says, and its
     # record shows that change's diff before anything else
     for root in throwaway():

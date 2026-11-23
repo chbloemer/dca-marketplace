@@ -149,6 +149,9 @@ archived is history, not inventory
 
 The prompt says so: *request `<id>` of the factory, written by `<person>` … you run headless*. Then:
 
+- A story written or released here is read by the fresh readers all the same (`factory-backlog/reference/review.md`):
+  what a source decides is corrected, every open row becomes a decision record beside the story before any release.
+
 1. **The request is the person's confirmation of what it names.** Write what they asked for, as theirs: `by:` is
    the request's `by:`, `at:` now. A press on "accept" is the acceptance; an answer's option key is the answer; a
    wish's words are the wish. Do not ask whether they meant it.

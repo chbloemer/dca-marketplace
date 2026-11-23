@@ -9,6 +9,7 @@ import typing
 from ....building_blocks import Value
 from ..model.decision_record import DecisionRecord
 from ..model.story import StoryId
+from ..model.story_review import StoryRisk
 from ..model.story_state import Acceptance, AcceptanceVerdict, Detail
 from ..model.verdict import CheckName, Findings, Said
 
@@ -22,6 +23,8 @@ class Viewing(Value):
     _has_browser: bool
     _has_end_user_test: bool
     _changes_what_judges: bool = False
+    #: where the story's review placed it; a sweet-spot story needs no look (WP-230)
+    risk: StoryRisk = StoryRisk.UNPLACED
 
     @property
     def changes_what_judges(self) -> bool:
@@ -56,7 +59,7 @@ class AcceptanceMode(enum.Enum):
         at. A story that changed what judges it waits in every mode: its acceptance shows that change first."""
         if viewing.changes_what_judges:
             return True
-        if self is AcceptanceMode.NONE:
+        if self is AcceptanceMode.NONE or viewing.risk is StoryRisk.SWEET_SPOT:
             return False
         return self is AcceptanceMode.ALL or viewing.shows_a_page()
 

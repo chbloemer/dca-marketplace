@@ -40,6 +40,8 @@ from .run_marks import write_mark
 from .snapshots import git_tree
 from ..git.checkout import Checkouts
 from .stage_evidence_files import closed_rows, closes_of
+from .review_files import review_risk
+from ....domain.model.story_review import StoryRisk
 from .story_layout import journeys_hold, story_digest, story_folder, story_kind
 from .test_files import locate_tests, read_mapping
 from ....domain.model.verdict import CheckName, Finding, FindingState, Said
@@ -95,7 +97,7 @@ def record_tests_baseline(cwd: str, runs: str, story_id: str, checkouts: typing.
     write_mark(runs, story_id, TESTS_BASELINE, "\n".join(blobs))
 
 
-def acceptance_applies(cwd: str, runs: str, story_id: str, profile: Front) -> bool:
+def acceptance_applies(cwd: str, runs: str, story_id: str, profile: Front, story_path: str = "") -> bool:
     """Whether this story waits for a human before it is delivered (`AcceptanceMode.asks`)."""
     mode = AcceptanceMode(acceptance_mode(profile))
     browser = str(profile.get("browser", "none")).strip().lower() not in ("", "none")
@@ -104,7 +106,8 @@ def acceptance_applies(cwd: str, runs: str, story_id: str, profile: Front) -> bo
         with contextlib.suppress(GateError):
             located = locate_tests(cwd, read_mapping(runs, story_id)[1])[0]
             end_user = any(command_for(profile, path)[0] == "e2eTest" for path in located.values())
-    return mode.asks(Viewing(browser, end_user, bool(announced_changes(runs, story_id))))
+    risk = review_risk(story_path) if story_path else StoryRisk.UNPLACED
+    return mode.asks(Viewing(browser, end_user, bool(announced_changes(runs, story_id)), risk))
 
 
 def record_flaky_findings(result: typing.Any, story_path: str, story_id: str, front: Front, runs: str) -> None:

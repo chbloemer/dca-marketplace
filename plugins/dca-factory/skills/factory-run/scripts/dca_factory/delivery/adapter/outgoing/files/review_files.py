@@ -10,7 +10,7 @@ import typing
 
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
 from ....domain.model.profile_facts import ContractNumber
-from ....domain.model.story_review import ReviewFacts, ReviewStanding, StoryReview
+from ....domain.model.story_review import ReviewFacts, ReviewStanding, StoryReview, StoryRisk
 from ....domain.model.story_words import Detail
 from .story_layout import APPROVED_CONTRACT_KEY, story_digest
 
@@ -27,9 +27,10 @@ def review_facts(cwd: str, story_path: str) -> ReviewFacts:
     stamp = str(front.get(APPROVED_CONTRACT_KEY, "")).strip()
     approved = ContractNumber(int(stamp)) if stamp.isdigit() else None
     path = os.path.join(os.path.dirname(story_path), REVIEW_FILE)
+    digest = story_digest(story_path)
     if not os.path.isfile(path):
-        return ReviewFacts(approved, None)
-    return ReviewFacts(approved, read_review(cwd, path, story_digest(story_path)))
+        return ReviewFacts(approved, None, Detail(digest))
+    return ReviewFacts(approved, read_review(cwd, path, digest), Detail(digest))
 
 
 def read_review(cwd: str, path: str, digest: str) -> StoryReview:
@@ -94,3 +95,12 @@ def source_fails(cwd: str, source: str, cites: str) -> str:
     if not word or word not in lines[line - 1]:
         return f"cites `{word}` on {match.group(1)}:{line}, which does not say it"
     return ""
+
+
+def review_risk(story_path: str) -> StoryRisk:
+    """The placement `review.md` beside the story names in its `risk:` line — unplaced without one."""
+    path = os.path.join(os.path.dirname(story_path), REVIEW_FILE)
+    if not os.path.isfile(path):
+        return StoryRisk.UNPLACED
+    word = str(read_front_matter(path)[0].get("risk", "")).strip().lower().split(" ")[0]
+    return next((risk for risk in StoryRisk if risk.value and risk.value == word), StoryRisk.UNPLACED)

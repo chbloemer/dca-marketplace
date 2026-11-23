@@ -95,10 +95,10 @@ class BacklogChecks(DomainService):
         review = facts.review
         if review is None:
             return (REVIEW.fail(Said("released without a review — `/factory-backlog release` runs the fresh readers "
-                                     "first and writes `review.md` beside the story")),)
+                                     f"first and writes `review.md` beside the story, `digest: {facts.digest.value}`")),)
         if review.standing is ReviewStanding.STALE:
             return (REVIEW.fail(Said("`review.md` was made on an earlier text of the story — the readers read it again "
-                                     "before it is released")),)
+                                     f"before it is released — the story's digest now is {facts.digest.value}")),)
         if review.open_rows:
             return (REVIEW.fail(Said("`review.md` leaves rows open — "
                                      + "; ".join(row.value for row in review.open_rows)
@@ -106,6 +106,21 @@ class BacklogChecks(DomainService):
         if review.standing is ReviewStanding.NOT_RUN:
             return (REVIEW.note(Said("the readers did not run — released without a fresh review")),)
         return (REVIEW.ok(Said("reviewed by fresh readers on the story as it stands, nothing open")),)
+
+    @staticmethod
+    def draft_review(story: Story, evidence: StageEvidence) -> Findings:
+        """Where a draft's review stands, so the writer knows the digest its record names: none yet, made on an
+        earlier text, or rows still open — a note, never a refusal: a draft is still being written."""
+        facts = evidence.review_facts(story)
+        review = facts.review
+        if review is None:
+            return (REVIEW.note(Said(f"no review yet — its record names `digest: {facts.digest.value}`")),)
+        if review.standing is ReviewStanding.STALE:
+            return (REVIEW.note(Said(f"`review.md` was made on an earlier text — the story's digest now is "
+                                     f"{facts.digest.value}")),)
+        if review.open_rows:
+            return (REVIEW.note(Said("`review.md` leaves rows open — " + "; ".join(r.value for r in review.open_rows))),)
+        return (REVIEW.note(Said("reviewed on the story as it stands, nothing open — ready to release")),)
 
     @staticmethod
     def outcome(story: Story, contract: ContractNumber, evidence: StageEvidence) -> Findings:
