@@ -75,12 +75,31 @@ nothing an actor sees changes.
 
 ## Rows
 
+Each row names where the judge saw the finding when it was confirmed — `seen at`, not where it is now: lines and files
+have moved since, and a later change may have fixed a row that is still open in its findings.md.
+
 {rows}
 
+## How the rows are taken
+
+- The plan finds each row in today's code and names where it sits now.
+- A row no longer there is fixed already: it stays under `closes:`, nothing is changed for it, and the plan names it
+  under `## Rows already fixed` with what it found instead. The delivery sets it `done` with the rows this task
+  corrects.
+- A row whose fix would change a word an actor sees — a command's output, a journal word, a gate's text — is left as
+  it is: the plan names it under `## Rows left open` with that word. The delivery leaves its row open, and it becomes a
+  story with a red test. A task changes nothing an actor sees.
+
 A change no actor sees: no acceptance criterion, no test stage. It runs plan, build, tidy, judge and document, and
-the existing suite, run whole, is its evidence; a test that existed before it stays as it is. Behaviour that changes
-is a story with a red test, not a task.
+the existing suite, run whole, is its evidence; {tests} Behaviour that changes is a story with a red test, not a task.
 """
+
+#: What a task says of the tests that existed before it — for a class that lies in the tests, what it may do to them.
+TESTS_STAY = "a test that existed before it stays as it is."
+TESTS_CLEANED = ("the class lies in the tests, so moving a helper or a sample into the test support module (the "
+                 "crate's, the package's) and deleting a duplicate test function are allowed — as long as every "
+                 "assertion is kept: each one a test made is still made, unweakened, where it calls the helper or by "
+                 "the test it duplicated. Any other change to an earlier test is refused.")
 
 
 def instruction_items(text: str) -> typing.List[str]:
@@ -161,22 +180,24 @@ class DeliveryCleanup(CleanupBacklog):
             title=f"Clean up {candidate.key.value} in {candidate.context.value}", at=at.value, key=candidate.key.value,
             closes=", ".join(r.row.value for r in candidate.rows), count=candidate.findings.value,
             stories=candidate.stories.value, follows=self._follows(task),
-            rows="\n".join(f"- `{r.row.value}` {r.where.value} — {r.words.value}" for r in candidate.rows)),
+            rows="\n".join(f"- `{r.row.value}` seen at {r.where.value} — {r.words.value}" for r in candidate.rows),
+            tests=TESTS_CLEANED if task.cleans_tests else TESTS_STAY),
             self._epics)
         self._written.append(path)
         return os.path.relpath(path, self._cwd).replace("\\", "/")
 
     @staticmethod
     def _follows(task: CleanupTask) -> str:
-        """What the code follows, as the task says it: the lesson placed for the class, the instruction lines."""
+        """What the code follows, as the task says it: the lesson that placed a rule for the class in the project (one
+        placed with the maintainers, `not now` or `never` gives the code nothing to follow), the instruction lines."""
         said = []
         lesson = task.lesson
         if lesson is not None and lesson.place is not None:
             said.append(f"- The lesson `{lesson.record.value if lesson.record else lesson.key.value}` placed a rule "
                         f"for this class: {lesson.place.value} — {lesson.place.says.value}. The code follows it.")
         said += [f"- From the project's {INSTRUCTIONS}: {line.value}" for line in task.lines]
-        return "\n".join(said) or ("- No lesson placed a rule for this class yet: each finding's own fix is what the "
-                                   "code follows, the same correction in every place.")
+        return "\n".join(said) or ("- No lesson placed a rule for this class in the project yet: each finding's own "
+                                   "fix is what the code follows, the same correction in every place.")
 
     def keep(self, items: typing.Sequence[StoryId]) -> None:
         delivery.keep_items(self._cwd, self._written, [i.value for i in items])

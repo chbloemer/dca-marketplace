@@ -234,6 +234,12 @@ class StoryContent(Value):
     feature: Detail = Detail("")
     #: where its text came from — None for a `source:` that names none of the known places
     source: typing.Optional[StorySource] = StorySource.PERSON
+    #: the class of findings a task cleans, as its `cleans:` names it — "" where it names none
+    cleans: Detail = Detail("")
+
+
+#: The target of a finding class that lies in the tests.
+CLEANS_TESTS = Detail("test")
 
 
 class StoryReleased(DomainEvent):
@@ -385,6 +391,12 @@ class Story(AggregateRoot[StoryId]):
             return ReleaseState.UNRELEASED if self._release_required else ReleaseState.UNMARKED
         return {StoryStatus.APPROVED: ReleaseState.RELEASED, StoryStatus.ADOPTED: ReleaseState.ADOPTED,
                 StoryStatus.DELIVERED: ReleaseState.DELIVERED}.get(self._status, ReleaseState.UNRELEASED)
+
+    def cleans_tests(self) -> bool:
+        """Whether it is a task that cleans a class of findings in the tests (`cleans: <perspective>/test/…`): it may
+        move a test's helper into the test support and drop a duplicate test, every assertion kept."""
+        parts = self._content.cleans.value.split("/")
+        return self.kind is StoryKind.TASK and len(parts) == 4 and parts[1] == CLEANS_TESTS.value
 
     def happy_path(self) -> typing.Optional[ScenarioKey]:
         """The one scenario that shows the story's value — None unless exactly one is marked."""

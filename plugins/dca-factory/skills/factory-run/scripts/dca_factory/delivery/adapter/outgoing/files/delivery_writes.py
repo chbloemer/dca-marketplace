@@ -13,6 +13,7 @@ import typing
 
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
+from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     FLAKY_FINDINGS, JOURNAL, evidence_dir, evidence_rel, factory_home, place, places_in, shown)
 from .....spec.api import (
@@ -49,10 +50,35 @@ from ....domain.model.verdict import CheckName, Finding, FindingState, Said
 Front = typing.Mapping[str, typing.Any]
 
 
-def close_findings(result: typing.Any, front: Front) -> None:
-    """At a task's delivery: the rows it names under `closes:` set to `done` in their findings.md."""
+#: The plan's section of the rows a task leaves open: correcting them would change a word an actor sees, so each is a
+#: story's, never a task's.
+LEFT_OPEN = "rows left open"
+#: A finding row as a line of that section names it: `<story>#<n>`.
+ROW_NAMED = re.compile(r"([A-Za-z0-9][\w.-]*#\d+)")
+
+
+def rows_left_open(runs: str, story_id: str) -> typing.FrozenSet[str]:
+    """The rows the task's plan names under `## Rows left open`, the first row of each list item or table row."""
+    path = os.path.join(runs, story_id, "plan.md")
+    if not os.path.isfile(path):
+        return frozenset()
+    found = set()
+    for line in section_of(read_text(path), LEFT_OPEN) or []:
+        named = ROW_NAMED.search(line) if line.strip().startswith(("-", "*", "|")) else None
+        if named:
+            found.add(named.group(1))
+    return frozenset(found)
+
+
+def close_findings(result: typing.Any, front: Front, left_open: typing.FrozenSet[str] = frozenset()) -> None:
+    """At a task's delivery: the rows it names under `closes:` set to `done` in their findings.md — a row the plan
+    found fixed already among them, since the task delivers it fixed; a row the plan leaves open (`left_open`) stays
+    open, for the story it becomes."""
     closed: typing.List[str] = []
+    kept_open = [row_id for row_id in closes_of(front) if row_id in left_open]
     for row_id in closes_of(front):
+        if row_id in left_open:
+            continue
         path, row = closed_rows(row_id)
         if not path or row is None or row[6] != OPEN_ROW.value:
             continue
@@ -68,6 +94,9 @@ def close_findings(result: typing.Any, front: Front) -> None:
         closed.append(row_id)
     if closed:
         result.ok("findings", f"closed {', '.join(closed)} — set to done in their findings.md")
+    if kept_open:
+        result.note("findings", f"left open {', '.join(kept_open)} — the plan's `## Rows left open`: correcting them "
+                                f"changes what an actor sees, a story's")
 
 
 def record_red_tree(result: typing.Any, cwd: str, runs: str, story_id: str,
@@ -360,7 +389,7 @@ def prepare_delivery(result: typing.Any, story_path: str, story_id: str, front: 
     integrate gate alike: a task's findings closed and its moves merged, a story's delta merged into its context's spec. False where the
     merge refused."""
     if story_kind(front) == "task":
-        close_findings(result, front)
+        close_findings(result, front, rows_left_open(runs, story_id))
         return merge_task_spec(result, front, story_id, runs) is not False
     return merge_spec(result, story_path, story_id, front, runs) is not False
 

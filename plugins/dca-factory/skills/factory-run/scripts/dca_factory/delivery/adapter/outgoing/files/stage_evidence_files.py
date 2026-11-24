@@ -48,7 +48,7 @@ from ....domain.model.story_words import (
     Clause, Count, EventName, Place, RowId, ScenarioClauses, ScenarioKey, Selector)
 from ....domain.model.suite_run import CommandKey
 from ....domain.model.test_facts import (
-    AssertionAt, AssertionFact, ChangedTest, ClauseRow, KeptTests, MappedTest, MovedTest, PlannedTestChange, RedProof,
+    AssertionAt, AssertionFact, ChangedTest, ClauseRow, DeduplicatedTest, KeptTests, MappedTest, MovedTest, PlannedTestChange, RedProof,
     Rename,
     RenamedTest, SpecDelta, SpecTests, SymbolName, TestChange, TestDiff, TestEdit, TestSource)
 from ....domain.gateway.stage_evidence import StageEvidence
@@ -91,7 +91,7 @@ from ..git.repository import git, git_blob, head_blobs
 from .decision_record_files import answered_decisions, records_of
 from .kept_files import (
     assertions_kept, marker_form, glossary_names, moved_to, renames_in, story_test_files, changed_tests_in_plan, committed_by_a_stage, human_line, meaningful_lines, read_red_digests,
-    red_tree, switched_off, TESTS_BASELINE, tidy_moves, unproven_tests)
+    red_tree, still_made, switched_off, TESTS_BASELINE, tidy_moves, tree_test_files, unproven_tests)
 from .run_marks import last_ended, stage_open, window_open
 from .snapshots import git_tree, listed_files, snapshot_reason, tree_changes
 from ..git.checkout import Checkouts
@@ -231,7 +231,8 @@ def story_content(front: Front, body: str, criteria: typing.Sequence[typing.Tupl
               for key, clauses in scenario_clauses(body).items()),
         Count(sum(1 for line in section_of(body, "changed expectations") or []
                   if line.strip().startswith(("-", "*")) and human_line(line.strip()[1:].strip()))),
-        Detail(str(front.get("feature") or "").strip()), source_of(front))
+        Detail(str(front.get("feature") or "").strip()), source_of(front),
+        Detail(str(front.get("cleans") or "").strip().lower()))
 
 
 def source_of(front: Front) -> typing.Optional[StorySource]:
@@ -596,6 +597,19 @@ class StageEvidenceFiles(StageEvidence):
                 destinations = story_test_files(cwd, base)
             return moved_to(rel, "\n".join(was), "\n".join(now) if now is not None else None, destinations, renames)
 
+        deduplicated: typing.List[DeduplicatedTest] = []
+        tree: typing.Optional[typing.Dict[str, str]] = None
+
+        def duplicate(rel: str, how: TestChange, was: typing.List[str], now: typing.Optional[typing.List[str]],
+                      renames: typing.Mapping[str, str]) -> None:
+            # Read once, and only where a test is changed otherwise: every test file of the tree.
+            nonlocal tree
+            if tree is None:
+                tree = tree_test_files(cwd)
+            still = still_made(rel, "\n".join(was), "\n".join(now) if now is not None else None, tree, renames)
+            if still:
+                deduplicated.append(DeduplicatedTest(Place(rel), how, tuple(Place(p) for p in still)))
+
         for blob, rel in listed:
             full = os.path.join(cwd, rel)
             if not os.path.isfile(full):
@@ -605,6 +619,8 @@ class StageEvidenceFiles(StageEvidence):
                     moved.append(MovedTest(Place(rel), tuple(Place(d) for d in gone_to), True))
                 else:
                     changed.append(ChangedTest(Place(rel), TestChange.REMOVED))
+                    if not code:
+                        duplicate(rel, TestChange.REMOVED, meaningful_lines(before, rel), None, {})
                 continue
             # A run commits nothing while a story is open: a test committed since the baseline changed outside this
             # story. The story is held to its own changes — against what is committed now. Not in a story's
@@ -655,8 +671,9 @@ class StageEvidenceFiles(StageEvidence):
                 moved.append(MovedTest(Place(rel), tuple(Place(d) for d in went_to)))
             elif edit is TestEdit.CHANGED:
                 changed.append(ChangedTest(Place(rel), TestChange.CHANGED))
+                duplicate(rel, TestChange.CHANGED, was, now, renames)
         return KeptTests(tuple(changed), tuple(lost), tuple(arranged), tuple(renamed), tuple(relocated),
-                         tuple(moved))
+                         tuple(moved), tuple(deduplicated))
 
     def decided_tests(self, story: StoryId) -> typing.Tuple[DecidedRecord, ...]:
         ids = answered_decisions(self._cwd, story.value, "test")

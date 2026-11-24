@@ -374,8 +374,43 @@ def moved_to(source: str, before: str, now: typing.Optional[str], destinations: 
     return sorted(found)
 
 
+def tree_test_files(cwd: str) -> typing.Dict[str, str]:
+    """Every test file of the working tree — tracked or new, tests and their support — with its meaningful text:
+    where a duplicate a test dropped may still be made."""
+    _code, tracked = git(cwd, "ls-files", "--cached", "--others", "--exclude-standard")
+    found: typing.Dict[str, str] = {}
+    for rel in sorted(set(tracked.splitlines())):
+        full = os.path.join(cwd, rel)
+        if rel and is_test_path(rel) and os.path.isfile(full):
+            with open(full, encoding="utf-8", errors="replace") as handle:
+                found[rel] = "\n".join(meaningful_lines(handle.read(), rel))
+    return found
+
+
+def still_made(source: str, before: str, now: typing.Optional[str], others: typing.Mapping[str, str],
+               renames: typing.Optional[typing.Mapping[str, str]] = None) -> typing.Optional[typing.List[str]]:
+    """Where the assertions a test dropped are still made — a duplicate gone, not an assertion: each old assertion
+    statement the new version no longer makes one to one is made, unweakened (`within`), by an assertion of the new
+    version itself or of another test file of the tree. The places (the source itself where a copy beside it
+    holds it), or None where one is made nowhere — or the test dropped none."""
+    left = unmatched_assertions(before, now or "", renames)
+    if not left:
+        return None
+    held = {rel: asserting(text) for rel, text in others.items() if rel != source}
+    if now is not None:
+        held[source] = asserting(now)
+    found: typing.Set[str] = set()
+    for tokens in left:
+        where = next((rel for rel, statements_there in sorted(held.items())
+                      if any(within(tokens, candidate) for candidate in statements_there)), None)
+        if where is None:
+            return None
+        found.add(where)
+    return sorted(found)
+
+
 #: A string literal of a test source.
-STRING = re.compile(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'")
+STRING =re.compile(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'")
 #: A stable marker a locator names: the value of a `data-test`, `data-testid` or `data-test-id` attribute.
 MARKER = re.compile(r"data-test(?:-?id)?\s*=\s*\\?[\"']?([\w.:-]+)")
 

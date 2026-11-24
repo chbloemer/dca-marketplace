@@ -179,5 +179,87 @@ class Moved(unittest.TestCase):
             self.assertEqual([c.place.value for c in kept.changed], [HEADER])
 
 
+PRICES = "src/test/java/catalogue/PricesTest.java"
+OTHER_PRICES = "src/test/java/catalogue/PriceFormatTest.java"
+CLEANS_TESTS = {"kind": "task", "cleans": "clean-code/test/duplication/extraneous"}
+
+PRICES_BEFORE = """class PricesTest {
+  @Test
+  void showsThePrice() {
+    assertThat(format(price)).isEqualTo("1,00 €");
+  }
+  @Test
+  void showsThePriceAgain() {
+    assertThat(format(price)).isEqualTo("1,00 €");
+  }
+  @Test
+  void showsNoPrice() {
+    assertThat(format(null)).isEqualTo("—");
+  }
+}
+"""
+
+PRICES_DEDUPLICATED = """class PricesTest {
+  @Test
+  void showsThePrice() {
+    assertThat(format(price)).isEqualTo("1,00 €");
+  }
+  @Test
+  void showsNoPrice() {
+    assertThat(format(null)).isEqualTo("—");
+  }
+}
+"""
+
+
+class Deduplicated(unittest.TestCase):
+    """A duplicate test dropped: every assertion still made, by the copy beside it or a test of the tree — a note for a
+    task that cleans its tests' class, refused for any other story."""
+
+    baseline = Moved.baseline
+    story = Moved.story
+
+    def said_for(self, p, front):
+        return [(f.state.value, f.said.value) for f in KeptChecks(workflow()).tests_kept(
+            gate_story("S-1", front=front), evidence(p.root, p.runs))]
+
+    def test_a_duplicate_dropped_beside_its_copy_passes_a_task_that_cleans_the_tests(self):
+        with project() as p:
+            self.baseline(p, {PRICES: PRICES_BEFORE}, [PRICES])
+            kept = self.story(p, {PRICES: PRICES_DEDUPLICATED})
+            self.assertEqual([c.place.value for c in kept.changed], [PRICES])
+            self.assertEqual([(d.place.value, d.how.value, [s.value for s in d.still]) for d in kept.deduplicated],
+                             [(PRICES, "changed", [PRICES])])
+            said = self.said_for(p, CLEANS_TESTS)
+            self.assertNotIn("fail", [state for state, _ in said])
+            self.assertTrue(any("dropped a duplicate" in text for _, text in said), said)
+
+    def test_a_duplicate_dropped_is_refused_for_a_story_and_for_a_task_of_another_class(self):
+        with project() as p:
+            self.baseline(p, {PRICES: PRICES_BEFORE}, [PRICES])
+            self.story(p, {PRICES: PRICES_DEDUPLICATED})
+            for front in ({}, {"kind": "task", "cleans": "clean-code/code/duplication/extraneous"}):
+                with self.subTest(front=front):
+                    self.assertIn("fail", [state for state, _ in self.said_for(p, front)])
+
+    def test_a_duplicate_file_gone_whose_assertions_another_test_file_makes_passes(self):
+        with project() as p:
+            self.baseline(p, {PRICES: PRICES_DEDUPLICATED, OTHER_PRICES: PRICES_DEDUPLICATED.replace(
+                "PricesTest", "PriceFormatTest")}, [PRICES, OTHER_PRICES])
+            kept = self.story(p, {}, removed=(OTHER_PRICES,))
+            self.assertEqual([(d.place.value, d.how.value, [s.value for s in d.still]) for d in kept.deduplicated],
+                             [(OTHER_PRICES, "removed", [PRICES])])
+            self.assertNotIn("fail", [state for state, _ in self.said_for(p, CLEANS_TESTS)])
+
+    def test_a_dropped_test_whose_assertion_is_made_nowhere_stays_changed(self):
+        with project() as p:
+            self.baseline(p, {PRICES: PRICES_BEFORE}, [PRICES])
+            kept = self.story(p, {PRICES: PRICES_DEDUPLICATED.replace(
+                "  @Test\n  void showsNoPrice() {\n    assertThat(format(null)).isEqualTo(\"—\");\n  }\n", "")})
+            self.assertEqual([c.place.value for c in kept.changed], [PRICES])
+            self.assertEqual(kept.deduplicated, ())
+            self.assertIn("fail", [state for state, _ in self.said_for(p, CLEANS_TESTS)])
+
+
 if __name__ == "__main__":
     unittest.main()

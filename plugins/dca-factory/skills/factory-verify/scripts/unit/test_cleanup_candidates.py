@@ -7,7 +7,7 @@ import unittest
 import support  # noqa: F401 — puts the package on the path
 
 from dca_factory.learning.adapter.outgoing.delivery.delivery_cleanup import ONCE, instruction_items
-from dca_factory.learning.domain.model.cleanup import (CleanupState, ContextName, FindingRow, OpenFinding,
+from dca_factory.learning.domain.model.cleanup import (CleanupCandidate, CleanupState, CleanupTask, ContextName, FindingRow, OpenFinding,
                                                        OpenFindings, Standing, instruction_lines, placed_lesson)
 from dca_factory.learning.domain.model.lesson import Decided, LessonKind, LessonPlace, SignalKey
 from dca_factory.learning.domain.model.words import Count, Detail, Moment, StoryId
@@ -62,8 +62,27 @@ class CleanupCandidatesTest(unittest.TestCase):
                    lesson(DUPLICATION, LessonPlace.FACTORY, "2026-11-02T00:00:00Z"),
                    lesson(DUPLICATION, LessonPlace.NEVER, "2026-11-03T00:00:00Z"),
                    lesson("code/naming", LessonPlace.INSTRUCTIONS, "2026-11-04T00:00:00Z")]
-        self.assertEqual("lesson-2026-11-02T00:00:00Z", placed_lesson(decided, SignalKey(DUPLICATION)).record.value)
+        self.assertEqual("lesson-2026-11-01T00:00:00Z", placed_lesson(decided, SignalKey(DUPLICATION)).record.value)
         self.assertIsNone(placed_lesson(decided, SignalKey("clean-code/code/dead-code/extraneous")))
+
+    def test_a_lesson_placed_with_the_maintainers_not_now_or_never_gives_the_code_nothing_to_follow(self):
+        def lesson(place, at):
+            return Decided(LessonKind.FINDING, SignalKey(DUPLICATION), place, Count(3), Detail(f"lesson-{at}"), Moment(at))
+        for place in (LessonPlace.FACTORY, LessonPlace.RULE_LIBRARY, LessonPlace.KNOWLEDGE_CATALOG,
+                      LessonPlace.NOT_NOW, LessonPlace.NEVER):
+            with self.subTest(place=place):
+                self.assertIsNone(placed_lesson([lesson(place, "2026-11-02T00:00:00Z")], SignalKey(DUPLICATION)))
+        for place in (LessonPlace.INSTRUCTIONS, LessonPlace.PROFILE_CHECK):
+            with self.subTest(place=place):
+                self.assertIs(place, placed_lesson([lesson(place, "2026-11-02T00:00:00Z")],
+                                                   SignalKey(DUPLICATION)).place)
+
+    def test_a_class_that_lies_in_the_tests_is_told_what_it_may_do_to_them(self):
+        def task_of(key):
+            candidate = CleanupCandidate(SignalKey(key), ContextName("widgets"), tuple(found(10, key)))
+            return CleanupTask(StoryId("CLEANUP-1"), candidate, None, ())
+        self.assertTrue(task_of("clean-code/test/duplication/extraneous").cleans_tests)
+        self.assertFalse(task_of(DUPLICATION).cleans_tests)
 
     def test_the_instruction_lines_that_say_a_thing_lives_once_go_with_duplication_alone(self):
         text = ("# Rules\n\n- A name lives once; whoever needs it reads it from there — never a\n  second literal.\n"

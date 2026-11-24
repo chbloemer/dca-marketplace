@@ -149,10 +149,17 @@ class KeptChecks(DomainService):
                 + ("the file is gone; its tests carry on under their names there, every assertion they made as before"
                    if went.gone else
                    "every assertion it no longer makes itself is made there, unweakened, in what it calls"))))
-        if not kept.changed:
+        changed = list(kept.changed)
+        for test in kept.deduplicated if story.cleans_tests() else ():
+            changed = [c for c in changed if c.place != test.place]
+            still = ", ".join(p.value for p in test.still)
+            found.append(TESTS_KEPT.note(Said(
+                f"{test.place.value}{SUFFIX[test.how]} dropped a duplicate — every assertion it no longer makes itself "
+                f"is still made, unweakened, in {still}; a task that cleans its tests' class may")))
+        if not changed:
             found.append(TESTS_KEPT.ok(Said("no test that existed before this story changed what it expects")))
             return tuple(found)
-        entries = [(test.place.value, test.place.value + SUFFIX[test.how]) for test in kept.changed]
+        entries = [(test.place.value, test.place.value + SUFFIX[test.how]) for test in changed]
         # A decision changes the tests it is about, not any test: one the test or the build stage asked about a
         # test, one whose record names the file, or — for a plan's question — the tests the re-plan lists.
         decided = evidence.decided_tests(story.id)

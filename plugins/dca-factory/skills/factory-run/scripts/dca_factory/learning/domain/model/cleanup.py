@@ -11,7 +11,7 @@ import enum
 import typing
 
 from ....building_blocks import Id, Value
-from .lesson import Decided, LessonKind, SignalKey
+from .lesson import Decided, LessonKind, SignalKey, Target
 from .words import Count, Detail, StoryId
 
 #: How many open findings of one class in one context make a cleanup task, and how many cleanup drafts stand at a
@@ -21,6 +21,8 @@ CLEANUP_OPEN = Count(3)
 
 #: The finding type whose instruction lines are the project's own "lives once": duplication.
 DUPLICATION = Detail("duplication")
+#: The finding target whose cleanup may move a test's helper or drop a duplicate test, every assertion kept.
+TEST = Target("test")
 
 
 class FindingRow(Id):
@@ -119,11 +121,13 @@ class OpenFindings(Value):
 
 
 def placed_lesson(decided: typing.Sequence[Decided], key: SignalKey) -> typing.Optional[Decided]:
-    """The lesson that placed a rule for this class — its finding key, or the coarser `<target>/<type>` it lies in —,
-    answered last; None where no lesson for the class was placed."""
+    """The lesson that placed a rule for this class in the project — its finding key, or the coarser `<target>/<type>`
+    it lies in —, answered last; None where none was. A place the maintainers' (the factory, the rule suite, the
+    knowledge: an issue text, nothing here) gives the code nothing to follow, and neither do `not now` and `never`."""
     parts = key.value.split("/")
     coarse = SignalKey("/".join(parts[1:3])) if len(parts) == 4 else None
-    placed = [d for d in decided if d.kind is LessonKind.FINDING and d.placed and (d.key == key or d.key == coarse)]
+    placed = [d for d in decided if d.kind is LessonKind.FINDING and d.placed and d.place is not None
+              and not d.place.goes_up and (d.key == key or d.key == coarse)]
     last = None
     for d in placed:
         if last is None or d.later_than(last):
@@ -139,6 +143,12 @@ class CleanupTask(Value):
     candidate: CleanupCandidate
     lesson: typing.Optional[Decided]
     lines: typing.Tuple[Detail, ...]
+
+    @property
+    def cleans_tests(self) -> bool:
+        """Whether its class lies in the tests: a helper or a sample may move into the test support, a duplicate test
+        may go — every assertion kept."""
+        return self.candidate.key.target() == TEST
 
 
 def instruction_lines(key: SignalKey, lines: typing.Sequence[Detail]) -> typing.Tuple[Detail, ...]:

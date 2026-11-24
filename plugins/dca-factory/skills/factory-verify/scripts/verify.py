@@ -6965,6 +6965,23 @@ def run_groups(args):
               after=lambda root: [] if open(os.path.join(root, "product/epics/sample/STORY-0/findings.md"),
                                             encoding="utf-8").read().count("| done |") == 2
               and not os.path.isdir(os.path.join(root, "product/spec")) else ["the row is not done, or a spec was written"])),
+        (Case("task: delivered, a row the plan found fixed already is set to done with the rest; a row it leaves open — "
+              "its fix would change what an actor sees — stays open for a story", "document", 0,
+              must_pass=("delivered", "findings"), text=("closed STORY-0#1", "left open STORY-0#3")),
+         dict(story=TASK.replace("closes: [STORY-0#1]", "closes: [STORY-0#1, STORY-0#3]"), tests=None,
+              document="# Document\n\n## Glossary\n(none)\n",
+              extra_sources=TASK_SOURCES[:1] + ((TASK_SOURCES[1][0], TASK_SOURCES[1][1]
+                                                 + "| 3 | clean-code | src/main/Cli.java:4 | minor | a vague word in "
+                                                   "the output | name it | open |\n"),
+                                                (".dca-factory/runs/STORY-1/plan.md",
+                                                 "# Plan\n\n## Rows already fixed\n- STORY-0#1: the helper is gone "
+                                                 "from today's code\n\n## Rows left open\n- STORY-0#3: the word "
+                                                 "`stale` in the command's output\n")),
+              after=lambda root: [] if (lambda text: "| 1 | clean-code | src/main/Page.java:12 | minor | a helper "
+                                        "nothing calls | remove it | done |" in text
+                                        and "| name it | open |" in text)(
+                  read_or_empty(os.path.join(root, "product/epics/sample/STORY-0/findings.md")))
+              else [read_or_empty(os.path.join(root, "product/epics/sample/STORY-0/findings.md"))[-400:]])),
         # a task regroups its spec by feature: it moves criteria, word for word, and nothing else
         (Case("task: a task whose spec delta only moves a criterion into a new feature passes the plan gate", "plan", 0,
               must_pass=("task",), text=("moves 1 criterion(s) in",)),
@@ -7781,6 +7798,13 @@ def run_groups(args):
                              and "the page 1 repeats a helper" in task and "lives once" in task
                              and "Run the build" not in task and "metric:" in epic and "domain_contact:" in epic,
                              (written[-300:], task[:900])))
+        expectations.append(("cleanup: the task says each row is where it was seen, found in today's code by the plan; "
+                             "a row no longer there is closed as fixed, a row whose fix an actor would see is left open "
+                             "for a story; earlier tests stay as they are for a class outside the tests",
+                             "`STORY-11#1` seen at src/main/Page1.java:1" in task and "## Rows already fixed" in task
+                             and "## Rows left open" in task and "a journal word" in task
+                             and "a test that existed before it stays as it is" in task
+                             and "duplicate test function" not in task, task[-1600:]))
         committed = subprocess.run(["git", "status", "--porcelain", "--", "product/epics/cleanup"], cwd=root,
                                    capture_output=True, text=True).stdout
         expectations.append(("cleanup: a second write drafts none — one cleanup task per class and context — and the "
@@ -7807,6 +7831,17 @@ def run_groups(args):
                              "0 cleanup task(s) drafted" in released and "1 cleanup task(s) drafted" in after
                              and "id: CLEANUP-2" in second and "STORY-11#9" in second,
                              (released[-200:], after[-200:])))
+    for root in throwaway():
+        # a class in the tests: the task allows a helper moved and a duplicate dropped, every assertion kept
+        cleanup_project(root, spread(10, "test | duplication | extraneous"))
+        cli_text(root, "--lessons", "--write")
+        task = read_or_empty(os.path.join(root, cleanup_task))
+        expectations.append(("cleanup: a task of a class in the tests allows a helper or a sample moved into the test "
+                             "support and a duplicate test function deleted, every assertion kept",
+                             "cleans: clean-code/test/duplication/extraneous" in task
+                             and "test support module" in task and "deleting a duplicate test function" in task
+                             and "as long as every assertion is kept" in task
+                             and "a test that existed before it stays as it is" not in task, task[-1600:]))
     for root in throwaway():
         # three classes over the bound, room for two: the largest two first; a row a standing task names is no row
         rows = [a + b + c for a, b, c in zip(spread(12), spread(11, "code | naming | incorrect", start=10),

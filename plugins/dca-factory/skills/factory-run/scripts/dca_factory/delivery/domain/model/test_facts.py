@@ -231,6 +231,15 @@ class MovedTest(Value):
         return self._gone
 
 
+class DeduplicatedTest(Value):
+    """A test that no longer makes an assertion one to one, each one it dropped still made, unweakened, by a test
+    beside it or in another test file — a duplicate gone: the test, how it differs, and where they are still made."""
+
+    place: Place
+    how: TestChange
+    still: typing.Tuple[Place, ...]
+
+
 class KeptTests(Value):
     """The tests that existed before the story, against their baseline: the ones that no longer expect what they
     did, the ones whose baseline git lost, the ones changed only around their assertions, the ones that follow a
@@ -243,6 +252,9 @@ class KeptTests(Value):
     renamed: typing.Tuple[RenamedTest, ...] = ()
     relocated: typing.Tuple[Place, ...] = ()
     moved: typing.Tuple[MovedTest, ...] = ()
+    #: the changed tests that only dropped a duplicate — changed for every story but a task that cleans its tests'
+    #: class
+    deduplicated: typing.Tuple[DeduplicatedTest, ...] = ()
 
 
 class PlannedTestChange(Value):
