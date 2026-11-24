@@ -10,7 +10,7 @@ import typing
 from ....building_blocks import DomainService, Value
 from ..model.stage import StoryKind
 from ..model.story import Story
-from ..model.story_words import Place, Selector
+from ..model.story_words import Count, Place, Selector
 from ..model.story_state import Detail
 from ..model.verdict import CheckName, Finding, FindingState, Findings, Said
 
@@ -48,6 +48,11 @@ class BreakResult(Value):
             return cls(BreakOutcome.GREEN, Detail(""))
         said = "; ".join(f.said.value for f in seen if f.state is not FindingState.PASS)[:300]
         return cls(BreakOutcome.UNCHECKED, Detail(said or "no run of it was recorded"))
+
+    @classmethod
+    def hung(cls, seconds: Count) -> BreakResult:
+        """A run under the break stopped at its limit of <seconds>: the test did not pass — red, with a note."""
+        return cls(BreakOutcome.RED, Detail(f" — it hung and was stopped after {seconds.value}s"))
 
     def proof(self, selector: Selector, key: Detail) -> Finding:
         """The break proof of one test under its break."""

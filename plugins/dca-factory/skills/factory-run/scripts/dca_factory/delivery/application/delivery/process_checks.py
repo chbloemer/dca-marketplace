@@ -10,7 +10,7 @@ import typing
 from ...domain.model.stage import Stage, StageName, StoryKind, Trait
 from ...domain.model.story import Story
 from ...domain.model.profile_facts import ContractNumber
-from ...domain.model.story_words import Place, ScenarioKey, Selector, SELECTOR_FORM
+from ...domain.model.story_words import Count, Place, ScenarioKey, Selector, SELECTOR_FORM
 from ...domain.model.suite_run import CommandKey, Expectation, Requirement, RunState, TestOutcome
 from ...domain.model.test_facts import MappedTest
 from ...domain.model.story_state import Detail
@@ -97,14 +97,19 @@ def test_state(result: Verdict, runs: StageRuns, profile: typing.Mapping[str, ty
 def run_break(runs: StageRuns, profile: typing.Mapping[str, typing.Any], copy: str, scratch: str, patch: str,
               selector: str, key: str, located: Located) -> BreakResult:
     """One break on a scratch copy the caller made: applied, the one test run, taken back — so the next break on the
-    same copy builds on what this one compiled."""
+    same copy builds on what this one compiled. A run stopped at the break's limit is red: the test did not pass
+    under its break."""
     code, said = runs.apply(copy, scratch, patch)
     if code != 0:
         return BreakResult(BreakOutcome.UNAPPLIED, Detail(said[:200]))
     try:
         probe = Verdict()
+        runs.stopped(copy)
         test_state(probe, runs.on(copy), profile, {key: [selector]}, "red",
                    {selector: located[selector]} if located.get(selector) else {})
+        limit = runs.stopped(copy)
+        if limit is not None:
+            return BreakResult.hung(Count(limit))
         return BreakResult.of(findings_of(probe, "tests-red"))
     finally:
         runs.apply(copy, scratch, patch, reverse=True)

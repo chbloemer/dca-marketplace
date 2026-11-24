@@ -19,3 +19,5 @@ skip: the adoption wrote no test of its own
 **When:** the adopt gate checks the tests the adoption wrote (all of them with `adopt.breakProof: all`), or the test, build or tidy gate checks a test changed after it was seen red
 
 **Why:** a test that was never red proves something only if a break of the code turns it red
+
+**Limit:** a run under a break stops after the profile's `breakTimeout` (seconds, 900 by default); a test that hung until then counts red — it did not pass under its break

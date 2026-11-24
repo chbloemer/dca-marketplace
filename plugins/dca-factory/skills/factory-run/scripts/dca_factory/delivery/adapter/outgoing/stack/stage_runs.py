@@ -22,7 +22,7 @@ from ..files.story_record import INVARIANT_BREAKS
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
 from ..files.test_files import locate_tests
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
-from .breaks import apply_break, break_copy, break_patch, break_path, characterization_tests, qualify_selector
+from .breaks import apply_break, break_copy, break_limit, stopped_at, break_patch, break_path, characterization_tests, qualify_selector
 from .commands import test_command_keys
 from .suite_runs import command_run, suite_commands, suite_run, SuiteOwner
 from .test_runs import red_ledger, run_tests, WholeRuns
@@ -82,10 +82,13 @@ class StageRunFiles(StageRuns):
         return os.path.relpath(break_path(self._runs, story, selector), self._cwd)
 
     def scratch(self) -> typing.ContextManager[typing.Tuple[str, str]]:
-        return break_copy(self._cwd)
+        return break_copy(self._cwd, break_limit(self._profile))
 
     def apply(self, copy: str, scratch: str, patch: str, reverse: bool = False) -> typing.Tuple[int, str]:
         return apply_break(copy, scratch, patch, reverse)
+
+    def stopped(self, copy: str) -> typing.Optional[int]:
+        return stopped_at(copy)
 
     def invariant_rows(self, story: str) -> typing.Optional[typing.List[typing.Tuple[str, typing.List[int], str]]]:
         path = os.path.join(self._runs, story, "tests.md")

@@ -13,6 +13,11 @@ import typing
 from .....sharedkernel.adapter.outgoing.profile.profile_files import runs_top
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from ..files.design_files import BREAK_IGNORE
+from .commands import LIMITED_TREES, STOPPED_TREES
+
+#: How long one break's run may take, in seconds, where the profile names no `breakTimeout`: long enough for the
+#: first break to compile the copy, short of the hours a test that hangs under its break would hold the gate.
+BREAK_TIMEOUT = 900
 
 
 def copy_for_break(cwd: str, copy: str) -> None:
@@ -103,13 +108,32 @@ def apply_break(copy: str, scratch: str, patch: str, reverse: bool = False) -> t
 
 
 @contextlib.contextmanager
-def break_copy(cwd: str) -> typing.Iterator[typing.Tuple[str, str]]:
+def break_copy(cwd: str, limit: int = BREAK_TIMEOUT) -> typing.Iterator[typing.Tuple[str, str]]:
     """One scratch copy of the project for every break of a gate run (WP-148): the first break compiles it, the ones
-    after it build on that. Removed afterwards; the tree is never touched."""
+    after it build on that. Every command on it runs under <limit> seconds. Removed afterwards; the tree is never
+    touched."""
     scratch = tempfile.mkdtemp(prefix="dca-break-")
+    real = os.path.realpath(scratch)
+    LIMITED_TREES[real] = limit
     try:
         copy = os.path.join(scratch, "tree")
         copy_for_break(cwd, copy)
         yield copy, scratch
     finally:
+        LIMITED_TREES.pop(real, None)
+        for tree in [t for t in STOPPED_TREES if t == real or t.startswith(real + os.sep)]:
+            STOPPED_TREES.pop(tree, None)
         shutil.rmtree(scratch, ignore_errors=True)
+
+
+def break_limit(profile: typing.Mapping[str, typing.Any]) -> int:
+    """The profile's `breakTimeout` in seconds, else `BREAK_TIMEOUT`."""
+    try:
+        return int(profile.get("breakTimeout") or BREAK_TIMEOUT)
+    except (TypeError, ValueError):
+        return BREAK_TIMEOUT
+
+
+def stopped_at(copy: str) -> typing.Optional[int]:
+    """The limit a command on <copy> ran past since the last ask, else None — asking clears it."""
+    return STOPPED_TREES.pop(os.path.realpath(copy), None)

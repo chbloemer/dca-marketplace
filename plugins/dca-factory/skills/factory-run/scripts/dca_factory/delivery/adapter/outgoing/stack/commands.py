@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import typing
 from datetime import datetime, timezone
@@ -69,28 +70,61 @@ def missing_tool(code: int, output: typing.Optional[str]) -> typing.Optional[str
     return (found.group(1) or found.group(2)) if found else "a program"
 
 
+#: The trees whose commands run under a time limit, by real path, with the limit in seconds — a break's scratch copy
+#: (`breaks.break_copy`): a test that hangs under its break must not hold the gate run until the stage's own limit.
+LIMITED_TREES: typing.Dict[str, int] = {}
+
+#: The trees whose last command ran past its limit and was stopped, with that limit.
+STOPPED_TREES: typing.Dict[str, int] = {}
+
+
+def tree_limit(cwd: str) -> typing.Optional[int]:
+    """The time limit of the limited tree <cwd> lies in, else None."""
+    real = os.path.realpath(cwd)
+    for tree, limit in LIMITED_TREES.items():
+        if real == tree or real.startswith(tree + os.sep):
+            return limit
+    return None
+
+
 def run(command: str, cwd: str) -> typing.Tuple[int, str]:
     """Run one profile command through a shell.
 
     The profile is written for a POSIX shell — `a && b`, `sh runner.sh`, quoting — and the runner
     and the commit hook are bash, so on Windows the same commands go through Git's bash (see
     `posix_shell`). Without one, `cmd.exe` gets them, and a profile that leans on POSIX syntax
-    fails there loudly rather than subtly.
+    fails there loudly rather than subtly. In a limited tree the command and everything it started are
+    stopped at the limit: exit 124, and the tree is marked stopped.
     """
     bash = posix_shell()
-    if bash:
-        completed = subprocess.run(
-            [bash, "-c", command], cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace"
-        )
-    else:
-        completed = subprocess.run(
-            command, cwd=cwd, shell=True, capture_output=True, text=True, encoding="utf-8", errors="replace"
-        )
-    output = completed.stdout + completed.stderr
-    tool = missing_tool(completed.returncode, output)
+    args: typing.Any = [bash, "-c", command] if bash else command
+    limit = tree_limit(cwd)
+    process = subprocess.Popen(args, cwd=cwd, shell=not bash, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               text=True, encoding="utf-8", errors="replace", start_new_session=limit is not None)
+    try:
+        stdout, stderr = process.communicate(timeout=limit)
+        code = process.returncode
+    except subprocess.TimeoutExpired:
+        stop_group(process)
+        stdout, stderr = process.communicate()
+        STOPPED_TREES[os.path.realpath(cwd)] = limit or 0
+        code, stderr = 124, (stderr or "") + f"\nfactory: stopped after {limit}s, the limit of a break's run\n"
+    output = (stdout or "") + (stderr or "")
+    tool = missing_tool(code, output)
     if tool and (tool, command) not in MISSING_TOOLS:
         MISSING_TOOLS.append((tool, command))
-    return completed.returncode, output
+    return code, output
+
+
+def stop_group(process: "subprocess.Popen[str]") -> None:
+    """Stop a command and every process it started — a test binary under the test runner under the shell."""
+    try:
+        if hasattr(os, "killpg"):
+            os.killpg(process.pid, signal.SIGKILL)
+        else:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True)
+    except (ProcessLookupError, PermissionError):
+        process.kill()
 
 
 #: The runner's own record of the suite runs its gates made on one tree (WP-79 A3). Set by `main()` when

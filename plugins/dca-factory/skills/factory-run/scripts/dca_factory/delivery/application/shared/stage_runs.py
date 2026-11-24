@@ -73,6 +73,10 @@ class StageRuns(OutputPort, typing.Protocol):
     def apply(self, copy: str, scratch: str, patch: str, reverse: bool = False) -> typing.Tuple[int, str]:
         ...
 
+    def stopped(self, copy: str) -> typing.Optional[int]:
+        """The limit in seconds a run on the scratch copy <copy> ran past since the last ask, else None."""
+        ...
+
     def invariant_rows(self, story: str) -> typing.Optional[Rows]:
         """The tests' `gate:invariants` table — None where it has none."""
         ...
