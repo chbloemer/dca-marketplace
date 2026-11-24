@@ -20,7 +20,8 @@ class WriteCleanupCommand:
 
 
 class WriteCleanupInputPort(UseCase[WriteCleanupCommand, Model], typing.Protocol):
-    """`written`: [{id, key, context, closes, path}] of the drafts written now — none where no class reached the bound,
+    """`written`: [{id, key, context, closes, depends_on, path}] of the drafts written now — `depends_on` the earlier
+    cleanup task whose rows' files overlap, [] where none does; none where no class reached the bound,
     a cleanup task for it still stands, or `cleanup.open` drafts wait already."""
 
 
@@ -31,5 +32,6 @@ class WriteCleanupUseCase(WriteCleanupInputPort):
     def execute(self, command: WriteCleanupCommand) -> Model:
         return dict(written=[dict(id=task.item.value, key=task.candidate.key.value,
                                   context=task.candidate.context.value,
-                                  closes=[r.row.value for r in task.candidate.rows], path=path)
+                                  closes=[r.row.value for r in task.candidate.rows],
+                                  depends_on=[task.after.value] if task.after else [], path=path)
                              for task, path in self._drafts.write(command.at)])

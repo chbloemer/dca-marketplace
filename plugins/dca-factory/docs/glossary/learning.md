@@ -78,8 +78,10 @@ cleanup candidate; at most `cleanup.open` (default 3) are drafted at a time, the
 ### Cleanup task (CleanupTask) · Standing (Standing)
 
 **Definition:** A candidate written as a draft `kind: task` under the `cleanup` epic, marked `cleans: <class>`: it closes
-the rows and names what the code follows — the lesson placed for the class, and for duplication the project's
-instruction lines that say a thing lives once. Draft or released it stands and stops another for its class and context;
-delivered or superseded it stops nothing.
+the rows and names what the code follows — the lesson placed for the class itself (never one of a coarser key), and the
+project's instruction lines that fit the class's type: for duplication always the lines that say a thing lives once, for
+another class where its lesson was answered `instructions`. Draft or released it stands and stops another for its class
+and context; delivered or superseded it stops nothing. A draft whose rows' files overlap an earlier one not yet
+delivered depends on the latest such one (`waits_for`), so two tasks on the same files never run side by side.
 
 **Type:** Value Object · Enum

@@ -7860,6 +7860,106 @@ def run_groups(args):
                              and listed.get("wait") == 1 and "2 cleanup task(s) drafted" in written
                              and not os.path.exists(os.path.join(root, "product/epics/cleanup/CLEANUP-3")),
                              (keys, listed.get("wait"), written[-300:])))
+
+    def class_rows(count, kind, first_row, first_page, perspective="clean-code"):
+        """<count> open rows of one class over three stories: row numbers from <first_row>, pages from <first_page>."""
+        found = [[], [], []]
+        for i in range(count):
+            n, page = first_row + i // 3, first_page + i // 3
+            found[i % 3].append(f"| {n} | {perspective} | src/main/Page{page}.java:{n} | minor | introduced |  | the page "
+                                f"{page} has it | defect {n} | fix {n} | open | {kind} |\n")
+        return found
+
+    def front_of(path):
+        return read_or_empty(path).split("\n---", 1)[0]
+
+    def draft_of(root, n):
+        return os.path.join(root, f"product/epics/cleanup/CLEANUP-{n}/story.md")
+
+    for root in throwaway():
+        # two classes on the same pages, one apart: the second waits for the first, the third for none; a later
+        # draft waits for the latest undelivered task whose rows' files it shares
+        rows = [a + b + c for a, b, c in zip(class_rows(12, "code | duplication | extraneous", 1, 1),
+                                             class_rows(11, "code | naming | incorrect", 10, 1),
+                                             class_rows(10, "code | dead-code | extraneous", 20, 20))]
+        cleanup_project(root, rows)
+        written = cli_text(root, "--lessons", "--write")
+        first, second, third = (front_of(draft_of(root, n)) for n in (1, 2, 3))
+        for n in (1, 2, 3):
+            write_file(root, f"product/epics/cleanup/CLEANUP-{n}/story.md",
+                       read_or_empty(draft_of(root, n)).replace("status: draft", "status: approved"))
+        for k, more in enumerate(class_rows(10, "code | comment | extraneous", 30, 3), start=11):
+            with open(os.path.join(root, f"product/epics/sample/STORY-{k}/findings.md"), "a", encoding="utf-8") as h:
+                h.write("".join(more))
+        later = cli_text(root, "--lessons", "--write")
+        fourth = front_of(draft_of(root, 4))
+        expectations.append(("cleanup: drafts whose rows' files overlap form a chain — the later one `depends_on` the "
+                             "latest earlier cleanup task not yet delivered that shares a file; no overlap, no "
+                             "dependency",
+                             "3 cleanup task(s) drafted" in written and "depends_on: []" in first
+                             and "depends_on: [CLEANUP-1]" in second and "depends_on: []" in third
+                             and "\tafter CLEANUP-1" in written and "1 cleanup task(s) drafted" in later
+                             and "cleans: clean-code/code/comment/extraneous" in fourth
+                             and "depends_on: [CLEANUP-2]" in fourth,
+                             (written[-500:], second, third, later[-300:], fourth)))
+
+    def lesson_record(root, rid, key, answered, at):
+        write_file(root, f"product/decisions/{rid}.md",
+                   f"---\nid: {rid}\nkind: lesson\nlesson: finding\nkey: {key}\nstories: 3\n---\n\n# {key}\n\n"
+                   f"## Answer\nanswer: {answered}\nby: the-lead\nat: {at}\n")
+
+    for root in throwaway():
+        # the lesson of the class itself, never its coarser key; answered `instructions`, the task names the lines
+        # that fit its type
+        rows = [a + b + c for a, b, c in zip(
+            class_rows(11, "code | interface | incorrect", 1, 1, perspective="hexagonal"),
+            class_rows(10, "code | naming | incorrect", 10, 20),
+            class_rows(10, "code | domain-concept | incorrect", 20, 40, perspective="ddd"))]
+        cleanup_project(root, rows)
+        with open(os.path.join(root, "AGENTS.md"), "a", encoding="utf-8") as handle:
+            handle.write("- Values at a port or a verb carry their own types, never a bare string.\n"
+                         "- A domain decision is made by the domain object that holds its data.\n")
+        lesson_record(root, "lesson-finding-hexagonal-code-interface-incorrect", "hexagonal/code/interface/incorrect",
+                      "instructions — a line of the agent instructions", "2026-11-10T10:00:00Z")
+        lesson_record(root, "lesson-finding-code-interface", "code/interface",
+                      "profile-check — a check", "2026-11-12T10:00:00Z")
+        lesson_record(root, "lesson-finding-code-naming", "code/naming", "instructions — a line",
+                      "2026-11-12T10:00:00Z")
+        lesson_record(root, "lesson-finding-clean-code-code-naming-incorrect", "clean-code/code/naming/incorrect",
+                      "never — not this", "2026-11-12T10:00:00Z")
+        lesson_record(root, "lesson-finding-ddd-code-domain-concept-incorrect", "ddd/code/domain-concept/incorrect",
+                      "instructions — a line", "2026-11-12T10:00:00Z")
+        cli_text(root, "--lessons", "--write")
+        drafts = [read_or_empty(draft_of(root, n)) for n in (1, 2, 3)]
+        tasks = {d.split("cleans: ", 1)[-1].split("\n", 1)[0]: d for d in drafts}
+        interface = tasks.get("hexagonal/code/interface/incorrect", "")
+        naming = tasks.get("clean-code/code/naming/incorrect", "")
+        concept = tasks.get("ddd/code/domain-concept/incorrect", "")
+        expectations.append(("cleanup: the task names the lesson of its class itself, never one of a coarser key, and "
+                             "where it was answered `instructions` the project's AGENTS.md lines that fit the class's "
+                             "type; no lesson of the class, none named",
+                             "lesson-finding-hexagonal-code-interface-incorrect" in interface
+                             and "lesson-finding-code-interface`" not in interface
+                             and "Values at a port or a verb carry their own types" in interface
+                             and "lives once" not in interface and "A domain decision" not in interface
+                             and "lesson-finding-code-naming" not in naming
+                             and "No lesson placed a rule for this class" in naming
+                             and "lesson-finding-ddd-code-domain-concept-incorrect" in concept
+                             and "A domain decision is made by the domain object" in concept
+                             and "Values at a port" not in concept,
+                             (interface[:1400], naming[:1200], concept[:1400])))
+    for root in throwaway():
+        # answered `instructions`, but no line of AGENTS.md fits the type: the task says so
+        cleanup_project(root, class_rows(10, "code | naming | incorrect", 1, 1))
+        lesson_record(root, "lesson-finding-clean-code-code-naming-incorrect", "clean-code/code/naming/incorrect",
+                      "instructions — a line", "2026-11-12T10:00:00Z")
+        cli_text(root, "--lessons", "--write")
+        task = read_or_empty(os.path.join(root, cleanup_task))
+        expectations.append(("cleanup: a class whose lesson was answered `instructions` and no AGENTS.md line fits its "
+                             "type names the lesson and says no line says it yet",
+                             "lesson-finding-clean-code-code-naming-incorrect" in task
+                             and "No line of the project's AGENTS.md says this yet" in task
+                             and "From the project's AGENTS.md" not in task, task[:1400]))
     for name, ok, detail in drain(expectations):
         print(f"  {'ok   ' if ok else 'FAIL '} {name}")
         note_result(name, ok, detail)

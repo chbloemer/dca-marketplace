@@ -12,8 +12,8 @@ from .....delivery.api import learning as delivery
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .....sharedkernel.adapter.outgoing.profile.profile_files import read_profile, resolve_profile
 from ....application.shared.cleanup_backlog import CleanupBacklog
-from ....domain.model.cleanup import (CLEANUP_AFTER, CLEANUP_OPEN, CleanupState, CleanupTask, ContextName, FindingRow,
-                                      OpenFinding, Standing)
+from ....domain.model.cleanup import (CLEANUP_AFTER, CLEANUP_OPEN, DUPLICATION, CleanupState, CleanupTask,
+                                      ContextName, FindingRow, OpenFinding, Standing)
 from ....domain.model.lesson import SignalKey
 from ....domain.model.words import Count, Detail, Moment, StoryId
 
@@ -25,6 +25,16 @@ INSTRUCTIONS = "AGENTS.md"
 #: `single source of truth` — the general words, never one project's.
 ONCE = re.compile(r"\b(?:lives?|kept|defined|said|stated|written)\s+once\b|\bin one place\b|\bsingle source of truth\b",
                   re.I)
+#: The lines that fit each finding type a cleanup task names lines for, by the type's general words — never one
+#: project's: what a name says; what a port, an interface or a signature carries; where a domain decision is made and
+#: what one concept is.
+FITTING: typing.Mapping[Detail, typing.Pattern[str]] = {
+    DUPLICATION: ONCE,
+    Detail("naming"): re.compile(r"\bnames?\s+(?:says?|tells?|means?|names?|reads?)\b|\bnaming\b", re.I),
+    Detail("interface"): re.compile(r"\b(?:ports?|interfaces?|signatures?|parameters?)\b|\bown types?\b", re.I),
+    Detail("domain-concept"): re.compile(r"\bdomain\s+(?:objects?|decisions?|logic|rules?|concepts?)\b"
+                                         r"|\bone concept\b", re.I),
+}
 
 EPIC_TEXT = """---
 id: {epic}
@@ -60,7 +70,7 @@ title: {title}
 created: {at}
 cleans: {key}
 closes: [{closes}]
-depends_on: []
+depends_on: [{after}]
 ---
 
 # {title}
@@ -143,7 +153,7 @@ class DeliveryCleanup(CleanupBacklog):
 
     def tasks(self) -> typing.Sequence[CleanupState]:
         return [CleanupState(StoryId(item["id"]), SignalKey(item["cleans"]), ContextName(item["context"]),
-                             Standing.of(Detail(item["status"])))
+                             Standing.of(Detail(item["status"])), tuple(FindingRow(row) for row in item["closes"]))
                 for item in delivery.backlog_items(self._cwd, self._epics) if item["cleans"]]
 
     def claimed(self) -> typing.FrozenSet[FindingRow]:
@@ -160,11 +170,12 @@ class DeliveryCleanup(CleanupBacklog):
         said = str(read_profile(resolve_profile(None, self._cwd)).get(key) or "").strip()
         return Count(int(said)) if said.isdigit() else default
 
-    def once_lines(self) -> typing.Sequence[Detail]:
+    def fitting_lines(self, kind: Detail) -> typing.Sequence[Detail]:
+        pattern = FITTING.get(kind)
         path = os.path.join(self._cwd, INSTRUCTIONS)
-        if not os.path.isfile(path):
+        if pattern is None or not os.path.isfile(path):
             return []
-        return [Detail(item) for item in instruction_items(read_text(path)) if ONCE.search(item)]
+        return [Detail(item) for item in instruction_items(read_text(path)) if pattern.search(item)]
 
     def taken(self, item: StoryId) -> bool:
         return any(i["id"].lower() == item.value.lower() for i in delivery.backlog_items(self._cwd, self._epics))
@@ -178,7 +189,8 @@ class DeliveryCleanup(CleanupBacklog):
         path = delivery.file_item(self._cwd, EPIC, task.item.value, TASK_TEXT.format(
             item=task.item.value, epic=EPIC, context=candidate.context.value,
             title=f"Clean up {candidate.key.value} in {candidate.context.value}", at=at.value, key=candidate.key.value,
-            closes=", ".join(r.row.value for r in candidate.rows), count=candidate.findings.value,
+            closes=", ".join(r.row.value for r in candidate.rows), after=task.after.value if task.after else "",
+            count=candidate.findings.value,
             stories=candidate.stories.value, follows=self._follows(task),
             rows="\n".join(f"- `{r.row.value}` seen at {r.where.value} — {r.words.value}" for r in candidate.rows),
             tests=TESTS_CLEANED if task.cleans_tests else TESTS_STAY),
@@ -196,6 +208,9 @@ class DeliveryCleanup(CleanupBacklog):
             said.append(f"- The lesson `{lesson.record.value if lesson.record else lesson.key.value}` placed a rule "
                         f"for this class: {lesson.place.value} — {lesson.place.says.value}. The code follows it.")
         said += [f"- From the project's {INSTRUCTIONS}: {line.value}" for line in task.lines]
+        if task.names_lines and not task.lines and said:
+            said.append(f"- No line of the project's {INSTRUCTIONS} says this yet: the lesson's correction is what the "
+                        "code follows, the same in every place.")
         return "\n".join(said) or ("- No lesson placed a rule for this class in the project yet: each finding's own "
                                    "fix is what the code follows, the same correction in every place.")
 

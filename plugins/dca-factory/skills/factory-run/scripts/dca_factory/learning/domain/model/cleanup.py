@@ -8,10 +8,11 @@ releases it like any task."""
 from __future__ import annotations
 
 import enum
+import re
 import typing
 
 from ....building_blocks import Id, Value
-from .lesson import Decided, LessonKind, SignalKey, Target
+from .lesson import Decided, LessonKind, LessonPlace, SignalKey, Target
 from .words import Count, Detail, StoryId
 
 #: How many open findings of one class in one context make a cleanup task, and how many cleanup drafts stand at a
@@ -19,7 +20,7 @@ from .words import Count, Detail, StoryId
 CLEANUP_AFTER = Count(10)
 CLEANUP_OPEN = Count(3)
 
-#: The finding type whose instruction lines are the project's own "lives once": duplication.
+#: The finding type whose instruction lines a cleanup task always names: duplication, the project's own "lives once".
 DUPLICATION = Detail("duplication")
 #: The finding target whose cleanup may move a test's helper or drop a duplicate test, every assertion kept.
 TEST = Target("test")
@@ -35,6 +36,27 @@ class ContextName(Value):
     """The bounded context a finding is counted in — its story's `context:`."""
 
     value: str
+
+
+#: A file a finding's `where` names: a path with an extension, its line and column left off.
+FILE = re.compile(r"[\w.\\/-]*\w\.[A-Za-z0-9]+")
+
+
+class SourceFile(Value):
+    """A file of the project as a finding's `where` names it: forward slashes, no leading `./`."""
+
+    value: str
+
+
+def files_of(where: Detail) -> typing.FrozenSet[SourceFile]:
+    """The files a finding's `where` names — `src/a.rs:12`, `a.rs:3-9, b.rs:4` —, forward slashes, no leading `./`."""
+    found = set()
+    for path in FILE.findall(where.value):
+        path = path.replace("\\", "/")
+        while path.startswith("./"):
+            path = path[2:]
+        found.add(SourceFile(path))
+    return frozenset(found)
 
 
 class OpenFinding(Value):
@@ -74,6 +96,8 @@ class CleanupState(Value):
     key: SignalKey
     context: ContextName
     standing: Standing
+    #: the finding rows it names under `closes:`
+    closes: typing.Tuple[FindingRow, ...] = ()
 
 
 class CleanupCandidate(Value):
@@ -90,6 +114,11 @@ class CleanupCandidate(Value):
     @property
     def stories(self) -> Count:
         return Count(len({r.story for r in self.rows}))
+
+    @property
+    def files(self) -> typing.FrozenSet[SourceFile]:
+        """The files its rows were seen at."""
+        return frozenset().union(*(files_of(r.where) for r in self.rows))
 
 
 class OpenFindings(Value):
@@ -121,18 +150,47 @@ class OpenFindings(Value):
 
 
 def placed_lesson(decided: typing.Sequence[Decided], key: SignalKey) -> typing.Optional[Decided]:
-    """The lesson that placed a rule for this class in the project — its finding key, or the coarser `<target>/<type>`
-    it lies in —, answered last; None where none was. A place the maintainers' (the factory, the rule suite, the
-    knowledge: an issue text, nothing here) gives the code nothing to follow, and neither do `not now` and `never`."""
-    parts = key.value.split("/")
-    coarse = SignalKey("/".join(parts[1:3])) if len(parts) == 4 else None
+    """The lesson that placed a rule for this class in the project — a lesson whose key is the class itself
+    (`<perspective>/<target>/<type>/<qualifier>`), never a coarser `<target>/<type>` that throws other classes in —,
+    answered last; None where none was. A place the maintainers' (the factory, the rule suite, the knowledge: an issue
+    text, nothing here) gives the code nothing to follow, and neither do `not now` and `never`."""
     placed = [d for d in decided if d.kind is LessonKind.FINDING and d.placed and d.place is not None
-              and not d.place.goes_up and (d.key == key or d.key == coarse)]
+              and not d.place.goes_up and d.key == key]
     last = None
     for d in placed:
         if last is None or d.later_than(last):
             last = d
     return last
+
+
+class Earlier(Value):
+    """A cleanup task not yet delivered, as a new draft may wait for it: its id and the files its rows were seen at."""
+
+    item: StoryId
+    files: typing.FrozenSet[SourceFile]
+
+
+def written_as(item: StoryId) -> Count:
+    """Where a cleanup task stands in the order they were written: the number its id ends in."""
+    number = re.search(r"(\d+)$", item.value)
+    return Count(int(number.group(1)) if number else 0)
+
+
+def earlier_tasks(tasks: typing.Sequence[CleanupState],
+                  findings: typing.Sequence[OpenFinding]) -> typing.List[Earlier]:
+    """The cleanup tasks not yet delivered with the files of the rows they close, in the order they were written."""
+    where = {f.row: f.where for f in findings}
+    standing = [t for t in tasks if t.standing is not Standing.DONE]
+    return [Earlier(t.item, frozenset().union(*(files_of(where[r]) for r in t.closes if r in where)))
+            for t in sorted(standing, key=lambda t: (written_as(t.item).value, t.item.value))]
+
+
+def waits_for(candidate: CleanupCandidate, earlier: typing.Sequence[Earlier]) -> typing.Optional[StoryId]:
+    """The task a draft of <candidate> depends on: the latest earlier one whose rows' files overlap its own — two tasks
+    that change the same files never run side by side; None where none overlaps."""
+    files = candidate.files
+    overlapping = [e for e in earlier if e.files & files]
+    return overlapping[-1].item if overlapping else None
 
 
 class CleanupTask(Value):
@@ -143,6 +201,14 @@ class CleanupTask(Value):
     candidate: CleanupCandidate
     lesson: typing.Optional[Decided]
     lines: typing.Tuple[Detail, ...]
+    #: the earlier cleanup task whose rows' files overlap — this one waits for it
+    after: typing.Optional[StoryId] = None
+
+    @property
+    def names_lines(self) -> bool:
+        """Whether the task names the project's instruction lines: for duplication always, for every other class where
+        its lesson was placed in the instructions."""
+        return names_lines(self.candidate.key, self.lesson)
 
     @property
     def cleans_tests(self) -> bool:
@@ -151,7 +217,15 @@ class CleanupTask(Value):
         return self.candidate.key.target() == TEST
 
 
-def instruction_lines(key: SignalKey, lines: typing.Sequence[Detail]) -> typing.Tuple[Detail, ...]:
-    """The project's instruction lines a cleanup task of this class names: for duplication the lines that say a thing
-    lives once; for every other type none."""
-    return tuple(lines) if key.finding_type() == DUPLICATION else ()
+def names_lines(key: SignalKey, lesson: typing.Optional[Decided]) -> bool:
+    """Whether a cleanup task of this class names the project's instruction lines: for duplication always — the
+    project's own "lives once" —, for every other class where its lesson was placed in the instructions."""
+    return key.finding_type() == DUPLICATION or (lesson is not None and lesson.place is LessonPlace.INSTRUCTIONS)
+
+
+def instruction_lines(key: SignalKey, lesson: typing.Optional[Decided],
+                      lines: typing.Sequence[Detail]) -> typing.Tuple[Detail, ...]:
+    """The project's instruction lines a cleanup task of this class names — <lines> those that fit its type —: for
+    duplication the lines that say a thing lives once, for another class the ones that fit its type where its lesson
+    was placed in the instructions; none else."""
+    return tuple(lines) if names_lines(key, lesson) else ()

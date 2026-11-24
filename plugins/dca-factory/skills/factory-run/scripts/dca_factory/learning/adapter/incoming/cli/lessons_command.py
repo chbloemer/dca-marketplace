@@ -147,7 +147,8 @@ def main(argv: typing.Sequence[str]) -> int:
         drafted = wiring.write_cleanup(cwd).execute(
             WriteCleanupCommand(Moment(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))))["written"]
         for one in drafted:
-            print(f"{one['id']}\tcleanup\t{one['key']}\t{one['context']}\t{len(one['closes'])} rows\t{one['path']}")
+            print(f"{one['id']}\tcleanup\t{one['key']}\t{one['context']}\t{len(one['closes'])} rows\t{one['path']}"
+                  + "".join(f"\tafter {d}" for d in one["depends_on"]))
         print(f"factory: {len(drafted)} cleanup task(s) drafted — a person releases each like any task")
         return 0
     if args.cleanup:

@@ -5,8 +5,8 @@ from __future__ import annotations
 import typing
 
 from ....building_blocks import OutputPort
-from ...domain.model.cleanup import (CleanupCandidate, CleanupState, CleanupTask, FindingRow, OpenFinding,
-                                     OpenFindings, instruction_lines, placed_lesson)
+from ...domain.model.cleanup import (CleanupCandidate, CleanupState, CleanupTask, Earlier, FindingRow, OpenFinding,
+                                     OpenFindings, earlier_tasks, instruction_lines, placed_lesson, waits_for)
 from ...domain.model.lesson import Decided
 from ...domain.model.words import Count, Detail, Moment, StoryId
 from .lesson_signals import LessonSignals
@@ -36,9 +36,10 @@ class CleanupBacklog(OutputPort, typing.Protocol):
         """How many cleanup drafts stand at a time."""
         ...
 
-    def once_lines(self) -> typing.Sequence[Detail]:
-        """The project's agent instruction lines that say a thing lives once — in one place, whoever needs it reads
-        it from there."""
+    def fitting_lines(self, kind: Detail) -> typing.Sequence[Detail]:
+        """The project's agent instruction lines that fit a finding type, by its general words — for duplication the
+        lines that say a thing lives once, for naming what a name says, for an interface what a port or a signature
+        carries, for a domain concept where a domain decision is made and what a concept is; none for another type."""
         ...
 
     def taken(self, item: StoryId) -> bool:
@@ -76,12 +77,14 @@ class CleanupDrafts:
 
     def follows(self, candidate: CleanupCandidate) -> typing.Tuple[typing.Optional[Decided], typing.Tuple[Detail, ...]]:
         """What the code of a candidate's rows should follow: the lesson placed for its class, the instruction lines."""
-        return (placed_lesson(self._signals.decided(), candidate.key),
-                instruction_lines(candidate.key, self._backlog.once_lines()))
+        lesson = placed_lesson(self._signals.decided(), candidate.key)
+        return lesson, instruction_lines(candidate.key, lesson,
+                                         self._backlog.fitting_lines(candidate.key.finding_type()))
 
-    def task(self, candidate: CleanupCandidate, item: StoryId) -> CleanupTask:
-        """The task a candidate becomes under <item>."""
-        return CleanupTask(item, candidate, *self.follows(candidate))
+    def task(self, candidate: CleanupCandidate, item: StoryId,
+             after: typing.Optional[StoryId] = None) -> CleanupTask:
+        """The task a candidate becomes under <item>, waiting for <after> where it names one."""
+        return CleanupTask(item, candidate, *self.follows(candidate), after=after)
 
     def free(self) -> StoryId:
         """The next id no backlog item carries."""
@@ -91,11 +94,15 @@ class CleanupDrafts:
         return StoryId(f"{PREFIX}-{n}")
 
     def write(self, at: Moment) -> typing.List[typing.Tuple[CleanupTask, str]]:
-        """[(task, where)] of each draft written now."""
+        """[(task, where)] of each draft written now. A draft whose rows' files overlap an earlier cleanup task not yet
+        delivered depends on the latest such one — those written now in the order written, the largest first —, so
+        two tasks that change the same files form a chain and never run side by side."""
         written = []
+        earlier = earlier_tasks(self._backlog.tasks(), self._backlog.open_findings())
         for candidate in self.drawn()[1]:
-            task = self.task(candidate, self.free())
+            task = self.task(candidate, self.free(), waits_for(candidate, earlier))
             written.append((task, self._backlog.write(task, at)))
+            earlier.append(Earlier(task.item, candidate.files))
         if written:
             self._backlog.keep([task.item for task, _ in written])
         return written
