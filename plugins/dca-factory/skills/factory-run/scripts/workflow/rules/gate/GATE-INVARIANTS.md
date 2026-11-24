@@ -3,6 +3,7 @@ id: GATE-INVARIANTS
 title: Every invariant has a unit test of its own
 part: check
 stages:
+- plan
 - test
 - adopt
 kinds:
@@ -16,6 +17,6 @@ fail: a domain type has no `## Invariants` line, there is no table, a row does n
 
 # GATE-INVARIANTS
 
-**When:** the test gate runs for a story (contract 13 on) or an adoption (24 on)
+**When:** the plan gate runs for a story — each domain type the plan changes has its `## Invariants` line (contract 13 on) —, and the test gate for a story (contract 13 on) or an adoption (24 on) — the line, the table and each rule's test
 
 **Why:** every rule of a domain type gets a unit test of its own, beside the criteria

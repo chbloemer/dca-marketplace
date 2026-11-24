@@ -11,13 +11,14 @@ from ....building_blocks import DomainService
 from ..gateway.stage_evidence import StageEvidence
 from ..model.stage import StoryKind
 from ..model.story import Story
+from ..model.design_facts import ElementName
 from ..model.plan_facts import FileChange, PlanStamp
 from ..model.profile_facts import ContractNumber
 from ..model.story_words import Clause, Count, Place, ScenarioKey
 from ..model.suite_run import CommandKey
 from ..model.test_facts import AssertionAt, MappedTest
 from ..model.story_state import Detail
-from ..model.verdict import CheckName, Findings, Said
+from ..model.verdict import CheckName, Finding, Findings, Said
 
 INVARIANTS = CheckName("invariants")
 CLAUSES = CheckName("clauses")
@@ -89,6 +90,14 @@ def states_stored(clause: Clause, actions: typing.Tuple[Detail, ...]) -> bool:
     return not (words and words <= said)
 
 
+def unnamed(missing: typing.Sequence[ElementName]) -> Finding:
+    """The refusal of a plan that changes the domain types <missing> without their `## Invariants` line."""
+    return INVARIANTS.fail(Said(
+        "plan.md changes domain types without an `## Invariants` line: " + ", ".join(e.value for e in missing)
+        + " — name each one's rules, its guards included (`- <Element>: <rule>; <rule>`), or "
+          "`- <Element>: none — <why>`"))
+
+
 class DesignChecks(DomainService):
     """The checks over the plan's and the tests' design tables."""
 
@@ -123,10 +132,7 @@ class DesignChecks(DomainService):
             return ()
         missing = [e for e in elements if e not in named]
         if missing:
-            return (INVARIANTS.fail(Said(
-                "plan.md changes domain types without an `## Invariants` line: " + ", ".join(missing)
-                + " — name each one's rules, its guards included (`- <Element>: <rule>; <rule>`), or "
-                  "`- <Element>: none — <why>`")),)
+            return (unnamed(tuple(ElementName(e) for e in missing)),)
         if not any(named.values()):
             return (INVARIANTS.ok(Said("every domain type the plan changes names why it has no invariant of its "
                                        "own")),)
@@ -171,6 +177,23 @@ class DesignChecks(DomainService):
                                          + " — the row's last cell, `<Class>#<method>`")),)
         return (INVARIANTS.ok(Said(f"every rule the plan names has a unit test of its own "
                                    f"({sum(len(r) for r in named.values())} rules, {len(facts.rows)} rows)")),)
+
+    @staticmethod
+    def invariants_named(story: Story, contract: ContractNumber, evidence: StageEvidence) -> Findings:
+        """The plan gate's half of the invariants: every domain type the plan's `## Changes` names has its line under
+        `## Invariants` — its rules, or `none — <why>`. The plan is where the line is missing, so its gate says so; the
+        table of tests and each rule's test are the test gate's (`invariants`)."""
+        if story.kind is not StoryKind.STORY or contract.value < INVARIANTS_CONTRACT.value:
+            return ()
+        facts = evidence.invariants(story)
+        if facts is None or not facts.elements:
+            return ()
+        named = {entry.element.value for entry in facts.named}
+        missing = [e.value for e in facts.elements if e.value not in named]
+        if missing:
+            return (unnamed(tuple(ElementName(e) for e in missing)),)
+        return (INVARIANTS.ok(Said(f"every domain type the plan changes has its `## Invariants` line "
+                                   f"({len(facts.elements)})")),)
 
     @staticmethod
     def clauses(story: Story, contract: ContractNumber, tests: typing.Tuple[MappedTest, ...],

@@ -25,6 +25,7 @@ from ....application.profile.profile_rules import BUILT_IN_PERSPECTIVES
 from .delivery_files import plan_proposals
 from .design_files import plan_invariants, read_clause_rows, read_invariant_rows, scenario_clauses
 from .decision_record_files import NOTHING
+from .brief_files import brief_line
 from .kept_files import read_red_digests
 from .story_layout import file_digest
 from .snapshots import git_tree, listed_files, snapshot_reason, tree_changes
@@ -70,7 +71,8 @@ plan — {folder}/plan.md (gate before the stage: story, epic, context map, deci
   The test gate reads `level: browser-only` here (`levels`); a key is `[a-z0-9][a-z0-9-]*`
 - `## Invariants`: one line per aggregate, entity, value object or domain service `## Changes` names —
   `- <Element>: <rule>; <rule>` with its guards (required, trimmed, in range), or `- <Element>: none — <why>`.
-  The test gate reads it (`invariants`): each named rule needs a unit test in tests.md's `## Notes`.
+  The plan gate refuses a domain type of `## Changes` without its line (`invariants`); the test gate holds each
+  named rule to a unit test of its own in tests.md's `gate:invariants` table.
   An adopted story names the domain types its scenarios exercise instead, or `- none — <why>`: the line is required
 - `## Spec delta`: the story against its context's spec (`product/spec/<context>/scenarios.md`) — the skeleton writes
   `- adds <key>` / `- holds <key>` / `- changes <key>` as the comparison says; add `- removes <key>: <why>` for a
@@ -271,7 +273,7 @@ def files_list(runs: str, story_id: str, stage: str, cwd: str = ".") -> int:
     if not os.path.isfile(target):
         rows = "\n".join(row.format(path=path) for path in changed)
         with open(target, "w", encoding="utf-8") as handle:
-            handle.write(FILES_SKELETONS[stage].format(story=story_id, rows=rows))
+            handle.write(brief_line(runs, story_id, stage) + FILES_SKELETONS[stage].format(story=story_id, rows=rows))
         print(f"factory: {runs}/{story_id}/{stage_files()[stage]} — the skeleton with {len(changed)} path(s) under `{heading}`")
         return 0
     already = listed_files(target) or set()
@@ -347,23 +349,23 @@ def clauses_skeleton(runs: str, story_id: str, cwd: str = ".") -> None:
 
 def invariants_skeleton(runs: str, story_id: str) -> None:
     """tests.md's `## Invariants` table from plan.md's `## Invariants`: one row per rule, the test cell empty for the
-    stage to fill; rows already there are kept, missing ones added. Nothing when the plan names no rule."""
+    stage to fill; rows already there are kept, missing ones added. A row the plan no longer holds — its element's line
+    now says `none`, or the element has fewer rules than the row names — is dropped: a plan changed after the table was
+    written leaves no row the gate refuses. Nothing added when the plan names no rule."""
     plan_path, target = os.path.join(runs, story_id, "plan.md"), os.path.join(runs, story_id, "tests.md")
     if not os.path.isfile(plan_path) or not os.path.isfile(target):
         return
     named = plan_invariants(read_text(plan_path)) or {}
     wanted = [(element, n, rule) for element, rules in named.items() for n, rule in enumerate(rules, 1)]
-    if not wanted:
-        return
-    text = read_text(target)
+    text, dropped = without_stale_rows(read_text(target), named)
     present = {(e, n) for e, numbers, _sel in (read_invariant_rows(text) or []) for n in numbers}
     rows = [f"| {e} | {n} | {rule.replace('|', '/')} | |" for e, n, rule in wanted if (e, n) not in present]
-    if not rows:
+    if not rows and not dropped:
         return
-    if INVARIANTS_MARKER not in text:
+    if rows and INVARIANTS_MARKER not in text:
         text = text.rstrip("\n") + "\n\n## Invariants\n" + INVARIANTS_MARKER + \
             "\n| element | rule | invariant | test |\n| --- | --- | --- | --- |\n" + "\n".join(rows) + "\n"
-    else:
+    elif rows:
         lines = text.splitlines()
         at = next(i for i, line in enumerate(lines) if INVARIANTS_MARKER in line)
         end = next((i for i in range(at + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
@@ -373,7 +375,37 @@ def invariants_skeleton(runs: str, story_id: str) -> None:
         text = "\n".join(lines).rstrip("\n") + "\n"
     with open(target, "w", encoding="utf-8") as handle:
         handle.write(text)
-    print(f"factory: {runs}/{story_id}/tests.md — {len(rows)} invariant row(s) under `## Invariants`; fill in each test")
+    if dropped:
+        print(f"factory: {runs}/{story_id}/tests.md — {dropped} invariant row(s) the plan no longer holds dropped")
+    if rows:
+        print(f"factory: {runs}/{story_id}/tests.md — {len(rows)} invariant row(s) under `## Invariants`; fill in each test")
+
+
+def without_stale_rows(text: str, named: typing.Dict[str, typing.List[str]]) -> typing.Tuple[str, int]:
+    """<text> without the `gate:invariants` rows the plan's <named> no longer holds — an element whose line says
+    `none`, a row whose every rule number is past the element's rules —, and how many were dropped. An element the plan
+    does not name at all is the stage's to answer, and its row stays."""
+    if not read_invariant_rows(text):
+        return text, 0
+    lines = text.splitlines()
+    at = next(i for i, line in enumerate(lines) if INVARIANTS_MARKER in line)
+    kept, dropped = lines[:at + 1], 0
+    for i in range(at + 1, len(lines)):
+        line = lines[i]
+        if line.strip().startswith("##"):
+            kept += lines[i:]
+            break
+        found = read_invariant_rows(INVARIANTS_MARKER + "\n" + line) or []
+        if found:
+            element, numbers, _selector = found[0]
+            rules = named.get(element)
+            if rules is not None and (not rules or (numbers and all(n > len(rules) for n in numbers))):
+                dropped += 1
+                continue
+        kept.append(line)
+    if not dropped:
+        return text, 0
+    return "\n".join(kept).rstrip("\n") + "\n", dropped
 
 
 PLAN_SKELETON = ("# Plan — {story} · source: {source}\n\n## Context\n\n## Changes\n| Element | Kind | Location | New or changed | Evidence |\n"
@@ -411,7 +443,8 @@ def plan_skeleton(runs: str, story_id: str, cwd: str = ".") -> int:
     if story_kind(read_front_matter(story_path)[0]) == "task":
         os.makedirs(folder, exist_ok=True)
         with open(target, "w", encoding="utf-8") as handle:
-            handle.write(TASK_PLAN_SKELETON.format(story=story_id, source=source_word(story_path)))
+            handle.write(brief_line(runs, story_id, stage_of(Role.PLANS))
+                         + TASK_PLAN_SKELETON.format(story=story_id, source=source_word(story_path)))
         print(f"factory: {runs}/{story_id}/plan.md — a task's skeleton: no criteria; a spec delta only of moves")
         return 0
     rows = "\n".join(f"- {key}  →  level: " for key, _text in criteria)
@@ -428,7 +461,8 @@ def plan_skeleton(runs: str, story_id: str, cwd: str = ".") -> int:
         delta = "\n".join([line for line in (delta,) if line] + placement_lines(story, held, feature, features))
     os.makedirs(folder, exist_ok=True)
     with open(target, "w", encoding="utf-8") as handle:
-        handle.write(PLAN_SKELETON.format(story=story_id, rows=rows, delta=delta, source=source_word(story_path)))
+        handle.write(brief_line(runs, story_id, stage_of(Role.PLANS))
+                     + PLAN_SKELETON.format(story=story_id, rows=rows, delta=delta, source=source_word(story_path)))
     print(f"factory: {runs}/{story_id}/plan.md — the skeleton with {len(criteria)} criterion key(s) under `## Acceptance criteria`")
     return 0
 
@@ -469,7 +503,7 @@ def document_skeleton(runs: str, story_id: str, cwd: str = ".") -> int:
             glossary_rows += f"| {term} | {context} | added | `{runs}/{story_id}/plan.md` `## Glossary proposals` |\n"
     os.makedirs(folder, exist_ok=True)
     with open(target, "w", encoding="utf-8") as handle:
-        handle.write(f"# Document — {story_id}\n\n## Glossary\n| Term | Context | Added or changed | Definition source |\n"
+        handle.write(brief_line(runs, story_id, stage_of(Role.DELIVERS)) + f"# Document — {story_id}\n\n## Glossary\n| Term | Context | Added or changed | Definition source |\n"
                      f"|---|---|---|---|\n{glossary_rows}\n## Documents updated\n| File | What changed | Verified by |\n|---|---|---|\n\n"
                      "## Not documented\n\n## Paths\n"
                      "The files this story changed and the run's files, as they resolve from the project root — cite them in "

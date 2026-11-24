@@ -218,9 +218,18 @@ def _files_listed(run: Run) -> None:
     run.result.take(KeptChecks(workflow()).tests_kept(run.story, run.evidence))
 
 
+@check("invariants", stages=lambda stage: red(stage) or stage.role is Role.PLANS, rule="GATE-INVARIANTS")
+def _invariants(run: Run) -> None:
+    """At the plan gate the line each changed domain type has under `## Invariants` — the plan is where it is missing;
+    at a red gate the whole check: the line, the table and each rule's own test."""
+    if run.stage.name == workflow().role(Role.PLANS).value:
+        run.result.take(DesignChecks.invariants_named(run.story, plan_held_to(run), run.evidence))
+    else:
+        run.result.take(DesignChecks.invariants(run.story, run.contract, mapped(run), run.evidence))
+
+
 @check("test-design", stages=red, rule=(
     "GATE-PLAN-LEVELS",
-    "GATE-INVARIANTS",
     "GATE-LEVELS",
     "GATE-CLAUSES",
     "GATE-TEST-TITLES",
@@ -228,7 +237,6 @@ def _files_listed(run: Run) -> None:
 def _test_design(run: Run) -> None:
     run.result.take(TestChecks.plan_levels(run.story, run.evidence))
     tests = mapped(run)
-    run.result.take(DesignChecks.invariants(run.story, run.contract, tests, run.evidence))
     run.result.take(TestChecks.levels(run.story, run.contract, tests, run.evidence))
     run.result.take(DesignChecks.clauses(run.story, run.contract, tests, run.evidence))
     run.result.take(TestChecks.titles(run.story, run.contract, tests, run.evidence))

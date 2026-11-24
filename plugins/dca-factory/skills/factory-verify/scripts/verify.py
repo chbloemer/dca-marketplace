@@ -2389,6 +2389,23 @@ def verify_runner(runner, verbose=False):
               and f"`brief: {digest}`" in output and "refused (GATE-BRIEF)" in output,
               [l for l in output.splitlines() if "brief" in l][:3])
 
+    # 0.219.0: the skeleton the pipeline writes begins with the line naming the brief — written by the runner before
+    # the brief, it is stamped when the brief is — so a stage that fills the skeleton in names the brief it was given
+    for root in throwaway():
+        build_project(root, extra_sources=(("tests.fixture", TESTS),))
+        copy_scripts(runner, root)
+        filled = ('mkdir -p .dca-factory/runs/STORY-1; if [ "$FACTORY_STAGE" = plan ]; then '
+                  'printf "filled in\\n" >> .dca-factory/runs/STORY-1/plan.md; '
+                  'else cp tests.fixture .dca-factory/runs/STORY-1/tests.md; fi')
+        code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in",
+                                  env={"FACTORY_TOOL_CMD": filled, "FIXTURE_NO_BRIEF": "1"})
+        digest = read_or_empty(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "brief", "plan.digest")).strip()
+        plan = read_or_empty(os.path.join(root, ".dca-factory", "runs", "STORY-1", "plan.md"))
+        check("brief: a skeleton the stage filled in begins with the brief the stage was given, and its gate holds it",
+              bool(digest) and plan.startswith(f"brief: {digest}\n\n# Plan") and "plan.md names no brief" not in output
+              and "tests.md names no brief" in output,
+              [plan[:80]] + [l for l in output.splitlines() if "brief" in l][:3])
+
     # the line each hand-over begins with stands in the prompt itself, not only at the end of its brief: a session
     # that works two stages reads the second brief less carefully, and its hand-over came without the line
     for root in throwaway():
@@ -5698,6 +5715,17 @@ def run_groups(args):
         (Case("plan: a complete story passes", "plan", 0,
               must_pass=("story", "approved", "epic", "context-map", "instruction-size")),
          dict()),
+        # 0.219.0: the line a changed domain type has under `## Invariants` is the plan's, so its gate refuses it missing
+        (Case("plan: a plan that changes a value object without an invariants line is refused at its own gate", "plan", 1,
+              must_fail=("invariants",), text=("without an `## Invariants` line: Widget",)),
+         dict(extra_sources=((".dca-factory/runs/STORY-1/plan.md", INVARIANT_PLAN.split("## Invariants")[0]),))),
+        (Case("plan: a value object with its invariants line passes, no table asked for before the tests", "plan", 0,
+              must_pass=("invariants",), absent=("gate:invariants` table",)),
+         dict(extra_sources=((".dca-factory/runs/STORY-1/plan.md", INVARIANT_PLAN),))),
+        (Case("plan: a profile on contract 12 is not asked for invariants at the plan gate", "plan", 0,
+              absent=("gate:fail invariants",)),
+         dict(profile=PROFILE + "contract: 12\n",
+              extra_sources=((".dca-factory/runs/STORY-1/plan.md", INVARIANT_PLAN.split("## Invariants")[0]),))),
         # WP-218: an adapter shape only where the `Then` names what the adapter produces
         (Case("adapter-shape: a `Then` that shows back what the `When` entered gets no adapter shape, naming it", "plan", 1,
               must_fail=("adapter-shape",), text=("give them the port shape alone: shows-the-thing",)),

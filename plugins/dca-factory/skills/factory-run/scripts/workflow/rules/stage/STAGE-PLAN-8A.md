@@ -18,6 +18,6 @@ order: 9
      rule, with its failure (a missing title refused like an empty one). A value only code passes needs none.
    - The build writes no guard not named here: an unplanned check is code no test asked for.
    - Name also the types the build will only reach (a new way to make an identifier from a request among them): the
-     test gate refuses a changed domain type without its line, the build gate one the change touched that the plan
+     plan gate refuses a changed domain type without its line, the build gate one the change touched that the plan
      never named (`invariants-cover`). One the build reaches after all gets its line in build.md, never a plan change
      once tests are written.

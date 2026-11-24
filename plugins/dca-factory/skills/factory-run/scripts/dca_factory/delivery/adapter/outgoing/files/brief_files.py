@@ -11,12 +11,15 @@ import typing
 
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError, read_text
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
+from ..pipeline.stage_rows import stage_files
 
 BRIEF = "brief"
 EVERY_STAGE = "every-stage.md"
 DIGEST = ".digest"
 #: the line a hand-over names its brief by, its first
 NAMED = re.compile(r"^brief:\s*`?([0-9a-f]+)`?\s*$", re.M)
+#: such a line whole, its line break with it
+NAMED_LINE = re.compile(r"^brief:[ \t]*`?[0-9a-f]+`?[ \t]*(?:\r?\n|$)", re.M)
 
 
 def brief_dir(runs: str, story: str) -> str:
@@ -41,7 +44,41 @@ def write_brief(runs: str, story: str, stage: str, text: str) -> typing.Tuple[st
                      f"before its heading: `brief: {digest}` — the gate refuses a hand-over that names another brief or "
                      f"none.\n")
     write_file(os.path.join(brief_dir(runs, story), f"{stage}{DIGEST}"), f"{digest}\n")
+    # the stage's hand-over the pipeline wrote before this brief (a skeleton) or an earlier round left, and the
+    # skeleton kept aside to tell an untouched file: both begin with the line naming this brief, so a stage that
+    # keeps the pipeline's first line names the brief it was given
+    hand_over = stage_files().get(stage)
+    if hand_over:
+        stamp(os.path.join(runs, story, hand_over), digest)
+    stamp(os.path.join(evidence_dir(runs, story), f"{stage}.skeleton"), digest)
     return path, digest
+
+
+def brief_line(runs: str, story: str, stage: str) -> str:
+    """The first line a skeleton of <stage>'s hand-over begins with — the brief the runner gave the stage, followed by
+    an empty line —, empty where it gave none yet (`write_brief` stamps the file when it does)."""
+    digest = given_digest(runs, story, stage)
+    return f"brief: {digest}\n\n" if digest else ""
+
+
+def stamped(text: str, digest: str) -> str:
+    """<text> beginning with the line `brief: <digest>`, any other `brief:` line it named taken out."""
+    rest = NAMED_LINE.sub("", text).lstrip("\n")
+    return f"brief: {digest}\n\n{rest}"
+
+
+def stamp(path: str, digest: str) -> None:
+    """The file at <path>, where it exists, beginning with the line naming the brief <digest> — left as it is where it
+    does already."""
+    if not os.path.isfile(path):
+        return
+    try:
+        text = read_text(path)
+    except GateError:
+        return
+    if text.startswith(f"brief: {digest}\n") and NAMED.findall(text) == [digest]:
+        return
+    write_file(path, stamped(text, digest))
 
 
 def write_every_stage(runs: str, story: str, text: str) -> str:
