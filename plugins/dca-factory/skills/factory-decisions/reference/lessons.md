@@ -16,6 +16,11 @@ holds the record's shape.
 `factory.sh lessons --effect` measures what each answer did: its key's findings per thousand changed lines of code in
 the stories before the answer and in those begun after it, and the run of all findings over the stories. Before a
 lesson asked again, read its line there — an answer whose rate did not fall did not hold, whatever the count says.
+A lesson stops new findings of a class; the old ones are removed by a cleanup task. Where the open findings of one class
+in one context reach the profile's `cleanup.after` (10), `factory.sh lessons --write` drafts one `kind: task` under the
+`cleanup` epic that closes them (`cleans: <class>`, `closes:` its open rows), naming the rule the class's lesson placed —
+at most `cleanup.open` (3) drafts at a time, one per class and context while it stands. `factory.sh lessons --cleanup`
+lists them without writing; a person releases a draft like any task.
 
 ## Explain it
 

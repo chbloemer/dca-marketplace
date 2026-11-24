@@ -12,7 +12,7 @@ flowchart LR
     spec -. "future: delivered, unguarded → a new discovery" .-> discovery
     delivery -- "published: the registered rules and the workflow's stages" --> rulebook["rulebook<br/>(supporting)"]
     delivery -- "published: findings with their class, records, refusals, assumptions" --> learning["learning<br/>(supporting)"]
-    learning -. "files a lesson in the decision inbox" .-> delivery
+    learning -. "files a lesson in the decision inbox, a cleanup task in the backlog" .-> delivery
 ```
 
 | Context | Subdomain | Language | Glossary |
@@ -49,7 +49,9 @@ process marks, its gate refusals from the journal, the decision records' tags an
 and the lesson records with their answers. Learning counts what repeats in them and remembers what was decided. The
 one write runs the same way: learning hands delivery a lesson record's text (`ask_lesson`), delivery files it in its
 decision inbox and keeps the answer and `LessonAnswered`; that a lesson's `not-now` or `never` settles without a skill
-is the one word delivery reads of it. Delivery knows no lesson: the backlog run calls a function the composition root
+is the one word delivery reads of it. A cleanup task is filed the same way: learning counts the open findings per
+class and context, reads the backlog's items (`backlog_items`) and hands delivery a draft task's text (`file_item`,
+`file_epic` for the `cleanup` epic), which delivery runs like any task once a person released it. Delivery knows no lesson: the backlog run calls a function the composition root
 hands it when nothing more can run, and the root hands learning's.
 
 **In the code**, each context declares the contexts whose `api` it uses as `__dca__ = BoundedContext(upstreams=…)` in

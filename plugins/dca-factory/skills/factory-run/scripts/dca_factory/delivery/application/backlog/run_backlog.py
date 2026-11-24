@@ -10,8 +10,9 @@ from ....building_blocks import UseCase
 from ..requests.request_queue import RequestQueue, RunAsked
 from ..shared.backlog_schedule import BacklogSchedule, ScheduleRead
 from ..shared.backlog_worker import BacklogCheckout, BacklogWorker, Child
-#: What the run calls when nothing more can run: the lessons a moment proposes — [(record id, kind, where)]; the
-#: composition root hands learning's (delivery knows no lesson).
+#: What the run calls when nothing more can run: the lessons a moment proposes and the cleanup tasks it drafts —
+#: [(record or task id, kind — `task` for a cleanup draft —, where)]; the composition root hands learning's (delivery
+#: knows no lesson).
 ProposeLessons = typing.Callable[[str], typing.List[typing.Tuple[str, str, str]]]
 from ...domain.model.moment import Moment
 from ..shared.requests import RequestFacts, stories_of
@@ -283,6 +284,10 @@ class RunBacklogUseCase(RunBacklogInputPort):
         if self._lessons is None or self._now is None:
             return
         for rid, kind, where in self._lessons(self._now()):
+            if kind == "task":
+                self._lines.out(f"factory: a cleanup task waits as a draft — open findings of one class closed together "
+                                f"({where}); release it like any task: /factory-backlog release {rid}")
+                continue
             self._lines.out(f"factory: a lesson waits in decide — the same {kind} in several stories ({where}); "
                             f"/factory-decisions {rid}")
 

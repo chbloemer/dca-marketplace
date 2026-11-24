@@ -1,0 +1,183 @@
+"""The cleanup tasks, filed in delivery's backlog through its api: the open findings with their class, the cleanup
+tasks already there, the project's agent instructions that say a thing lives once, and a draft task under the
+`cleanup` epic. Learning writes the text; delivery files it and runs it once a person released it."""
+
+from __future__ import annotations
+
+import os
+import re
+import typing
+
+from .....delivery.api import learning as delivery
+from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
+from .....sharedkernel.adapter.outgoing.profile.profile_files import read_profile, resolve_profile
+from ....application.shared.cleanup_backlog import CleanupBacklog
+from ....domain.model.cleanup import (CLEANUP_AFTER, CLEANUP_OPEN, CleanupState, CleanupTask, ContextName, FindingRow,
+                                      OpenFinding, Standing)
+from ....domain.model.lesson import SignalKey
+from ....domain.model.words import Count, Detail, Moment, StoryId
+
+#: The epic every cleanup task is filed under: one place a person finds them, apart from the epics of what actors see.
+EPIC = "cleanup"
+#: The project's agent instructions, at its root.
+INSTRUCTIONS = "AGENTS.md"
+#: A line of the instructions that says a thing lives in one place: `lives once`, `defined once`, `in one place`, a
+#: `single source of truth` — the general words, never one project's.
+ONCE = re.compile(r"\b(?:lives?|kept|defined|said|stated|written)\s+once\b|\bin one place\b|\bsingle source of truth\b",
+                  re.I)
+
+EPIC_TEXT = """---
+id: {epic}
+title: Cleanup
+created: {at}
+intent: Findings left open do not pile up into a pattern the next change copies
+goal: The open findings of one class in one context are closed together, by one task a person releases
+metric: FindingsClosed
+domain_contact: {contact}
+depends_on: []
+---
+
+# Cleanup
+
+## Intent
+
+A finding the judge confirmed but that blocked nothing stays open beside its story. Left lying, it is a pattern in the
+code, and the next change copies what it finds. Where one class of open findings in one context reaches the profile's
+`cleanup.after`, the factory drafts one task here that closes them; a person releases it like any task.
+
+## Outcome
+
+The open findings per class and context fall below the bound; `factory.sh lessons --cleanup` counts them.
+"""
+
+TASK_TEXT = """---
+id: {item}
+epic: {epic}
+kind: task
+status: draft
+context: {context}
+title: {title}
+created: {at}
+cleans: {key}
+closes: [{closes}]
+depends_on: []
+---
+
+# {title}
+
+The judge left {count} findings of the class `{key}` open in {context}, across {stories} stories. Left lying, they are
+a pattern the next change copies; this task corrects each of them where it stands, the same way everywhere, and
+nothing an actor sees changes.
+
+## What the code follows
+
+{follows}
+
+## Rows
+
+{rows}
+
+A change no actor sees: no acceptance criterion, no test stage. It runs plan, build, tidy, judge and document, and
+the existing suite, run whole, is its evidence; a test that existed before it stays as it is. Behaviour that changes
+is a story with a red test, not a task.
+"""
+
+
+def instruction_items(text: str) -> typing.List[str]:
+    """The list items of an instructions file, each one line: an item opens with `-` or `*` and runs on through the
+    indented lines below it."""
+    items: typing.List[str] = []
+    inside = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if re.match(r"^[-*]\s+", stripped) and not line.startswith((" ", "\t")):
+            items.append(re.sub(r"^[-*]\s+", "", stripped))
+            inside = True
+        elif inside and stripped and line.startswith((" ", "\t")):
+            items[-1] += " " + stripped
+        else:
+            inside = False
+    return items
+
+
+class DeliveryCleanup(CleanupBacklog):
+    """The backlog of the project <cwd>, its stories under <epics>, through delivery's api."""
+
+    def __init__(self, cwd: str, epics: typing.Optional[str] = None) -> None:
+        self._cwd = cwd
+        self._epics = epics
+        self._written: typing.List[str] = []
+
+    def open_findings(self) -> typing.Sequence[OpenFinding]:
+        found = []
+        for story in delivery.stories(self._cwd, self._epics):
+            if story["context"] in ("", "-"):
+                continue
+            for row in story["findings"]:
+                if not row["open"] or not (row["target"] and row["type"] and row["qualifier"]):
+                    continue
+                key = SignalKey(f"{row['perspective']}/{row['target']}/{row['type']}/{row['qualifier']}")
+                found.append(OpenFinding(FindingRow(f"{story['id']}#{row['n']}"), StoryId(story["id"]), key,
+                                         ContextName(story["context"]), Detail(row["where"]),
+                                         Detail(row["plain"] or row["defect"])))
+        return found
+
+    def tasks(self) -> typing.Sequence[CleanupState]:
+        return [CleanupState(StoryId(item["id"]), SignalKey(item["cleans"]), ContextName(item["context"]),
+                             Standing.of(Detail(item["status"])))
+                for item in delivery.backlog_items(self._cwd, self._epics) if item["cleans"]]
+
+    def claimed(self) -> typing.FrozenSet[FindingRow]:
+        return frozenset(FindingRow(row) for item in delivery.backlog_items(self._cwd, self._epics)
+                         if Standing.of(Detail(item["status"])) is not Standing.DONE for row in item["closes"])
+
+    def after(self) -> Count:
+        return self._count("cleanup.after", CLEANUP_AFTER)
+
+    def at_once(self) -> Count:
+        return self._count("cleanup.open", CLEANUP_OPEN)
+
+    def _count(self, key: str, default: Count) -> Count:
+        said = str(read_profile(resolve_profile(None, self._cwd)).get(key) or "").strip()
+        return Count(int(said)) if said.isdigit() else default
+
+    def once_lines(self) -> typing.Sequence[Detail]:
+        path = os.path.join(self._cwd, INSTRUCTIONS)
+        if not os.path.isfile(path):
+            return []
+        return [Detail(item) for item in instruction_items(read_text(path)) if ONCE.search(item)]
+
+    def taken(self, item: StoryId) -> bool:
+        return any(i["id"].lower() == item.value.lower() for i in delivery.backlog_items(self._cwd, self._epics))
+
+    def write(self, task: CleanupTask, at: Moment) -> str:
+        if not delivery.epic_named(self._cwd, EPIC, self._epics):
+            contact = str(read_profile(resolve_profile(None, self._cwd)).get("lessons") or "").strip()
+            self._written.append(delivery.file_epic(self._cwd, EPIC, EPIC_TEXT.format(
+                epic=EPIC, at=at.value, contact=contact or "whoever answers the decisions"), self._epics))
+        candidate = task.candidate
+        path = delivery.file_item(self._cwd, EPIC, task.item.value, TASK_TEXT.format(
+            item=task.item.value, epic=EPIC, context=candidate.context.value,
+            title=f"Clean up {candidate.key.value} in {candidate.context.value}", at=at.value, key=candidate.key.value,
+            closes=", ".join(r.row.value for r in candidate.rows), count=candidate.findings.value,
+            stories=candidate.stories.value, follows=self._follows(task),
+            rows="\n".join(f"- `{r.row.value}` {r.where.value} — {r.words.value}" for r in candidate.rows)),
+            self._epics)
+        self._written.append(path)
+        return os.path.relpath(path, self._cwd).replace("\\", "/")
+
+    @staticmethod
+    def _follows(task: CleanupTask) -> str:
+        """What the code follows, as the task says it: the lesson placed for the class, the instruction lines."""
+        said = []
+        lesson = task.lesson
+        if lesson is not None and lesson.place is not None:
+            said.append(f"- The lesson `{lesson.record.value if lesson.record else lesson.key.value}` placed a rule "
+                        f"for this class: {lesson.place.value} — {lesson.place.says.value}. The code follows it.")
+        said += [f"- From the project's {INSTRUCTIONS}: {line.value}" for line in task.lines]
+        return "\n".join(said) or ("- No lesson placed a rule for this class yet: each finding's own fix is what the "
+                                   "code follows, the same correction in every place.")
+
+    def keep(self, items: typing.Sequence[StoryId]) -> None:
+        delivery.keep_items(self._cwd, self._written, [i.value for i in items])
+        self._written = []

@@ -1,6 +1,8 @@
-"""`factory-cli.py --lessons [--format text|json] [--write] [--issue <lesson>] [--epics <folder>]` — what repeats
-across the stories: the candidates with their evidence; `--write` asks each one nobody was asked yet as a lesson record
-in decide; `--issue` writes the anonymised issue text of a lesson that goes up — a person sends it."""
+"""`factory-cli.py --lessons [--format text|json] [--write] [--cleanup] [--effect] [--issue <lesson>] [--epics <folder>]`
+— what repeats across the stories: the candidates with their evidence; `--write` asks each one nobody was asked yet as
+a lesson record in decide and drafts a cleanup task for each class of open findings in a context at the bound;
+`--cleanup` lists those cleanup candidates without writing; `--issue` writes the anonymised issue text of a lesson that
+goes up — a person sends it."""
 
 from __future__ import annotations
 
@@ -11,8 +13,10 @@ import sys
 import time
 import typing
 
+from ....application.show_cleanup import ShowCleanupInputPort, ShowCleanupQuery
 from ....application.show_effect import ShowEffectInputPort, ShowEffectQuery
 from ....application.show_lessons import ShowLessonsInputPort, ShowLessonsQuery
+from ....application.write_cleanup import WriteCleanupCommand, WriteCleanupInputPort
 from ....application.write_issue import IssueWritten, WriteIssueCommand, WriteIssueInputPort
 from ....application.write_lessons import WriteLessonsCommand, WriteLessonsInputPort
 from ....domain.model.words import Moment, RecordId
@@ -26,6 +30,10 @@ class LessonsRoot(typing.Protocol):
     def show_effect(self, cwd: str, epics: typing.Optional[str]) -> ShowEffectInputPort: ...
 
     def write_lessons(self, cwd: str) -> WriteLessonsInputPort: ...
+
+    def show_cleanup(self, cwd: str, epics: typing.Optional[str]) -> ShowCleanupInputPort: ...
+
+    def write_cleanup(self, cwd: str) -> WriteCleanupInputPort: ...
 
     def write_issue(self, cwd: str) -> WriteIssueInputPort: ...
 
@@ -81,6 +89,28 @@ def render_effect(model: typing.Dict[str, typing.Any], form: str) -> int:
     return 0
 
 
+def render_cleanup(model: typing.Dict[str, typing.Any], form: str) -> int:
+    """The cleanup candidates: one block per class and context — its open findings, what the code follows, its rows —
+    and whether a write drafts it now or it waits for room under `cleanup.open`."""
+    if form == "json":
+        print(json.dumps(model, ensure_ascii=False, indent=2))
+        return 0
+    print(f"factory: a cleanup task from {model['after']} open findings of one class in one context, at most "
+          f"{model['open_at_once']} drafts at a time")
+    for c in model["candidates"]:
+        print(f"\n{c['key']}\t{c['context']}\t{c['findings']} open findings in {c['stories']} stories"
+              + ("" if c["writes"] else "\t(waits for room)"))
+        if c["lesson"]:
+            print(f"  follows: the lesson {c['lesson']['record']} ({c['lesson']['place']})")
+        for line in c["lines"]:
+            print(f"  follows: {line}")
+        for r in c["rows"]:
+            print(f"  {r['row']}\t{r['where']}\t{r['words']}")
+    print(f"\nfactory: {len(model['candidates'])} cleanup candidate(s), {model['wait']} waiting for room — "
+          "`factory.sh lessons --write` drafts the others")
+    return 0
+
+
 def main(argv: typing.Sequence[str]) -> int:
     parser = argparse.ArgumentParser(prog="factory-cli.py --lessons", description="what repeats across the stories")
     parser.add_argument("--lessons", action="store_true", required=True)
@@ -89,7 +119,10 @@ def main(argv: typing.Sequence[str]) -> int:
                         help="the anonymised issue text of a lesson answered factory, rule-library or "
                              "knowledge-catalog, under the factory's folder — a person sends it, nothing leaves by itself")
     parser.add_argument("--write", action="store_true",
-                        help="write each candidate nobody was asked yet as an open lesson record")
+                        help="write each candidate nobody was asked yet as an open lesson record, and a draft cleanup "
+                             "task for each class of open findings in a context at `cleanup.after`")
+    parser.add_argument("--cleanup", action="store_true",
+                        help="the classes of open findings per context at `cleanup.after` — what --write drafts")
     parser.add_argument("--effect", action="store_true",
                         help="what each answered lesson did: its findings per 1000 changed lines before and after")
     parser.add_argument("--epics", help="where the epics and stories are (default: the profile's `epics:`)")
@@ -111,7 +144,14 @@ def main(argv: typing.Sequence[str]) -> int:
             print(f"{one['id']}\t{one['kind']}\t{one['path']}")
         print(f"factory: {len(written)} lesson record(s) written — they wait in decide beside the stories; none holds "
               "a story back")
+        drafted = wiring.write_cleanup(cwd).execute(
+            WriteCleanupCommand(Moment(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))))["written"]
+        for one in drafted:
+            print(f"{one['id']}\tcleanup\t{one['key']}\t{one['context']}\t{len(one['closes'])} rows\t{one['path']}")
+        print(f"factory: {len(drafted)} cleanup task(s) drafted — a person releases each like any task")
         return 0
+    if args.cleanup:
+        return render_cleanup(wiring.show_cleanup(cwd, args.epics).execute(ShowCleanupQuery()), args.format)
     if args.effect:
         return render_effect(wiring.show_effect(cwd, args.epics).execute(ShowEffectQuery()), args.format)
     return render(wiring.show_lessons(cwd, args.epics).execute(ShowLessonsQuery()), args.format)

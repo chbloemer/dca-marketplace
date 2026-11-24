@@ -258,6 +258,9 @@ PROFILE_KEYS = frozenset((
     # who answers the lessons — the loop keeper (WP-185); unnamed, whoever answers the decisions — and, counted in
     # stories, when a placed lesson comes back and how many stand open at a time (WP-221)
     "lessons", "lessons.backAfter", "lessons.open",
+    # how many open findings of one class in one context make a cleanup task, and how many cleanup drafts stand at a
+    # time (WP-232)
+    "cleanup.after", "cleanup.open",
     # whether only a released story is delivered — a draft, or a story without `status:`, never (WP-192)
     "release",
     # where things are (DEFAULTS), the generated map and the glossary; `backlog` is the older layout's, named by

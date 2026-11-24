@@ -194,6 +194,9 @@
 #              the measure is skipped and named
 # lessons.backAfter  stories a placed lesson's signal may come back in before it is asked again (default 3)
 # lessons.open lesson records standing open at a time, the most stories first (default 5)
+# cleanup.after  open findings of one class in one bounded context that make the factory draft one task closing
+#              them, under the `cleanup` epic (default 10); `factory.sh lessons --cleanup` lists the classes
+# cleanup.open cleanup drafts standing at a time, the most findings first (default 3)
 # rules.deleteAfter  stories delivered after a factory rule was disabled (`state: disabled`) before
 #              `factory.sh rules --check` names it ready to delete (default 20)
 # ablate       a bench's switch, never a project's: the told-rule groups every stage brief leaves out, comma-
@@ -223,6 +226,8 @@ formatFix: {{FORMAT_FIX_COMMAND}}
 #checks.backlog: test
 #acceptance: pages
 #lessons: <who answers the lessons — a name or a role>
+#cleanup.after: 10
+#cleanup.open: 3
 #stages: separate
 #parallel: 2
 #stageTimeout: 45m

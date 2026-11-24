@@ -19,11 +19,13 @@ from ..adapter.outgoing.files.decision_record_files import (
 from ..adapter.outgoing.files.findings_files import findings_path, findings_rows, row_class
 from ..adapter.outgoing.files.journal_files import journal_events
 from ..adapter.outgoing.files.status_facts import correction_code
-from ..adapter.outgoing.files.story_layout import story_files, story_id_of
+from ..adapter.outgoing.files.stage_evidence_files import closes_of
+from ..adapter.outgoing.files.story_layout import EPIC_FILE, STORY_FILE, story_files, story_id_of, story_kind
 from ..adapter.outgoing.git.main_line import commit_on_main_line
 from ..adapter.outgoing.git.repository import git
 from ..application.shared.front import is_acceptance
 from ..application.delivery.check_stage import ORDER
+from ..domain.model.backlog_facts import OPEN_ROW
 from ..domain.model.decision_record import DecisionState
 from ..domain.model.question_tag import QuestionTag
 from ..domain.model.story import Assumption
@@ -40,7 +42,9 @@ def stories(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Publish
     its context's glossary, where the context's words are said once ("" for a story without a context). `answered` the text of each answered
     assumption after `answered:`, a wrapped line read whole, the factory's own process marks and the answers to a
     question about the pipeline (`tag: pipeline`, the record the line cites) left out; `findings` each row of its findings.md —
-    {n, perspective, defect, outcome, target, type, qualifier}, the class only where all three are of delivery's lists;
+    {n, perspective, where, severity, defect, fix, status, plain, outcome, open, target, type, qualifier}, the class only
+    where all three are of delivery's lists, `open` whether nobody closed the row yet (`status` open, `outcome` empty or
+    `dropped`, as a task's `closes:` may name it);
     `refusals` each check a gate refused it on, from its journal — {stage, check}; a check whose refusal named its
     rules is one refusal per rule, `<check>/<rule id>`; `began` when its latest run began the plan stage (UTC ISO
     8601, from its journal; "" where the journal does not say)."""
@@ -69,7 +73,9 @@ def stories(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Publish
         rows = []
         for row in findings_rows(findings_path(path)):
             kind = row_class(row)
-            rows.append(dict(n=row[0], perspective=row[1], defect=row[4], outcome=row[9],
+            rows.append(dict(n=row[0], perspective=row[1], where=row[2], severity=row[3], defect=row[4], fix=row[5],
+                             status=row[6], plain=row[7], outcome=row[9],
+                             open=row[6] == OPEN_ROW.value and row[9] in ("", "dropped"),
                              target=kind.target.value if kind else "", type=kind.type.value if kind else "",
                              qualifier=kind.qualifier.value if kind else ""))
         refusals = []
@@ -82,7 +88,7 @@ def stories(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Publish
                     by_rule = [r for r in ruled if r.split("/", 1)[0] == c]
                     refusals += [dict(stage=event.get("name", ""), check=r) for r in by_rule] \
                         or [dict(stage=event.get("name", ""), check=c)]
-        found.append(dict(id=story, context=str(front.get("context", "")).strip() or "-", glossary=glossary_place(front),
+        found.append(dict(id=story, epic=str(front.get("epic", "")).strip(), context=str(front.get("context", "")).strip() or "-", glossary=glossary_place(front),
                           answered=answered, findings=rows, refusals=refusals, began=began_plan(events)))
     return found
 
@@ -225,3 +231,54 @@ def gate_checks() -> typing.Tuple[str, ...]:
 def pipeline() -> str:
     """The pipeline that saw it: `dca-factory <version>, contract <n>`."""
     return f"dca-factory {VERSION}, contract {CONTRACT}"
+
+
+#: A backlog item's front-matter key that names the finding class a cleanup task was written for (WP-232): the
+#: factory's own mark, read back so one class in one context has one open cleanup task.
+CLEANS_KEY = "cleans"
+
+
+def backlog_items(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Published]:
+    """Every item of the backlog: {id, epic, kind, status, context, closes, cleans} — `kind` story, task, journey or
+    adopt; `status` as written, `delivered` where the story says so; `closes` the finding rows a task names; `cleans`
+    the class a cleanup task was written for ("" for any other item)."""
+    folder = epics or os.path.join(cwd, place("epics"))
+    found = []
+    for path in story_files(folder):
+        try:
+            front, _body = read_front_matter(path)
+        except MarkdownError:
+            continue
+        status = "delivered" if str(front.get("delivered", "")).strip() else str(front.get("status", "")).strip().lower()
+        found.append(dict(id=story_id_of(path, front), epic=str(front.get("epic", "")).strip(), kind=story_kind(front),
+                          status=status, context=str(front.get("context", "")).strip(), closes=closes_of(front),
+                          cleans=str(front.get(CLEANS_KEY, "") or "").strip()))
+    return found
+
+
+def epic_named(cwd: str, epic: str, epics: typing.Optional[str] = None) -> bool:
+    """Whether the backlog holds an epic of this name (`<epics>/<epic>/epic.md`)."""
+    return os.path.isfile(os.path.join(epics or os.path.join(cwd, place("epics")), epic, EPIC_FILE))
+
+
+def file_epic(cwd: str, epic: str, text: str, epics: typing.Optional[str] = None) -> str:
+    """File an epic the backlog lacks, `<epics>/<epic>/epic.md`, never over one; its path."""
+    path = os.path.join(epics or os.path.join(cwd, place("epics")), epic, EPIC_FILE)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "x", encoding="utf-8") as handle:
+        handle.write(text)
+    return path
+
+
+def file_item(cwd: str, epic: str, item: str, text: str, epics: typing.Optional[str] = None) -> str:
+    """File a backlog item as `<epics>/<epic>/<id>/story.md`, never over one; its path."""
+    path = os.path.join(epics or os.path.join(cwd, place("epics")), epic, item, STORY_FILE)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "x", encoding="utf-8") as handle:
+        handle.write(text)
+    return path
+
+
+def keep_items(cwd: str, paths: typing.Sequence[str], items: typing.Sequence[str]) -> None:
+    """The backlog files written now, committed on their own — a draft never waits uncommitted in a person's checkout."""
+    commit_on_main_line(cwd, paths, "chore(cleanup): draft " + ", ".join(items) + "\n")

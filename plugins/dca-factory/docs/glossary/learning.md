@@ -2,10 +2,12 @@
 
 What repeats across the stories, counted and never guessed, and what a person decided about it — so nothing decided is
 asked again, unless the place it was put did not hold it. Learning reads delivery's facts through delivery's `api`
-(`api/learning.py`) and files a lesson in delivery's decision inbox through the same api; delivery knows no lesson.
+(`api/learning.py`) and files a lesson in delivery's decision inbox through the same api — and a cleanup task, a draft
+that closes the open findings of one class, in delivery's backlog; delivery knows no lesson.
 
-Code: `dca_factory/learning/` — `domain/model/` flat (`lesson.py`, `maintainer_issue.py`, `words.py`), `application/`
-the use cases (show, write, write an issue), `application/shared/` the output ports, `adapter/outgoing/delivery/` what
+Code: `dca_factory/learning/` — `domain/model/` flat (`lesson.py`, `cleanup.py`, `maintainer_issue.py`, `words.py`),
+`application/` the use cases (show, write, write an issue, show and write the cleanup tasks), `application/shared/` the
+output ports, `adapter/outgoing/delivery/` what
 it reads and files through delivery's api, `adapter/outgoing/files/` the issue texts, `adapter/incoming/cli/`
 `factory.sh lessons`.
 
@@ -60,3 +62,24 @@ the place did not hold it; an open record is not asked again.
 signal, how many stories, the factory's own words of its key, the pipeline's version — no project, no story, no file.
 
 **Type:** Value Object
+
+### Open finding (OpenFinding) · Cleanup candidate (CleanupCandidate) · Bound (cleanup.after, cleanup.open)
+
+**Definition:** A finding row nobody closed yet, with its class, counted in its story's context. Where the open findings
+of one class in one context — rows no standing task closes already — reach `cleanup.after` (default 10), they are a
+cleanup candidate; at most `cleanup.open` (default 3) are drafted at a time, the most findings first.
+
+**Type:** Value Object
+
+**Operations:**
+- draw (`OpenFindings.candidates`) — the candidates the open findings make against the cleanup tasks that stand;
+- bound (`OpenFindings.bounded`) — at most `cleanup.open` drafts standing at a time.
+
+### Cleanup task (CleanupTask) · Standing (Standing)
+
+**Definition:** A candidate written as a draft `kind: task` under the `cleanup` epic, marked `cleans: <class>`: it closes
+the rows and names what the code follows — the lesson placed for the class, and for duplication the project's
+instruction lines that say a thing lives once. Draft or released it stands and stops another for its class and context;
+delivered or superseded it stops nothing.
+
+**Type:** Value Object · Enum

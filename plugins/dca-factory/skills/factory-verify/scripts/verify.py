@@ -7627,6 +7627,129 @@ def run_groups(args):
                              and "The loop keeper (the-lead;" in helped
                              and "`lessons:` is no key the pipeline reads" not in gate,
                              (unnamed[-300:], status[-300:], helped[:200])))
+
+    # --- garbage collection (WP-232): open findings of one class in one context, at `cleanup.after`, become one
+    # draft task that closes them; counted, never judged
+    def finding_row(n, kind="code | duplication | extraneous", status="open", perspective="clean-code"):
+        return (f"| {n} | {perspective} | src/main/Page{n}.java:{n} | minor | introduced |  | the page {n} repeats a "
+                f"helper | copies a helper | use the one helper | {status} | {kind} |\n")
+
+    def cleanup_project(root, rows, profile_more="", extra=()):
+        """Delivered stories in Widgets, their findings spread over them — `rows` a list of per-story row lists."""
+        sources = []
+        for k, story_rows in enumerate(rows, start=1):
+            sid = f"STORY-{10 + k}"
+            sources.append((f"product/epics/sample/{sid}/story.md",
+                            f"---\nid: {sid}\nepic: sample\nstatus: delivered\ncontext: Widgets\ntitle: Story {k}\n"
+                            f"delivered: 2026-11-0{k}T10:00:00Z\ndelivered_by: gate\n---\n\n# Story {k}\n"))
+            sources.append((f"product/epics/sample/{sid}/findings.md",
+                            f"---\nstory: {sid}\nepic: sample\n---\n\n# Findings — {sid}\n\n"
+                            "| # | Perspective | File:line | Severity | Origin | Outcome | In plain words | Defect | Fix "
+                            "| Status | Target | Type | Qualifier |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"
+                            + "".join(story_rows)))
+        build_project(root, profile=PROFILE + profile_more, extra_sources=tuple(sources) + tuple(extra))
+        with open(os.path.join(root, "AGENTS.md"), "a", encoding="utf-8") as handle:
+            handle.write("\n- A name or a constant lives once; whoever needs it reads it from there — never a\n"
+                         "  second literal beside it.\n- Run the build before a commit.\n")
+
+    def spread(count, kind="code | duplication | extraneous", start=1):
+        """<count> open rows of one class over three stories."""
+        found = [[], [], []]
+        for i in range(count):
+            found[i % 3].append(finding_row(start + i // 3, kind))
+        return found
+
+    cleanup_task = "product/epics/cleanup/CLEANUP-1/story.md"
+    for root in throwaway():
+        cleanup_project(root, spread(9))
+        listed = cli_json(root, "--lessons", "--cleanup")
+        written = cli_text(root, "--lessons", "--write")
+        expectations.append(("cleanup: nine open findings of one class in one context are below `cleanup.after` "
+                             "(default 10) — nothing listed, nothing drafted",
+                             listed.get("candidates") == [] and listed.get("after") == 10
+                             and "0 cleanup task(s) drafted" in written
+                             and not os.path.exists(os.path.join(root, cleanup_task)), (listed, written[-300:])))
+    for root in throwaway():
+        rows = spread(10)
+        rows[0].append(finding_row(7, status="done"))                       # closed: no task closes it again
+        rows[1].append(finding_row(8, kind="code | naming | incorrect"))    # another class: counted on its own
+        cleanup_project(root, rows)
+        subprocess.run(["git", "init", "-q"], cwd=root, capture_output=True)
+        subprocess.run(["git", "add", "-A"], cwd=root, capture_output=True)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-qm", "start"], cwd=root,
+                       capture_output=True)
+        listed = cli_json(root, "--lessons", "--cleanup")
+        listed_text = cli_text(root, "--lessons", "--cleanup")
+        found = (listed.get("candidates") or [{}])[0]
+        untouched = not os.path.exists(os.path.join(root, "product/epics/cleanup"))
+        written = cli_text(root, "--lessons", "--write")
+        again = cli_text(root, "--lessons", "--write")
+        task = read_or_empty(os.path.join(root, cleanup_task))
+        front = task.split("\n---", 1)[0]
+        closes = re.search(r"^closes: \[(.*)\]$", front, re.M)
+        named = sorted(c.strip() for c in closes.group(1).split(",")) if closes else []
+        expected = sorted(f"STORY-{11 + i % 3}#{1 + i // 3}" for i in range(10))
+        expectations.append(("cleanup: ten open findings of one class in one context are one candidate — `--cleanup` "
+                             "lists it with its rows and writes nothing",
+                             len(listed.get("candidates", [])) == 1
+                             and found.get("key") == "clean-code/code/duplication/extraneous"
+                             and found.get("context") == "Widgets" and found.get("findings") == 10
+                             and found.get("writes") is True and "clean-code/code/duplication/extraneous" in listed_text
+                             and untouched, (listed, listed_text[-300:])))
+        epic = read_or_empty(os.path.join(root, "product/epics/cleanup/epic.md"))
+        expectations.append(("cleanup: `--write` drafts one task under the cleanup epic — `kind: task`, `status: draft`, "
+                             "the class it cleans, `closes:` every open row of the class and no other, the rows' words "
+                             "and the instruction line that says a thing lives once",
+                             "1 cleanup task(s) drafted" in written and "kind: task" in front
+                             and "status: draft" in front and "context: Widgets" in front
+                             and "cleans: clean-code/code/duplication/extraneous" in front and named == expected
+                             and "the page 1 repeats a helper" in task and "lives once" in task
+                             and "Run the build" not in task and "metric:" in epic and "domain_contact:" in epic,
+                             (written[-300:], task[:900])))
+        committed = subprocess.run(["git", "status", "--porcelain", "--", "product/epics/cleanup"], cwd=root,
+                                   capture_output=True, text=True).stdout
+        expectations.append(("cleanup: a second write drafts none — one cleanup task per class and context — and the "
+                             "draft is committed at once",
+                             "0 cleanup task(s) drafted" in again and committed == ""
+                             and not os.path.exists(os.path.join(root, "product/epics/cleanup/CLEANUP-2")),
+                             (again[-300:], committed)))
+        checked = subprocess.run([sys.executable, args.gate, "--check-backlog", "--story", "CLEANUP-1"], cwd=root,
+                                 capture_output=True, text=True, encoding="utf-8", errors="replace")
+        expectations.append(("cleanup: the drafted task passes the backlog check — epic complete, context on the map, "
+                             "the rows it closes there and open",
+                             checked.returncode == 0 and "1 story(ies) checked" in checked.stdout,
+                             checked.stdout.strip()[-600:]))
+        # released, it still stands: more findings of the class draft no second task; delivered, it stops nothing
+        write_file(root, cleanup_task, task.replace("status: draft", "status: approved"))
+        with open(os.path.join(root, "product/epics/sample/STORY-11/findings.md"), "a", encoding="utf-8") as handle:
+            handle.write(finding_row(9) + finding_row(10) + "".join(finding_row(n) for n in range(11, 20)))
+        released = cli_text(root, "--lessons", "--write")
+        write_file(root, cleanup_task, task.replace("status: draft", "status: delivered\ndelivered: 2026-11-20T10:00:00Z"))
+        after = cli_text(root, "--lessons", "--write")
+        second = read_or_empty(os.path.join(root, "product/epics/cleanup/CLEANUP-2/story.md"))
+        expectations.append(("cleanup: a released cleanup task stops another for its class and context; once it is "
+                             "delivered, the rows still open make the next one, under the next free id",
+                             "0 cleanup task(s) drafted" in released and "1 cleanup task(s) drafted" in after
+                             and "id: CLEANUP-2" in second and "STORY-11#9" in second,
+                             (released[-200:], after[-200:])))
+    for root in throwaway():
+        # three classes over the bound, room for two: the largest two first; a row a standing task names is no row
+        rows = [a + b + c for a, b, c in zip(spread(12), spread(11, "code | naming | incorrect", start=10),
+                                             spread(11, "code | dead-code | extraneous", start=20))]
+        task = TASK.replace("STORY-1", "TASK-7").replace("STORY-0#1", "STORY-11#20")
+        cleanup_project(root, rows, "cleanup.open: 2\n",
+                        extra=(("product/epics/sample/TASK-7/story.md", task),))
+        listed = cli_json(root, "--lessons", "--cleanup")
+        written = cli_text(root, "--lessons", "--write")
+        keys = [(c["key"], c["findings"], c["writes"]) for c in listed.get("candidates", [])]
+        expectations.append(("cleanup: at most `cleanup.open` drafts at a time, the largest first; the rest wait, "
+                             "counted — and a row another task closes already is not counted again",
+                             keys == [("clean-code/code/duplication/extraneous", 12, True),
+                                      ("clean-code/code/naming/incorrect", 11, True),
+                                      ("clean-code/code/dead-code/extraneous", 10, False)]
+                             and listed.get("wait") == 1 and "2 cleanup task(s) drafted" in written
+                             and not os.path.exists(os.path.join(root, "product/epics/cleanup/CLEANUP-3")),
+                             (keys, listed.get("wait"), written[-300:])))
     for name, ok, detail in drain(expectations):
         print(f"  {'ok   ' if ok else 'FAIL '} {name}")
         note_result(name, ok, detail)
