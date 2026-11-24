@@ -383,7 +383,10 @@ def _red_reproof(run: Run) -> None:
 
 
 @check("commands", stages=commanded, needs_process=True,
-       unrun=lambda run: [key for key in run.stage.commands if run.profile.get(key)], rule="GATE-COMMANDS")
+       unrun=lambda run: [key for key in run.stage.commands if run.profile.get(key)], rule=(
+    "GATE-COMMANDS",
+    "GATE-LINT",
+))
 def _commands(run: Run) -> None:
     """The gate must not *know* its checks, it looks them up: adding a capability is one line in the profile."""
     for key in run.stage.commands:

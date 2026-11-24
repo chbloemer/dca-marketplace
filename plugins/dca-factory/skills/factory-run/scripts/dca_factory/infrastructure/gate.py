@@ -111,12 +111,12 @@ def story_base(cwd: str, runs: str, story_id: str, checkouts: typing.Optional[Ch
     record_base(cwd, runs, story_id, checkouts)
 
 
-def list_test_files(cwd: str, runs: str, story_id: str, stage: str) -> None:
-    """The test stage's `## Files`, completed from what it changed — only paths added, to a hand-over that exists."""
-    from ..delivery.adapter.outgoing.files.skeletons import files_list          # the checks' side, loaded on use
-    from ..delivery.adapter.outgoing.pipeline.stage_rows import stage_files, stage_of
-    from ..delivery.domain.model.stage import Role
-    if stage != stage_of(Role.TESTS) or not os.path.isfile(os.path.join(runs, story_id, stage_files()[stage])):
+def list_stage_files(cwd: str, runs: str, story_id: str, stage: str) -> None:
+    """A listing stage's hand-over (test, build, tidy) completed from what the stage changed — only paths added, to a
+    hand-over that exists. The list is the factory's to know; the stage writes why, never the list."""
+    from ..delivery.adapter.outgoing.files.skeletons import FILES_SECTIONS, files_list   # the checks' side, on use
+    from ..delivery.adapter.outgoing.pipeline.stage_rows import stage_files
+    if stage not in FILES_SECTIONS or not os.path.isfile(os.path.join(runs, story_id, stage_files()[stage])):
         return
     with open(os.devnull, "w") as null, contextlib.redirect_stdout(null), contextlib.redirect_stderr(null):
         files_list(runs, story_id, stage, cwd)
@@ -165,7 +165,7 @@ class GateCall:
         stage_changes(cwd, runs, story_id, stage)
 
     def list_changed_files(self, cwd: str, runs: str, story_id: str, stage: str) -> None:
-        list_test_files(cwd, runs, story_id, stage)
+        list_stage_files(cwd, runs, story_id, stage)
 
     def story_base(self, cwd: str, runs: str, story_id: str) -> None:
         story_base(cwd, runs, story_id, self._checkouts)

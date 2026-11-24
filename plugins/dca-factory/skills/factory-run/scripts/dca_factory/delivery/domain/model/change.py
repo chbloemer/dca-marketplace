@@ -19,7 +19,7 @@ CONTRACT = CheckName("contract")
 IMPLEMENTATIONS = CheckName("implementations")
 
 #: The checks a change runs, by their profile keys; the test commands go by their own keys.
-CHANGE_CHECKS = ("compile", "test", "architecture", "format")
+CHANGE_CHECKS = ("compile", "test", "architecture", "lint", "format")
 
 #: Nothing runs over the working tree: what else is changed there cannot reach a check of this commit.
 BACKLOG_ALONE = SNAPSHOT.note(Said("the backlog alone, and `checks.backlog` names no check — what else the working tree "

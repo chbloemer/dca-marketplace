@@ -372,8 +372,8 @@ def main(argv: typing.Sequence[str]) -> int:
         # Not a note: a profile or a story the gate does not read would leave every check skipped and named,
         # and a green run that covers nothing.
         result.fail("layout", hint)
-    # what the test stage changed is the factory's to know: a compile stub written after the stage listed its files
-    # is added to its `## Files` here, before `files-listed` reads it
+    # what a listing stage changed is the factory's to know: every changed file its hand-over does not name is added
+    # to the hand-over's list here, before `files-listed` reads it
     wiring.list_changed_files(cwd, args.runs, args.story, args.stage)
     return wiring.gate_story(result, args, cwd, profile,
                              lambda said: result.report(said, args.stage, args.json, args.brief))

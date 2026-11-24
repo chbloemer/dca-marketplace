@@ -259,9 +259,10 @@ the file:
   names each file's measure — a base plus a share per criterion — and the gate notes a larger file
   (`gate:note size`), never refuses it.
 - The `## Files` list (the build's `## Changed` and the tidy's `## Moves` table's first column) is written
-  by the pipeline: `factory-cli.py --files-skeleton <story> <stage>` creates the hand-over with every
-  changed file listed, or adds the missing paths to one the stage wrote first, from the same record the
-  gate's `files-listed` reads. The stage fills in the why.
+  by the pipeline: the gate after the stage adds every changed file the hand-over does not name, from the
+  same record its `files-listed` reads, before it checks (`factory-cli.py --files-skeleton <story> <stage>`
+  does the same earlier, or creates the hand-over). The stage fills in the why; `files-listed` refuses only
+  a stage that changed files and left no hand-over.
 - The gate starts one process per test command, not per row: every selector a command covers goes
   into one filtered run (`filterJoin` where the runner takes one expression), and each row's verdict
   is read from that run's report by name. Where the build or tidy gate runs a command whole for the

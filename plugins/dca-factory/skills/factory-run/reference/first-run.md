@@ -31,8 +31,8 @@ pipeline, say so and hand over to it. What it runs:
    and names it — which is honest, whereas gating on a command that does not exist turns governance
    off after the second red run.
 3. Adding a capability later means one more line in the profile, not an edit to any stage: a
-   formatter under `format:` and `formatFix:`, a rule suite under `architecture:` (both run by the
-   build gate), a further review perspective under `reviews:`, the reviewer for an existing
+   formatter under `format:` and `formatFix:`, a rule suite under `architecture:`, the linters under
+   `lint:` (all run by the build gate), a further review perspective under `reviews:`, the reviewer for an existing
    perspective under `review.<perspective>:` (both read by the judge stage), or the skill that carries
    a stage's craft under `carrier.<stage>:` (read by that stage). Where the project set the
    capability up since — a browser runner, a formatter —

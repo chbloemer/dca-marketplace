@@ -25,6 +25,8 @@ from ....application.profile.profile_rules import BUILT_IN_PERSPECTIVES
 from .delivery_files import plan_proposals
 from .design_files import plan_invariants, read_clause_rows, read_invariant_rows, scenario_clauses
 from .decision_record_files import NOTHING
+from .kept_files import read_red_digests
+from .story_layout import file_digest
 from .snapshots import git_tree, listed_files, snapshot_reason, tree_changes
 from .stage_evidence_files import contract_of
 from .story_layout import journeys_hold, find_story, story_kind
@@ -104,9 +106,9 @@ test — {folder}/tests.md (gate after the stage: tests-mapped, tests-exist, com
 - a round the judge sent back (`back: test`): a test you strengthen is already green and cannot be seen red — write its
   break, `{folder}/breaks/<fully.qualified.Class>--<method>.patch`, a `git apply` patch against the production code that
   turns it red; the gate applies it on a scratch copy (`break-proof`) and records the test's new version
-- `## Files`: every test file this stage wrote or changed, one per line, as a path from the project root —
-  `files-listed` compares it with the changed-files record; `factory-cli.py --files-skeleton <story> test`
-  writes it from the tree, and the invariant rows below: run it, add the rest
+- `## Files`: every file this stage wrote or changed, one per line, as a path from the project root — the pipeline's:
+  the gate adds what the changed-files record holds and the list does not, before `files-listed` checks;
+  `factory-cli.py --files-skeleton <story> test` writes it earlier, with the invariant rows below
 - `## Invariants`: `<!-- gate:invariants -->`, a row per plan rule `| <Element> | <n> | <rule> | <Class>#<method> |`:
   each its own test, not a criterion's (`invariants`), a green one its break (`invariant-breaks`)
 - `## Clauses` (contract 15): `<!-- gate:clauses -->`, per `Then`/`And` `| <key> | <n> | <clause> | <File>:<line> | <level> |`
@@ -118,12 +120,11 @@ test — {folder}/tests.md (gate after the stage: tests-mapped, tests-exist, com
         table, name = ("## Changed", stage_of(Role.BUILDS)) if stage == stage_of(Role.BUILDS) else ("## Moves", stage_of(Role.TIDIES))
         return f"""{CONTRACT_HEAD}
 
-{name} — {folder}/{stage_files()[stage]} (gate after the stage: tests-green, red-proof{', red-reproof' if stage == 'tidy' else ''}, files-listed, existing tests, architecture, format)
+{name} — {folder}/{stage_files()[stage]} (gate after the stage: tests-green, red-proof{', red-reproof' if stage == 'tidy' else ''}, files-listed, existing tests, architecture, lint, format)
 - `{table}`: `| File | Why |` — the first cell is a path from the project root, in backticks or bare; the other cells
-  are prose. `files-listed` refuses a file the pipeline recorded as changed that no row names; a listed file that did
-  not change is a note. A stage that changed no file needs no such section (tidy) — say so and why.
-  `factory-cli.py --files-skeleton <story> {stage}` writes the rows' first column from the tree (the file's
-  skeleton, or the missing rows): run it when the changes are done, fill in the rest
+  are prose. The rows' first column is the pipeline's: the gate adds a row for every file the pipeline recorded as
+  changed that no row names, before `files-listed` checks — never type the list, write the rest of each row; a
+  listed file that did not change is a note. A stage that changed no file needs no rows (tidy) — say so and why
 - a test file put back to the version the test stage saw red is a restoration, not a change to list
 - tests: every selector of the `gate:tests` table green, and its file's digest as `.tests-red` holds it (`red-proof`)
 - {'`## Deviations from the plan`: `- <element>: <what differed and why>`, or nothing when the plan held. No `## Criteria` (the judge re-checks each one) and no `## Checks`: the gate\'s report is the evidence, and a stage edits no hand-over after the gate ran — the gate is the stage\'s test run' if stage == 'build' else '`## Left alone`: what you saw and did not change, and why. No `## Checks`: the gate\'s report is the evidence, and a stage edits no hand-over after the gate ran — the gate is the stage\'s test run'}
@@ -246,9 +247,10 @@ def changed_for_skeleton(cwd: str, runs: str, story_id: str, stage: str) -> typi
 
 def files_list(runs: str, story_id: str, stage: str, cwd: str = ".") -> int:
     """The stage's hand-over with its file list written by the pipeline: created with the stage's headings
-    when the file is missing, or the missing paths added to its list when the stage wrote the file first.
-    The stage fills in the why; it never types the list — the one refusal that cost the test stage a
-    gate run in the bench. Idempotent: a path already listed is not added twice."""
+    when the file is missing, or the missing paths added to its list when the stage wrote the file first —
+    the gate after a listing stage runs it before `files-listed`. The stage fills in the why; it never types
+    the list. A test file a later stage put back to its red version is left out: a restoration, not a change.
+    Idempotent: a path already listed is not added twice."""
     if stage not in FILES_SECTIONS:
         print(f"factory: --files-skeleton takes {', '.join(FILES_SECTIONS)}, not {stage!r}", file=sys.stderr)
         return 2
@@ -257,6 +259,11 @@ def files_list(runs: str, story_id: str, stage: str, cwd: str = ".") -> int:
         print(f"factory: nothing observed — no changed-files record and no base tree for {story_id}; the {stage} "
               f"stage lists its files itself", file=sys.stderr)
         return 1
+    if stage != stage_of(Role.TESTS):
+        # a test file put back to the version the test stage saw red is a restoration, not this stage's change
+        red = {digest for digest in read_red_digests(runs, story_id).values() if digest}
+        changed = [path for path in changed if not (red and os.path.isfile(os.path.join(cwd, path))
+                                                    and file_digest(os.path.join(cwd, path)) in red)]
     heading, header, row = FILES_SECTIONS[stage]
     folder = os.path.join(runs, story_id)
     target = os.path.join(folder, stage_files()[stage])

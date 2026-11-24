@@ -50,7 +50,8 @@ class KeptChecks(DomainService):
     def files_listed(self, story: Story, stage: StageName, tests: typing.Tuple[MappedTest, ...],
                      evidence: StageEvidence) -> Findings:
         """The test, build and tidy hand-overs name every file the stage changed, so the next stage can read those
-        instead of searching — checked against what the stage changed, never against the claim. A test file the
+        instead of searching — checked against what the stage changed, never against the claim. The gate wrote the
+        list into an existing hand-over before this check; what is left to refuse is a hand-over it could not write. A test file the
         stage put back to the version the test stage saw red is not the stage's change to list: it was restored, not
         changed."""
         facts = evidence.stage_changes(story.id, stage, tests)
@@ -71,7 +72,8 @@ class KeptChecks(DomainService):
                 return (FILES_LISTED.ok(Said(f"the {name} stage changed no file, so {hand_over} has nothing to "
                                              f"list")),)
             return (FILES_LISTED.fail(Said(f"{hand_over} has no `## Files` section (nor a `## Changed` or `## Moves` "
-                                           f"table) — list every file the stage changed, one line each")),)
+                                           f"table) and the gate found no hand-over to write the stage's changed "
+                                           f"files into — write {hand_over}; the gate lists the files")),)
         listed = {p.value for p in facts.listed}
         read = " / ".join(h.value for h in facts.hand_overs)
         missing = [p for p in changed if p not in listed and not any(p.endswith("/" + n) for n in listed)]

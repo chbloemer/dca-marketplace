@@ -14,6 +14,7 @@ traits:
 - suite
 commands:
 - architecture
+- lint
 - format
 ---
 

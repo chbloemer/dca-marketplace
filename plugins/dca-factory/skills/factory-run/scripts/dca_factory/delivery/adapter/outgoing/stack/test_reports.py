@@ -169,6 +169,26 @@ def executed_tests(paths: typing.Iterable[str]) -> typing.Dict[typing.Tuple[str,
     return ran
 
 
+def failing_cases(paths: typing.Iterable[str]) -> typing.List[str]:
+    """The whole reported name of every case the reports say failed — a JUnit case's class and name, a TRX
+    `testName` with its arguments (`DcaRule(qualifiedRuleId: "advanced / DCA-ADV-001")`), which `executed_tests`
+    folds into the method."""
+    failed: typing.List[str] = []
+    for path in paths:
+        try:
+            root = ElementTree.parse(path).getroot()
+        except (ElementTree.ParseError, OSError):
+            continue
+        for case in root.iter():
+            tag = case.tag.rsplit("}", 1)[-1]
+            if tag == "testcase" and any(child.tag.rsplit("}", 1)[-1] in ("failure", "error") for child in case):
+                failed.append(f"{(case.get('classname') or '').strip()} {(case.get('name') or '').strip()}".strip())
+            elif tag == "UnitTestResult" and (case.get("outcome") or "").strip().lower() in ("failed", "error",
+                                                                                              "timeout", "aborted"):
+                failed.append((case.get("testName") or "").strip())
+    return [name for name in failed if name]
+
+
 #: How a test's *reported* name is declared in code where it differs from the method name. Two
 #: forms cover the runners whose reports drop the method name; every other stack reports the method
 #: and never reaches this.

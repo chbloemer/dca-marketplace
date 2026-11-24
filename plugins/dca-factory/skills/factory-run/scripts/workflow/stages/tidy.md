@@ -17,6 +17,7 @@ traits:
 - in_order
 commands:
 - architecture
+- lint
 - format
 sizes:
 - tidy.md
@@ -31,7 +32,7 @@ The refactor step the build stage skips, taken with every test green and without
 Read what every stage is told first (its file: in the prompt).
 
 Input, nothing else: the story, `plan.md`, `build.md`, and the green code the build left — the files
-`.dca-factory/evidence/<story>/changed.txt` lists. Every file you change is a row under `## Moves` (the gate checks).
+`.dca-factory/evidence/<story>/changed.txt` lists. Every file you change is a row under `## Moves` — the gate writes the rows' first column from what you changed.
 Output: the tidied code and `.dca-factory/runs/<story>/tidy.md`.
 
 The refactor half of red–green–refactor: the only stage that improves code no criterion asks for — and it may not
@@ -63,8 +64,8 @@ client script.
 
 ## Moves
 | File | Move | Why it reads better |
-(the first column is the pipeline's: run `factory-cli.py --files-skeleton <story> tidy` when your moves are
-done — it creates the file with every changed file as a row, or adds the missing rows — and fill in the rest)
+(the first column is the pipeline's: the gate adds a row for every file you changed that no row names —
+never type the list; write the move and why for each row)
 
 ## Left alone
 - <what you saw and did not change>: <why — outside the footprint, or a design question>

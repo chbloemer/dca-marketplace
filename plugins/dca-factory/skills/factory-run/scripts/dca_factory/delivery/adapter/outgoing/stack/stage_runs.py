@@ -61,7 +61,7 @@ class StageRunFiles(StageRuns):
         return locate_tests(self._cwd, mapping)[0] if mapping else {}
 
     def command(self, command: str) -> CommandRun:
-        return command_run(self._cwd, command)
+        return command_run(self._cwd, command, self._profile)
 
     def suite(self, key: str, command: str, story: typing.Optional[str], mapping: Mapping,
               already: typing.Optional[typing.Tuple[int, str, typing.Dict[typing.Tuple[str, str], str]]] = None,

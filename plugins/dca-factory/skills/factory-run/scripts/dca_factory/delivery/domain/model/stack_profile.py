@@ -12,7 +12,7 @@ from .stage import StageName
 from .usage import ModelName
 
 #: The profile's command keys whose first word a stage may run; every `test.<name>:` is one as well.
-COMMAND_KEYS = ("compile", "test", "e2eTest", "architecture", "format", "formatFix")
+COMMAND_KEYS = ("compile", "test", "e2eTest", "architecture", "lint", "format", "formatFix")
 
 #: The judge's built-in perspectives — part of the method, never switched off; `reviews:` in the profile adds more.
 BUILT_IN_PERSPECTIVES = ("ddd", "hexagonal", "clean-code")

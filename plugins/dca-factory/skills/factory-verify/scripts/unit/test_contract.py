@@ -233,7 +233,7 @@ class StageTable(unittest.TestCase):
 
     def test_the_gated_stages_and_their_commands(self):
         self.assertNotIn("judge", rows.stage_commands())
-        self.assertEqual(rows.stage_commands()["build"], ("architecture", "format"))
+        self.assertEqual(rows.stage_commands()["build"], ("architecture", "lint", "format"))
         self.assertEqual(rows.stage_commands()["document"], ("architecture",))
         self.assertEqual(rows.post_gated_stages(), ("test", "build", "tidy", "document"))
 

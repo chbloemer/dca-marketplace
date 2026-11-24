@@ -17,6 +17,7 @@ traits:
 - in_order
 commands:
 - architecture
+- lint
 - format
 sizes:
 - build.md
@@ -66,11 +67,9 @@ client script.
 
 ## Changed
 | File | Why |
-(one row per file this stage changed — the gate checks the table against the files the pipeline
-recorded as changed, and the next stages read these files first. The rows' first column is the
-pipeline's: run `factory-cli.py --files-skeleton <story> build` when your changes are done — it creates
-the file with every changed file as a row, or adds the missing rows to a file you wrote first — and
-fill in the why)
+(one row per file this stage changed — the next stages read these files first. The rows' first column
+is the pipeline's: the gate adds a row for every file the pipeline recorded as changed that no row names,
+before it checks the table — never type the list; write the why for each row)
 
 ## Deviations from the plan
 - <element>: <what differed and why>        (omit when there were none — "the plan held" is one word,

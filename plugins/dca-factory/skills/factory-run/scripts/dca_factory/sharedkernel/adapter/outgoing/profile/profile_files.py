@@ -251,7 +251,7 @@ PROFILE_KEYS = frozenset((
     # the tool a run starts its units with where `--tool` names none (WP-95); `tool.<unit>` per unit
     "tool",
     # the commands and how the gate selects and reads a single test
-    "compile", "test", "e2eTest", "architecture", "format", "formatFix",
+    "compile", "test", "e2eTest", "architecture", "lint", "format", "formatFix",
     "filterFlag", "filterFormat", "filterJoin", "testReport", "testEvidence",
     # what the project has, and what must hold
     "required", "checks.backlog", "browser", "screenshots", "integration", "http.stub", "adopt.breakProof", "acceptance", "run",

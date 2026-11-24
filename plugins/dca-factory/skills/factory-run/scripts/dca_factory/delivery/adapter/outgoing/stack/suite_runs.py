@@ -17,14 +17,14 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, evidence_rel, JOURNAL, runs_top
 from ..files.journal_files import append_event, journal_path, read_events
 from ....domain.model.story_words import Count
-from ....domain.model.suite_run import CommandKey, CommandRun, Retried, SuiteCommands, SuiteRun
+from ....domain.model.suite_run import CommandKey, CommandRun, Retried, SuiteCommands, SuiteRule, SuiteRun
 from ....domain.model.suite import FLAKY_LIMIT, SuiteJudged
 from ....domain.model.story_state import Detail
 from ..files.delivery_files import SKIP_DIRS, TEST_FILE
 from ..files.design_files import locate_selector
 from ..files.kept_files import TESTS_BASELINE
 from .commands import recorded_run, tail, test_command_keys
-from .test_reports import fill, outcome_for
+from .test_reports import clock_marker, failing_cases, fill, outcome_for, report_state, reports_from_this_run
 
 Profile = typing.Mapping[str, typing.Any]
 Ran = typing.Dict[typing.Tuple[str, str], str]
@@ -194,10 +194,15 @@ def suite_run(cwd: str, profile: Profile, key: str, command: str, owner: typing.
                     profile.get("testEvidence") == "exit-code", not executed and level_untested(cwd, key))
 
 
-def command_run(cwd: str, command: str) -> CommandRun:
-    """A profile command run — or the runner's record of it on this tree."""
+def command_run(cwd: str, command: str, profile: typing.Optional[Profile] = None) -> CommandRun:
+    """A profile command run — or the runner's record of it on this tree. A red run names the suite rules of the
+    failing cases in the test reports it wrote (a rule suite run as tests: `DCA-TAC-025` from a case `dca_tac_025`);
+    a command that writes no report names none."""
+    before, marker = report_state(cwd, profile or {}), clock_marker(cwd)
     code, output, _ran, reused = recorded_run(command, cwd)
-    return CommandRun(Detail(command), Count(code), Detail(tail(output)), Detail(reused))
+    rules = SuiteRule.named_in(Detail(name) for name in failing_cases(
+        reports_from_this_run(before, report_state(cwd, profile or {}), marker))) if code else ()
+    return CommandRun(Detail(command), Count(code), Detail(tail(output)), Detail(reused), rules)
 
 
 def suite_commands(profile: Profile) -> SuiteCommands:

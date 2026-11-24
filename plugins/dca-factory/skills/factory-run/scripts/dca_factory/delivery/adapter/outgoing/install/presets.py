@@ -58,6 +58,7 @@ SWITCHES = {
     "filterFlag": "single tests are selected by it",
     "filterFormat": "single tests are selected by it",
     "architecture": "the build, tidy and document gates run it",
+    "lint": "the build and tidy gates run it beside the architecture suite",
     "format": "the build and tidy gates run it",
     "formatFix": "the test, build and tidy stages correct formatting with it",
     "browser": "the plan takes browser tests for a page",
@@ -340,7 +341,7 @@ def run(detection: Detection, mode: str, rest: typing.Sequence[str]) -> int:
 
 def required_of(values: Values) -> str:
     """What a project's gates require from the start, from what detection found: the build, every test level, the
-    architecture and the format check. A browser suite stays out — it may need a system someone starts; `setup
+    architecture suite, the linters and the format check. A browser suite stays out — it may need a system someone starts; `setup
     --check` proposes it where the suite starts the application itself. A level with no test yet does not make the
     gates red (the suite run tells an empty level from a broken one), so nothing is left out for a new project and
     written back after its first story."""
@@ -349,7 +350,7 @@ def required_of(values: Values) -> str:
     keys += sorted(k for k in values if k.startswith("test.") and values[k])
     if values.get("e2eTest") and not browser and values["e2eTest"] not in (values.get("test"),):
         keys.append("e2eTest")
-    keys += [k for k in ("architecture", "format") if values.get(k)]
+    keys += [k for k in ("architecture", "lint", "format") if values.get(k)]
     return " ".join(keys)
 
 

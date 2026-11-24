@@ -61,6 +61,8 @@
 #              the story changes, never a shared or real instance. `setup --check` proposes it where it
 #              finds the dependency; `dca-add http-stub` sets it up
 # architecture runs the architecture rule suite — the gate runs it in the build stage
+# lint         runs the linters (clippy, `cargo deny`, ESLint …) — the gate runs it beside `architecture:`, so a
+#              refused rule suite names its rules and a refused linter its command
 # format       runs the formatter check — the gate runs it in the build and tidy stages
 # formatFix    corrects the formatting (`./gradlew spotlessApply`, `dotnet format`). The stages that write
 #              code — test, build, tidy — run it before they finish, and the runner runs it after the
@@ -106,7 +108,7 @@
 # sessionUsage `off` to keep the gate out of the tools' session logs (~/.claude, ~/.codex): stages run
 #              inside a session are then recorded as unknown. Default on; FACTORY_SESSION_USAGE=off
 #              switches it off for one person
-# required     the checks that must hold for any change: `compile`, `architecture`, `format` and
+# required     the checks that must hold for any change: `compile`, `architecture`, `lint`, `format` and
 #              each test command by its own key (`test`, `test.<name>`, `e2eTest`). A browser suite that
 #              starts the application itself belongs in it: only then does a gate run it whole, so a test
 #              that depends on another's data or on the order is caught before it is delivered; one that
@@ -211,7 +213,7 @@
 # Which gate file contract this profile is written for. The gate refuses a run when the number is
 # higher than the gate it is asked to run against — the project would be relying on keys that copy
 # of the script does not know, and a key ignored in silence is a check that has quietly gone.
-contract: 40
+contract: 41
 
 release: required
 compile: {{COMPILE_COMMAND}}
@@ -220,6 +222,7 @@ e2eTest: {{E2E_TEST_COMMAND}}
 filterFlag: {{FILTER_FLAG}}
 filterFormat: {{FILTER_FORMAT}}
 architecture: {{ARCHITECTURE_COMMAND}}
+lint: {{LINT_COMMAND}}
 format: {{FORMAT_COMMAND}}
 formatFix: {{FORMAT_FIX_COMMAND}}
 #required: compile test architecture

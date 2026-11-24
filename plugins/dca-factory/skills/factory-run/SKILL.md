@@ -60,8 +60,9 @@ about to run, and the fix belongs to the stage that produced the artefact, not t
    nothing; send it back to the test stage. It also holds the levels: a test the end-user command runs
    must belong to the happy path or to a scenario the plan gave `browser-only`.
 5. **the build stage** (its brief: `factory.sh brief <story> build`) → `.dca-factory/runs/<story>/build.md`
-6. **gate `build`** — every mapped test green, and the profile's `architecture:` and `format:`
-   commands succeed. Both run in the gate, not on a stage's word. On failure, hand the gate output
+6. **gate `build`** — every mapped test green, and the profile's `architecture:`, `lint:` and `format:`
+   commands succeed. They run in the gate, not on a stage's word; a refused `architecture` names the rules its
+   failing test cases carry. On failure, hand the gate output
    back to the build stage. Every repeat round — this one, a refused gate after any stage, a judge's
    `changes-requested` — increments `.dca-factory/evidence/<story>/.rounds`; at **three** the run
    stops and escalates. The counter is a file, not something you remember — an in-session run has

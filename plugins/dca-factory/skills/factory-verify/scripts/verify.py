@@ -604,6 +604,16 @@ filterFormat: "{class}#{method}"
 architecture: true
 """
 
+#: A rule suite's report as the tests of a DCA rule suite write it: a Rust case named after its rule, a .NET case
+#: carrying the rule in its argument — both failing — and a passing one.
+ARCH_REPORT = """<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="architecture" tests="3" failures="2">
+  <testcase classname="shop-architecture::architecture" name="dca_tac_025"><failure message="a bare str"/></testcase>
+  <testcase classname="DcaShop.ArchitectureRulesTest" name='DcaRule(qualifiedRuleId: "advanced / DCA-ADV-001")'><failure/></testcase>
+  <testcase classname="shop-architecture::architecture" name="dca_cyc_001"/>
+</testsuite>
+"""
+
 WHOLE_PROFILE = (PROFILE.replace("test: sh runner.sh src/test/java", "test: sh whole-runner.sh src/test/java")
                  .replace("test.pages: sh runner.sh src/test-pages/java", "test.pages: sh whole-runner.sh src/test-pages/java"))
 
@@ -2166,8 +2176,10 @@ def verify_runner(runner, verbose=False):
                    'for s in plan test build tidy; do case "$FACTORY_PROMPT" in *"brief/$s.md"*) '
                    'FACTORY_STAGE=$s sh -c "$FIXTURE_STAND_IN"; '
                    'if [ "$s" = test ]; then "$FIXTURE_PY" .agents/factory/story-gate.py --story STORY-1 --stage test >/dev/null; fi ;; esac; done; '
+                   # the first pass hands over a build.md on a brief it was not given — refused; the round writes it
+                   # again (a file it left unlisted the gate lists itself)
                    'if [ ! -f \"$FIXTURE_HOME/built-once\" ]; then : > \"$FIXTURE_HOME/built-once\"; mkdir -p src/main; echo "class Stray {}" > src/main/Stray.java; '
-                   'else printf -- "- src/main/Stray.java\\n" >> .dca-factory/runs/STORY-1/build.md; fi; '
+                   'printf "brief: 000000000000\\n\\n## Changed\\n" > .dca-factory/runs/STORY-1/build.md; fi; '
                    'else sh -c "$FIXTURE_STAND_IN"; fi')
     for root in throwaway():
         build_project(root)
@@ -3951,14 +3963,16 @@ PRESET_GOLDEN = {
               "formatFix: cargo fmt --all", "testEvidence: exit-code", "covers.test: **", "integration: none"],
     "cargo-dca": ["compile: cargo build --workspace --all-targets", "test: cargo test --workspace",
                   "e2eTest: cargo test --workspace", 'filterFormat: "{method}"',
-                  "architecture: cargo test --workspace dca_ && cargo clippy --workspace --all-targets -- -D clippy::disallowed_types -D clippy::disallowed_methods",
+                  "architecture: cargo test --workspace dca_",
+                  "lint: cargo clippy --workspace --all-targets -- -D clippy::disallowed_types -D clippy::disallowed_methods",
                   "format: cargo fmt --all --check", "formatFix: cargo fmt --all", "testEvidence: exit-code",
                   "covers.test: **", "integration: none"],
     "cargo-nextest-dca": ["compile: cargo build --workspace --all-targets",
                           'test: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(lib) | kind(bin)"',
                           'e2eTest: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(test)"', "filterFlag: -E",
                           'filterFormat: "test(/(^|::){method}$/)"',
-                          'architecture: cargo nextest run --workspace --profile ci -E "test(/^dca_[a-z]+_[0-9]+$/)" && cargo clippy --workspace --all-targets -- -D clippy::disallowed_types -D clippy::disallowed_methods',
+                          'architecture: cargo nextest run --workspace --profile ci -E "test(/^dca_[a-z]+_[0-9]+$/)"',
+                          "lint: cargo clippy --workspace --all-targets -- -D clippy::disallowed_types -D clippy::disallowed_methods",
                           "format: cargo fmt --all --check", "formatFix: cargo fmt --all",
                           'test.integration: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(test)"',
                           "testReport: target/nextest/ci/junit.xml", "covers.test: **"],
@@ -3983,10 +3997,10 @@ PRESET_REQUIRED = {
     "dotnet": "compile test architecture", "dotnet-playwright": "compile test architecture",
     "dotnet-integration": "compile test test.integration architecture",
     "dotnet-levels": "compile test test.integration architecture",
-    "cargo": "compile test format", "cargo-dca": "compile test architecture format",
+    "cargo": "compile test format", "cargo-dca": "compile test architecture lint format",
     "cargo-nextest": "compile test test.integration e2eTest format",
     "cargo-nextest-e2e": "compile test test.integration e2eTest format",
-    "cargo-nextest-dca": "compile test test.integration e2eTest architecture format",
+    "cargo-nextest-dca": "compile test test.integration e2eTest architecture lint format",
 }
 
 
@@ -7016,8 +7030,8 @@ def run_groups(args):
               text=("plan.md has no `## Files` section",)),
          dict(green=both_green, ledger=both_green, extra_sources=(
              (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Acceptance criteria\n"),))),
-        (Case("build: a changed file the hand-over does not list is refused, named", "build", 1,
-              must_fail=("files-listed",), text=("src/main/Page.java",)),
+        (Case("build: a changed file the hand-over does not list is written into it by the gate — the list is the "
+              "factory's to know", "build", 0, must_pass=("files-listed",), text=("list(s) the 2 file(s)",)),
          dict(green=both_green, ledger=both_green, extra_sources=(
              (".dca-factory/evidence/STORY-1/changed-build.txt", "added\tsrc/main/Thing.java\nmodified\tsrc/main/Page.java\n"),
              (".dca-factory/runs/STORY-1/build.md", "## Changed\n| File | Why |\n|---|---|\n| `src/main/Thing.java` | new |\n")))),
@@ -7028,6 +7042,34 @@ def run_groups(args):
               "added\tsrc/main/Thing.java\nmodified\t.agents/factory/story-gate.py\n"),
              (".dca-factory/runs/STORY-1/build.md", "## Changed\n\n## Files\n\n- `src/main/Thing.java` — new\n"
                                         "- `.agents/factory/story-gate.py` — a faster gate\n")))),
+        # WP-233 § 1: a refused rule suite names the rules of its failing cases; the linters are a check of their own
+        (Case("architecture: a refused rule suite names the rules of the failing cases in the report its run wrote, "
+              "and the journal counts the refusal by them", "build", 1, must_fail=("architecture",),
+              text=("rule(s) [DCA-TAC-025] [DCA-ADV-001]",)),
+         dict(green=both_green, ledger=both_green, profile=PROFILE.replace("architecture: true", "architecture: sh arch.sh"),
+              extra_sources=(("arch.sh", "mkdir -p build/test-results/arch && cp arch-report.xml "
+                                         "build/test-results/arch/TEST-arch.xml && exit 1\n"),
+                             ("arch-report.xml", ARCH_REPORT)),
+              after=lambda root: [] if "rules=architecture/DCA-TAC-025,architecture/DCA-ADV-001" in open(
+                  os.path.join(root, ".dca-factory/evidence/STORY-1/journal.tsv"), encoding="utf-8").read()
+              else ["the journal's gate line does not name architecture/DCA-TAC-025 and architecture/DCA-ADV-001"])),
+        (Case("architecture: a refused suite whose reports name no rule is refused as before, naming none", "build", 1,
+              must_fail=("architecture",), text=("`sh -c 'exit 1'` failed:",), absent=("rule(s)",)),
+         dict(green=both_green, ledger=both_green,
+              profile=PROFILE.replace("architecture: true", "architecture: sh -c 'exit 1'"))),
+        (Case("lint: a refused linter is its own check, named by its command — never by a linter's rule", "build", 1,
+              must_fail=("lint",), must_pass=("architecture",),
+              text=("`sh -c 'echo clippy::too_many_lines dca_tac_025; exit 1'` failed:",), absent=("rule(s)",)),
+         dict(green=both_green, ledger=both_green,
+              profile=PROFILE + "lint: sh -c 'echo clippy::too_many_lines dca_tac_025; exit 1'\n")),
+        (Case("lint: a green linter passes beside the rule suite", "tidy", 0, must_pass=("lint", "architecture")),
+         dict(green=both_green, ledger=both_green, profile=PROFILE + "lint: true\n")),
+        (Case("lint: the build gate runs `lint:` where the profile declares it", "build", 0,
+              must_pass=("lint", "architecture"), text=("`true` succeeded",)),
+         dict(green=both_green, ledger=both_green, profile=PROFILE + "lint: true\n")),
+        (Case("lint: a profile without `lint:` has the build gate skip it, named", "build", 0,
+              must_skip=("lint",), must_pass=("architecture",), text=("no `lint:` command in the stack profile",)),
+         dict(green=both_green, ledger=both_green)),
         # WP-190: what judges a stage — the profile and the `guarded:` globs — changes only where the plan announces it
         (Case("guarded: a stage that adds an ignore line to a guarded rule-selection file is refused, named",
               "build", 1, must_fail=("pipeline",),
@@ -7059,11 +7101,15 @@ def run_groups(args):
         (Case("guarded: the plan gate passes a guarded change with its reason", "plan", 0, must_pass=("guarded",)),
          dict(profile=PROFILE + "guarded: src/test-architecture/**\n",
               extra_sources=((".dca-factory/runs/STORY-1/plan.md", GUARDED_PLAN),))),
-        (Case("build: a hand-over without a Files section is refused", "build", 1,
-              must_fail=("files-listed",), text=("has no `## Files` section",)),
+        (Case("build: a hand-over without a Files section gets the stage's changed files from the gate", "build", 0,
+              must_pass=("files-listed",), text=("list(s) the 1 file(s)",)),
          dict(green=both_green, ledger=both_green, extra_sources=(
              (".dca-factory/evidence/STORY-1/changed-build.txt", "added\tsrc/main/Thing.java\n"),
              (".dca-factory/runs/STORY-1/build.md", "## Criteria\n")))),
+        (Case("build: a stage that changed files and wrote no hand-over is refused — the gate has nothing to list "
+              "them in", "build", 1, must_fail=("files-listed",), text=("has no `## Files` section",)),
+         dict(green=both_green, ledger=both_green, extra_sources=(
+             (".dca-factory/evidence/STORY-1/changed-build.txt", "added\tsrc/main/Thing.java\n"),))),
         (Case("build: without a changed-files record the files check is skipped and named", "build", 0,
               must_skip=("files-listed",)),
          dict(green=both_green, ledger=both_green)),
@@ -7075,7 +7121,8 @@ def run_groups(args):
              (".dca-factory/evidence/STORY-1/journal.tsv",
               "2026-09-26T13:55:20.100Z\tstage-start\tbuild\ttool=claude-session\n")))),
         (Case("build: after a shared builder its record is the one checked — a file it changed that no hand-over "
-              "lists is refused", "build", 1, must_fail=("files-listed",), text=("src/main/Page.java",)),
+              "lists is written into build.md by the gate", "build", 0, must_pass=("files-listed",),
+              text=("list(s) the 2 file(s)",)),
          dict(green=both_green, ledger=both_green, extra_sources=(
              (".dca-factory/evidence/STORY-1/changed-builder.txt", "added\tsrc/main/Thing.java\nmodified\tsrc/main/Page.java\n"),
              (".dca-factory/evidence/STORY-1/journal.tsv", "2026-09-27T10:00:00.000Z\tstage-start\tbuilder\ttool=claude\n2026-09-27T10:30:00.000Z\tstage-end\tbuilder\texit=0\n"),
@@ -8332,10 +8379,11 @@ def run_groups(args):
         with open(os.path.join(root, page_test), "w", encoding="utf-8") as handle:
             handle.write("class WidgetPageTest { void showsTheThing() { /* the assertion went */ } }\n")
         code, output = run_gate(args.gate, root, "build")
-        expectations.append(("files-listed: the same test changed to another version is still an unlisted change "
-                             "(and fails the red proof)",
-                             code == 1 and "files-listed" in checks_by_verdict(output)["fail"]
-                             and "red-proof" in checks_by_verdict(output)["fail"],
+        handed = open(os.path.join(root, ".dca-factory", "runs", "STORY-1", "build.md"), encoding="utf-8").read()
+        expectations.append(("files-listed: the same test changed to another version is a change — the gate lists "
+                             "it in build.md (and the red proof fails)",
+                             code == 1 and "files-listed" in checks_by_verdict(output)["pass"]
+                             and "red-proof" in checks_by_verdict(output)["fail"] and page_test in handed,
                              [l for l in output.splitlines() if "files-listed" in l or "red-proof" in l]))
     for root in throwaway():
         backlog_project(root, extra_sources=((".dca-factory/runs/STORY-1/plan.md", PLAN_APPLIED),
@@ -8428,9 +8476,9 @@ def run_groups(args):
                 write_file(root, ".dca-factory/runs/STORY-1/build.md", "## Changed\n| File | Why |\n|---|---|\n" + rows)
                 return run_gate(args.gate, root, "build")
         code, output = builder_window(["src/main/Thing.java"])
-        expectations.append(("builder window: the gate inside an open shared-builder window checks the hand-overs against "
-                             "the story's changes so far, and names the unlisted file",
-                             "files-listed" in checks_by_verdict(output)["fail"] and "src/main/State.java" in output,
+        expectations.append(("builder window: the gate inside an open shared-builder window lists the story's changes "
+                             "so far that no hand-over names — State.java written into build.md",
+                             "files-listed" in checks_by_verdict(output)["pass"] and "list(s) the 2 file(s)" in output,
                              [l for l in output.splitlines() if "files-listed" in l]))
         code, output = builder_window(["src/main/Thing.java", "src/main/State.java"])
         expectations.append(("builder window: with every changed file listed, the check passes inside the window",
@@ -8448,7 +8496,6 @@ def run_groups(args):
                              done.returncode == 0 and len(passes) == 1 and re.match(r"gate:pass \d+ check\(s\) — ", passes[0])
                              and "tests-green" in passes[0] and "gate:pass story STORY-1 stage build" in lines,
                              lines[:6]))
-        write_file(root, ".dca-factory/runs/STORY-1/build.md", "## Criteria\n")
         write_file(root, ".dca-factory/evidence/STORY-1/changed-build.txt", "added\tsrc/main/Thing.java\n")
         done = subprocess.run([sys.executable, args.gate, "--story", "STORY-1", "--stage", "build", "--brief"],
                               cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
