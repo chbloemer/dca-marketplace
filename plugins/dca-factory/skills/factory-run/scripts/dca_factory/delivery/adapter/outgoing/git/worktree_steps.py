@@ -260,7 +260,18 @@ def worktree_prune(cwd: str, epics: str) -> int:
 
 
 def squash_story(path: str, runs: str, story_id: str, target: str, front: Front, body: str) -> int:
-    """The story as one commit on top of the target: `feat(<context>): <title>`, the story's id in the body."""
+    """The story as one commit on top of the target: `feat(<context>): <title>`, the story's id in the body. A target
+    that moved since the story merged it — a record committed on the main line while the integrate stage ran — is
+    merged again first: the soft reset keeps the index, and an index without the target's newest commits would
+    take them back in the story's commit."""
+    if git(path, "merge-base", "--is-ancestor", target, "HEAD")[0] != 0:
+        done = git(path, *git_identity(path), "merge", "--no-ff", "--no-edit", "--no-verify", "--quiet", target)
+        if done[0] != 0:
+            git(path, "merge", "--abort")
+            print(f"factory: {target} moved while {story_id} was integrated and does not merge cleanly — "
+                  f"`factory.sh run --story {story_id} --from integrate` merges it again", file=sys.stderr)
+            return 1
+        print(f"integrate: {target} moved during the integration — merged again before the squash", file=sys.stderr)
     if git(path, "rev-parse", "HEAD")[1].strip() != git(path, "rev-parse", target)[1].strip():
         git(path, "reset", "--soft", target)
     if git(path, "diff", "--cached", "--quiet")[0] != 0:
