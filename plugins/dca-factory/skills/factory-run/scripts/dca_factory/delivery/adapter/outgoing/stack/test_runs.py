@@ -8,6 +8,7 @@ from ..pipeline.stage_rows import stage_of
 
 import contextlib
 import os
+import re
 import typing
 
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
@@ -135,8 +136,18 @@ def run_tests(profile: typing.Mapping[str, typing.Any], cwd: str, mapping: typin
                                  RunState.PASSED if passed else RunState.FAILED, how=f"report {how}{reused}",
                                  invocation=invocation, alone=alone, output=item_output,
                                  timeout=not passed and red_on_timeout(item_output)))
-        items.append(RunEnd(Detail(invocation), shared))
+        items.append(RunEnd(Detail(invocation), shared, Count(len(group)),
+                            Count(0 if runs_whole or reused else unnamed_cases(ran, group))))
     return TestRun(True, tuple(items)), whole_runs
+
+
+def unnamed_cases(ran: typing.Mapping[typing.Tuple[str, str], str],
+                  group: typing.Sequence[typing.Tuple[str, ...]]) -> int:
+    """The cases a filtered run's report shows executed whose test the selection did not name — a parameter's case
+    counts as its test (`shows[1]`, `shows(1)`)."""
+    named = {item[3] for item in group}
+    return sum(1 for (_cls, method), outcome in ran.items()
+               if outcome != "skipped" and re.split(r"[\[(]", method, 1)[0].strip() not in named)
 
 
 def red_ledger(cwd: str, runs: typing.Optional[str], story: typing.Optional[str], red: bool,

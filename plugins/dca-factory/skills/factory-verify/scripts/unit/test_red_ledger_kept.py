@@ -26,7 +26,7 @@ class Runs:
         self.states, self.earlier, self.written = states, earlier, None
 
     def tests(self, mapping, located, whole_for):
-        items = tuple(outcome(s, state) for s, state in self.states.items()) + (RunEnd(Detail("run"), True),)
+        items = tuple(outcome(s, state) for s, state in self.states.items()) + (RunEnd(Detail("run"), True, Count(len(self.states)), Count(0)),)
         return TestRun(True, items), {}
 
     def ledger(self, story, red, located):

@@ -97,11 +97,23 @@ class TestOutcome(Value):
         return self._timed_out
 
 
+#: Below this many cases nobody named, a filter that does not narrow costs too little to report.
+UNNAMED_FLOOR = 10
+
+
 class RunEnd(Value):
-    """The end of one invocation's outcomes — shared where it carried several tests."""
+    """The end of one invocation's outcomes — shared where it carried several tests —, with how many tests its
+    selection named and how many cases its report shows ran that the selection did not name (0 for a whole run)."""
 
     invocation: Detail
     _shared: bool
+    selected: Count
+    unnamed: Count
+
+    @property
+    def unnarrowed(self) -> bool:
+        """Whether the selection did not narrow the command: far more cases ran than it named."""
+        return self.unnamed.value > max(UNNAMED_FLOOR, 4 * self.selected.value)
 
     @property
     def shared(self) -> bool:

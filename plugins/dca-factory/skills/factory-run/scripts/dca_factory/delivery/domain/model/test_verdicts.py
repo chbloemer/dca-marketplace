@@ -57,6 +57,13 @@ class TestsJudged(Value):
         timed_out: typing.List[Selector] = []
         for item in run.items:
             if isinstance(item, RunEnd):
+                if item.unnarrowed:
+                    items.append(name.note(Said(
+                        f"`{item.invocation.value}` ran {item.unnamed.value} case(s) its selection of "
+                        f"{item.selected.value} test(s) did not name — the filter does not narrow the command, and "
+                        f"every selected run (a break's included) runs the whole suite. A command that carries "
+                        f"`filterFlag` itself may join the selector with OR (nextest's `-E`): select by target "
+                        f"instead, or check `filterFormat`.")))
                 if timed_out and item.shared:
                     # One output for the run: which of its red tests hit the timeout is not readable from it.
                     items.append(name.note(Said(
