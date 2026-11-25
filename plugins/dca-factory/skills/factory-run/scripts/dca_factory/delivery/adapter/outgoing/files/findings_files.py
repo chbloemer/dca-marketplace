@@ -191,10 +191,48 @@ def record_findings(story_path: str, story_id: str, front: typing.Mapping[str, t
     known = {FindingKey(Place(r[2]), Detail(r[4])) for r in have}
     key = lambda row: FindingKey(Place(row[1]), Detail(row[3]))
     added = [r for r in new if key(r) not in known]
+    taken = {key(r) for r in added} | known
+    added += [r for r in tidied_rows(os.path.join(runs, story_id, "tidy.md"), added_by) if key(r) not in taken]
     if not have and not added:
         return 0, 0
     append_findings(story_path, story_id, front, added)
     return len(added), sum(1 for r in findings_rows(path) if r[6] == OPEN_ROW.value)
+
+
+#: A review finding tidy fixed in its own change: counted for the lessons — the agent made the mistake —, never open.
+FIXED_BY_TIDY = "fixed-by-tidy"
+REVIEW_FINDINGS = "review findings"
+
+
+def tidied_rows(tidy_path: str, added_by: typing.Any) -> typing.List[typing.Tuple[str, ...]]:
+    """The rows of `tidy.md` `## Review findings` tidy marked `fixed-by-tidy`, as findings rows with that status —
+    `| Perspective | File:line | Severity | Defect | Status | Reason |`. The open ones reach the file through the
+    judge's confirmed defects."""
+    if not os.path.isfile(tidy_path):
+        return []
+    rows: typing.List[typing.Tuple[str, ...]] = []
+    inside, names = False, []
+    for line in read_text(tidy_path).splitlines():
+        if line.startswith("## "):
+            inside, names = line[3:].strip().lower() == REVIEW_FINDINGS, []
+            continue
+        if not inside or not line.strip().startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if not names:
+            names = [c.lower() for c in cells]
+            continue
+        if set("".join(cells)) <= set("-: "):
+            continue
+        row = dict(zip(names, cells))
+        if row.get("status", "").strip("`").lower() != FIXED_BY_TIDY:
+            continue
+        where = row.get("file:line", "")
+        origin = origin_of(where, added_by).value if added_by is not None else ""
+        rows.append((row.get("perspective", ""), where, row.get("severity", "") or "minor", row.get("defect", ""),
+                     row.get("reason", ""), "", origin, "", row.get("target", ""), row.get("type", ""),
+                     row.get("qualifier", ""), FIXED_BY_TIDY))
+    return rows
 
 
 def append_findings(story_path: str, story_id: str, front: typing.Mapping[str, typing.Any],
@@ -225,9 +263,10 @@ def append_finding_rows(path: str, head: str, added: typing.Sequence[typing.Tupl
         origin = row[6] if len(row) > 6 else ""
         outcome = row[7] if len(row) > 7 else ""
         target, kind, qualifier = row[8:11] if len(row) > 10 else ("", "", "")
+        status = row[11] if len(row) > 11 and row[11] else OPEN_ROW.value
         n += 1
         text += (f"| {n} | {perspective} | {where} | {severity} | {origin} | {outcome} | {plain} | {defect} | {fix} "
-                 f"| open | {target} | {kind} | {qualifier} |\n")
+                 f"| {status} | {target} | {kind} | {qualifier} |\n")
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(text)
 

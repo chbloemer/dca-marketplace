@@ -70,6 +70,14 @@ def finding_signals(story: StoryId, row: Published) -> typing.List[Signal]:
     return found
 
 
+def cleaned_class(signal: Signal, cleans: str) -> bool:
+    """A finding made in a cleanup task about the class that task cleans: it counts for the open findings, never for
+    that class's lesson — the task's own reviewers find what it cleans, and the lesson would return with every task."""
+    if not cleans:
+        return False
+    return signal.key.value == cleans or (signal.within is not None and signal.within.value == cleans)
+
+
 def assumption_signals(story: StoryId, answered: typing.Sequence[str],
                        tags: typing.Optional[typing.Mapping[str, str]] = None, glossary: str = "") -> typing.List[Signal]:
     """The story's answered assumptions, each its own key — the source it ends with aside, as its evidence: the same
@@ -131,8 +139,9 @@ class DeliverySignals(LessonSignals):
             sid = StoryId(story["id"])
             contexts[sid.value] = story["context"]
             found += assumption_signals(sid, story["answered"], tags, story.get("glossary", ""))
+            cleans = story.get("cleans", "")
             for row in story["findings"]:
-                found += finding_signals(sid, row)
+                found += [signal for signal in finding_signals(sid, row) if not cleaned_class(signal, cleans)]
         for story in sorted(stories, key=lambda s: s["id"]):
             found += refusal_signals(StoryId(story["id"]), story["refusals"])
         for record in records:

@@ -173,6 +173,15 @@ class LessonSignalReadingTest(unittest.TestCase):
                           ("clean-code/dca-hex-014", "clean-code/test/duplication/extraneous")],
                          [(s.key.value, s.within.value if s.within else None) for s in found])
         self.assertEqual("s-1#2 (fixed)", found[0].evidence.source.value)
+
+    def test_a_cleanup_tasks_findings_feed_no_lesson_of_the_class_it_cleans(self):
+        from dca_factory.learning.adapter.outgoing.delivery.delivery_signals import cleaned_class, finding_signals
+        row = ("2", "clean-code", "src/A.java:3", "minor", "duplicate fixture, breaks DCA-HEX-014", "fix", "open", "",
+               "introduced", "fixed", "test", "duplication", "extraneous")
+        found = finding_signals(StoryId("s-1"), published(row))
+        kept = [s.key.value for s in found if not cleaned_class(s, "clean-code/test/duplication/extraneous")]
+        self.assertEqual(["test/duplication"], kept)
+        self.assertEqual(3, len([s for s in found if not cleaned_class(s, "")]))
         unlisted = finding_signals(StoryId("s-1"), published(row[:10] + ("", "", "")))   # the api publishes no class
         self.assertEqual([("clean-code/dca-hex-014", None)],                 # outside delivery's lists
                          [(s.key.value, s.within.value if s.within else None) for s in unlisted])

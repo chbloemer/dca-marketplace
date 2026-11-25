@@ -1,0 +1,21 @@
+---
+id: STAGE-TIDY-10
+part: told
+why: minor findings cleaned after delivery by separate tasks treated the symptom; the context that wrote the code fixes them cheapest
+stages:
+- tidy
+section: Do
+order: 31
+---
+
+# STAGE-TIDY-10
+
+10. **The reviewers' findings of this change are yours.** Where the review perspectives read the built change before
+   you, each in a process of its own, their reports stand in `.dca-factory/runs/<story>/reviews/<perspective>.md`. Take every must-fix,
+   should-fix and nit there and list each once in `tidy.md` under `## Review findings`:
+   `| Perspective | File:line | Severity | Defect | Status | Reason | Target | Type | Qualifier |` — the class
+   cells as the judge writes them, so a finding you fixed still counts for the lessons. Fix what you can without changing behaviour —
+   `Status` `fixed-by-tidy`. Leave a row `open`, with the reason, where its fix would change behaviour, need a test the
+   test stage wrote changed, or break an architecture rule; a major or blocker stays `open` for the judge. A
+   `fixed-by-tidy` row is checked by the judge against the code — one not fixed is a major. No review file: write
+   `none` under the heading.

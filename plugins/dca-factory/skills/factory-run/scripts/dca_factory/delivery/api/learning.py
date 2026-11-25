@@ -89,7 +89,8 @@ def stories(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Publish
                     refusals += [dict(stage=event.get("name", ""), check=r) for r in by_rule] \
                         or [dict(stage=event.get("name", ""), check=c)]
         found.append(dict(id=story, epic=str(front.get("epic", "")).strip(), context=str(front.get("context", "")).strip() or "-", glossary=glossary_place(front),
-                          answered=answered, findings=rows, refusals=refusals, began=began_plan(events)))
+                          answered=answered, findings=rows, refusals=refusals, began=began_plan(events),
+                          cleans=str(front.get(CLEANS_KEY, "") or "").strip()))
     return found
 
 
