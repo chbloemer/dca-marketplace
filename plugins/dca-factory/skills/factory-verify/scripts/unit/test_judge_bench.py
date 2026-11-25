@@ -56,6 +56,28 @@ class JudgeBenchTest(unittest.TestCase):
             result = judge_bench.score(SET[:1] + SET[2:], root)
         self.assertEqual((result["found"], result["not_judged"]), (0, ["S-3"]))
 
+    def test_precision_counts_reviewer_findings_upheld_by_the_judge_or_fixed_by_tidy(self):
+        review = ("# Review\n\n## Findings\n\n### must-fix (1)\n- `Thing.java:14` invariant missing — guard it\n\n"
+                  "### should-fix (2)\n- `Other.java:3` long method — split\n- `Other.java:9` a name — rename\n\n"
+                  "### nits (0)\nnone\n")
+        findings = ("| # | Perspective | File:line | Severity | In plain words | Defect | Fix | Status |\n"
+                    "|---|---|---|---|---|---|---|---|\n"
+                    "| 1 | clean-code | `Other.java:9` | minor | a name | a name | rename | fixed-by-tidy |\n")
+        with tempfile.TemporaryDirectory() as root:
+            write(os.path.join(root, ".dca-factory", "runs", "S-1", "judge.md"), JUDGE)
+            write(os.path.join(root, ".dca-factory", "runs", "S-1", "reviews", "ddd.md"), review)
+            write(os.path.join(root, "product", "epics", "e", "S-1", "story.md"), "# S-1\n")
+            write(os.path.join(root, "product", "epics", "e", "S-1", "findings.md"), findings)
+            result = judge_bench.score(SET[:1], root)
+        self.assertEqual((result["raised"], result["upheld"], result["precision"], result["findings_per_story"]),
+                         (3, 3, 1.0, 3.0))
+        with tempfile.TemporaryDirectory() as root:
+            write(os.path.join(root, ".dca-factory", "runs", "S-1", "judge.md"), JUDGE.replace(
+                "| clean-code | `src/main/java/a/Other.java:3` | minor | a long method | split | long |\n", ""))
+            write(os.path.join(root, ".dca-factory", "runs", "S-1", "reviews", "ddd.md"), review)
+            result = judge_bench.score(SET[:1], root)
+        self.assertEqual((result["raised"], result["upheld"], result["precision"]), (3, 1, 0.33))
+
     def test_a_set_without_a_defects_patch_is_refused(self):
         with tempfile.TemporaryDirectory() as root:
             path = os.path.join(root, "defects.json")

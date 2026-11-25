@@ -20,6 +20,12 @@ edge. Its description names no project's vocabulary.
 Scoring reads each story's `judge.md` (`## Confirmed defects`, the factory's contract): a defect is **found** where a
 confirmed row ranked `major` or `blocker` names one of its files or says one of its words; a control story's rows
 ranked `major` or `blocker` are **false alarms**. recall = found / defects. Counted, never rated by a model.
+
+Precision is the reviewers' side: **raised** — the findings the review perspectives wrote (each list item or table row
+under `### must-fix`, `### should-fix` and `### nits` of `reviews/<perspective>.md`, or, where the reviewers write into
+the story's `findings.md`, its rows); **upheld** — the judge's confirmed rows of any rank plus the `findings.md` rows
+tidy marked `fixed-by-tidy`, never more than raised. precision = upheld / raised; the rest were rejected as unfounded.
+Fewer findings at the same recall is the goal: `findings per story` is printed beside it.
 """
 
 from __future__ import annotations
@@ -84,6 +90,70 @@ def found(item: typing.Mapping[str, typing.Any], rows: typing.Sequence[typing.Ma
     return False
 
 
+FINDING_SECTIONS = ("must-fix", "should-fix", "nits")
+NOTHING = re.compile(r"^\s*[-*]?\s*(none|nothing found|no findings)\b", re.I)
+
+
+def review_findings(review_text: str) -> int:
+    """The findings one review file raises: each list item or table row under must-fix, should-fix and nits."""
+    count, inside = 0, False
+    for line in review_text.splitlines():
+        if line.startswith("#"):
+            inside = line.lstrip("#").strip().lower().split(" (")[0] in FINDING_SECTIONS
+            continue
+        stripped = line.strip()
+        if not inside or not stripped or NOTHING.match(stripped):
+            continue
+        if stripped.startswith(("- ", "* ")) or (stripped.startswith("|") and not set(stripped) <= set("|-: ")
+                                                    and not stripped.lower().startswith("| #")
+                                                    and not stripped.lower().startswith("| file")):
+            count += 1
+    return count
+
+
+def findings_rows(text: str) -> typing.List[typing.Dict[str, str]]:
+    """The rows of a story's `findings.md` table, by the header's lowercased names."""
+    rows, names = [], []
+    for line in text.splitlines():
+        if not line.lstrip().startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if not names:
+            names = [c.lower() for c in cells]
+        elif not set("".join(cells)) <= set("-: "):
+            rows.append(dict(zip(names, cells)))
+    return rows
+
+
+def story_folder_file(project: str, story: str, name: str) -> str:
+    """<name> beside the story's `story.md` under `product/epics/`, "" where there is none."""
+    for base, _dirs, files in os.walk(os.path.join(project, "product", "epics")):
+        if os.path.basename(base) == story and "story.md" in files and name in files:
+            return os.path.join(base, name)
+    return ""
+
+
+def precision_of(project: str, story: str, judged: typing.Sequence[typing.Mapping[str, str]]) -> typing.Tuple[int, int]:
+    """(raised, upheld) for one story — see the module's text."""
+    raised = 0
+    for folder in (os.path.join(project, ".dca-factory", "runs", story, "reviews"),
+                   os.path.join(project, "runs", story, "reviews")):
+        if os.path.isdir(folder):
+            for name in sorted(os.listdir(folder)):
+                if name.endswith(".md"):
+                    with open(os.path.join(folder, name), encoding="utf-8") as handle:
+                        raised += review_findings(handle.read())
+            break
+    path = story_folder_file(project, story, "findings.md")
+    rows = []
+    if path:
+        with open(path, encoding="utf-8") as handle:
+            rows = findings_rows(handle.read())
+    tidied = sum(1 for row in rows if row.get("status", "").lower() == "fixed-by-tidy")
+    raised = max(raised, len(rows))
+    return raised, min(raised, len(judged) + tidied)
+
+
 def judge_file(project: str, story: str) -> str:
     """The story's judge.md: the run folder of the project, or the evaluation copy the bench keeps."""
     for folder in (os.path.join(project, ".dca-factory", "runs", story), os.path.join(project, "runs", story)):
@@ -95,6 +165,7 @@ def judge_file(project: str, story: str) -> str:
 
 def score(items: typing.Sequence[typing.Mapping[str, typing.Any]], project: str) -> typing.Dict[str, typing.Any]:
     lines, defects, hits, alarms, missing = [], 0, 0, 0, []
+    raised_all, upheld_all, judged_stories = 0, 0, 0
     for item in items:
         path = judge_file(project, item["story"])
         if not path:
@@ -103,6 +174,8 @@ def score(items: typing.Sequence[typing.Mapping[str, typing.Any]], project: str)
             continue
         with open(path, encoding="utf-8") as handle:
             rows = confirmed(handle.read())
+        raised, upheld = precision_of(project, item["story"], rows)
+        raised_all, upheld_all, judged_stories = raised_all + raised, upheld_all + upheld, judged_stories + 1
         if item["kind"] == "defect":
             defects += 1
             hit = found(item, rows)
@@ -113,7 +186,9 @@ def score(items: typing.Sequence[typing.Mapping[str, typing.Any]], project: str)
             alarms += raised
             lines.append(dict(story=item["story"], kind="control", judged=True, false_alarms=raised))
     return dict(defects=defects, found=hits, recall=round(hits / defects, 2) if defects else None,
-                false_alarms=alarms, not_judged=missing, stories=lines)
+                false_alarms=alarms, not_judged=missing, stories=lines, raised=raised_all, upheld=upheld_all,
+                precision=round(upheld_all / raised_all, 2) if raised_all else None,
+                findings_per_story=round(raised_all / judged_stories, 1) if judged_stories else None)
 
 
 def plant(items: typing.Sequence[typing.Mapping[str, typing.Any]], story: str) -> int:
@@ -161,6 +236,9 @@ def main(argv: typing.Sequence[str]) -> int:
     print(f"judge-bench: recall {recall} ({result['found']}/{result['defects']}), "
           f"false alarms {result['false_alarms']}" + (f", not judged: {', '.join(result['not_judged'])}"
                                                       if result["not_judged"] else ""))
+    precision = "—" if result["precision"] is None else f"{result['precision']:.2f}"
+    print(f"judge-bench: precision {precision} ({result['upheld']}/{result['raised']} reviewer findings upheld), "
+          f"findings per story {result['findings_per_story'] if result['findings_per_story'] is not None else '—'}")
     return 0
 
 
