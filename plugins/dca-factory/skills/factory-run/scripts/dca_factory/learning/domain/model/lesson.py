@@ -212,6 +212,13 @@ class SignalKey(Value):
         return Detail(parts[2] if len(parts) == 4 else (parts[1] if len(parts) == 2 else ""))
 
 
+class FixedBy(enum.Enum):
+    """Who fixed a finding before the judge weighed it: nobody, or the tidy stage in its own change (`fixed-by-tidy`)."""
+
+    NOBODY = ""
+    TIDY = "tidy"
+
+
 class Evidence(Value):
     """Where a signal was seen: the story, and the record, finding row or line that carries it; when the story's
     latest run began its plan, where its journal says."""
@@ -220,7 +227,7 @@ class Evidence(Value):
     source: Detail
     began: typing.Optional[Moment] = None
     #: a finding the tidy stage fixed in its own change (`fixed-by-tidy`) — counted all the same, never open
-    fixed: bool = False
+    fixed_by: FixedBy = FixedBy.NOBODY
 
     def began_after(self, moment: Moment) -> bool:
         """Whether the story's run began after <moment> — what it was told then included an answer given at it. Both
@@ -381,7 +388,7 @@ class Signals(Value):
                                    next((s.said for s in first if s.said is not None), None),
                                    next((s.file for s in first if s.file is not None), None),
                                    Count(len(first) if kind is LessonKind.FINDING else 0),
-                                   Count(sum(1 for s in first if s.evidence.fixed) if kind is LessonKind.FINDING else 0)))
+                                   Count(sum(1 for s in first if s.evidence.fixed_by is FixedBy.TIDY) if kind is LessonKind.FINDING else 0)))
         return tuple(sorted(drawn, key=lambda c: (c.kind.value, c.key.value)))
 
     @staticmethod

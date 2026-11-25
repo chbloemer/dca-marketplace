@@ -16,7 +16,9 @@ order: 18
 `changes: removed`), `## Invariants` only where a domain type changes; no criteria, levels or `## Changed tests`.
 `## Spec delta` only where the task regroups its context by feature (9f): one `- moves <key>: <from> → <to>` per
 criterion whose use case moves (`context` for the context's own file), `- adds feature <name>` with its glossary
-proposal (9b) for a new one; anything else there the plan gate refuses. An existing test stays, except following a type or method the task renames — no question: list the
+proposal (9b) for a new one; from one context to another `- moves <key>: <context>/<feature> → <context>/<feature>`
+(`<context>/context` for a context's own file) and `- adds feature <context>/<name>`; anything else there the plan gate
+refuses. An existing test stays, except following a type or method the task renames — no question: list the
 file with `changes: follows the renamed <old> → <new>`; the gate reads the rename from the tree. Name the finding rows
 `closes:` settles and where each sits in today's code (a row's `file:line` is where it was seen, not where it is). A
 row no longer there → `## Rows already fixed` (`- <row>: <what is there now>`), nothing changed for it; a row whose fix

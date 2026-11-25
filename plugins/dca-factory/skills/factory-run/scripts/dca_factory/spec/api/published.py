@@ -23,6 +23,12 @@ Tests = typing.Mapping[str, typing.Optional[typing.Sequence[str]]]
 DELTA_LINE = re.compile(r"^[-*]\s*(adds|changes|removes|holds)\s+`?([a-z0-9][a-z0-9-]*)`?\s*(?::\s*(.*))?$", re.I)
 MOVE_LINE = re.compile(r"^[-*]\s*moves\s+`?([a-z0-9][a-z0-9-]*)`?\s*:\s*`?([a-z0-9]+)`?\s*(?:→|->)\s*`?([a-z0-9]+)`?\s*$", re.I)
 FEATURE_LINE = re.compile(r"^[-*]\s*adds\s+feature\s+`?([a-z0-9]+)`?\s*$", re.I)
+#: A move from one context to another: `- moves <key>: <context>/<feature> → <context>/<feature>`.
+CROSS_MOVE_LINE = re.compile(
+    r"^[-*]\s*moves\s+`?([a-z0-9][a-z0-9-]*)`?\s*:\s*`?([a-z0-9][a-z0-9-]*)/([a-z0-9]+)`?\s*(?:→|->)\s*"
+    r"`?([a-z0-9][a-z0-9-]*)/([a-z0-9]+)`?\s*$", re.I)
+#: A feature brought into another context for a criterion moved there: `- adds feature <context>/<name>`.
+CROSS_FEATURE_LINE = re.compile(r"^[-*]\s*adds\s+feature\s+`?([a-z0-9][a-z0-9-]*)/([a-z0-9]+)`?\s*$", re.I)
 RENAME_LINE = re.compile(r'^[-*]\s*rule\s+"(.+?)"\s*(?:→|->)\s*"(.+?)"\s*$', re.I)
 
 
@@ -221,8 +227,11 @@ def task_delta_problems(plan_text: str, held: Entries, features: typing.Iterable
     included. `held` is the context's entries with their feature, `features` the context's feature folders."""
     foreign = [line.strip() for line in section_of(plan_text, "spec delta") or []
                if line.strip() and not line.strip().startswith("<!--")
-               and not any(p.match(line.strip()) for p in (MOVE_LINE, FEATURE_LINE, RENAME_LINE, DELTA_LINE))]
-    return [f"`{line}` — a task's delta only moves criteria: `- moves <key>: <from> → <to>`, `- adds feature <name>`"
+               and not any(p.match(line.strip()) for p in (MOVE_LINE, FEATURE_LINE, RENAME_LINE, DELTA_LINE,
+                                                      CROSS_MOVE_LINE, CROSS_FEATURE_LINE))]
+    return [f"`{line}` — a task's delta only moves criteria: `- moves <key>: <from> → <to>`, `- adds feature <name>`, "
+            f"or from one context to another `- moves <key>: <context>/<feature> → <context>/<feature>`, "
+            f"`- adds feature <context>/<name>`"
             for line in foreign] + \
         [p.value for p in change([], read_delta(plan_text)).regroup_problems(
             criteria(held), {FeatureName(name) for name in features})]
@@ -243,3 +252,98 @@ def regroup_context(held: Entries, delta: DeltaEntry) -> typing.Dict[str, typing
 
 def selectors_of(entries: Entries) -> typing.Dict[str, typing.Any]:
     return {item["key"]: item["tests"] for item in entries if item["tests"]}
+
+
+#: The word a context-wide place is shown as.
+CONTEXT_WIDE_WORD = "context"
+
+#: Where a criterion stands in the whole spec: (context, feature).
+Spot = typing.Tuple[str, str]
+
+
+def cross_moves(plan_text: str) -> typing.Dict[str, typing.Tuple[Spot, Spot]]:
+    """A task's moves from one context to another: {key: ((context, feature), (context, feature))}."""
+    moves: typing.Dict[str, typing.Tuple[Spot, Spot]] = {}
+    for raw in section_of(plan_text, "spec delta") or []:
+        moved = CROSS_MOVE_LINE.match(raw.strip())
+        if moved:
+            moves[moved.group(1)] = ((moved.group(2).lower(), _feature_of(moved.group(3))),
+                                     (moved.group(4).lower(), _feature_of(moved.group(5))))
+    return moves
+
+
+def _feature_of(word: str) -> str:
+    """A feature as a cross-context move names it: `context` is the context's own file, ""."""
+    return "" if word.lower() == CONTEXT_WIDE_WORD else feature_name(word)
+
+
+def cross_features(plan_text: str) -> typing.Set[Spot]:
+    """The features a task brings into being in a context by `adds feature <context>/<name>`."""
+    return {(born.group(1).lower(), feature_name(born.group(2)))
+            for born in (CROSS_FEATURE_LINE.match(raw.strip()) for raw in section_of(plan_text, "spec delta") or [])
+            if born}
+
+
+def cross_move_problems(plan_text: str,
+                        contexts: typing.Callable[[str], typing.Tuple[Entries, typing.Set[str]]]) -> typing.List[str]:
+    """What is wrong with a task's moves from one context to another: each criterion moves from where it stands, word
+    for word, into a feature of the other context that is there or that the delta brings in, and no context ends up
+    holding one key twice. <contexts> reads a context: (its entries with their feature, its feature folders)."""
+    moves, born = cross_moves(plan_text), cross_features(plan_text)
+    read: typing.Dict[str, typing.Tuple[Entries, typing.Set[str]]] = {}
+
+    def of(context: str) -> typing.Tuple[Entries, typing.Set[str]]:
+        if context not in read:
+            read[context] = contexts(context)
+        return read[context]
+
+    problems: typing.List[str] = []
+    for key, ((src, src_feature), (dst, dst_feature)) in sorted(moves.items()):
+        line = (f"`moves {key}: {src}/{src_feature or CONTEXT_WIDE_WORD} → "
+                f"{dst}/{dst_feature or CONTEXT_WIDE_WORD}`")
+        where = {item["key"]: item.get("feature", "") for item in of(src)[0]}
+        if key not in where:
+            problems.append(f"{line} — the spec of `{src}` has no `{key}`")
+            continue
+        if where[key] != src_feature:
+            problems.append(f"{line} — it stands under {src}/{where[key] or CONTEXT_WIDE_WORD}")
+        if (src, src_feature) == (dst, dst_feature):
+            problems.append(f"{line} — it stays where it stands")
+        elif dst != src and key in {item["key"] for item in of(dst)[0]}:
+            problems.append(f"{line} — `{dst}` holds a `{key}` already")
+        if dst_feature and dst_feature not in of(dst)[1] and (dst, dst_feature) not in born:
+            problems.append(f"{line} — `{dst}` has no feature `{dst_feature}`: `adds feature {dst}/{dst_feature}`")
+    destinations = {to for _from, to in moves.values()}
+    for context, name in sorted(born):
+        if name in of(context)[1]:
+            problems.append(f"`adds feature {context}/{name}` — `{context}` has it already")
+        elif (context, name) not in destinations:
+            problems.append(f"`adds feature {context}/{name}` — no criterion moves there")
+    return problems
+
+
+def move_across(plan_text: str, contexts: typing.Callable[[str], Entries]) -> typing.Dict[str, typing.Dict[str, typing.List[Entry]]]:
+    """{context: {feature: [entry]}} after a task's moves from one context to another — every file of each context the
+    moves touch; a moved criterion out of its file and into its destination's, key, rule, lines and tests word for
+    word, after the last criterion of its rule where the destination has the rule, else at the end. A file left
+    without a criterion maps to []. <contexts> reads a context's entries with their feature."""
+    moves = cross_moves(plan_text)
+    files: typing.Dict[str, typing.Dict[str, typing.List[Entry]]] = {}
+    for context in sorted({spot[0] for pair in moves.values() for spot in pair}):
+        by_feature: typing.Dict[str, typing.List[Entry]] = {}
+        for item in contexts(context):
+            by_feature.setdefault(item.get("feature", ""), []).append(item)
+        files[context] = by_feature
+    moving: typing.List[typing.Tuple[Entry, Spot]] = []
+    for key, ((src, src_feature), to) in sorted(moves.items()):
+        kept = files[src].get(src_feature, [])
+        moving += [(item, to) for item in kept if item["key"] == key]
+        files[src][src_feature] = [item for item in kept if item["key"] != key]
+    for item, (dst, dst_feature) in moving:
+        target = files[dst].setdefault(dst_feature, [])
+        arrived = {k: v for k, v in item.items() if k != "feature"}
+        same_rule = [i for i, held in enumerate(target) if held.get("rule") == item.get("rule")]
+        target.insert(same_rule[-1] + 1 if same_rule and item.get("rule") else len(target), arrived)
+    return {context: {feature: [{k: v for k, v in item.items() if k != "feature"} for item in items]
+                      for feature, items in by_feature.items()}
+            for context, by_feature in files.items()}

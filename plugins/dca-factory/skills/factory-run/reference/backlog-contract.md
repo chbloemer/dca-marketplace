@@ -222,7 +222,7 @@ settles, `<story>#<n>` (the row's number in that story's `findings.md`) or `<nam
 build and tidy gates run every test command the profile declares, whole, with the architecture and format checks; a
 test that existed before the task may not change (`tests-kept`), a new one may be added; a task that `cleans:` a class of the tests may drop a duplicate test, each assertion it made still made by a test of the tree. What holds is what held: its
 plan's spec delta may only move criteria between features of its context, word for word, where the task regroups its
-code by feature (`- moves <key>: <from> → <to>`, `- adds feature <name>`). Taking a feature away is not a task — an actor sees it gone — but a story whose criterion is the absence.
+code by feature (`- moves <key>: <from> → <to>`, `- adds feature <name>`). A task that cuts contexts anew moves criteria from one context to another the same way: `- moves <key>: <context>/<feature> → <context>/<feature>` (`<context>/context` for a context's own file), `- adds feature <context>/<name>` for a feature new to that context; the key may not stand in the other context already. Taking a feature away is not a task — an actor sees it gone — but a story whose criterion is the absence.
 
 ## Adopted story
 

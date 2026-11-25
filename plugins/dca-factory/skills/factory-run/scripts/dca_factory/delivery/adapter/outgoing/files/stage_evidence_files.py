@@ -84,7 +84,7 @@ from ..git.integration import (
 from .test_files import locate_tests, plan_levels, stage_bytes, unfinished_levels
 from .....spec.api import (
     delta_problems, derived, placement_problems, read_delta, rule_problems, story_entries, task_delta_lines,
-    task_delta_problems, touches)
+    task_delta_problems, touches, context_files, cross_move_problems, cross_moves, read_context)
 from ..spec.story_spec_files import adopt_rows, moved_tests, spec_backing, story_spec
 from ....domain.model.verdict import FindingState
 from ..git.repository import git, git_blob, head_blobs
@@ -749,9 +749,10 @@ class StageEvidenceFiles(StageEvidence):
         if not target:
             return SpecDelta(Place(shown(plan_path)), Place(shown(plan_path)),
                              (Detail("a task that moves criteria names its `context:`"),), (), Count(0), Count(0))
-        problems = task_delta_problems(text, spec, features)
+        problems = task_delta_problems(text, spec, features) + cross_move_problems(
+            text, lambda context: (read_context(context), {name for name, _p in context_files(context) if name}))
         return SpecDelta(Place(shown(plan_path)), Place(shown(target)), tuple(Detail(p) for p in problems), (),
-                         Count(0), Count(0), Count(len(read_delta(text)["moves"])))
+                         Count(0), Count(0), Count(len(read_delta(text)["moves"]) + len(cross_moves(text))))
 
     def strange_words(self, story: Story) -> typing.Tuple[StrangeWord, ...]:
         place = self.place_of(story.id).value

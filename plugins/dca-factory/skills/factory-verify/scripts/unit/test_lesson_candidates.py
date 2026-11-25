@@ -5,7 +5,7 @@ import unittest
 
 import support  # noqa: F401 — puts the package on the path
 
-from dca_factory.learning.domain.model.lesson import (Decided, Evidence, LessonId, LessonKind, LessonPlace, Signal,
+from dca_factory.learning.domain.model.lesson import (Decided, Evidence, FixedBy, LessonId, LessonKind, LessonPlace, Signal,
                                                       SignalKey, Signals, THRESHOLDS)
 from dca_factory.learning.domain.model.words import Count, Detail, Moment, StoryId
 
@@ -37,7 +37,7 @@ class LessonCandidatesTest(unittest.TestCase):
 
     def test_a_finding_candidate_counts_every_finding_and_the_share_tidy_fixed(self):
         items = signals(LessonKind.FINDING, 3) + [Signal(LessonKind.FINDING, SignalKey(KEYS[LessonKind.FINDING]),
-                                                         Evidence(StoryId("s-1"), Detail("s-1-02"), fixed=True))]
+                                                         Evidence(StoryId("s-1"), Detail("s-1-02"), fixed_by=FixedBy.TIDY))]
         (candidate,) = drawn(items)
         self.assertEqual((candidate.findings.value, candidate.fixed.value, candidate.stories.value), (4, 1, 3))
         (question,) = drawn(signals(LessonKind.QUESTION, 3))

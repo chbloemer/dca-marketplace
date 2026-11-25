@@ -12,7 +12,7 @@ from .....delivery.api import learning as delivery
 from .....sharedkernel.adapter.outgoing.profile.profile_files import read_profile, resolve_profile
 from ....application.shared.lesson_signals import LessonSignals
 from ....domain.model.effect import StoryRun
-from ....domain.model.lesson import (BACK_AFTER, Decided, Evidence, LessonKind, LessonPlace, OPEN_AT_ONCE, Signal,
+from ....domain.model.lesson import (BACK_AFTER, Decided, Evidence, FixedBy, LessonKind, LessonPlace, OPEN_AT_ONCE, Signal,
                                      SignalKey)
 from ....domain.model.words import Count, Detail, Moment, StoryId
 
@@ -51,7 +51,7 @@ def finding_signals(story: StoryId, row: Published) -> typing.List[Signal]:
     not be told without guessing."""
     perspective, defect, outcome = row["perspective"], row["defect"], row.get("outcome", "")
     evidence = Evidence(story, Detail(f"{story.value}#{row['n']}" + (f" ({outcome})" if outcome else "")),
-                        fixed=row.get("status", "") == "fixed-by-tidy")
+                        fixed_by=FixedBy.TIDY if row.get("status", "") == "fixed-by-tidy" else FixedBy.NOBODY)
     rule = RULE_ID.search(defect)
     code = DOMAIN_CODE.match(defect)
     found = []

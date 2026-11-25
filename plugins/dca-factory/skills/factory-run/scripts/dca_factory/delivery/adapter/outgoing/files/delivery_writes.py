@@ -17,8 +17,8 @@ from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     FLAKY_FINDINGS, JOURNAL, evidence_dir, evidence_rel, factory_home, place, places_in, shown)
 from .....spec.api import (
-    derived, lint_context, merge, merge_context, read_delta, read_spec, regroup_context, render_spec, scenarios_path,
-    story_entries)
+    cross_moves, derived, lint_context, merge, merge_context, move_across, read_context, read_delta, read_spec,
+    regroup_context, render_spec, scenarios_path, story_entries)
 from ....domain.model.backlog_facts import DONE_ROW, OPEN_ROW
 from ....domain.model.story import Delivery, StoryId
 from ....domain.model.story_state import Detail
@@ -316,21 +316,31 @@ def merge_spec(result: typing.Any, story_path: str, story_id: str, front: Front,
 
 
 def merge_task_spec(result: typing.Any, front: Front, story_id: str, runs: str) -> typing.Optional[bool]:
-    """The delivering gate's merge of a task's delta: the criteria it moves between its context's features, each
-    out of the file it stood in and into its new one, key, rule, lines and tests word for word. A task that moves
-    nothing writes nothing."""
+    """The delivering gate's merge of a task's delta: the criteria it moves between its context's features, and from one
+    context to another, each out of the file it stood in and into its new one, key, rule, lines and tests word for
+    word. A task that moves nothing writes nothing."""
     target, spec, _features, _feature = story_spec(front)
     plan = os.path.join(runs, story_id, "plan.md")
     if not target or journeys_hold(front) or not os.path.isfile(plan):
         return None
-    delta = read_delta(read_text(plan))
-    if not delta["moves"]:
+    text = read_text(plan)
+    delta, across = read_delta(text), cross_moves(text)
+    if not delta["moves"] and not across:
         return None
-    context = str(front.get("context", "")).strip()
-    written = write_context(result, context, target, regroup_context(spec, delta))
-    if written is None:
-        return False
+    written: typing.List[str] = []
+    if delta["moves"]:
+        context = str(front.get("context", "")).strip()
+        within = write_context(result, context, target, regroup_context(spec, delta))
+        if within is None:
+            return False
+        written += within
+    for context, files in sorted(move_across(text, read_context).items()):
+        moved = write_context(result, context, scenarios_path(context), files)
+        if moved is None:
+            return False
+        written += moved
     result.ok("spec", f"{', '.join(written) or shown(target)}: {len(delta['moves'])} moved between features"
+                      + (f", {len(across)} moved between contexts" if across else "")
                       + (f", {len(delta['features'])} feature(s) added" if delta["features"] else ""))
     return None
 
