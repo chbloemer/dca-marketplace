@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import typing
 
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import (
@@ -169,7 +170,22 @@ DIGEST_LEFT_OUT = STATE_KEYS + (CREATED_KEY, APPROVED_CONTRACT_KEY)
 def story_digest(path: str) -> str:
     """The story as planned: SHA-256 over the file with LF line endings and the state lines (`STATE_KEYS`) and its
     `created:` line left out — the front matter read by lines (`split_front`), an indented line never a key."""
+    return _digest_of_text(read_text(path).replace("\r\n", "\n"))
+
+
+#: An applied answer as the story keeps it — `- answered: …` under `## Assumptions`. A review's digest leaves these
+#: lines out: an answer a person gave after the review settles a question, it does not make the review stale.
+ANSWERED_LINE = re.compile(r"^\s*[-*]\s*answered:", re.IGNORECASE)
+
+
+def review_digest(path: str) -> str:
+    """The story as its review reads it: `story_digest` over the file with every applied answer line left out."""
     text = read_text(path).replace("\r\n", "\n")
+    return _digest_of_text("".join(line for line in text.splitlines(keepends=True) if not ANSWERED_LINE.match(line)))
+
+
+def _digest_of_text(text: str) -> str:
+    """`story_digest` over <text>, the file's text with LF line endings."""
     split = split_front(text)
     if split is not None:
         front_lines, body = split

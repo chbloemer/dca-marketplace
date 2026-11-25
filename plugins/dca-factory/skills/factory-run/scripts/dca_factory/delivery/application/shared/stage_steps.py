@@ -20,6 +20,11 @@ class StageSteps(OutputPort, typing.Protocol):
         """The stage's gate over the story: passed, waits for a person's acceptance, or refused."""
         ...
 
+    def gate_before(self, stage: str, story: str) -> GateOutcome:
+        """The stage's gate before the stage runs: the hand-over an earlier pass left for it is not checked — the
+        stage is about to write it anew."""
+        ...
+
     def quiet_gate(self, stage: str, story: str) -> GateOutcome:
         """The gate asked only whether a file already holds — its lines unread."""
         ...

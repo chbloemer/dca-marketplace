@@ -110,7 +110,7 @@ class RunStoryUseCase(RunStoryInputPort):
                 continue
             if Around.GATE_BEFORE in step.around:
                 self._lines.out(f"── gate {stage}")
-                if self._steps.gate(stage, story) is not GateOutcome.PASSED:
+                if self._steps.gate_before(stage, story) is not GateOutcome.PASSED:
                     self._lines.err(f"factory: gate '{stage}' refused the story. Fix it before the stage runs.")
                     return RunOutcome.FAILED
             if step.move is Move.BUILDER:

@@ -66,7 +66,8 @@ risk: sweet-spot | danger-zone — <why, one line>
    the story (a rule, a scenario or an `answered:` assumption).
 4. "A criterion already holds in the code" is always `open`: a reader can only suspect it; only an adoption proves it.
 
-The digest in the record is the one the story has when the last round ends — write it last.
+The digest in the record is the one the story has when the last round ends — write it last. It leaves the
+`- answered:` lines out: an answer applied afterwards settles a question and keeps the review standing.
 
 ## Risk
 

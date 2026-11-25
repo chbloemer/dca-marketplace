@@ -223,6 +223,10 @@ class RunnerStages(StoryRunJournal, StageSteps):
         with self._run.step(story, GATE_STEP + stage):
             return gate_outcome_of(self._run.gate(stage, story))
 
+    def gate_before(self, stage: str, story: str) -> GateOutcome:
+        with self._run.step(story, GATE_STEP + stage):
+            return gate_outcome_of(self._run.gate_before(stage, story))
+
     def quiet_gate(self, stage: str, story: str) -> GateOutcome:
         with self._run.step(story, GATE_STEP + stage):
             return gate_outcome_of(self._run.quiet_gate(stage, story))

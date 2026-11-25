@@ -2170,6 +2170,28 @@ def verify_runner(runner, verbose=False):
               code == 0 and story_delivered(root) and "closes the stage window an earlier run" in output
               and "changed while this stage runs" not in output, f"exit {code}; {output.strip().splitlines()[-3:]}")
 
+    # a story resumed `--from plan` with the plan an earlier pass left, which today's plan gate refuses: the gate
+    # before the plan stage does not check the hand-over the stage is about to write anew (WP-235)
+    for shared in ("", "--shared-builder"):
+        for root in throwaway():
+            build_project(root, extra_sources=((".dca-factory/runs/STORY-1/plan.md",
+                                                INVARIANT_PLAN.split("## Invariants")[0]),))
+            copy_scripts(runner, root)
+            tests_path = os.path.join(root, "fixture-tests.md")
+            with open(tests_path, "w", encoding="utf-8") as handle:
+                handle.write(TESTS)
+            os.remove(os.path.join(root, ".dca-factory", "runs", "STORY-1", "tests.md"))
+            with open(os.path.join(root, "greens.txt"), "w", encoding="utf-8") as handle:
+                handle.write(" ".join(re.sub(r"[./#]", "", s) for s in both_green) + "\n")
+            env = {"FACTORY_TOOL_CMD": verifier_cmd, "FIXTURE_STAND_IN": stand_in, "FIXTURE_TESTS": shell_path(tests_path),
+                   "FIXTURE_PY": shell_path(sys.executable), "FIXTURE_GREEN": shell_path(os.path.join(root, "greens.txt"))}
+            code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in",
+                                      *([shared] if shared else []), env=briefed(env))
+            check("resume: an old plan.md the plan gate would refuse is not checked before the plan stage runs again"
+                  + (" (shared builder)" if shared else ""),
+                  code == 0 and story_delivered(root) and "refused the story" not in output,
+                  f"exit {code}; {output.strip().splitlines()[-4:]}")
+
     # 1b-recheck. the runner's re-check of a shared builder refuses: a round with the gate's report, not a stop
     recheck_cmd = ('if [ "$FACTORY_STAGE" = builder ]; then '
                    'printf "%s\\n" "$FACTORY_PROMPT" >> \"$FIXTURE_HOME/builder-prompts.txt\"; '
@@ -5436,6 +5458,10 @@ def verify_places(args):
         stale = review("0" * 64, corrected)
         invented = review(digest, corrected.replace(":3 |", ":3 |").replace("| Thing |", "| Widget |"))
         asked = review(digest, "| 1 | 12 | — | — | open | Does an archived thing count? | asked |")
+        # an answer applied after the review writes `- answered:` into the story; the review stays on its digest (WP-235)
+        with open(story_file, "a", encoding="utf-8") as handle:
+            handle.write("- answered: an archived thing counts (DEC-STORY-1-01)\n")
+        applied = review(digest, corrected)
         write_file(root, "product/epics/sample/STORY-1/story.md", STORY)
         os.remove(os.path.join(root, "product/epics/sample/STORY-1/review.md"))
         older = gate_run(root, "--check-backlog")
@@ -5447,8 +5473,10 @@ def verify_places(args):
                              and stale.returncode == 1 and "earlier text" in stale.stdout
                              and invented.returncode == 1 and "`Widget`" in invented.stdout
                              and asked.returncode == 1 and "archived" in asked.stdout
+                             and applied.returncode == 0 and "earlier text" not in applied.stdout
                              and "story-review" not in older.stdout,
-                             " || ".join(r.stdout.strip()[-200:] for r in (missing, held, stale, invented, asked, older))))
+                             " || ".join(r.stdout.strip()[-200:] for r in (missing, held, stale, invented, asked, applied,
+                                                                            older))))
 
     # one configuration of the method below the factory's (WP-99): `dca.profile.yaml` gives the architecture
     # command and the places the factory's profile does not name; the factory's profile wins where it names one

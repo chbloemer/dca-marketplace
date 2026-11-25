@@ -1061,6 +1061,22 @@ class Run(ProfileSource):
                 f"where the code before this story fails it, else its break under {self.runs}/{story}/breaks/ "
                 f"(`<Class>--<method>.patch`, the smallest change to the production code that turns it red).")
 
+    def gate_before(self, stage: str, story: str) -> int:
+        """The gate of <stage> before the stage runs. A hand-over an earlier pass left — a story stopped and resumed,
+        or started again `--from` the stage — is set aside while the gate runs and put back after it: it is the
+        stage's input, not yet its output, and the gate after it checks what the stage writes."""
+        artefact = self.artefact(story, stage)
+        if not os.path.isfile(artefact):
+            return self.gate(stage, story)
+        aside = f"{self.evidence(story)}/{os.path.basename(artefact)}.before-gate"
+        os.makedirs(self.evidence(story), exist_ok=True)
+        os.replace(artefact, aside)
+        try:
+            return self.gate(stage, story)
+        finally:
+            if not os.path.isfile(artefact):
+                os.replace(aside, artefact)
+
     def quiet_gate(self, stage: str, story: str) -> int:
         """A gate whose lines nobody reads — the runner asks it only whether a file already holds."""
         with open(os.devnull, "w") as null:

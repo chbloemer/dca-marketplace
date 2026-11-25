@@ -12,7 +12,7 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_
 from ....domain.model.profile_facts import ContractNumber
 from ....domain.model.story_review import ReviewFacts, ReviewStanding, StoryReview, StoryRisk
 from ....domain.model.story_words import Detail
-from .story_layout import APPROVED_CONTRACT_KEY, story_digest
+from .story_layout import APPROVED_CONTRACT_KEY, review_digest, story_digest
 
 REVIEW_FILE = "review.md"
 #: The states a row ends in that leave nothing to ask.
@@ -27,17 +27,18 @@ def review_facts(cwd: str, story_path: str) -> ReviewFacts:
     stamp = str(front.get(APPROVED_CONTRACT_KEY, "")).strip()
     approved = ContractNumber(int(stamp)) if stamp.isdigit() else None
     path = os.path.join(os.path.dirname(story_path), REVIEW_FILE)
-    digest = story_digest(story_path)
+    digest = review_digest(story_path)
     if not os.path.isfile(path):
         return ReviewFacts(approved, None, Detail(digest))
-    return ReviewFacts(approved, read_review(cwd, path, digest), Detail(digest))
+    return ReviewFacts(approved, read_review(cwd, path, (digest, story_digest(story_path))), Detail(digest))
 
 
-def read_review(cwd: str, path: str, digest: str) -> StoryReview:
-    """The review at <path> against the story's digest now."""
+def read_review(cwd: str, path: str, digests: typing.Tuple[str, ...]) -> StoryReview:
+    """The review at <path> against the story now — made on any of <digests>: the review digest, which leaves the
+    applied answers out, or the whole story's, which a review written before that names."""
     front, body = read_front_matter(path)
     states = reader_states(front.get("readers"))
-    standing = ReviewStanding.STALE if str(front.get("digest", "")).strip() != digest \
+    standing = ReviewStanding.STALE if str(front.get("digest", "")).strip() not in digests \
         else ReviewStanding.NOT_RUN if not states or any(state != "ran" for state in states) else ReviewStanding.READ
     return StoryReview(standing, tuple(Detail(row) for row in open_rows(cwd, body)))
 

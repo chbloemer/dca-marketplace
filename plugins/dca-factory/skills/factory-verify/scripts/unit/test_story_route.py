@@ -33,7 +33,7 @@ class Translated:
     """A fake that answers in exit codes, read through the runner's own translation (`outcomes.py`) — as the runner's
     adapters read the processes they start."""
 
-    GATES = ("gate", "quiet_gate")
+    GATES = ("gate", "gate_before", "quiet_gate")
     RUNS = ("stopped_for_human", "stage", "builder", "reviews", "verifier")
 
     def __init__(self, fake):
@@ -314,6 +314,7 @@ class Stages:
         self.lines.append(f"fresh {stage.value}")
 
     quiet_gate = gate
+    gate_before = gate
 
     def report(self, story, stage):
         return GateReport(self.reports.get(stage, "gate:fail tests-red"))
