@@ -258,6 +258,22 @@ class HandAndMigration(unittest.TestCase):
             self.assertEqual(said, [])
             self.assertFalse(os.path.isfile(root_file))
 
+    def test_the_migration_leaves_a_delivered_story_whose_criteria_a_task_moved_into_another_context(self):
+        """A task moved the criteria from one context to another, word for word: the update does not merge them back
+        into the context the story named."""
+        with project() as p:
+            profiles.set_places({})
+            p.story("S-1", text=STORY.replace("status: approved", "status: delivered\ndelivered: 2026-10-01T00:00:00Z"))
+            migrations.migrate_spec(p.root, p.epics, p.runs, lambda _: None)
+            root_file = os.path.join(p.root, "product", "spec", "widgets", "scenarios.md")
+            preamble, entries = spec.read_spec(root_file)
+            write(os.path.join(p.root, "product", "spec", "parts", "scenarios.md"), spec.render_spec([], entries, "parts"))
+            os.remove(root_file)
+            said = []
+            migrations.migrate_spec(p.root, p.epics, p.runs, said.append)
+            self.assertEqual(said, [])
+            self.assertFalse(os.path.isfile(root_file))
+
     def test_the_migration_leaves_a_criterion_a_later_story_changed_and_adds_only_what_the_spec_lacks(self):
         """A delivered story whose criterion the spec holds in other words — a later story changed it, in a feature
         folder — is not merged back into its own file; a criterion of it the spec lacks is."""

@@ -23,7 +23,7 @@ from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     DEFAULTS, evidence_dir, evidence_rel, METHOD_PROFILE, METHOD_ROOT, place, PROFILE_FILE, read_flat, read_profile,
     resolve_profile, set_places, shown)
 from .....spec.api import (
-    context_folder, derived, merge, read_delta, read_spec, render_spec, story_entries)
+    context_folder, derived, merge, read_context, read_delta, read_spec, render_spec, story_entries)
 from ..git.repository import git
 from ..spec.story_spec_files import spec_target, story_spec
 from .findings_files import FINDINGS_FILE
@@ -160,8 +160,9 @@ def migrate_spec(cwd: str, epics: str, runs: str, say: Say) -> None:
     journey item into `journeys.md` — in the order of its `delivered:` time, its test lines from its `tests.md` where
     the run folder kept one; a story without a mapping is merged without test lines and named. Only a criterion the
     spec lacks is merged — and not one a delivered story's plan removed at the same time or later: one the spec holds
-    in other words was changed since, one it lacks so was taken out, and taking either back would undo that. A story whose criteria the spec holds already is left alone, so a second run
-    changes nothing."""
+    in other words was changed since, one it lacks so was taken out, and taking either back would undo that. A criterion
+    another context holds word for word was moved there by a task and stays where it is. A story whose criteria the spec
+    holds already is left alone, so a second run changes nothing."""
     delivered = []
     for story_path in story_files(epics):
         try:
@@ -178,6 +179,16 @@ def migrate_spec(cwd: str, epics: str, runs: str, say: Say) -> None:
         if os.path.isfile(plan):
             for key in read_delta(read_text(plan))["removes"]:
                 removed.setdefault((place_of(front), key), []).append(when)
+    spec_root = place("spec")
+    contexts = [name for name in (sorted(os.listdir(spec_root)) if os.path.isdir(spec_root) else [])
+                if os.path.isdir(os.path.join(spec_root, name))]
+    held_in = {name: {(item["key"], tuple(item["lines"])) for item in read_context(name)} for name in contexts}
+
+    def elsewhere(context: str) -> typing.Set[typing.Tuple[str, typing.Tuple[str, ...]]]:
+        """The criteria other contexts hold — a criterion a task moved into another context, word for word, is not
+        merged back into the context its story named."""
+        return set().union(*(held for name, held in held_in.items() if name != context_folder(context)))
+
     for when, story_id, story_path, front, body in sorted(delivered):
         target, held, _features, _feature = story_spec(front)
         assert target is not None       # the story was listed for its `spec_target`
@@ -187,7 +198,8 @@ def migrate_spec(cwd: str, epics: str, runs: str, say: Say) -> None:
         # folder is not merged back into the file the story names
         found = derived(story, held)
         story = [item for item in story if found.get(item["key"]) == "adds"
-                 and not any(w >= when for w in removed.get((place_of(front), item["key"]), []))]
+                 and not any(w >= when for w in removed.get((place_of(front), item["key"]), []))
+                 and (item["key"], tuple(item["lines"])) not in elsewhere(place_of(front))]
         if not story:
             continue
         try:
