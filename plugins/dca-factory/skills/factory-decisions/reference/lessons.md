@@ -27,7 +27,9 @@ lists them without writing; a person releases a draft like any task.
 Read the record's `## Evidence` and open what it names — the stories' decision records, the finding rows in
 `<story>/findings.md` (with the row's outcome), the journal's refusals, the `## Assumptions` lines, and the
 `contrast:` story — the same target done without this finding, what right looks like. Say what repeated, in how many stories, and what each place would
-mean for the next story. The recommendation is the factory's count, marked as such; it is never the answer.
+mean for the next story. For a finding, `factory.sh lessons` also names how many of its findings tidy fixed in its own
+change (`tidy fixed: k of n`, `fixed_by_tidy` in the json): a high share says the agent makes the mistake and cleans it
+itself — a lesson or a deterministic check saves the round trip. The recommendation is the factory's count, marked as such; it is never the answer.
 
 ## Take the answer
 

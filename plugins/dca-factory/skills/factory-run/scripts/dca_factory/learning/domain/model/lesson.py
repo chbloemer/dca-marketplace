@@ -219,6 +219,8 @@ class Evidence(Value):
     story: StoryId
     source: Detail
     began: typing.Optional[Moment] = None
+    #: a finding the tidy stage fixed in its own change (`fixed-by-tidy`) — counted all the same, never open
+    fixed: bool = False
 
     def began_after(self, moment: Moment) -> bool:
         """Whether the story's run began after <moment> — what it was told then included an answer given at it. Both
@@ -267,6 +269,10 @@ class Candidate(Value):
     said: typing.Optional[Detail] = None
     #: the file of the project description they would go to, where the questions named one
     file: typing.Optional[Detail] = None
+    #: every finding counted under its key, and the share of them tidy fixed itself — where a lesson or a
+    #: deterministic check would pay (WP-235)
+    findings: Count = Count(0)
+    fixed: Count = Count(0)
 
     @property
     def id(self) -> LessonId:
@@ -373,7 +379,9 @@ class Signals(Value):
                                    before if before is not None and before.placed else None,
                                    self.contrast(kind, key),
                                    next((s.said for s in first if s.said is not None), None),
-                                   next((s.file for s in first if s.file is not None), None)))
+                                   next((s.file for s in first if s.file is not None), None),
+                                   Count(len(first) if kind is LessonKind.FINDING else 0),
+                                   Count(sum(1 for s in first if s.evidence.fixed) if kind is LessonKind.FINDING else 0)))
         return tuple(sorted(drawn, key=lambda c: (c.kind.value, c.key.value)))
 
     @staticmethod

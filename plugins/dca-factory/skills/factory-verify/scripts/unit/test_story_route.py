@@ -86,14 +86,16 @@ class Route(unittest.TestCase):
                          [(n, Move.STAGE) for n in ("plan", "test", "build", "tidy", "judge", "document")])
         self.assertIn(Around.GATE_BEFORE, steps[0].around)
         self.assertIn(Around.GATE_AFTER, steps[1].around)
-        self.assertEqual({Around.PAUSE, Around.REVIEWS, Around.VERDICT}, set(steps[4].around))
+        self.assertEqual({Around.PAUSE, Around.REVIEWS, Around.GATE_AFTER}, set(steps[3].around))
+        self.assertEqual({Around.PAUSE, Around.VERDICT}, set(steps[4].around))
 
     def test_a_shared_builder_carries_its_window_and_requests_wait_until_it_is_done(self):
         steps = workflow().steps(StoryKind.STORY, StageName("test"), frozenset((Window.BUILDER, Window.VERIFIER)))
         self.assertEqual([(s.stage.value, s.move) for s in steps],
-                         [("test", Move.BUILDER), ("build", Move.CARRIED), ("tidy", Move.CARRIED),
+                         [("test", Move.BUILDER), ("build", Move.CARRIED), ("tidy", Move.STAGE),
                           ("judge", Move.VERIFIER)])
-        self.assertEqual([Around.PAUSE in s.around for s in steps], [True, False, False, True])
+        self.assertEqual([Around.PAUSE in s.around for s in steps], [True, False, True, True])
+        self.assertIn(Around.REVIEWS, steps[2].around)      # the reviewers read the built change before tidy
 
     def test_an_answer_applies_where_it_names_and_resumes_at_the_earlier_stage(self):
         plan, test, build = names("plan", "test", "build")
@@ -119,9 +121,11 @@ class Route(unittest.TestCase):
             judge = [s for s in workflow().steps(StoryKind.ADOPT, StageName("plan"), shared) if s.stage.value == "judge"]
             self.assertEqual(len(judge), 1)
             self.assertNotIn(Around.REVIEWS, judge[0].around)
-        for kind in (StoryKind.STORY, StoryKind.JOURNEY, StoryKind.TASK):
-            judge = [s for s in workflow().steps(kind, StageName("plan"), frozenset()) if s.stage.value == "judge"]
-            self.assertIn(Around.REVIEWS, judge[0].around)
+        # the reviews run before tidy where the kind runs it, else before the judge (WP-235)
+        for kind, before in ((StoryKind.STORY, "tidy"), (StoryKind.JOURNEY, "judge"), (StoryKind.TASK, "tidy")):
+            reviewed = [s.stage.value for s in workflow().steps(kind, StageName("plan"), frozenset())
+                        if Around.REVIEWS in s.around]
+            self.assertEqual([before], reviewed)
 
     def test_a_kind_skips_what_it_does_not_run_and_says_why(self):
         steps = workflow().steps(StoryKind.TASK, StageName("plan"), frozenset())
@@ -130,8 +134,9 @@ class Route(unittest.TestCase):
         self.assertIn("a task has no criterion to test", skipped[0].skipped.value)
 
     def test_the_windows_carry_what_the_kind_runs_from_where_it_starts(self):
-        self.assertEqual(workflow().window(StoryKind.TASK, Window.BUILDER), names("plan", "build", "tidy"))
-        self.assertEqual(workflow().window(StoryKind.STORY, Window.BUILDER, StageName("build")), names("build", "tidy"))
+        # the builder's window ends before tidy: the reviewers read the built change between them
+        self.assertEqual(workflow().window(StoryKind.TASK, Window.BUILDER), names("plan", "build"))
+        self.assertEqual(workflow().window(StoryKind.STORY, Window.BUILDER, StageName("build")), names("build",))
         self.assertEqual(workflow().window(StoryKind.ADOPT, Window.VERIFIER), names("judge"))
 
     def test_the_judges_back_test_sends_the_story_to_the_test_stage_anything_else_to_the_build(self):
@@ -341,10 +346,15 @@ class Stages:
         self.ran.append(stage)
         return 0
 
+    def continued(self, story, stage):
+        self.ran.append(f"continued {stage}")
+        return 0
+
     def dry(self, story, stage):
         self.ran.append(f"dry {stage}")
 
     def reviews(self, story, dry):
+        self.ran.append("reviews")
         return 0
 
     def sent_back(self, story):
@@ -410,8 +420,8 @@ class Run(unittest.TestCase):
         stages = Stages()
         code, said = run(stages)
         self.assertEqual(code, 0)
-        self.assertEqual(stages.ran, ["gate plan", "plan", "test", "gate test", "build", "gate build", "tidy",
-                                      "gate tidy", "judge", "document", "gate document"])
+        self.assertEqual(stages.ran, ["gate plan", "plan", "test", "gate test", "build", "gate build", "reviews",
+                                      "tidy", "gate tidy", "judge", "document", "gate document"])
         self.assertIn("factory: story S-1 ran through plan,test,build,tidy,judge,document.", said)
         self.assertEqual(stages.measured, ["S-1"])              # after the judge's pass, never a gate
 

@@ -35,6 +35,15 @@ def signals(kind, stories, key=None):
 
 class LessonCandidatesTest(unittest.TestCase):
 
+    def test_a_finding_candidate_counts_every_finding_and_the_share_tidy_fixed(self):
+        items = signals(LessonKind.FINDING, 3) + [Signal(LessonKind.FINDING, SignalKey(KEYS[LessonKind.FINDING]),
+                                                         Evidence(StoryId("s-1"), Detail("s-1-02"), fixed=True))]
+        (candidate,) = drawn(items)
+        self.assertEqual((candidate.findings.value, candidate.fixed.value, candidate.stories.value), (4, 1, 3))
+        (question,) = drawn(signals(LessonKind.QUESTION, 3))
+        self.assertEqual(question.findings.value, 0)
+
+
     def test_each_kind_below_its_threshold_writes_nothing(self):
         for kind, threshold in THRESHOLDS.items():
             with self.subTest(kind=kind):

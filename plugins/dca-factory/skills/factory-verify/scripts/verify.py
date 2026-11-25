@@ -1518,7 +1518,8 @@ def verify_runner(runner, verbose=False):
         check("stages: a profile `stages:` that is neither shared nor separate stops the run",
               code_bad == 2 and "neither shared nor separate" in out_bad, out_bad[-200:])
 
-    # 1a''. a task (WP-106): the shared builder carries plan, build and tidy — no test stage — and so do separate stages
+    # 1a''. a task (WP-106): the shared builder carries plan and build — no test stage —, the reviews read the change,
+    # tidy follows (WP-235); and so do separate stages
     for root in throwaway():
         build_project(root, story=TASK, tests=None, extra_sources=TASK_SOURCES)
         copy_scripts(runner, root)
@@ -1526,8 +1527,9 @@ def verify_runner(runner, verbose=False):
         output = subprocess.run([BASH, runner, "run", "--story", "STORY-1", "--tool", "claude", "--dry-run"], cwd=root,
                                 capture_output=True, text=True, env=plain_env, encoding="utf-8", errors="replace").stdout
         shared = [l for l in output.splitlines() if "would run" in l and "Carry out these stages" in l]
-        check("task: the shared builder carries plan, build and tidy, and no test stage",
-              bool(shared) and "this one session: plan, build, tidy." in shared[0] and "brief/test.md" not in shared[0],
+        check("task: the shared builder carries plan and build, and no test stage; the reviews and tidy follow it",
+              bool(shared) and "this one session: plan, build." in shared[0] and "brief/test.md" not in shared[0]
+              and "── stage tidy" in output and output.index("would run (review:") < output.index("── stage tidy"),
               [l[:240] for l in shared][:1] or output[-300:])
         code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--tool", "claude", "--dry-run",
                                   "--separate-stages")
@@ -1589,7 +1591,8 @@ def verify_runner(runner, verbose=False):
                           "--shared-verifier", env=dict(quiet_env, PATH=path))[1]
         check("tool per unit: the profile's `tool.verifier` starts judge and document with that tool, the builder with "
               "the run's; with separate stages `tool.judge` is the judge's alone; `--tool` names one tool for every unit",
-              "plan+test+build+tidy  (tool: claude" in output and "judge+document  (tool: codex" in output
+              "plan+test+build  (tool: claude" in output and "── stage tidy  (tool: claude" in output
+              and "judge+document  (tool: codex" in output
               and "judge+document  (tool: claude" in both and "── stage judge  (tool: codex" in separate
               and "── stage document  (tool: claude" in separate,
               [l for l in output.splitlines() if l.startswith(("── stage", "factory:"))][:8]
@@ -1861,14 +1864,18 @@ def verify_runner(runner, verbose=False):
         check("runner: every gate run is kept, not only a refusal",
               len([f for f in kept if f.startswith("gate-")]) >= 4)
 
-    # 1b'. --shared-builder: plan to tidy in one process, gated by it and re-checked by the runner
-    builder_cmd = ('if [ "$FACTORY_STAGE" = builder ]; then for s in plan test build tidy; do '
+    # 1b'. --shared-builder: plan to build in one process, gated by it and re-checked by the runner; the reviews read
+    # the built change, then tidy continues the builder's session where the tool can resume it (WP-235). The stand-in
+    # names its session as Claude's stream does and keeps the session it was asked to continue.
+    builder_cmd = ('printf \'{"type":"system","subtype":"init","session_id":"s-%s"}\\n\' "$FACTORY_STAGE"; '
+                   'if [ -n "${FACTORY_RESUME:-}" ]; then echo "$FACTORY_STAGE $FACTORY_RESUME" >> resumed.txt; fi; '
+                   'if [ "$FACTORY_STAGE" = builder ]; then for s in plan test build; do '
                    'FACTORY_STAGE=$s sh -c "$FIXTURE_STAND_IN"; '
                    'if [ "$s" = test ] && [ -z "${FIXTURE_SKIP_TEST_GATE:-}" ]; then '
                    '"$FIXTURE_PY" .agents/factory/story-gate.py --story STORY-1 --stage test >/dev/null; fi; done; '
                    'else sh -c "$FIXTURE_STAND_IN"; fi')
     for _ in one_shard():
-        def shared_run(skip_test_gate=False, dry=False, **project):
+        def shared_run(skip_test_gate=False, dry=False, resumes=False, **project):
             with tmpdir() as root:
                 build_project(root, **project)
                 copy_scripts(runner, root)
@@ -1883,6 +1890,8 @@ def verify_runner(runner, verbose=False):
                        "FIXTURE_GREEN": shell_path(os.path.join(root, "greens.txt"))}
                 if skip_test_gate:
                     env["FIXTURE_SKIP_TEST_GATE"] = "1"
+                if resumes:
+                    env["FACTORY_TOOL_RESUMES"] = "on"
                 args = ["run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in", "--shared-builder"] \
                     + (["--dry-run"] if dry else [])
                 code, output = run_runner(runner, root, *args, env=env)
@@ -1890,24 +1899,47 @@ def verify_runner(runner, verbose=False):
                 starts = [l.split("\t")[2] for l in open(journal, encoding="utf-8").read().splitlines()
                           if "\tstage-start\t" in l and "\tstage-start\treview:" not in l] if os.path.isfile(journal) else []
                 lines = lambda path: (open(path, encoding="utf-8").read().splitlines() if os.path.isfile(path) else [])
+                events = [l.split("\t") for l in lines(journal)]
                 extras = {"calls": lines(os.path.join(root, "build", "runner-calls.log")),
-                          "suites": lines(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "suites.tsv"))}
+                          "suites": lines(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "suites.tsv")),
+                          "resumed": lines(os.path.join(root, "resumed.txt")),
+                          "order": [e[2] for e in events if len(e) > 2 and e[1] == "stage-start"],
+                          "tidy": [l for l in lines(journal) if "\tstage-start\ttidy\t" in l]}
                 return code, output, starts, story_delivered(root), extras
         code, output, starts, delivered, extras = shared_run()
         stage_lines = [l.split("  (")[0][3:] for l in output.splitlines() if l.startswith("── stage ")]
-        check("shared builder: plan to tidy run as one process, then judge and document each in their own",
-              code == 0 and starts == ["builder", "judge", "document"] and delivered
-              and stage_lines == ["stage plan+test+build+tidy", "stage judge", "stage document"]
-              and "ran through plan,test,build,tidy,judge,document." in output,
-              f"exit {code}; starts {starts}; {stage_lines}; {output.strip().splitlines()[-3:]}")
-        check("shared builder: the runner re-checks the build and tidy gates itself",
-              "── gate build  (re-checked by the runner)" in output and "── gate tidy  (re-checked by the runner)" in output,
+        order = extras["order"]
+        check("shared builder: plan to build run as one process, the reviews read the change, then tidy, judge and "
+              "document each in their own",
+              code == 0 and starts == ["builder", "tidy", "judge", "document"] and delivered
+              and stage_lines == ["stage plan+test+build", "stage tidy", "stage judge", "stage document"]
+              and "ran through plan,test,build,tidy,judge,document." in output
+              and [o for o in order if o.startswith("review:")] == order[1:4] and order[4:5] == ["tidy"],
+              f"exit {code}; starts {starts}; {stage_lines}; order {order}; {output.strip().splitlines()[-3:]}")
+        check("shared builder: the judge runs no review the reviewers before tidy wrote — three review processes, "
+              "none after tidy",
+              len([o for o in order if o.startswith("review:")]) == 3 and "tidy" in order
+              and not any(o.startswith("review:") for o in order[order.index("tidy"):]), order)
+        check("shared builder: a stand-in that cannot resume runs tidy fresh — the runner names why, no session passed",
+              "── stage tidy  (tool: stand-in, fresh context — the tool cannot resume the builder's session)" in output
+              and extras["resumed"] == [] and bool(extras["tidy"]) and "\tresumed=" not in extras["tidy"][0],
+              ([l for l in output.splitlines() if l.startswith("── stage tidy")], extras["resumed"], extras["tidy"]))
+        check("shared builder: the runner re-checks the build gate itself, and tidy's gate runs after tidy",
+              "── gate build  (re-checked by the runner)" in output and "── gate tidy" in output,
               [l for l in output.splitlines() if l.startswith("── gate")])
-        # WP-79 A3: the runner's gates record their passing suite runs; the tidy re-check, on the tree the
-        # build re-check just recorded, runs none. The stand-in's own test gate (2 calls, one per command)
-        # and the build re-check (2) are the only calls; on a gate without the record there are 6.
-        check("shared builder: the tidy re-check on the tree the build re-check recorded runs no suite",
-              len(extras["calls"]) == 4 and "recorded at" in output and len(extras["suites"]) >= 2,
+        code, output, starts, delivered, extras = shared_run(resumes=True)
+        check("shared builder: a tool that resumes continues the builder's own session for tidy — the session its "
+              "stream named, journaled as `resumed=`, delivered",
+              code == 0 and delivered and extras["resumed"] == ["tidy s-builder"]
+              and "── stage tidy  (tool: stand-in, the builder's session resumed)" in output
+              and bool(extras["tidy"]) and "\tresumed=s-builder" in extras["tidy"][0],
+              (code, extras["resumed"], extras["tidy"], [l for l in output.splitlines() if l.startswith("── stage")]))
+        # WP-79 A3: the runner's gates record their passing suite runs, and a gate on a recorded tree runs none. The
+        # stand-in's own test gate (2 calls, one per command), the build re-check (2) and tidy's own gate after the
+        # tidy stage changed the tree (2) are the only calls — the reviews between them run no suite.
+        check("shared builder: each tree's suite runs once — the test gate, the build re-check, tidy's gate; a gate on "
+              "a recorded tree reuses it",
+              len(extras["calls"]) == 6 and "recorded at" in output and len(extras["suites"]) >= 2,
               f"calls {extras['calls']}; suites {len(extras['suites'])} row(s); "
               f"{[l for l in output.splitlines() if 'recorded at' in l][:2]}")
         code, output, starts, delivered, _extras = shared_run(skip_test_gate=True)
@@ -1931,7 +1963,7 @@ def verify_runner(runner, verbose=False):
               f"exit {code}; {stage_lines}; {output.strip().splitlines()[-3:]}")
         code, output, starts, delivered, _extras = shared_run(dry=True)
         check("shared builder: the dry run shows the one shared invocation and starts nothing",
-              "stage plan+test+build+tidy  (tool: stand-in, one shared context)" in output and starts == [],
+              "stage plan+test+build  (tool: stand-in, one shared context)" in output and starts == [],
               [l for l in output.splitlines() if l.startswith("── stage")])
 
     # 1b''. --shared-verifier: judge and document in one process, the document gate re-checked by the runner
@@ -1997,9 +2029,10 @@ def verify_runner(runner, verbose=False):
               f"exit {code}; starts {starts}; {output.strip().splitlines()[-2:]}")
         code, output, starts, delivered, paths = verifier_run(builder=True)
         stage_lines = [l.split("  (")[0][3:] for l in output.splitlines() if l.startswith("── stage ")]
-        check("shared verifier: with the shared builder a story runs in two processes — one builds, one checks — never one",
-              code == 0 and starts == ["builder", "verifier"] and delivered
-              and stage_lines == ["stage plan+test+build+tidy", "stage judge+document"],
+        check("shared verifier: with the shared builder a story's builder and its tidy build, one process checks — "
+              "never one with the builder",
+              code == 0 and starts == ["builder", "tidy", "verifier"] and delivered
+              and stage_lines == ["stage plan+test+build", "stage tidy", "stage judge+document"],
               f"exit {code}; starts {starts}; {stage_lines}")
         code, output, starts, delivered, paths = verifier_run(story=ADOPTED, green=both_green)
         stage_lines = [l.split("  (")[0][3:] for l in output.splitlines()
@@ -2105,7 +2138,7 @@ def verify_runner(runner, verbose=False):
                   + ("rewrites its file" if rewrite else "changes nothing")
                   + " holds for this pass — no `same` mark for a plan the window did not run, delivered",
                   code == 0 and story_delivered(root) and not stray
-                  and starts == ["builder", "verifier", "builder", "verifier"] and "gate 'document' refused" not in output,
+                  and starts == ["builder", "tidy", "verifier", "builder", "tidy", "verifier"] and "gate 'document' refused" not in output,
                   f"exit {code}; starts {starts}; stray {stray}; {output.strip().splitlines()[-4:]}")
 
     # #143: a run stopped by a signal closes its stage window, so a person may change the story before the next run —
@@ -2324,18 +2357,23 @@ def verify_runner(runner, verbose=False):
               code == 0 and delivered and not asked and starts[:2] == ["builder", "builder"]
               and "goes back to the test stage" in output,
               f"exit {code}; starts {starts}; {output.strip().splitlines()[-3:]}")
-        # 0.55.1: the shared builder went back to the test stage in its own session, repaired the test, built again and
-        # tidied — build.md still carries the finding's `back: test`, tidy.md is newer. That round converged; sending
-        # the story back again would find nothing to do, three times, and end in needs-human (bench 2026-10-01).
+        # 0.55.1: the shared builder went back to the test stage in its own session, repaired the test and built again
+        # — build.md still carries the finding's `back: test`; its test gate ran after its build gate. That round
+        # converged; sending the story back again would find nothing to do, three times, and end in needs-human (bench
+        # 2026-10-01).
         resolved_cmd = ('if [ "$FACTORY_STAGE" = builder ]; then '
-                        'for s in plan test build tidy; do case "$FACTORY_PROMPT" in *"brief/$s.md"*) '
+                        'for s in plan test build; do case "$FACTORY_PROMPT" in *"brief/$s.md"*) '
                         'FACTORY_STAGE=$s sh -c "$FIXTURE_STAND_IN"; '
                         'if [ "$s" = test ]; then "$FIXTURE_PY" .agents/factory/story-gate.py --story STORY-1 --stage test >/dev/null; fi; '
-                        'if [ "$s" = build ]; then printf "\\n## Back to the test stage\\nback: test\\n" >> .dca-factory/runs/STORY-1/build.md; sleep 1; fi ;; '
+                        'if [ "$s" = build ]; then printf "\\n## Back to the test stage\\nback: test\\n" >> .dca-factory/runs/STORY-1/build.md; '
+                        '"$FIXTURE_PY" .agents/factory/story-gate.py --story STORY-1 --stage build >/dev/null; '
+                        '"$FIXTURE_PY" .agents/factory/story-gate.py --story STORY-1 --stage test >/dev/null; '
+                        '"$FIXTURE_PY" .agents/factory/story-gate.py --story STORY-1 --stage build >/dev/null; fi ;; '
                         'esac; done; '
                         'else sh -c "$FIXTURE_STAND_IN"; fi')
         code, output, starts, delivered, prompts, asked = buildback_run(shared=True, cmd=resolved_cmd)
-        check("build sent back: a `back: test` the shared session repaired before tidy is no round — one builder, delivered",
+        check("build sent back: a `back: test` the shared session repaired itself — its test gate after its build gate "
+              "— is no round: one builder, delivered",
               code == 0 and delivered and not asked and starts.count("builder") == 1
               and "goes back to the test stage" not in output,
               f"exit {code}; starts {starts}; {output.strip().splitlines()[-3:]}")
@@ -2370,8 +2408,8 @@ def verify_runner(runner, verbose=False):
         starts = [l.split("\t")[2] for l in open(journal, encoding="utf-8").read().splitlines()
                   if "\tstage-start\t" in l and "\tstage-start\treview:" not in l] if os.path.isfile(journal) else []
         check("story-pass: a document gate refused over an earlier pass's build runs on from the build — "
-              "builder, verifier, builder, verifier, delivered",
-              code == 0 and story_delivered(root) and starts == ["builder", "verifier", "builder", "verifier"]
+              "builder, tidy, verifier, twice, delivered",
+              code == 0 and story_delivered(root) and starts == ["builder", "tidy", "verifier", "builder", "tidy", "verifier"]
               and "runs stage 'build' again" in output,
               f"exit {code}; starts {starts}; {output.strip().splitlines()[-4:]}")
 
@@ -2867,9 +2905,9 @@ exit 0
               and "STORY-2 tidy" not in invocations(root),
               f"exit {code}; {output.strip().splitlines()[-4:]}; {invocations(root)}")
 
-    # nine invocations per story: the six stages and the three reviewers before the judge — started at once, so
+    # nine invocations per story: the six stages and the three reviewers between build and tidy — started at once, so
     # their order in the log is not the run's to decide; `norm` sorts each run of reviewer entries
-    six = ["plan", "test", "build", "tidy", "review:clean-code", "review:ddd", "review:hexagonal", "judge", "document"]
+    six = ["plan", "test", "build", "review:clean-code", "review:ddd", "review:hexagonal", "tidy", "judge", "document"]
 
     def norm(ran):
         out, i = list(ran), 0
@@ -3054,7 +3092,8 @@ exit 0
                                     "--from", "build", "--story-budget", "2500", env=env)
         check("usage: --story-budget stops dispatch once the story has used it, and a restart keeps the count",
               code == 4 and first == 3 and code2 == 4 and len(invocations(root)) == 3
-              and "has used 3000 tokens" in output2, f"exit {code}/{code2}, invocations {first}/{len(invocations(root))}")
+              and ("has used 3000 tokens" in output2 or "has reached its --story-budget 2500" in output2),
+              f"exit {code}/{code2}, invocations {first}/{len(invocations(root))}; {output2.strip().splitlines()[-3:]}")
     for root in throwaway():
         env = backlog_fixture(root)
         code, output = run_runner(runner, root, "run", "--story", "STORY-2", "--tool", "stand-in", env=env)
@@ -11617,7 +11656,7 @@ def verify_worktrees(runner, verbose=False):
                 check("worktree: shared, the builder of a resumed story whose own mapped test the main line changed "
                       "starts at the test stage and is told which tests to record on the merged files",
                       waited and resumed[:1] == ["builder"]
-                      and "this one session: test, build, tidy." in prompt
+                      and "this one session: test, build." in prompt
                       and "the main line was merged into the story's branch" in prompt and "WidgetPageTest.java" in prompt,
                       f"waited {waited}; resumed {resumed}; prompt {prompt[:300]!r}")
                 continue

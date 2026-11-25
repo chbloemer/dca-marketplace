@@ -122,7 +122,8 @@ class RunStoryUseCase(RunStoryInputPort):
             if step.move is Move.CARRIED:
                 ran.append(stage)
                 continue
-            # The reviews come before the judge: one process per perspective, at once.
+            # The reviews read the built change before tidy (before the judge where the kind runs no tidy): one process
+            # per perspective, at once.
             if Around.REVIEWS in step.around:
                 reviewed = self._steps.reviews(story, dry)
                 if reviewed is not RunOutcome.RAN_THROUGH:
@@ -158,7 +159,9 @@ class RunStoryUseCase(RunStoryInputPort):
             if dry:
                 self._steps.dry(story, stage)
             else:
-                ran_stage = self._steps.stage(story, stage)
+                # The stage the reviews ran before goes on in the builder's own session (WP-235): it keeps its context.
+                continues = Window.BUILDER in command.shared and self._window(step.stage) is Window.BUILDER
+                ran_stage = self._steps.continued(story, stage) if continues else self._steps.stage(story, stage)
                 if ran_stage is not RunOutcome.RAN_THROUGH:
                     return ran_stage
                 after = self._after_stage(story, kind, step.stage)
@@ -229,13 +232,13 @@ class RunStoryUseCase(RunStoryInputPort):
             adopted = self._adopted(command, kind, resume)
             if adopted is not None:
                 return adopted
-        # A `back: test` the session already acted on is no round: tidy.md newer than build.md says it repaired the
-        # test, built again and tidied — the re-checked gates below decide.
-        repaired = role_of(Role.TIDIES).value in stages and self._journal.repaired(story)
+        # A `back: test` the session already acted on is no round: its test gate ran after its build gate, so it
+        # repaired the test and built again — the re-checked gates below decide.
         sent_back = role_of(Role.BUILDS).value in stages and self._journal.sent_back(story)
+        repaired = sent_back and self._journal.repaired(story)
         if sent_back and repaired:
             self._lines.out("factory: build.md names a defect in a test's own code that the shared session repaired "
-                            "before tidy — the gates re-check it.")
+                            "itself — the gates re-check it.")
         if sent_back and not repaired:
             return self._sent_back(story, kind)
         for stage in stages:
@@ -472,6 +475,11 @@ class RunStoryUseCase(RunStoryInputPort):
     def _runs(kind: StoryKind, stage: StageName) -> bool:
         found = workflow().stage(stage)
         return found is not None and kind in found.kinds
+
+    @staticmethod
+    def _window(stage: StageName) -> typing.Optional[Window]:
+        found = workflow().stage(stage)
+        return found.window if found is not None else None
 
     @staticmethod
     def _traits(stage: str) -> typing.FrozenSet[Trait]:

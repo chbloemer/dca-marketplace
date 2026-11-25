@@ -59,6 +59,9 @@ def render(model: typing.Dict[str, typing.Any], form: str) -> int:
     for c in model["candidates"]:
         print(f"\n{c['id']}\t{c['kind']}\t{c['key']}\t{c['stories']} stories")
         print("  evidence: " + ", ".join(e["source"] for e in c["evidence"]))
+        if c.get("fixed_by_tidy"):
+            fixed, findings = c["fixed_by_tidy"]["fixed"], c["fixed_by_tidy"]["findings"]
+            print(f"  tidy fixed: {fixed} of {findings} finding(s) ({round(100 * fixed / findings)} %) in its own change")
         print("  places: " + ", ".join(p["place"] + (" (recommended)" if p["place"] == c["recommended"] else "")
                                        for p in c["places"]))
     print(f"\nfactory: {len(model['candidates'])} lesson candidate(s) not yet asked")

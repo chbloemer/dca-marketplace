@@ -781,6 +781,22 @@ def stream_limit(path: str, fmt: typing.Optional[str] = None) -> typing.Optional
     return reader_of(raw, fmt).limit(raw)
 
 
+def stream_session(path: str, keys: typing.Iterable[str]) -> str:
+    """The session one process's output names — the first event that carries one of <keys> (a tool record's
+    `session_key`: Claude's init and result events, Codex's thread.started, every OpenCode event); "" where none."""
+    try:
+        raw = read_text(path)
+    except (OSError, GateError):
+        return ""
+    wanted = [key for key in keys if key]
+    for event in _json_lines(raw):
+        for key in wanted:
+            value = event.get(key)
+            if isinstance(value, str) and re.fullmatch(r"[\w.-]+", value):
+                return value
+    return ""
+
+
 def follow_render(event: Json, denied: typing.AbstractSet[str] = frozenset()) -> typing.List[str]:
     """The lines one common event stands for — [] for an event that shows nothing. `denied` holds the ids of the
     calls the stream's result names as denied permission: known once the process ended, so a running one shows such

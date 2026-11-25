@@ -50,7 +50,8 @@ def finding_signals(story: StoryId, row: Published) -> typing.List[Signal]:
     throws different words together. A finding that names none of them is counted nowhere: what is the same could
     not be told without guessing."""
     perspective, defect, outcome = row["perspective"], row["defect"], row.get("outcome", "")
-    evidence = Evidence(story, Detail(f"{story.value}#{row['n']}" + (f" ({outcome})" if outcome else "")))
+    evidence = Evidence(story, Detail(f"{story.value}#{row['n']}" + (f" ({outcome})" if outcome else "")),
+                        fixed=row.get("status", "") == "fixed-by-tidy")
     rule = RULE_ID.search(defect)
     code = DOMAIN_CODE.match(defect)
     found = []

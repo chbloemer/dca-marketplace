@@ -31,7 +31,9 @@ def candidate_model(candidate: Candidate) -> Model:
                 recommended=candidate.recommended.value,
                 placed=(dict(place=candidate.placed.place.value, stories=candidate.placed.stories.value)
                         if candidate.placed is not None and candidate.placed.place is not None else None),
-                contrast=candidate.contrast.value if candidate.contrast is not None else None)
+                contrast=candidate.contrast.value if candidate.contrast is not None else None,
+                fixed_by_tidy=(dict(fixed=candidate.fixed.value, findings=candidate.findings.value)
+                               if candidate.findings.value else None))
 
 
 class ShowLessonsUseCase(ShowLessonsInputPort):

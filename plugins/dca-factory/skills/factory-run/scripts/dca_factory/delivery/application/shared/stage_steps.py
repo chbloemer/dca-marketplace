@@ -38,6 +38,11 @@ class StageSteps(OutputPort, typing.Protocol):
         """The stage in a process of its own: ran through when it ran and wrote its file, else how the run ends."""
         ...
 
+    def continued(self, story: str, stage: str) -> RunOutcome:
+        """The stage in the shared builder's own session, resumed where the tool can, else in a process of its own:
+        as `stage` ends."""
+        ...
+
     def dry(self, story: str, stage: str) -> None:
         """What the stage's process would be started with, said."""
         ...

@@ -176,6 +176,8 @@ class Run(ProfileSource):
         self.worker = worker or f"runner:{socket.gethostname() or 'host'}:{os.getpid()}"
         self.suites_key = secrets.token_hex(16)
         self.invocations = 0
+        #: the builder's session per story, as (tool, id), for the stage the reviews ran before (WP-235)
+        self.sessions: typing.Dict[str, typing.Tuple[str, str]] = {}
         self.gate_first = False
         self.max_stages = options.max_stages
         self.story_budget = options.story_budget
@@ -526,11 +528,12 @@ class Run(ProfileSource):
         return list(dict.fromkeys(f for f in found if not (f + os.sep).startswith(inside)))
 
     def invoke(self, tool: str, prompt: str, raw: str, stage: str, story: typing.Optional[str],
-               count: bool = True) -> int:
-        """One stage's tool process (`ToolProcesses.invoke`), counted against `--max-stages` where `count`."""
+               count: bool = True, session: str = "") -> int:
+        """One stage's tool process (`ToolProcesses.invoke`), counted against `--max-stages` where `count`; it
+        continues <session> where one is named."""
         if count:
             self.invocations += 1
-        return self.processes.invoke(tool, prompt, raw, stage, story)
+        return self.processes.invoke(tool, prompt, raw, stage, story, session)
 
     # --- what the files say --------------------------------------------------------------------------------
     def verdict_of(self, story: str) -> str:
@@ -870,6 +873,12 @@ class Run(ProfileSource):
         began = time.time()
         invoked = self.owned_invoke(story, window, lambda: self.invoke(tool, prompt, raw, window, story))
         self.processes.record_usage(story, window, tool, raw, int(time.time() - began))
+        if window == "builder":
+            session = self.processes.session_of(raw) if invoked == 0 else ""
+            if session:
+                self.sessions[story] = (tool, session)
+            else:
+                self.sessions.pop(story, None)
         self.journal_line(story, f"{utc()}\tstage-end\t{window}\texit={exit_field(invoked)}")
         # What the window changed is recorded however it ended: a file a stage made before the tool failed or a signal
         # stopped it is the story's all the same, and only `stages-made.txt` takes an untracked file into its commit.
@@ -1087,8 +1096,22 @@ class Run(ProfileSource):
             finally:
                 sys.stdout, sys.stderr = saved
 
-    def run_one(self, story: str, tool: str, stage: str) -> int:
-        """One stage in a process of its own; 0 when it ran and its file stands, else the run's exit code."""
+    def continue_builder(self, story: str, tool: str, stage: str) -> int:
+        """<stage> in the builder's own session, resumed with the stage's prompt, where this run's builder named one and
+        the stage's tool can continue it (`ToolProcesses.resumes`) — it keeps its context and its cache; else in a
+        process of its own. As `run_one` ends."""
+        used = self.tools.tool_for(stage, tool)
+        kept = self.sessions.pop(story, None)
+        session = kept[1] if kept and kept[0] == used and self.processes.resumes(used) else ""
+        how = "the builder's session resumed" if session else (
+            "fresh context — the tool cannot resume the builder's session" if kept else "fresh context")
+        print(f"── stage {stage}  (tool: {used}, {how})")
+        self.tool_in_flight = used
+        return self.run_one(story, tool, stage, session)
+
+    def run_one(self, story: str, tool: str, stage: str, session: str = "") -> int:
+        """One stage in a process of its own — or continuing <session>; 0 when it ran and its file stands, else the
+        run's exit code."""
         self.checkpoint()
         if not self.renew():
             err(f"factory: the checkout was taken over by another worker before stage '{stage}' — stopping.")
@@ -1128,10 +1151,11 @@ class Run(ProfileSource):
             print(f"factory: model.{tool}.{stage}: {requested} — {note}")
         self.gates.owned("start", stage, story)
         self.journal_line(story, f"{stage_started}\tstage-start\t{stage}\ttool={tool}{model_fields}"
-                                 f"{self.tools.effort_field(tool, stage)}")
+                                 f"{self.tools.effort_field(tool, stage)}" + (f"\tresumed={session}" if session else ""))
         raw = f"{evidence}/{stage}.{utc('%H%M%S')}.out"
         began = time.time()
-        invoked = self.owned_invoke(story, stage, lambda: self.invoke(tool, self.prompt_for(stage, story), raw, stage, story))
+        invoked = self.owned_invoke(story, stage, lambda: self.invoke(tool, self.prompt_for(stage, story), raw, stage,
+                                                                       story, session=session))
         self.processes.record_usage(story, stage, tool, raw, int(time.time() - began))
         # recorded however the stage ended, as a shared window's: the files it made reach the story's commit
         self.gates.observe(story, Edge.END, stage)

@@ -5,9 +5,12 @@ verifier, in full.
 
 **Plan to tidy in one context — the default.** The builder stages share a context ("shared builder")
 unless the profile says `stages: separate`, the person asks for separate stages (`factory.sh run
---separate-stages`) or `FACTORY_SHARED_BUILDER=0` is set. In the runner, one process carries plan, test, build and tidy and runs each
-stage's gate itself; the runner checks that the red proof exists and runs the build and tidy gates
-again. In a session, the same variant is one subagent for plan to tidy, running the gate after each
+--separate-stages`) or `FACTORY_SHARED_BUILDER=0` is set. In the runner, one process carries plan, test and build and runs each
+stage's gate itself; the runner checks that the red proof exists and runs the build gate again. Then the review
+perspectives read the built change, each in a process of its own, and the runner resumes the builder's session with
+tidy's brief — `claude --resume <session>`, `opencode run --session <session>`, the id from the builder's stream; a
+tool without a resume the runner can use (Codex: `codex exec resume` takes no `--add-dir`) runs tidy in a fresh
+process. In a session, the same variant is one subagent for plan to tidy, running the gate after each
 stage and stopping on a refusal it cannot fix in three attempts; its window is marked as one stage,
 `builder` — `--stage-start builder` before it, `--stage-end builder` after its last file — and the gate
 reads that window as plan to tidy. After the end mark do what the runner does: check that

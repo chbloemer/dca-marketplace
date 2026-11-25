@@ -33,6 +33,7 @@ from ....domain.model.jump import Jumped, Restarted
 from ....domain.model.stage import StageName, StoryKind
 from ....domain.model.story_state import GateReport, Judged, Rounds
 from ..files.run_marks import judged_of
+from ..files.journal_files import journal_events
 from ..files.judge_rows_files import judge_rows, keep_judged_diff
 from ..files.judge_record import answered_places, record_judge_round, record_verdict
 from ....domain.model.judge_rows import JudgeRow
@@ -257,6 +258,9 @@ class RunnerStages(StoryRunJournal, StageSteps):
         self._announce(stage)
         return outcome_of(self._run.run_one(story, self._tool, stage))
 
+    def continued(self, story: str, stage: str) -> RunOutcome:
+        return outcome_of(self._run.continue_builder(story, self._tool, stage))
+
     def dry(self, story: str, stage: str) -> None:
         tool = self._announce(stage)
         self._run.processes.dry_lines(tool, self._run.prompt_for(stage, story, dry=True), stage)
@@ -283,7 +287,20 @@ class RunnerStages(StoryRunJournal, StageSteps):
         return self._run.back_to(story, stage_of(Role.BUILDS)) == stage_of(Role.TESTS)
 
     def repaired(self, story: str) -> bool:
-        return newer(f"{self._run.runs}/{story}/tidy.md", f"{self._run.runs}/{story}/build.md")
+        """The shared builder's last window went back to the test stage on its own: its test gate ran after its build
+        gate — the window ends at the build now, so a later stage's file can no longer say so (WP-235)."""
+        self._run.profile()
+        events = journal_events(place("runs"), story)
+        starts = [i for i, e in enumerate(events) if e["kind"] == "stage-start" and e["name"] == "builder"]
+        built = False
+        for event in events[starts[-1] if starts else 0:]:
+            if event["kind"] != "gate":
+                continue
+            if event["name"] == stage_of(Role.BUILDS):
+                built = True
+            elif event["name"] == stage_of(Role.TESTS) and built:
+                return True
+        return False
 
     def red_proof(self, story: str) -> bool:
         ledger = self.red_ledger(story)

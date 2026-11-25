@@ -131,5 +131,27 @@ class NamesFromTheRecords(unittest.TestCase):
         self.assertEqual(set(commands.TOOL_FOLDERS), {"/" + t.skills.split("/")[0] + "/" for t in agents.TOOLS})
 
 
+
+class Sessions(unittest.TestCase):
+    """A stage continues the builder's session where the tool can (WP-235): the id from the stream, the words that
+    resume it from the record."""
+
+    def test_each_recorded_stream_names_its_session_by_the_records_key(self):
+        keys = [tool.session_key for tool in agents.TOOLS]
+        for name, session in (("claude-recorded.jsonl", "1f6bd79e-b54d-48e1-87eb-e7ff1a7ad278"),
+                              ("codex-recorded.jsonl", "01a12c94-ba6b-7093-a993-00ca85ceacfa"),
+                              ("opencode-recorded.jsonl", "ses_ed36aa86affeE4tMmCXtqRatuR")):
+            self.assertEqual(streams.stream_session(stream(name), keys), session, name)
+
+    def test_the_resume_words_follow_the_subcommand_and_a_tool_without_them_starts_fresh(self):
+        claude = agents.tool_command(agents.TOOL["claude"], session="s-1")[1]
+        self.assertEqual(claude[:3], ["claude", "--resume", "s-1"])
+        opencode = agents.tool_command(agents.TOOL["opencode"], session="s-1")[1]
+        self.assertEqual(opencode[:4], ["opencode", "run", "--session", "s-1"])
+        codex = agents.tool_command(agents.TOOL["codex"], session="s-1")[1]
+        self.assertNotIn("s-1", codex)
+        self.assertNotIn("--resume", agents.tool_command(agents.TOOL["claude"])[1])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -204,7 +204,8 @@ class Workflow(AggregateRoot[WorkflowName]):
             started = started or stage.name == start
             if not started:
                 continue
-            carried = Window.BUILDER in shared and stage.window is Window.BUILDER
+            reviewed_here = stage.name == self.reviewed_before(kind)
+            carried = Window.BUILDER in shared and stage.window is Window.BUILDER and not reviewed_here
             around = {Around.PAUSE} if stage.name == start or not carried else set()
             if kind not in stage.kinds:
                 why = SKIP_REASONS.get(kind, f"a {kind.value} story does not run it")
@@ -216,7 +217,7 @@ class Workflow(AggregateRoot[WorkflowName]):
                 steps.append(RouteStep(stage.name, Move.CARRIED if built else Move.BUILDER, frozenset(around)))
                 built = True
                 continue
-            if stage.role is Role.JUDGES and kind in REVIEWED_KINDS:
+            if reviewed_here:
                 around.add(Around.REVIEWS)
             if Window.VERIFIER in shared and stage.window is Window.VERIFIER:
                 steps.append(RouteStep(stage.name, Move.VERIFIER, frozenset(around)))
@@ -256,12 +257,26 @@ class Workflow(AggregateRoot[WorkflowName]):
             return named
         return min((asked, named), key=lambda stage: order.index(stage) if stage in order else len(order))
 
+    def reviewed_before(self, kind: StoryKind) -> typing.Optional[StageName]:
+        """The stage the review perspectives run before, in processes of their own: the tidy stage, which takes the
+        minor findings of its own change, where the kind runs it; else the judge; None for a kind nobody reviews."""
+        if kind not in REVIEWED_KINDS:
+            return None
+        for role in (Role.TIDIES, Role.JUDGES):
+            found = next((stage for stage in self.having(Trait.IN_ORDER) if stage.role is role and kind in stage.kinds),
+                         None)
+            if found is not None:
+                return found.name
+        return None
+
     def window(self, kind: StoryKind, window: Window, start: typing.Optional[StageName] = None) -> typing.Tuple[StageName, ...]:
-        """The stages a shared window carries for the kind — from <start> on where one is named."""
+        """The stages a shared window carries for the kind — from <start> on where one is named. The builder's window
+        ends before the stage the reviews run before: the reviewers read the built change first."""
         carried, on = [], start is None
+        reviewed = self.reviewed_before(kind) if window is Window.BUILDER else None
         for stage in self.in_window(window):
             on = on or stage.name == start
-            if on and kind in stage.kinds:
+            if on and kind in stage.kinds and stage.name != reviewed:
                 carried.append(stage.name)
         return tuple(carried)
 

@@ -57,7 +57,8 @@ class StoryRunJournal(Store, typing.Protocol):
         ...
 
     def repaired(self, story: str) -> bool:
-        """The shared builder repaired what the build stage sent back before it tidied."""
+        """The shared builder repaired what the build stage sent back in its own window: its test gate ran after its
+        build gate."""
         ...
 
     def red_proof(self, story: str) -> bool:
