@@ -293,6 +293,14 @@ class SpecDelta(Value):
     moved: Count = Count(0)
 
 
+class SpecShape(Value):
+    """The shape of the spec where the story stands against the main line it started from (or integrates into): the
+    problems the main line had already — no story's — and the ones the story's change brings."""
+
+    before: typing.Tuple[Detail, ...]
+    brought: typing.Tuple[Detail, ...]
+
+
 class SpecTests(Value):
     """The tests the spec the story changes names: the moved tests that are not there, how many the spec names
     outside the story's own, and the ones of those that are gone."""

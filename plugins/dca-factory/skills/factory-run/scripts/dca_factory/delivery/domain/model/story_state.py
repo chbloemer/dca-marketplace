@@ -19,6 +19,8 @@ RUNNABLE = ("ready", "in-progress", "resumable")
 MAX_ROUNDS = 3
 
 ENVIRONMENT = "gate:fail environment"
+#: A refusal on the main line's spec, broken before the story: no stage of the story can mend it.
+MAIN_SPEC = "gate:fail main-spec"
 FAILED, CLOSING = "gate:fail ", "gate:fail story "
 
 
@@ -152,6 +154,12 @@ class GateReport(Value):
             return None
         return Detail(next((line[len(ENVIRONMENT + " — "):] for line in lines
                             if line.startswith(ENVIRONMENT + " — ")), ""))
+
+    def main_spec(self) -> typing.Optional[Detail]:
+        """A refusal on the main line's spec, broken before the story — no round mends it: its reason; None
+        otherwise."""
+        line = next((line for line in self.value.splitlines() if line.startswith(MAIN_SPEC + " — ")), None)
+        return Detail(line[len(MAIN_SPEC + " — "):]) if line is not None else None
 
     def integration(self) -> typing.FrozenSet[Refusal]:
         """What the checks that failed on the main line say — not the report's closing `gate:fail story` line: only

@@ -9,6 +9,8 @@ from ..pipeline.stage_rows import stage_of
 import contextlib
 import os
 import re
+import tarfile
+import tempfile
 import typing
 
 from .....contract import CONTRACT, VERSION
@@ -50,7 +52,7 @@ from ....domain.model.suite_run import CommandKey
 from ....domain.model.test_facts import (
     AssertionAt, AssertionFact, ChangedTest, ClauseRow, DeduplicatedTest, KeptTests, MappedTest, MovedTest, PlannedTestChange, RedProof,
     Rename,
-    RenamedTest, SpecDelta, SpecTests, SymbolName, TestChange, TestDiff, TestEdit, TestSource)
+    RenamedTest, SpecDelta, SpecShape, SpecTests, SymbolName, TestChange, TestDiff, TestEdit, TestSource)
 from ....domain.gateway.stage_evidence import StageEvidence
 from ....domain.model.story import StoryContent, StoryId, StorySource
 from ....domain.model.story_state import Detail, HandOverText, Rounds, StatusWord
@@ -84,7 +86,7 @@ from ..git.integration import (
 from .test_files import locate_tests, plan_levels, stage_bytes, unfinished_levels
 from .....spec.api import (
     delta_problems, derived, placement_problems, read_delta, rule_problems, story_entries, task_delta_lines,
-    task_delta_problems, touches, context_files, cross_move_problems, cross_moves, read_context)
+    task_delta_problems, touches, context_files, cross_move_problems, cross_moves, lint_context, read_context)
 from ..spec.story_spec_files import adopt_rows, moved_tests, spec_backing, story_spec
 from ....domain.model.verdict import FindingState
 from ..git.repository import git, git_blob, head_blobs
@@ -754,6 +756,37 @@ class StageEvidenceFiles(StageEvidence):
         return SpecDelta(Place(shown(plan_path)), Place(shown(target)), tuple(Detail(p) for p in problems), (),
                          Count(0), Count(0), Count(len(read_delta(text)["moves"]) + len(cross_moves(text))))
 
+    def spec_shape(self, story: Story) -> typing.Optional[SpecShape]:
+        base = self._shape_base(story)
+        if not base:
+            return None
+        with places_in(self._cwd):
+            spec = place("spec")
+            brought = spec_shapes()
+        prefix = git(self._cwd, "rev-parse", "--show-prefix")[1].strip()
+        rel = os.path.relpath(spec, self._cwd)
+        with tempfile.TemporaryDirectory() as folder:
+            archive = os.path.join(folder, "spec.tar")
+            code, _out = git(self._cwd, "archive", "--format=tar", "-o", archive, base, "--", prefix + rel)
+            if code != 0:
+                return None
+            with tarfile.open(archive) as tar:
+                tar.extractall(folder, filter="data")
+            with places_in(os.path.join(folder, prefix)):
+                before = spec_shapes()
+        # A main line broken in a context the story does not touch is no concern of this story's.
+        code, names = git(self._cwd, "diff", "--name-only", base, "--", rel)
+        touched = {os.path.relpath(os.path.join(self._cwd, name[len(prefix):]), spec).split(os.sep)[0]
+                   for name in names.splitlines() if name.strip()} if code == 0 else set()
+        return SpecShape(tuple(Detail(p) for p in before if p.split("/", 1)[0] in touched),
+                         tuple(Detail(p) for p in brought if p not in set(before)))
+
+    def _shape_base(self, story: Story) -> str:
+        """What the story's spec is held against: the tree the story started from."""
+        path = os.path.join(evidence_dir(self._runs, story.id.value), "base-tree")
+        base = read_text(path).strip() if os.path.isfile(path) else ""
+        return "" if base == "none" else base
+
     def strange_words(self, story: Story) -> typing.Tuple[StrangeWord, ...]:
         place = self.place_of(story.id).value
         return strange_words(self._cwd, place) if place else ()
@@ -1051,6 +1084,18 @@ class MainLineEvidence(StageEvidenceFiles):
         with self._main_line():
             return super().spec_delta(story)
 
+    def _shape_base(self, story: Story) -> str:
+        """At the integrate gate the story is held against the main line as it is now, not as it started."""
+        return merge_target(self._runs, story.id.value, self._cwd)
+
     def spec_backing(self, story: Story) -> typing.Optional[Detail]:
         with self._main_line():
             return super().spec_backing(story)
+
+
+
+def spec_shapes() -> typing.List[str]:
+    """Every context's spec problems under the spec folder as it is placed now, each naming its context's file."""
+    spec = place("spec")
+    return [problem for name in (sorted(os.listdir(spec)) if os.path.isdir(spec) else [])
+            if os.path.isdir(os.path.join(spec, name)) for problem in lint_context(name)]

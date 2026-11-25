@@ -458,7 +458,13 @@ class RunStoryUseCase(RunStoryInputPort):
 
     def _environment(self, story: str, stage: str) -> bool:
         """A refusal whose cause is the machine: no stage can put a tool on the PATH, so no round is counted."""
-        reason = self._journal.report(story, stage).environment()
+        report = self._journal.report(story, stage)
+        broken = report.main_spec()
+        if broken is not None:
+            self._lines.err(f"factory: gate '{stage}' refused on the main line's spec, not on the story — {broken.value}")
+            self._lines.err(f"factory:   no round is counted. Then: factory.sh run --story {story} --from {stage}")
+            return True
+        reason = report.environment()
         if reason is None:
             return False
         self._lines.err(f"factory: gate '{stage}' refused on the environment, not on the story — {reason.value}")

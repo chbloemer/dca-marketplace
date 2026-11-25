@@ -14,6 +14,9 @@ from ..model.verdict import CheckName, Findings, Said
 SPEC_DELTA = CheckName("spec-delta")
 SPEC_TESTS = CheckName("spec-tests")
 TESTS_COMMITTED = CheckName("tests-committed")
+SPEC_SHAPE = CheckName("spec-shape")
+#: The main line's spec was broken before the story — no stage of this story can mend it, so it costs no round.
+MAIN_SPEC = CheckName("main-spec")
 
 
 class SpecChecks(DomainService):
@@ -45,6 +48,28 @@ class SpecChecks(DomainService):
                                        f"changes")),)
         return (SPEC_DELTA.ok(Said(f"{delta.adds.value} added, {delta.holds.value} held in {target} — nothing that "
                                    f"holds changes")),)
+
+    @staticmethod
+    def shape(story: Story, evidence: StageEvidence) -> Findings:
+        """Every context's spec keeps its shape — its files, its keys, a glossary entry of `Type: Feature` for each
+        feature folder. A problem the story's change brings is the story's: a round mends it (a glossary entry moved
+        while the feature's scenarios stay is one). A problem the main line had already is no story's: the run stops
+        without a round, naming it, for a task or a person to mend on the main line."""
+        found = evidence.spec_shape(story)
+        if found is None:
+            return ()
+        findings = []
+        if found.before:
+            findings.append(MAIN_SPEC.fail(Said(
+                "the main line's spec is broken already, not by this story: " + "; ".join(p.value for p in found.before[:6])
+                + (" …" if len(found.before) > 6 else "") + " — mend it on the main line (a task), then run the story "
+                "again; no round is counted")))
+        if found.brought:
+            findings.append(SPEC_SHAPE.fail(Said(
+                "the story's change leaves the spec out of shape: " + "; ".join(p.value for p in found.brought[:6])
+                + (" …" if len(found.brought) > 6 else "") + " — a feature's scenarios and its glossary entry of "
+                "`Type: Feature` move together")))
+        return tuple(findings) or (SPEC_SHAPE.ok(Said("every context's spec keeps its shape")),)
 
     @staticmethod
     def tests(story: Story, tests: typing.Tuple[MappedTest, ...], evidence: StageEvidence) -> Findings:

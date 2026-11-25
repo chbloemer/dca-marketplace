@@ -24,7 +24,7 @@ from ..model.profile_facts import GateRelease, InstructionFile, ModelKey, Profil
 from ..model.story_words import Count, Place, RowId, Selector
 from ..model.suite_run import CommandKey
 from ..model.test_facts import (
-    AssertionFact, ClauseRow, KeptTests, MappedTest, PlannedTestChange, RedProof, SpecDelta, SpecTests, TestSource)
+    AssertionFact, ClauseRow, KeptTests, MappedTest, PlannedTestChange, RedProof, SpecDelta, SpecShape, SpecTests, TestSource)
 from ..model.story import StoryId
 from ..model.story_state import Detail
 from ..model.strange_word import StrangeWord
@@ -188,6 +188,11 @@ class StageEvidence(DomainGateway, typing.Protocol):
 
     def spec_delta(self, story: Story) -> typing.Optional[SpecDelta]:
         """The plan's spec delta as the spec reads it — None where there is no plan or the story changes no spec."""
+        ...
+
+    def spec_shape(self, story: Story) -> typing.Optional[SpecShape]:
+        """Every context's spec checked for its shape — files, keys, each feature's glossary entry — on the main line
+        and where the story stands; None where neither can be read."""
         ...
 
     def strange_words(self, story: Story) -> typing.Tuple[StrangeWord, ...]:

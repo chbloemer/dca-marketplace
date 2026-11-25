@@ -107,6 +107,13 @@ class IntegrateStoryUseCase(IntegrateStoryInputPort):
                                 f"{self._integration.report_place(story)}; then: factory.sh run --story {story} --from "
                                 "integrate")
                 return RunOutcome.FAILED
+            broken = report.main_spec()
+            if broken is not None:
+                self._lines.err(f"factory: gate 'integrate' refused on the main line's spec, not on the story — "
+                                f"{broken.value}")
+                self._lines.err(f"factory:   no round is counted. Then: factory.sh run --story {story} --from "
+                                "integrate")
+                return RunOutcome.FAILED
             reason = report.environment()
             if reason is not None:
                 self._lines.err(f"factory: gate 'integrate' refused on the environment, not on the story — "

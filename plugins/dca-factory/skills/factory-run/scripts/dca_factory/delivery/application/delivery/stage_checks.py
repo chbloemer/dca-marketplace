@@ -160,6 +160,11 @@ def _spec_tests(run: Run) -> None:
     run.result.take(SpecChecks.tests(run.story, table_tests(run.mapping), run.evidence))
 
 
+@check("spec-shape", stages=after_plan, rule="GATE-SPEC-SHAPE")
+def _spec_shape(run: Run) -> None:
+    run.result.take(SpecChecks.shape(run.story, run.main_line if run.stage.name == "integrate" else run.evidence))
+
+
 @check("tests-committed", stages=("integrate",), kinds=TESTED_KINDS, rule="GATE-TESTS-COMMITTED")
 def _tests_committed(run: Run) -> None:
     run.result.take(SpecChecks.committed(run.story, table_tests(run.mapping), run.evidence))
