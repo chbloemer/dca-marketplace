@@ -256,7 +256,8 @@ def _tests_real(run: Run) -> None:
 def plan_held_to(run: Run) -> ContractNumber:
     """The contract a check of the plan's form holds this story's plan to: the profile's, never a later one than the
     plan came about under (`PlanOrigin`) — a check introduced after a plan was written does not reach back to it."""
-    return run.evidence.plan_origin(run.story.id).held_to(run.contract)
+    profile: ContractNumber = run.contract
+    return typing.cast(ContractNumber, run.evidence.plan_origin(run.story.id).held_to(profile))
 
 
 @check("tests-planned", stages=("test",), kinds=frozenset((StoryKind.STORY,)), rule="GATE-TESTS-PLANNED")

@@ -803,15 +803,15 @@ def main(argv: typing.Sequence[str]) -> int:
     if args.command_heads:
         return answer(profile_path, Question.COMMAND_HEADS)
     if args.findings:
-        found = root.wiring.list_findings(cwd, args.epics, args.runs).execute(ListFindingsQuery())
-        rows = found["rows"]
+        listed = root.wiring.list_findings(cwd, args.epics, args.runs).execute(ListFindingsQuery())
+        rows = listed["rows"]
         if not rows:
             print("factory: no open finding — the judges confirmed nothing that did not block, or every row is closed")
             return 0
         for row in rows:
             print(f"{row['story']}\t{row['severity']}\t{row['where']}\t"
                   + (f"{row['plain']} — {row['defect']}" if row["plain"] else row["defect"]))
-        print(f"factory: {len(rows)} open finding(s); set Status to done or wont-fix in the story's {found['name']} "
+        print(f"factory: {len(rows)} open finding(s); set Status to done or wont-fix in the story's {listed['name']} "
               f"or the project's file under product/findings/")
         return 0
     if args.perspectives:

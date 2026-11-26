@@ -133,7 +133,7 @@ def cites(said: str, records_: typing.Set[str]) -> bool:
     """Whether an answered line names one of <records_> in the parenthesis it ends with — the gate writes
     `(<record id>)`."""
     match = re.search(r"\(([^()]*)\)\s*\.?\s*$", said)
-    return bool(match) and any(re.search(rf"(?<![\w-]){re.escape(r)}(?![\w-])", match.group(1)) for r in records_)
+    return match is not None and any(re.search(rf"(?<![\w-]){re.escape(r)}(?![\w-])", match.group(1)) for r in records_)
 
 
 def assumption_items(lines: typing.Sequence[str]) -> typing.List[str]:

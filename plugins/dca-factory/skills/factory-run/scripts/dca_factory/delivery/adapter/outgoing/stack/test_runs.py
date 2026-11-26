@@ -142,7 +142,7 @@ def run_tests(profile: typing.Mapping[str, typing.Any], cwd: str, mapping: typin
 
 
 def unnamed_cases(ran: typing.Mapping[typing.Tuple[str, str], str],
-                  group: typing.Sequence[typing.Tuple[str, ...]]) -> int:
+                  group: typing.Sequence[typing.Tuple[typing.Optional[str], ...]]) -> int:
     """The cases a filtered run's report shows executed whose test the selection did not name — a parameter's case
     counts as its test (`shows[1]`, `shows(1)`)."""
     named = {item[3] for item in group}

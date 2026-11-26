@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import typing
+
 from ..delivery.adapter.incoming.requests.settle import Settlement
 from ..delivery.adapter.outgoing.files.shown_files import ShownProjectFiles
 from ..delivery.application.status.show_project_file import ShowProjectFileUseCase

@@ -12,7 +12,10 @@ from ....building_blocks import Value
 from .story_words import Detail
 
 
-def written(cls: typing.Any, word: Detail) -> typing.Any:
+Member = typing.TypeVar("Member", bound=enum.Enum)
+
+
+def written(cls: typing.Type[Member], word: Detail) -> typing.Optional[Member]:
     """The member a cell names, case and back ticks aside — None for a word outside the list."""
     said = word.value.strip().strip("`").strip().lower()
     return next((member for member in cls if member.value == said), None)

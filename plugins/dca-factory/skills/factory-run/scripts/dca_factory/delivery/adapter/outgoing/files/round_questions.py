@@ -29,7 +29,7 @@ def judge_sent_back(runs: str, story_id: str) -> bool:
     if not os.path.isfile(path):
         return False
     found = VERDICT.search(read_text(path))
-    return bool(found) and found.group(1).lower() != "pass"
+    return found is not None and found.group(1).lower() != "pass"
 
 
 def judged_defects(runs: str, story_id: str) -> typing.List[typing.Tuple[str, str]]:

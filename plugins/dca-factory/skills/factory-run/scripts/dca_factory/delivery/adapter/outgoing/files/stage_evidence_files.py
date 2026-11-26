@@ -37,7 +37,7 @@ from ....domain.model.backlog_facts import (
     ProposalFacts, RowState)
 from ....domain.model.brief_facts import BriefFacts, OwnedFacts, OwnedPart, RoundsRecord
 from ....domain.model.delivery_facts import (
-    ClassedFinding, DocumentFacts, Integration, MainTestLines, MainTests, PassGap, PipelineFacts, ReviewFacts,
+    ClassedFinding, DocumentFacts, Integration, MainTestLines, MainTests, PassGap, PerspectiveReports, PipelineFacts,
     StageChanges, StoryCommit, StoryPass, Unobserved)
 from ....domain.model.design_facts import (
     ChangedDomainType, ContextMapFacts, ElementName, ElementRules, InvariantFacts, InvariantRow, PortName, Rule)
@@ -970,7 +970,7 @@ class StageEvidenceFiles(StageEvidence):
                    and not any(word in open_section for word in proposal_words(term))]
         return ProposalFacts(Count(len(proposals)), True, tuple(Detail(m) for m in missing))
 
-    def reviews(self, story: StoryId) -> ReviewFacts:
+    def reviews(self, story: StoryId) -> PerspectiveReports:
         folder = os.path.join(self._runs, story.value, "reviews")
         read: typing.List[str] = []
         missing: typing.List[str] = []
@@ -990,7 +990,7 @@ class StageEvidenceFiles(StageEvidence):
         judge = os.path.join(self._runs, story.value, "judge.md")
         named = [row[0].strip().lower() for row in confirmed_defects(read_text(judge))] if os.path.isfile(judge) else []
         unknown = sorted({n or "—" for n in named if n not in known})
-        return ReviewFacts(tuple(Detail(r) for r in read), tuple(Detail(m) for m in missing),
+        return PerspectiveReports(tuple(Detail(r) for r in read), tuple(Detail(m) for m in missing),
                            tuple(Detail(m) for m in malformed), tuple(Detail(u) for u in unknown))
 
     def finding_classes(self, story: StoryId) -> typing.Tuple[ClassedFinding, ...]:

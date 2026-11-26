@@ -211,7 +211,7 @@ def tidied_rows(tidy_path: str, added_by: typing.Any) -> typing.List[typing.Tupl
     if not os.path.isfile(tidy_path):
         return []
     rows: typing.List[typing.Tuple[str, ...]] = []
-    inside, names = False, []
+    inside, names = False, typing.cast(typing.List[str], [])
     for line in read_text(tidy_path).splitlines():
         if line.startswith("## "):
             inside, names = line[3:].strip().lower() == REVIEW_FINDINGS, []

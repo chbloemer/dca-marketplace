@@ -15,7 +15,7 @@ from ..model.story import Story
 from ..model.backlog_facts import DecidedRecord, DecisionsFacts, EpicFacts, OutcomeFacts, ProposalFacts, RowState
 from ..model.brief_facts import BriefFacts, OwnedFacts, RoundsRecord
 from ..model.delivery_facts import (
-    ClassedFinding, DocumentFacts, Integration, MainTests, PipelineFacts, ReviewFacts, StageChanges, StoryCommit,
+    ClassedFinding, DocumentFacts, Integration, MainTests, PerspectiveReports, PipelineFacts, StageChanges, StoryCommit,
     StoryPass)
 from ..model.guarded import GuardedFacts
 from ..model.design_facts import ChangedDomainType, ContextMapFacts, ElementRules, InvariantFacts, PortName
@@ -231,7 +231,7 @@ class StageEvidence(DomainGateway, typing.Protocol):
         """The plan's proposed terms against the glossaries — None where the plan proposes none."""
         ...
 
-    def reviews(self, story: StoryId) -> ReviewFacts:
+    def reviews(self, story: StoryId) -> PerspectiveReports:
         ...
 
     def finding_classes(self, story: StoryId) -> typing.Tuple[ClassedFinding, ...]:

@@ -146,16 +146,16 @@ class DeliverySignals(LessonSignals):
         for story in sorted(stories, key=lambda s: s["id"]):
             found += refusal_signals(StoryId(story["id"]), story["refusals"])
         for record in records:
-            story, rid = StoryId(record["story"]), Detail(record["id"])
+            owner, rid = StoryId(record["story"]), Detail(record["id"])
             if record["acceptance"]:
                 if record["correction"]:
-                    found.append(Signal(LessonKind.CORRECTION, SignalKey(record["correction"]), Evidence(story, rid)))
+                    found.append(Signal(LessonKind.CORRECTION, SignalKey(record["correction"]), Evidence(owner, rid)))
                 continue
             if record.get("seen"):
-                found.append(Signal(LessonKind.QUESTION, SignalKey(SEEN_AT_WRITING), Evidence(story, rid)))
+                found.append(Signal(LessonKind.QUESTION, SignalKey(SEEN_AT_WRITING), Evidence(owner, rid)))
             if record["tag"]:
                 found.append(Signal(LessonKind.QUESTION,
-                                    SignalKey(f"{contexts.get(story.value, '-')}/{record['tag']}"), Evidence(story, rid)))
+                                    SignalKey(f"{contexts.get(owner.value, '-')}/{record['tag']}"), Evidence(owner, rid)))
         began = {s["id"]: Moment(s["began"]) for s in stories if s.get("began")}
         return [dataclasses.replace(signal, evidence=dataclasses.replace(
                     signal.evidence, began=began.get(signal.evidence.story.value)))

@@ -6,6 +6,7 @@ from __future__ import annotations
 import typing
 
 from ...domain.model.jump import Jump
+from ...domain.model.profile_facts import ContractNumber
 from ...domain.model.stage import ALL_KINDS, Stage, StoryKind, Trait
 from ...domain.model.verdict import FindingState, Findings
 from ...domain.model.workflow import Workflow
@@ -68,6 +69,9 @@ class StageRun:
     """What one gate run over a story knows — its stage, the story, the evidence, the verdict —; the registered
     checks read it and leave their findings in `result` (and the mapping and the located tests for the checks after
     them)."""
+
+    #: the contract the gate holds the story to, set by the contract check
+    contract: ContractNumber
 
     def __init__(self, **fields: typing.Any) -> None:
         self.mapping: typing.Dict[str, typing.List[str]] = {}

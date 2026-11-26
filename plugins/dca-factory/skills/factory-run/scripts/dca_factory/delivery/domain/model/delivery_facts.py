@@ -84,7 +84,7 @@ class DocumentFacts(Value):
         return self._asks
 
 
-class ReviewFacts(Value):
+class PerspectiveReports(Value):
     """The review perspectives: the ones with a report, without a file, with a file that is no report — and the
     perspectives the judge's confirmed findings name that the profile does not know (`unknown`)."""
 
