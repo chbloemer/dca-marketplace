@@ -10,7 +10,7 @@ enforced_by: "LayeredRules#DCA-LAY-007"
 status: informational
 maturity: experimental
 rule_set: layered
-implementations: [java, dotnet]
+implementations: [java, dotnet, rust]
 tags: [layered, archunit]
 ---
 
@@ -34,7 +34,7 @@ Informational - lists every selected class and never fails. Place each in a laye
 
 ## Rust reading
 
-Unpublished (dca-rust); planned, not yet implemented. **Held by** a lint or a test (source-test).
+Unpublished (dca-rust); the suite implements it. **Held by** a lint or a test (source-test).
 
 **Selection.** In a crate that carries a context but no layer (the two-crate form), every top-level module.
 

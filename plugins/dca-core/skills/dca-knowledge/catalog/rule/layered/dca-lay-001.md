@@ -10,7 +10,7 @@ enforced_by: "LayeredRules#DCA-LAY-001"
 status: informational
 maturity: released
 rule_set: layered
-implementations: [java, dotnet]
+implementations: [java, dotnet, rust]
 tags: [layered, archunit]
 ---
 
@@ -32,7 +32,7 @@ Informational - selects nothing and never fails; it carries doctrine only. The d
 
 ## Rust reading
 
-Unpublished (dca-rust); planned, not yet implemented. **Held by** a lint or a test.
+Unpublished (dca-rust); the suite implements it. **Held by** a lint or a test.
 
 **Selection.** Informational - selects nothing.
 
