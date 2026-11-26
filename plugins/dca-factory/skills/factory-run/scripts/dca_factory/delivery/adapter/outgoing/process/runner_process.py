@@ -392,6 +392,22 @@ class Run(ProfileSource):
             return 7
         return 0
 
+    def take_updated_pipeline(self) -> None:
+        """Before a story or a request starts as a process of its own: a pipeline `update` installed while this runner
+        waited is the one the new process loads, so it is the one its gates compare against — taken only where the
+        install's stamp records it, so a file changed by hand under .agents/factory/ still stops the run."""
+        if not self.pipeline_sha:
+            return
+        stamp = os.path.join(self.home, STAMP)
+        now = self.pipeline_hash()
+        if not now or now == self.pipeline_sha or not os.path.isfile(stamp):
+            return
+        stamped = next((line.split(":", 1)[1].strip() for line in read_text(stamp).splitlines()
+                        if line.startswith("sha256:")), "")
+        if stamped == now:
+            err("factory: the pipeline was updated while the runner waited — the next process runs on it")
+            self.pipeline_sha = now
+
     def guard_pipeline(self, stage: str, story: str) -> int:
         """Before every gate the runner runs: the pipeline is still the one the run started with."""
         if not self.pipeline_sha:
@@ -1338,6 +1354,7 @@ class Run(ProfileSource):
         return argv
 
     def request_env(self) -> typing.Dict[str, str]:
+        self.take_updated_pipeline()
         env = self.home_env()
         env.update(FACTORY_RUNNER_WORKER=self.worker, FACTORY_RUNNER_PIPELINE_SHA=self.pipeline_sha,
                    FACTORY_RUNNER_PYTHON=self.py)
@@ -1470,6 +1487,7 @@ class Run(ProfileSource):
                 "--builder", options.builder, "--verifier", options.verifier]
         argv += ["--max-stages", str(options.max_stages)] if options.max_stages else []
         argv += ["--story-budget", str(options.story_budget)] if options.story_budget else []
+        self.take_updated_pipeline()
         env = dict(os.environ, FACTORY_RUNNER_WORKER=self.worker, FACTORY_RUNNER_PIPELINE_SHA=self.pipeline_sha)
         flush()
         process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
