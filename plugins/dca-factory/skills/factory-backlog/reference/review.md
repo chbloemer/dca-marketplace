@@ -1,6 +1,6 @@
 # The review by fresh readers
 
-A story is read by two readers that did not write it, after it is drafted and before its question pass, while the
+A story is read by three readers that did not write it, after it is drafted and before its question pass, while the
 person is there. Every question it raises is asked now; a run asks no one.
 
 ## When
@@ -19,8 +19,11 @@ its brief and the paths, nothing of what was said here:
 - **comprehension** (`reader-comprehension.md`): the story alone, explained back.
 - **critic and readiness** (`reader-critic.md`): the story, the context's glossary, its spec, the profile, the code files
   the story and the glossary name (never the whole context's code), and the rules the profile switches on — all of them.
+- **scout** (`reader-scout.md`): the story, the designed domain and **the project's own code** as far as the change
+  reaches — the boundary decisions the plan would stop for, the tests that pin behaviour the change alters, the
+  criteria that hold already. Never another project's code: the project is built from its own sources.
 
-Start both at once. Compare the comprehension reader's paraphrase with the story yourself: what it says is built, for
+Start all three at once. Compare the comprehension reader's paraphrase with the story yourself: what it says is built, for
 whom and what is observable at the end — a difference is a row (`open`, the story is unclear there).
 
 A reader that fails or returns no table is tried once more. Failing twice, it is `not run` — never clean. A tool that
@@ -38,6 +41,7 @@ digest: <the story's digest — python3 .agents/factory/the digest `backlog --ch
 readers:
   comprehension: ran | not run
   critic: ran | not run
+  scout: ran | not run
 risk: sweet-spot | danger-zone — <why, one line>
 ---
 
@@ -65,6 +69,10 @@ risk: sweet-spot | danger-zone — <why, one line>
 3. `open`: into the question pass, asked now; `asked`, then `answered` once the person answers and the answer is in
    the story (a rule, a scenario or an `answered:` assumption).
 4. "A criterion already holds in the code" is always `open`: a reader can only suspect it; only an adoption proves it.
+   Ask it with its three answers: drop it (delivered already), make it show what is new (a hand-over an actor can see),
+   or turn the item into a task.
+5. A scout's boundary row is asked now, all of them together, with the option that fits the designed domain — the
+   plan stage then meets none of them.
 
 The digest in the record is the one the story has when the last round ends — write it last. It leaves the
 `- answered:` lines out: an answer applied afterwards settles a question and keeps the review standing.

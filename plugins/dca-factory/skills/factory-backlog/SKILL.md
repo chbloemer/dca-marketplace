@@ -108,9 +108,10 @@ that smuggles the decision in.
    is a criterion waiting for its answer, not a footnote: the plan stage builds the next best shape
    around an open assumption, and that shape then reaches delivery unconfirmed. Ask for it before
    the story is released, or write the answer in as a criterion.
-5a. **Have it read by fresh readers** — `reference/review.md`: two readers in contexts of their own (the tool's
+5a. **Have it read by fresh readers** — `reference/review.md`: three readers in contexts of their own (the tool's
    subagent, never this conversation) read the drafted story against its sources — comprehension
-   (`reference/reader-comprehension.md`) and critic with readiness (`reference/reader-critic.md`). What a source
+   (`reference/reader-comprehension.md`), critic with readiness (`reference/reader-critic.md`) and the scout, who reads
+   the project's own code for the boundary decisions and the criteria that hold already (`reference/reader-scout.md`). What a source
    decides you correct and name in one line; what is open joins the question pass. Record it in `review.md` beside the
    story. A story released from contract 40 on needs it: the gate refuses one without a review on its digest or with a
    row left open.

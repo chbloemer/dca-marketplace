@@ -15,5 +15,6 @@ depends_on: []
 {{WHAT_CHANGES_IN_THE_CODE_AND_WHY_NO_ACTOR_SEES_IT}}
 
 A change no actor sees: no acceptance criterion, no test stage. It runs plan, build, tidy, judge and document, and
-the existing suite, run whole, is its evidence; a test that existed before it stays as it is. Behaviour that changes
+the existing suite, run whole, is its evidence; a test that existed before it keeps what it expects — where the task moves code, the test moves with it and only
+its file, `use` paths and crate follow. Behaviour that changes
 is a story with a red test, not a task.

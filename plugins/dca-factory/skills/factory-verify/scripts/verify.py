@@ -5615,6 +5615,9 @@ def main(argv=None):
     # suite runs separate stages unless a case asks for shared ones (`--shared-builder`) or clears these.
     os.environ.setdefault("FACTORY_SHARED_BUILDER", "0")
     os.environ.setdefault("FACTORY_SHARED_VERIFIER", "0")
+    # A person's hook file (`~/.claude/factory-hooks.json`) would change the settings every Claude stage is started
+    # with; the suite holds to the pipeline's own, on every machine.
+    os.environ["FACTORY_CLAUDE_HOOKS"] = os.path.join(os.sep, "nonexistent", "factory-hooks.json")
     # A suite started in the background inherits an ignored SIGINT, and every runner it starts would too — the
     # interrupt cases would then send a Ctrl-C nobody hears. A handler of our own gives the children the default.
     if hasattr(signal, "SIGINT") and signal.getsignal(signal.SIGINT) == signal.SIG_IGN:
