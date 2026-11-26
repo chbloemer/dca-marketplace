@@ -40,9 +40,26 @@ def proposal_words(term: str) -> typing.Set[str]:
     return {w for w in words if w}
 
 
+#: A proposal may name the context whose glossary takes it: `- <term> — <context>: <definition>`.
+PROPOSAL_CONTEXT = re.compile(r"^(.*?)\s+[—–-]\s+`?([a-z][a-z0-9-]*)`?$")
+
+
+def proposal_parts(item: str) -> typing.Tuple[str, str]:
+    """(term, context) of a proposal's head — the part before the colon; context "" where it names none."""
+    head = item.strip().strip("`*")
+    match = PROPOSAL_CONTEXT.match(head)
+    return (match.group(1).strip().strip("`*"), match.group(2)) if match else (head, "")
+
+
 def plan_proposals(plan: str) -> typing.List[str]:
-    """The terms a plan proposes under `## Glossary proposals`: the part before the colon of each list item."""
-    proposals: typing.List[str] = []
+    """The terms a plan proposes under `## Glossary proposals`: the part before the colon of each list item, without a
+    named context (`— <context>`)."""
+    return [term for term, _context in plan_proposal_parts(plan)]
+
+
+def plan_proposal_parts(plan: str) -> typing.List[typing.Tuple[str, str]]:
+    """(term, context) of every proposal under `## Glossary proposals`; context "" where the item names none."""
+    proposals: typing.List[typing.Tuple[str, str]] = []
     collecting = False
     for line in plan.splitlines():
         if line.strip().lower().startswith("## glossary proposals"):
@@ -51,7 +68,7 @@ def plan_proposals(plan: str) -> typing.List[str]:
         if collecting and line.startswith("## "):
             break
         if collecting and line.strip().startswith("-") and ":" in line:
-            proposals.append(line.strip()[1:].split(":", 1)[0].strip().strip("`*"))
+            proposals.append(proposal_parts(line.strip()[1:].split(":", 1)[0]))
     return proposals
 
 

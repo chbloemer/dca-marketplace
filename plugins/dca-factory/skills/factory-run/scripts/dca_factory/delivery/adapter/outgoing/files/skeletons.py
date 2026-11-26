@@ -22,7 +22,7 @@ from ....domain.service.design_checks import CLAUSES_MARKER, INVARIANTS_MARKER
 from ....domain.service.test_checks import HANDOVER_BUDGET
 from .criteria_files import criteria_of
 from ....application.profile.profile_rules import BUILT_IN_PERSPECTIVES
-from .delivery_files import plan_proposals
+from .delivery_files import plan_proposal_parts
 from .design_files import plan_invariants, read_clause_rows, read_invariant_rows, scenario_clauses
 from .decision_record_files import NOTHING
 from .brief_files import brief_line
@@ -84,7 +84,7 @@ plan — {folder}/plan.md (gate before the stage: story, epic, context map, deci
   other line
 - `## Changed tests` (only when the story contradicts an existing test): `| <path from the project root> | <backing line or decision id> |`
 - `## Files`: `- <path from the project root> — <changes|read>: <why>` (the path in backticks) — the next stages open these first
-- `## Glossary proposals`: `- <term>: <definition>` — the document gate checks each term landed in a glossary or is named open
+- `## Glossary proposals`: `- <term>: <definition>` (`- <term> — <context>: <definition>` where another context's glossary takes it) — the document gate checks each term landed in a glossary or is named open
 - `## needs-human` only to stop: `decision: <story>-<nn>`, with the record `<story>/decisions/<nn>.md` in the story's folder
   (`id:`, `story:`, `stage: plan`, `asked:`; `## Question`, `## Options`, `## Recommendation`)
 - A citation is a path from the project root, `src/main/java/…/Thing.java:12`; a bare `Thing.java:12` resolves to nothing.
@@ -501,8 +501,8 @@ def document_skeleton(runs: str, story_id: str, cwd: str = ".") -> int:
             context = str(read_front_matter(story_path)[0].get("context", "")).strip()
         except GateError:
             pass
-        for term in plan_proposals(read_text(plan_file)):
-            glossary_rows += f"| {term} | {context} | added | `{runs}/{story_id}/plan.md` `## Glossary proposals` |\n"
+        for term, named in plan_proposal_parts(read_text(plan_file)):
+            glossary_rows += f"| {term} | {named or context} | added | `{runs}/{story_id}/plan.md` `## Glossary proposals` |\n"
     os.makedirs(folder, exist_ok=True)
     with open(target, "w", encoding="utf-8") as handle:
         handle.write(brief_line(runs, story_id, stage_of(Role.DELIVERS)) + f"# Document — {story_id}\n\n## Glossary\n| Term | Context | Added or changed | Definition source |\n"
