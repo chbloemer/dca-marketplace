@@ -17,5 +17,6 @@ order: 3
      plan's gap. Planned guards have unit tests already: make them pass, add none.
    - The incoming adapter does not check such a rule again: a missing field is passed on as missing (no default turning
      absence into empty, no annotation repeating the value object's refusal) — the value object's refusal answers.
-   - `## Files` says `removed` → `git rm <path>`; `new` → write it. Either left undone is refused (`plan-files`), whatever
+   - `## Files` says `removed` → `git rm <path>`; `new` → write it; a file removed at one path and new at another with
+     the same content → `git mv <old> <new>`, never retyped. Either left undone is refused (`plan-files`), whatever
      build.md explains. A wrong removal or new file is the plan's error → `## needs-human`.

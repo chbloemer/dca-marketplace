@@ -102,7 +102,7 @@ READ_ONCE = ("Read each of these files once, whole, with a read of its own — n
              "output is cut short — and do not read one again: it stays in front of you.")
 
 STAGE_SHELL = ("cd, ls, cat, head, tail, wc, sort, grep, diff, pwd, and git status, git diff, git log, git ls-files, "
-               "git apply --check, and git rm (a file the plan removes)")
+               "git apply --check, git rm (a file the plan removes) and git mv (a file the plan moves)")
 
 
 
