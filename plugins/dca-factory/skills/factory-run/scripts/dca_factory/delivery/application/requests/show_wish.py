@@ -68,7 +68,7 @@ class ShowWishUseCase(ShowWishInputPort):
         handed = self._handed(request, draft)
         steps = wish_steps(request, draft, review, records, handed)
         waiting = [r["id"] for r in records if record_waits(r["state"])]
-        released = bool(draft) and draft["status"] not in ("", "draft")
+        released = draft is not None and draft["status"] not in ("", "draft")
         rounds = len({str(r.get("round") or "1") for r in (review or {}).get("readings", [])}
                      | {str(r.get("round") or "1") for r in (review or {}).get("rows", [])}) if review else 0
         actions = []
