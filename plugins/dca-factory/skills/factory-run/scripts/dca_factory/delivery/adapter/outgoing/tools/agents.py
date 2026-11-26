@@ -174,7 +174,38 @@ def isolation_args(tool: Tool, web: bool = False) -> typing.List[str]:
     for group in tool.isolation:
         if not help_text or has_flag(help_text, group[0]):
             words += [word.replace("{stage_tools}", STAGE_TOOLS + ("," + WEB_TOOLS if web else "")) for word in group]
-    return words
+    return with_kept_hooks(words)
+
+
+#: The person's hooks a stage keeps although it reads no user settings: a settings file with a `hooks` object only —
+#: measuring a run's tokens, say — named by FACTORY_CLAUDE_HOOKS, else `~/.claude/factory-hooks.json` where it exists.
+HOOKS_FILE = os.path.join("~", ".claude", "factory-hooks.json")
+
+
+def kept_hooks() -> typing.Dict[str, typing.Any]:
+    """The `hooks` of the person's hook file for stages — {} where there is none or it does not read as JSON."""
+    path = os.path.expanduser(os.environ.get("FACTORY_CLAUDE_HOOKS") or HOOKS_FILE)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            hooks = json.load(handle).get("hooks")
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return hooks if isinstance(hooks, dict) else {}
+
+
+def with_kept_hooks(words: typing.List[str]) -> typing.List[str]:
+    """<words> with the person's kept hooks merged into the stage's `--settings` JSON: one settings object, so the
+    isolation's own keys stay as they are and only the hooks are added."""
+    hooks = kept_hooks()
+    if not hooks or "--settings" not in words:
+        return words
+    at = words.index("--settings") + 1
+    try:
+        settings = json.loads(words[at])
+    except (IndexError, ValueError):
+        return words
+    settings["hooks"] = hooks
+    return words[:at] + [json.dumps(settings, separators=(",", ":"))] + words[at + 1:]
 
 
 def unprobed_flags(tool: Tool) -> typing.Optional[typing.Tuple[typing.List[str], typing.List[str]]]:

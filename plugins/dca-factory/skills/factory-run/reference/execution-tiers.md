@@ -27,6 +27,9 @@ tier ran.
   itself, and records each stage's cost with its price. Per-tool flags (a model, an effort level, a
   sandbox) come from the environment — `FACTORY_CLAUDE_ARGS`, `FACTORY_CODEX_ARGS`,
   `FACTORY_OPENCODE_ARGS` — because they are the tool's configuration and never the process's.
+  The person's hooks a Claude Code stage keeps — a token dashboard that measures every session, say — come
+  from a hook file, `~/.claude/factory-hooks.json` or the one `FACTORY_CLAUDE_HOOKS` names: its `hooks`
+  object alone is merged into the stage's `--settings`, the rest of the person's settings stays out.
 
 **Shared stages — the default.** Plan to tidy run in one context (the "shared builder", window
 `builder`), judge and document in another (the "shared verifier", window `verifier`) — never in one: the
