@@ -137,6 +137,13 @@ TOKENS = """
   --shadow: 0 6px 24px light-dark(color-mix(in srgb, var(--ink) 10%, transparent), rgb(0 0 0 / .35));
   --control-edge: color-mix(in srgb, var(--ink) 20%, var(--line));   /* an outlined press's edge: clear of the paper */
   --lift: 0 1px 0 var(--control-edge), 0 1px 3px rgb(0 0 0 / .06);
+  /* a question's head: the panel a step lighter, its amber bar beside it — orange mixed into a blue panel reads grey */
+  --ask-head: light-dark(color-mix(in srgb, var(--ink) 3%, var(--panel)), color-mix(in srgb, var(--ink) 5%, var(--panel)));
+  /* a card that stands on a card of the same ground: lifted half a step, its edge clear, a soft shadow (WP-234) */
+  --lifted: light-dark(color-mix(in srgb, var(--paper) 55%, var(--panel)), color-mix(in srgb, var(--ink) 3.5%, var(--panel)));
+  --lifted-head: light-dark(color-mix(in srgb, var(--ink) 3%, var(--panel)), color-mix(in srgb, var(--ink) 8%, var(--panel)));
+  --lifted-shadow: 0 1px 2px light-dark(rgb(0 0 0 / .05), rgb(0 0 0 / .25)), 0 5px 16px light-dark(rgb(0 0 0 / .05), rgb(0 0 0 / .22));
+  --advised: light-dark(var(--soft), color-mix(in srgb, var(--brand) 12%, var(--panel)));   /* the option to take */
   --lift-brand: 0 1px 0 var(--brand-fill-hover), 0 1px 3px rgb(0 0 0 / .06);    /* the same lift under a filled press */
 }
 :root[data-scheme="light"] { color-scheme: light; }

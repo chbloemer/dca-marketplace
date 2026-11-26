@@ -12,6 +12,7 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     shown)
 from ....application.requests.list_requests import ListRequestsQuery
+from ....application.requests.show_wish import ShowWishQuery
 from ....application.requests.retry_request import RetryRequestCommand
 from ....application.requests.take_back_request import TakeBackRequestCommand
 from ....application.requests.write_request import WriteRequestCommand
@@ -115,8 +116,11 @@ def requests_command(argv: typing.Sequence[str]) -> int:
     parser.add_argument("--format", choices=("text", "json"), default="text")
     parser.add_argument("--drop", metavar="ID", help="take a request back (not while it runs)")
     parser.add_argument("--retry", metavar="ID", help="queue a failed request again")
+    parser.add_argument("--wish", metavar="ID", help="one wish as its thread: words, draft, readers, questions, release")
     args = parser.parse_args(argv)
     placed()
+    if args.wish:
+        return wish_view(os.getcwd(), args.wish, args.format)
     try:
         if args.drop:
             root.wiring.take_back_request(os.getcwd()).execute(TakeBackRequestCommand(args.drop))
@@ -130,6 +134,23 @@ def requests_command(argv: typing.Sequence[str]) -> int:
         print(f"factory: {error}", file=sys.stderr)
         return 2
     return requests_view(os.getcwd(), args.format)
+
+
+def wish_view(cwd: str, wish: str, fmt: str = "text") -> int:
+    """`factory.sh requests --wish <id>`: one wish as a thread, step by step."""
+    try:
+        model = root.wiring.show_wish(cwd).execute(ShowWishQuery(wish))
+    except RequestRefused as missing:
+        print(f"factory: {missing}", file=sys.stderr)
+        return 2
+    if fmt == "json":
+        print(json.dumps(model, indent=2, ensure_ascii=False))
+        return 0
+    print(f"{model['id']}  {model['state_text']}")
+    print(f"  “{' '.join(model['words'].split())}” ({model['by']})")
+    for step in model["steps"]:
+        print(f"  {step['state']:<8} {step['title']}" + (f" — {step['said']}" if step.get("said") else ""))
+    return 0
 
 
 def requests_view(cwd: str, fmt: str = "text") -> int:

@@ -76,7 +76,7 @@ def wish_entry(request: RequestFacts, drafts: typing.List[typing.Dict[str, str]]
                 else "")) if first else "wrote nothing new"
     else:
         text = {"queued": "waits its turn", "running": "writing",
-                "waiting": f"asks you back — answer it on {place_of(request['id'])}"}.get(state) \
+                "waiting": "asks you back — answer it in its thread"}.get(state) \
             or " ".join(str(request.get("error") or "failed").split())[:160]
     release = [make_action(lambda word: True, skill=f"/factory-backlog release {d['id']}", label="release",
                            primary=True) for d in drafts[:1]]

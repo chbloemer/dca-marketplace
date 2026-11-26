@@ -7,11 +7,13 @@ Where the bytes come from is an adapter's: it resolves the path, keeps it inside
 from __future__ import annotations
 
 import enum
+import re
 import typing
 
 from ....building_blocks import DomainException, Value
 from .handed_file import MAX_BYTES, FileBytes, FileKind, FileName, kind_of
 from .project_path import ProjectPath
+from .story_words import Detail
 
 #: A mockup is one static page, small.
 MOCKUP_BYTES = 512 * 1024
@@ -103,3 +105,23 @@ class ShownFile(Value):
         if not kind:
             raise FileNotShown(Refusal.KIND, "a picture, a PDF or a text is shown — not this file")
         return ShownFile(kind, data, ShownAs.FILE)
+
+
+#: A file's name as the factory keeps it beside a wish — a handed file's, or one a draft took into its `files/`: no
+#: folder, no space, one extension.
+KEPT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.[a-z0-9]{1,5}$")
+
+
+class KeptName(Value):
+    """The name a page asks a wish's file by (WP-234): one the factory reduced, never a path."""
+
+    value: str
+
+    def __post_init__(self) -> None:
+        if not KEPT_NAME.match(self.value) or ".." in self.value:
+            raise FileNotShown(Refusal.FORM, "a wish's file is named as the factory kept it — one name, no folder")
+
+
+def not_kept(why: Detail) -> FileNotShown:
+    """A wish's file that is not there — no such wish, or no file of that name beside it —, <why> said in words."""
+    return FileNotShown(Refusal.NOTHING, why.value)

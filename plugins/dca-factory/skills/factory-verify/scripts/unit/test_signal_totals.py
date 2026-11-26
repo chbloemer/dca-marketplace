@@ -75,9 +75,9 @@ class ContinueDiscoveryTest(unittest.TestCase):
 class PlaceTest(unittest.TestCase):
     """A record a request's skill wrote is answered beside what the request was about."""
 
-    def test_a_discoverys_record_is_answered_on_discover_a_stages_on_decide(self):
+    def test_a_discoverys_record_is_answered_on_discover_a_wishs_in_its_thread_a_stages_on_decide(self):
         from dca_factory.delivery.application.shared.requests import place_of
-        self.assertEqual(["discover", "describe", "decide", "decide", "decide"],
+        self.assertEqual(["discover", "describe", "wish", "decide", "decide"],
                          [place_of(r) for r in ("20261102T164212270Z-discover", "20261102T164212270Z-describe",
                                                 "20261102T164212270Z-wish", "20261102T164212270Z-epic-from", "")])
 

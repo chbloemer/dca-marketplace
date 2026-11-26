@@ -236,7 +236,30 @@ ui.section = (s, h = 3, base = "") => s.kind ? ui.aside(s.heading || s.kind, ui.
 
 // a story's pictures side by side, as many to a row as its column holds
 ui.shots = list => `<div class="shots">${list.map(ui.shot).join("")}</div>`;
+// a wish's thread (WP-234): its own marks — words, write, read, critic, release — beside the page's pass / fail / wait / ask,
+// a ring drawn inside its box so its edge is never cut
+ui.glyph = (name, state) => `<svg class="glyph" data-state="${esc(state)}" viewBox="-1 -1 22 22" aria-hidden="true"><circle cx="10" cy="10" r="10"/>${GLYPHS[name] || ICONS[name] || ""}</svg>`;
+// what a reader said back, in its own words
+ui.paraphrase = (label, html) => `<div class="paraphrase"><span class="paraphrase__label">${ui.caption(label)}</span>${html}</div>`;
+// a reader's rows: what became of each — corrected from a source, asked of the person —, its words, its source beneath
+ui.findingRows = rows => `<ul class="finding-rows">${rows.map(r => `<li class="finding-rows__row"><span class="finding-rows__outcome" data-state="${esc(r.state)}">${esc(r.outcome)}</span>`
+  + `<span class="finding-rows__text">${r.html}${r.to ? ` ${r.to}` : ""}${r.source ? ui.id(r.source, {block: true}) : ""}</span></li>`).join("")}</ul>`;
+// where the critic placed the story: its flag and why
+ui.risk = (state, flag, html) => `<div class="risk" data-state="${esc(state)}">${ui.flag(flag, state)}<span>${html}</span></div>`;
+// the questions as they were answered
+ui.answers = items => `<ul class="answers">${items.map(a => `<li class="answers__item"><span class="answers__q">${a.question}</span><span class="answers__a">${ui.glyph("pass", "ok")}${a.answer}</span></li>`).join("")}</ul>`;
+// a draft's criteria, each with its key and its flags; one still waiting for an answer stands dashed
+ui.criteria = items => `<ol class="criteria">${items.map(c => `<li class="criteria__item"${c.waiting ? ' data-state="waiting"' : ""}>`
+  + `<span class="criteria__key">${ui.id(c.key)}${c.flags || ""}</span>${c.html}</li>`).join("")}</ol>`;
+// a question inside the thread, lifted off the card it stands on; its id is where a jump inside the view lands
+ui.threadRecord = (id, html) => `<div class="thread-record" id="${esc(id)}">${html}</div>`;
 // --- components: the sections — a part of a view with a job of its own
+// a wish as one thread: one step per moment, each with its mark, its title, its state and what it holds
+ui.thread = steps => `<ol class="thread">${steps.map(s => `<li class="thread__step" data-state="${esc(s.tone)}">${ui.glyph(s.icon, s.tone)}`
+  + `<div class="thread__main"><div class="thread__head"><h3 class="thread__title">${esc(s.title)}</h3>${s.live ? ui.spinner() : ""}${ui.state(s.word, s.tone)}</div>`
+  + `${s.said ? `<p class="thread__said">${s.said}</p>` : ""}${s.body || ""}</div></li>`).join("")}</ol>`;
+ui.quote = html => `<blockquote class="quote">${html}</blockquote>`;
+ui.lines = (items, o = {}) => `<ul class="lines">${items.map(l => `<li class="lines__item">${l}</li>`).join("")}${o.live ? `<li class="lines__item lines__item--live">${ui.spinner()} ${esc(o.live)}</li>` : ""}</ul>`;
 ui.card = (title, sub, body, o = {}) => `<section class="${mods("card", [o.wish && "wish", o.tight && "tight"])}"${o.label ? ` aria-label="${esc(o.label)}"` : ""}>`
   + (title || sub ? `<h2 class="card__title">${title}${sub ? ` <span class="card__sub">${sub}</span>` : ""}</h2>` : "") + `${body}</section>`;
 // the one fold of the page: a button with aria-expanded over its region, its caret, kept across a redraw by its key
@@ -299,7 +322,7 @@ ui.track = stages => `<ol class="track">${stages.map(s => `<li class="track__sta
 // a text of sections — a story's words, its scenarios —: its headings in the page's faces and on its rhythm
 ui.document = (html, o = {}) => `<div class="${mods("document", [o.compact && "compact"])}">${html}</div>`;
 ui.queue = inner => `<ul class="queue">${inner}</ul>`;
-ui.record = o => `<section class="${mods("record", [o.accept && "accept"])}"><div class="record__question">${ui.hint(o.about)}<h2 class="record__text">${o.text}</h2></div><div class="record__body">${o.body}</div></section>`;
+ui.record = o => `<section class="${mods("record", [o.accept && "accept", o.lifted && "lifted"])}"><div class="record__question"><span class="record__about">${esc(o.about)}</span><h2 class="record__text">${o.text}</h2></div><div class="record__body">${o.body}</div></section>`;
 ui.options = items => `<ul class="options">${items.map(ui.option).join("")}</ul>`;
 ui.tiles = (inner, o = {}) => `<div class="${mods("tiles", [o.many && "many"])}">${inner}</div>`;
 ui.days = days => `<div class="days"><div class="days__head">${ui.delivery({head: true})}</div><div class="days__track">${days.map(d => `<div class="days__day"><h3 class="days__date">${ui.caption(d.day)}</h3>${d.rows.map(ui.delivery).join("")}</div>`).join("")}</div></div>`;
@@ -371,7 +394,7 @@ ui.pageHead = (eyebrow, title, lede) => `<div class="page-head"><div class="page
 // a wide window in two columns, never half and half (WP-183) — below the wide width each stacks as one column
 // content and the column beside it: what belongs to the content, on 4 of the 12 columns
 // side-first: stacked on a narrower window, what is beside the content comes before it — a summary over its detail
-ui.split = o => `<div class="${mods("split", [o.sideFirst && "side-first"])}"><div class="split__main">${o.main}</div><div class="split__side">${o.side}</div></div>`;
+ui.split = o => `<div class="${mods("split", [o.sideFirst && "side-first", o.held && "held"])}"><div class="split__main">${o.main}</div><div class="split__side">${o.side}</div></div>`;
 // a list beside the item opened from it; without one the list takes the width
 ui.master = o => `<div class="${mods("master", [o.narrowList && "narrow-list", o.bare && "bare"])}"${o.detail ? " data-open" : ""}><div class="master__list">${o.list}</div>`
   + (o.detail ? `<section class="master__detail" aria-label="${esc(o.label || "opened")}">${o.detail}</section>` : "") + `</div>`;

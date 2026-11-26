@@ -63,18 +63,7 @@ class ListDecisionsUseCase(ListDecisionsInputPort):
                 continue
             if query.story and facts["story"] != query.story:
                 continue
-            state, answer = facts["state"], facts["answer"]
-            given = f" → {answer.get('answer')} ({answer.get('by')})" if DecisionState(state).answered else ""
-            if facts["kind"] == "lesson" and DecisionState(state).answered:
-                given += lesson_written(facts["options"], answer)
-            record: Model = dict(rank=RANKS[state], id=facts["id"], state=state, kind=facts["kind"],
-                                 story=facts["story"], stage=facts["stage"], asked=parse_time(facts["asked"]),
-                                 text=facts["title"] + given, options=facts["options"],
-                                 recommended=facts["recommended"], path=facts["path"], sections=facts["sections"],
-                                 place=place_of(facts.get("request") or ""))
-            record["actions"] = mark_pending(record_actions(record, self._stories.names_story)
-                                             if record_waits(state) else [], pending)
-            records.append(record)
+            records.append(inbox_record(facts, self._stories.names_story, pending))
         records.sort(key=lambda r: (r["rank"], r["id"]))
         waiting = [r for r in records if (record_waits(r["state"]) or r["state"] == UNREADABLE)]
         # what a person does with the first record that waits: the inbox skill, or the answer written by hand
@@ -82,6 +71,23 @@ class ListDecisionsUseCase(ListDecisionsInputPort):
                           shell=f"write the answer into {waiting[0]['path']} under `## Answer`") if waiting else None
         return dict(project=self._inbox.project_name(), story=query.story, records=records, waiting=len(waiting),
                     store=self._inbox.where(), how=how)
+
+
+def inbox_record(facts: Facts, names_story: NamesStory, pending: typing.Sequence[Facts]) -> Model:
+    """One readable record as the inbox shows it — with the tab it is answered on and, an open one, what a person can
+    answer to it."""
+    state, answer = facts["state"], facts["answer"]
+    given = f" → {answer.get('answer')} ({answer.get('by')})" if DecisionState(state).answered else ""
+    if facts["kind"] == "lesson" and DecisionState(state).answered:
+        given += lesson_written(facts["options"], answer)
+    request = str(facts.get("request") or "")
+    record: Model = dict(rank=RANKS[state], id=facts["id"], state=state, kind=facts["kind"],
+                         story=facts["story"], stage=facts["stage"], asked=parse_time(facts["asked"]),
+                         text=facts["title"] + given, options=facts["options"],
+                         recommended=facts["recommended"], path=facts["path"], sections=facts["sections"],
+                         place=place_of(request), request=request)
+    record["actions"] = mark_pending(record_actions(record, names_story) if record_waits(state) else [], pending)
+    return record
 
 
 #: Whom a lesson's place waits for, as its option says it: `(written by <skill>)`, or an issue text a person sends.

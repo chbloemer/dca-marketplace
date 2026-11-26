@@ -47,17 +47,31 @@ risk: sweet-spot | danger-zone — <why, one line>
 
 # Review of <id>
 
+## Readings
+
+| round | reader | paraphrase | verdict | differs | record |
+|---|---|---|---|---|---|
+| 1 | comprehension | A member sees, on their reservations page, … | differs | says „member“ — the story „reader“ | 02 |
+
 ## Findings
 
-| # | line | source | cites | kind | proposed | became |
-|---|---|---|---|---|---|---|
-| 1 | 24 | product/spec/<context>/glossary.md:88 | StoryReleased | source-decides | `StoryReleased` | corrected |
-| 2 | 31 | — | — | open | Is an empty list shown or nothing? | answered |
+| # | round | reader | line | source | cites | kind | proposed | became | record |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | critic | 24 | product/spec/<context>/glossary.md:88 | StoryReleased | source-decides | `StoryReleased` | corrected | — |
+| 2 | 1 | scout | 31 | — | — | open | Is an empty list shown or nothing? | answered | 01 |
 ```
 
-`line` is the story's, `source` a `file:line` from the project folder, `cites` the word that stands on that line.
-`kind`: `source-decides` — a source the project already has settles it — or `open`. `became`: `corrected`, `asked`,
-`answered`. No findings: the table with its header alone.
+`## Readings`: one row per round for the comprehension reader — its paraphrase as it returned it, `verdict` `same` or
+`differs` from your comparison, `differs` what differs in one line, `record` the number of the decision record the
+difference became (`—` where none). A second round adds its own row.
+
+`## Findings`: `round` the round that found the row (`1`, or `2` for what the second reading found), `reader` the reader
+that returned it (`critic`, `scout`, or `comprehension` for a difference turned into a row). `line` is the story's,
+`source` a `file:line` from the project folder, `cites` the word that stands on that line. `kind`: `source-decides` — a
+source the project already has settles it — or `open`. `became`: `corrected`, `asked`, `answered`. `record`: the
+number of the decision record an `open` row became (`01` for `decisions/01.md`), `—` otherwise. No findings: the table
+with its header alone. A person's view of the wish reads both tables as they stand — write each row's round, reader
+and record; nothing is inferred from them.
 
 ## Sorting
 
@@ -94,8 +108,9 @@ before they release.
 ## Headless
 
 Run for a request there is no question pass: the readers run all the same, `source-decides` rows are corrected, every
-`open` row becomes a decision record beside the story (`stage: backlog`, `request: <id>`) and the story stays a draft
-until a person answers in the inbox.
+`open` row becomes a decision record beside the story (`stage: backlog`, `request: <id>`), its number in the row's
+`record`, and the story stays a draft until a person answers — in the wish's thread on the factory's page, where its
+words, its readers' rows and these questions stand together.
 
 ## Measured
 

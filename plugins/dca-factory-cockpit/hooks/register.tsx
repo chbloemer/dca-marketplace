@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, HookStream, ProcessSpawnChunk, ProcessSpawnResult, Register, RenderElement, RenderInput } from 'claude-code'
 
-import type { Action, Cockpit, DecisionRecord, Detail, EpicView, FactoryStatus, Glance, JournalEvent, Row, Rule, RulesView, SpecContext, SpecDelta, SpecView, StageOutput, StoryView, Tab, Topic, Worker } from '../types'
+import type { Action, Cockpit, DecisionRecord, Detail, EpicView, FactoryStatus, Glance, JournalEvent, Row, Rule, RulesView, SpecContext, SpecDelta, SpecView, StageOutput, StoryView, Tab, Topic, WishEntry, WishStep, WishView, Worker } from '../types'
 import { C, COL, MARK_COLOR, MARK_GLYPH, applyPalette, components, epicCells, fmt, outcomeCell, type Cell, type Phase } from './components'
 import { appendLines, clock, createLatch, day, exitWord, factoryNote, gateBy, glanceId, glanceText, isHistory, isRefusal, isShownProcess, keepRefresh, moment, parseJournal, rowSignature, seenOf, signalFields, sinceSeen, stagesOf, touchesFactory, waitingCount, waitPress, claimNeedsPerson, type RefreshWish, type Seen } from './parse'
 
@@ -22,6 +22,10 @@ const ANSWERED_LINES = 40
 const cockpit = atom({ plugin: 'dca-factory-cockpit', key: 'cockpit' } as const, null)
 const storyView = atom({ plugin: 'dca-factory-cockpit', key: 'story' } as const, null as StoryView | null)
 const epicView = atom({ plugin: 'dca-factory-cockpit', key: 'epicView' } as const, null as EpicView | null)
+// a wish's step, in a word and a mark — as the factory names its state
+const STEP_WORD: Record<string, string> = { done: 'done', ran: 'ran', running: 'running', waiting: 'asks you', next: 'next', now: 'your turn' }
+const STEP_MARK: Record<string, string> = { done: '✓', ran: '✓', running: '▶', waiting: '?', next: '·', now: '→' }
+const wishView = atom({ plugin: 'dca-factory-cockpit', key: 'wishView' } as const, null as WishView | null)
 const tab = atom({ plugin: 'dca-factory-cockpit', key: 'tab' } as const, 'backlog' as Tab)
 const detail = atom({ plugin: 'dca-factory-cockpit', key: 'detail' } as const, null as Detail | null)
 const fileText = atom({ plugin: 'dca-factory-cockpit', key: 'fileText' } as const, '')
@@ -132,10 +136,11 @@ async function loadCockpit($: EngineInterface, before: Cockpit | null, isPaneOpe
     return { ...before, status, project: status.project, ...(await loadStories($, root, status)), stage: null, updatedAt: await $.clock.now() }
   }
 
-  const [status, decisions, discovery] = await Promise.all([
+  const [status, decisions, discovery, requests] = await Promise.all([
     factoryJson<FactoryStatus>($, root, ['status', '--format', 'json', '--live']),
     factoryJson<{ records?: DecisionRecord[] }>($, root, ['decisions', '--format', 'json']),
     factoryJson<{ topics?: Topic[] }>($, root, ['discover', '--list', '--format', 'json']),
+    factoryJson<{ wishes?: WishEntry[] }>($, root, ['requests', '--format', 'json']),
   ])
   if (!status) return null
 
@@ -145,6 +150,7 @@ async function loadCockpit($: EngineInterface, before: Cockpit | null, isPaneOpe
     status,
     decisions: decisions?.records ?? [],
     topics: discovery?.topics ?? [],
+    wishes: requests?.wishes ?? [],
     isBehind: !status.description || !discovery,
     ...(await loadStories($, root, status)),
     stage: await loadStage($, root, status),
@@ -181,6 +187,11 @@ async function loadStory($: EngineInterface, root: string, id: string): Promise<
 
 // One epic as the factory reads it: its fields, its own text, its stories newest first (dca-factory 0.87.0); null on
 // an older pipeline, whose epic view keeps to what the status says.
+// One wish as its thread — the factory's view, read again with each look while it is open (dca-factory 0.228.0).
+async function loadWish($: EngineInterface, root: string, id: string): Promise<WishView | null> {
+  return factoryJson<WishView>($, root, ['requests', '--wish', id, '--format', 'json'])
+}
+
 async function loadEpic($: EngineInterface, root: string, id: string): Promise<EpicView | null> {
   const view = await factoryJson<EpicView>($, root, ['status', '--epic', id, '--format', 'json'])
   return view && view.epic === id && Array.isArray(view.rows) ? view : null
@@ -427,8 +438,13 @@ async function editFile($: EngineInterface, path: string): Promise<void> {
 
 async function showDetail($: EngineInterface, next: Detail): Promise<void> {
   if (next.kind === 'epic') await update($, epicView, () => null)
+  if (next.kind === 'wish') await update($, wishView, () => null)
   await update($, detail, () => next)
   const now = await read($, cockpit)
+  if (now && next.kind === 'wish') {
+    const view = await loadWish($, now.root, next.id).catch(() => null)
+    await update($, wishView, () => view)
+  }
   if (now && next.kind === 'epic') {
     const view = await loadEpic($, now.root, next.epic).catch(() => null)
     await update($, epicView, () => view)
@@ -1479,6 +1495,36 @@ async function draw($: EngineInterface, e: RenderInput<'Pane'>, now: Cockpit) {
     const topic = now.topics.find(one => one.topic === open.topic)
     return page([back(open.back), topic ? topicBody(topic) : <Text color={C.muted}>No such topic.</Text>], 'b back · ✦ make epic: Claude writes the proposal as an epic')
   }
+  if (open?.kind === 'wish') {
+    const view = await read($, wishView)
+    const w = view?.id === open.id ? view : null
+    if (!w) return page([back(open.back ?? null), <Text color={C.muted}>Reading the wish…</Text>], 'b back')
+    const records = new Map(w.records.map(record => [record.id, record] as const))
+    const said = (step: WishStep) => [
+      ...(step.kind === 'words' ? [{ label: 'words', text: w.words }] : []),
+      ...(step.lines ?? []).map(line => ({ label: '·', text: line, color: C.muted })),
+      ...(step.paraphrase ? [{ label: 'in its words', text: step.paraphrase }] : []),
+      ...(step.verdict === 'differs' ? [{ label: 'differs', text: `${step.differs ?? ''}${step.became ? ` → ${step.became}` : ''}`, color: C.wait }] : []),
+      ...(step.rows ?? []).map(row => ({ label: row.outcome === 'corrected' ? '✓ corrected' : '? asked you',
+        text: `${row.text}${row.became ? ` → ${row.became}` : ''}${row.source ? ` · ${row.source}` : ''}`, color: row.outcome === 'corrected' ? C.done : C.wait })),
+      ...(step.risk ? [{ label: step.risk.place, text: step.risk.why, color: step.risk.place === 'danger-zone' ? C.wait : C.done }] : []),
+      ...(step.answers ?? []).map(answer => ({ label: '✓', text: `${answer.question} → ${answer.answer}`, color: C.done })),
+    ]
+    const open_ = (step: WishStep) => (step.records ?? []).map(id => records.get(id)).filter((record): record is DecisionRecord => !!record && (record.actions ?? []).length > 0)
+    const release = w.actions.find(action => action.label === 'release')
+    return page(
+      [
+        back(open.back ?? null),
+        ui.card({ title: w.story?.title || w.words, meta: `wish ${w.id} · ${w.state_text}${w.by ? ` · ${w.by}` : ''}${w.figures.took ? ` · ${w.figures.took}` : ''}${w.figures.rounds ? ` · rounds ${w.figures.rounds}` : ''}` }, [], []),
+        ...w.steps.flatMap(step => [
+          ui.card({ title: `${STEP_MARK[step.state] ?? '·'} ${step.title}`, meta: `${STEP_WORD[step.state] ?? step.state}${step.said ? ` · ${step.said}` : ''}` }, [], said(step)),
+          ...open_(step).flatMap(record => [ui.card({ title: record.text, meta: `question · ${record.id}` }, [], []), ...choices(record)]),
+          ...(step.kind === 'release' && step.state === 'now' && release ? [ui.actions([ui.offer(`release-${w.id}`, release, () => press($, release), { isPrimary: true, byClaude: true })])] : []),
+        ]),
+      ],
+      'b back · the thread is read again with each look',
+    )
+  }
   if (open?.kind === 'epic') {
     const epic = status.epics.find(one => one.epic === open.epic)
     const stored = await read($, epicView)
@@ -1600,6 +1646,18 @@ async function draw($: EngineInterface, e: RenderInput<'Pane'>, now: Cockpit) {
       [
         ask('story', 'Write a story', 'what should the product do next?', '/factory-backlog'),
         ask('wish', 'Wish', 'a wish in your words — it becomes a story and runs', '/factory-run'),
+        ...((now.wishes ?? []).length > 0
+          ? [
+              ui.section('Wishes', 'each opens its thread — the words, the draft, its readers, the questions, the release'),
+              ui.table(
+                [{ name: 'wish', width: 36, isWide: true }, { name: 'what became of it', width: 30, isElastic: true }],
+                (now.wishes ?? []).map(wish => [
+                  ui.open(`wish-${wish.id}`, wish.words, () => void showDetail($, { kind: 'wish', id: wish.id })),
+                  { text: wish.text, color: wish.tone === 'ok' ? C.done : wish.tone === 'bad' ? C.fail : wish.tone === 'ask' ? C.wait : C.muted },
+                ]),
+              ),
+            ]
+          : []),
         ui.table(
           [COL.mark, { name: 'epic', width: 26 }, { name: 'progress', width: 10, isElastic: true }, { name: 'delivered', width: 9, isNumber: true }, { name: 'drafts', width: 6, isNumber: true }, COL.outcome],
           status.epics.map(epic => {
@@ -1677,7 +1735,8 @@ async function draw($: EngineInterface, e: RenderInput<'Pane'>, now: Cockpit) {
   if (current === 'decide') {
     const claims = status.claims ?? []
     const findings = status.findings ?? []
-    const pending = now.decisions.filter(record => record.state === 'open' || record.state === 'draft')
+    // a wish's questions are answered in its thread, under the backlog
+    const pending = now.decisions.filter(record => (record.state === 'open' || record.state === 'draft') && record.place !== 'wish')
     // the engine draws at most 20000 nodes: a long-running backlog holds more findings and records than one pane can
     // carry, and a long finding wraps over dozens of lines — so both lists are cut by the lines they take, not by rows
     const answeredAll = now.decisions.filter(record => !pending.includes(record)).slice(0, Math.max(3, rows - 26))

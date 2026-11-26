@@ -52,8 +52,9 @@ function wishPart(st) {
     const ops = (w.operations || []).map(op => ui.btn(op.label, {size: "s", danger: op.name === "drop",
       title: op.name === "hide" ? "hide it here; the draft stays in the backlog" : "",
       attrs: {"data-call": op.name, "data-kind": "request", "data-id": w.id, "aria-label": op.name === "hide" ? "hide" : null}})).join("");
-    const answer = w.state === "waiting" ? ui.btn("answer", {size: "s", primary: true, attrs: {"data-tab": w.place}}) : "";
-    const open = (w.made || []).slice(0, 1).map(m => ui.btn("open", {size: "s", attrs: {"data-story": m.id}})).join("");
+    // every wish opens its thread — where it asks back, the answer is given there (WP-234)
+    const answer = w.state === "waiting" ? ui.btn("answer", {size: "s", primary: true, attrs: {"data-wish": w.id}}) : "";
+    const open = w.state === "waiting" ? "" : ui.btn("open", {size: "s", attrs: {"data-wish": w.id}});
     const glyph = {ok: "✓ ", ask: "? ", bad: "✗ "}[w.tone] || "";
     const files = w.files ? ` · ${w.files} file${w.files === 1 ? "" : "s"}` : "";
     return {words: w.words, tone: w.tone, text: glyph + w.text + since + files, by: w.by, actions: answer + acts(w.actions, "s", {size: "s"}) + open + ops};
@@ -292,6 +293,7 @@ function epicTone(e) {
 }
 
 function backlog(st) {
+  if (S.detail && S.detail.startsWith("wish:")) return wishPlace(S.detail.slice(5));
   if (S.detail) return storyPage(st, S.detail);
   // the epics as one list, as the cockpit shows them; an epic opens its stories in place, and stays open on a redraw
   const filter = S.backlogFilter || "all", order = st.delivered_order || [];
@@ -433,7 +435,7 @@ function recordCard(r, o = {}) {
     + words.map(a => ui.part(accept ? "or correct it" : options.length ? "or in your words" : "your answer", act(a))).join("")
     + (first ? "" : full)
     + ui.id(`${r.story ? `${ui.story(r.story, r.story)} · ` : ""}${esc(r.path)}`, {block: true, html: true});
-  return ui.record({accept, about: o.about || `${recordKind(r)} · ${r.id}${r.story ? ` · ${r.stage}` : ""}`, text: inline(r.text), body});
+  return ui.record({accept, lifted: o.lifted, about: o.about || `${recordKind(r)} · ${r.id}${r.story ? ` · ${r.stage}` : ""}`, text: inline(r.text), body});
 }
 
 // a record's kind in words: an acceptance, a question, or a lesson — what repeats across the stories (WP-185)
@@ -839,6 +841,82 @@ function ruleSheet(id) {
     source: `${r.source || ""}${r.bound ? (r.part === "instruction" ? " · placed in " : " · bound in ") + r.bound : ""}`});
 }
 
+// --- one wish ------------------------------------------------------------------------------------------------------
+// a wish has a place of its own beneath the backlog, `#backlog/wish:<id>` (WP-234): from the person's words to the
+// release as one thread, beside it the draft as it stands — every step, text and order the factory's view
+async function loadWish(id) {
+  try { S.wishView[id] = await api(`/api/view/wish?id=${encodeURIComponent(id)}`); }
+  catch (e) { S.wishView[id] = {error: e.message}; }
+  if (S.detail === `wish:${id}`) render();
+}
+const STEP_WORD = {done: "done", ran: "ran", running: "running", waiting: "asks you", next: "next", now: "your turn"};
+const STEP_TONE = {done: "ok", ran: "ok", running: "running", waiting: "waiting", next: "next", now: "waiting"};
+const OUTCOME_WORD = {corrected: ["✓ corrected", "ok"], asked: ["? asked you", "ask"], noted: ["· noted for the judge", "info"]};
+// a jump to a question stays inside the view: the page's address holds the tab and the place
+const jump = id => id ? ui.link(`→ ${id}`, {attrs: {"data-goto": `q:${id}`}}) : "";
+const rowsOf = rows => ui.findingRows(rows.map(r => ({outcome: (OUTCOME_WORD[r.outcome] || OUTCOME_WORD.asked)[0],
+  state: (OUTCOME_WORD[r.outcome] || OUTCOME_WORD.asked)[1], html: inline(r.text), to: jump(r.became),
+  source: r.source ? r.source + (r.word ? ` · „${r.word}“` : "") : ""})));
+const fileShot = (w, f, stage) => ({href: `/api/${f.href}&t=${encodeURIComponent(TOKEN)}`, name: f.name, stage, alt: f.said || f.name});
+function stepBody(s, w) {
+  const records = Object.fromEntries((w.records || []).map(r => [r.id, r]));
+  if (s.kind === "words") return ui.quote(esc(w.words))
+    + ((w.files || []).filter(f => f.kind === "image").length ? ui.shots(w.files.filter(f => f.kind === "image").map(f => fileShot(w, f, "handed over"))) : "");
+  if (s.kind === "written") return (s.lines || []).length || s.state === "running"
+    ? ui.lines((s.lines || []).map(inline), {live: s.state === "running" ? "live output" : ""}) : "";
+  if (s.kind === "reader" && s.paraphrase) return ui.paraphrase("in its words", inline(s.paraphrase))
+    + (s.verdict === "differs" ? ui.said("differs", `${inline(s.differs)} ${jump(s.became)}`, {state: "warning"}) : "")
+    + ((s.rows || []).length ? rowsOf(s.rows) : "");
+  if (s.kind === "reader" || s.kind === "reread") return ((s.rows || []).length ? rowsOf(s.rows) : "")
+    + (s.risk ? ui.risk(s.risk.place === "danger-zone" ? "warning" : "ok", s.risk.place.replace("-", " "),
+        `${inline(s.risk.why)}${s.risk.place === "danger-zone" ? " — you look at it before it counts as delivered" : ""}`) : "");
+  if (s.kind === "questions") {
+    const open = (s.records || []).map(id => records[id]).filter(r => r && (r.actions || []).length);
+    const n = open.length;
+    return open.map((r, i) => ui.threadRecord(`q:${r.id}`, recordCard(r, {lifted: true, about: `question ${i + 1} of ${n} · ${r.id}`}))).join("")
+      + ((s.answers || []).length ? ui.answers(s.answers.map(a => ({question: inline(a.question), answer: inline(a.answer)}))) : "");
+  }
+  if (s.kind === "release" && s.state === "now") return ui.actions(acts((w.actions || []).filter(a => a.label === "release")));
+  return "";
+}
+function draftCard(w) {
+  if (!w.story) return ui.card("The draft", "", ui.empty(w.state === "failed" ? "No draft — the writing failed." : "Being written — it shows here once it stands."));
+  const d = w.story;
+  const crit = d.criteria.length ? ui.criteria(d.criteria.map(c => ({key: c.key, waiting: !!c.open, html: inline(c.text),
+    flags: (c.happy ? ui.flag("happy path", "ok") : "") + (c.open ? ui.link(`waits for ${c.open}`, {attrs: {"data-goto": `q:${c.open}`}}) : "")}))) : "";
+  return ui.card("The draft", `a draft ${esc(d.kind)} — as the readers left it`,
+    ui.story(d.id, d.title) + ui.id(d.id, {block: true})
+    + ui.figures([d.context ? ["context", esc(d.context)] : null, d.epic ? ["epic", esc(d.epic)] : null, ["status", esc(d.status)]])
+    + crit + ((d.files || []).length ? ui.shots(d.files.map(f => fileShot(w, f, "in the story"))) : ""));
+}
+function releaseCard(w) {
+  const rel = (w.actions || []).find(a => a.label === "release");
+  if (!rel) return "";
+  const waits = rel.waits_on || [];
+  return ui.card("Release", waits.length ? `waits for ${waits.join(" and ")}` : "nothing open — the backlog runs it once released",
+    waits.length ? ui.actions(ui.btn("release", {primary: true, attrs: {disabled: true}}) + waits.map(jump).join(" ")) : ui.actions(acts([rel])));
+}
+function wishPlace(id) {
+  const back = ui.actions(ui.btn("← backlog", {attrs: {"data-call": "closeDetail"}}));
+  const w = S.wishView[id];
+  if (!w) { S.wishView[id] = {loading: true}; loadWish(id); }
+  if (!w || w.loading) return back + ui.empty(`Reading the wish ${id}…`);
+  if (w.error) return back + ui.error(w.error, {block: true});
+  const f = w.figures || {};
+  const head = ui.pageHead(`Wish · ${w.id}`, w.story ? w.story.title : w.words, "")
+    + ui.figures([["state", esc(w.state_text)], w.by ? ["by", esc(w.by)] : null, f.took ? ["took", esc(f.took)] : null,
+                  f.cost ? ["cost", esc(f.cost)] : null, f.rounds ? ["reader rounds", esc(f.rounds)] : null]);
+  const followed = S.follow && S.follow.kind === "request" && S.follow.id === w.id;
+  const output = (w.actions || []).find(a => a.label === "output");
+  const buttons = output ? ui.actions(ui.btn("output", {attrs: {"data-call": "follow", "data-kind": "request", "data-id": w.id}})) : "";
+  const steps = (w.steps || []).map(s => ({icon: s.icon, tone: STEP_TONE[s.state] || "next", word: STEP_WORD[s.state] || s.state,
+    live: s.state === "running", title: s.title, said: inline(s.said || ""), body: stepBody(s, w)}));
+  // the draft stands beside the thread on a wide window, beneath it on a narrow one — it is what the thread works on
+  return back + head + buttons + ui.split({held: true,
+    main: (followed ? ui.card("Output", `<span id="follow-title" data-own></span>`, ui.terminal()) : "") + ui.card("", "", ui.thread(steps)),
+    side: draftCard(w) + releaseCard(w)});
+}
+
 // --- one story -----------------------------------------------------------------------------------------------------
 // a story has a place of its own, `#backlog/<story>`, like a part of the description: its pipeline as a track across,
 // beneath it its words beside its figures — from whichever view it is opened, and back to that view (WP-183)
@@ -846,6 +924,13 @@ async function loadStory(id) {
   try { S.storyView[id] = await api(`/api/view/story?id=${encodeURIComponent(id)}`); }
   catch (e) { S.storyView[id] = {error: e.message}; }
   if (S.detail === id) render();
+}
+function openWish(id) {
+  if (S.drawer) CALLS.close();
+  if (!onStoryPlace()) S.storyFrom = S.tab;
+  S.tab = "backlog"; S.detail = `wish:${id}`; S.changing = "";
+  delete S.wishView[id];
+  place(); render(); window.scrollTo(0, 0);
 }
 async function openStory(id) {
   if (S.drawer) CALLS.close();
@@ -1082,6 +1167,21 @@ function components() {
         steps: [{stage: "plan", state: "done"}, {stage: "test", state: "done"}, {stage: "build", state: "now"}, {stage: "tidy", state: ""}, {stage: "judge", state: "stopped"}],
         doing: "writing the adapter"})],
       ["queue", ui.queue(ui.ticket({kind: "release", target: sample.story, word: "queued", state: "queued"}))],
+      ["thread · glyph · quote · lines", ui.thread([
+        {icon: "words", tone: "ok", word: "done", title: "Your wish", said: "Ann · 10:42", body: ui.quote("Readers see when a reserved book comes back.")},
+        {icon: "write", tone: "running", word: "running", live: true, title: "Writing a draft story", body: ui.lines(["read the glossary of Lending"], {live: "live output"})},
+        {icon: "read", tone: "ok", word: "ran", title: "Reader 1 explains it back", body: ui.paraphrase("in its words", "A member sees the due date.")},
+        {icon: "critic", tone: "ok", word: "ran", title: "Reader 2 checks it against the sources",
+         body: ui.findingRows([{outcome: "✓ corrected", state: "ok", html: "„return date“ → <strong>due date</strong>", source: "product/spec/lending/glossary.md:9"},
+                               {outcome: "? asked you", state: "ask", html: "Which date after an extension?", to: ui.link("→ q-1", {attrs: {"data-goto": "g-q-1"}})}])
+           + ui.risk("warning", "danger zone", "how a date reads is taste")},
+        {icon: "ask", tone: "waiting", word: "asks you", title: "One question for you",
+         body: ui.threadRecord("g-q-1", ui.record({lifted: true, about: "question · q-1", text: "Which due date?",
+           body: ui.options([{advised: true, pick: ui.btn("a", {primary: true}), text: "the moved one"}, {pick: ui.btn("b"), text: "the first one"}])}))},
+        {icon: "read", tone: "ok", word: "done", title: "You answered", body: ui.answers([{question: "Which due date?", answer: "a — the moved one"}])},
+        {icon: "release", tone: "next", word: "next", title: "Release"}])],
+      ["criteria", ui.criteria([{key: "due-date-shown", flags: ui.flag("happy path", "ok"), html: "the due date shows"},
+        {key: "date-follows-extension", waiting: true, flags: ui.flag("waits for q-1", "warning"), html: "the date shown …"}])],
       ["record · options", ui.record({about: "question · q-1 · plan", text: "Which store holds the loans?",
         body: ui.options([{advised: true, pick: ui.btn("a", {primary: true}), text: "the existing one"}, {pick: ui.btn("b"), text: "a new one"}])})
         + ui.record({accept: true, about: "acceptance · a-1", text: "Look at the lending page.", body: ui.actions(ui.btn("accept", {primary: true}))})],
@@ -1128,6 +1228,8 @@ function components() {
         side: ui.card("Beside it", "the other 4", ui.intro("What belongs to it."))})],
       ["split · side first", ui.split({sideFirst: true, main: ui.card("The content", "beneath on a narrower window", ui.intro("The detail.")),
         side: ui.card("The summary", "above it on a narrower window, beside it on a wide one", ui.intro("What sums it up."))})],
+      ["split · held", ui.split({held: true, main: ui.card("The content", "scrolls", ui.intro("A long thread.")),
+        side: ui.card("Held beside it", "stays in sight on a wide window while the content scrolls", ui.intro("What the content works on."))})],
       ["master", ui.master({label: "the opened item", list: ui.card("A list", "", ui.intro("Its items; one opens beside it.")),
         detail: ui.drawerFrame(ui.btn("close"), ui.pageHead(sample.epic, sample.title, ""), ui.intro("The opened item."))})],
       ["reader", ui.reader({label: "a part — its sections", head: ui.caption("sections"), sections: [

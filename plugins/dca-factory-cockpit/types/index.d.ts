@@ -136,6 +136,9 @@ export type FactoryStatus = {
 // What `factory.sh decisions --format json` prints.
 export type DecisionRecord = {
   id: string
+  // where it is answered — `wish` for a wish's question, answered in its thread (dca-factory 0.228.0)
+  place?: string
+  request?: string
   state: string
   kind: string
   story: string
@@ -214,6 +217,8 @@ export type Cockpit = {
   status: FactoryStatus
   decisions: DecisionRecord[]
   topics: Topic[]
+  // every wish, newest first, as `requests --format json` gives its trail (dca-factory 0.228.0); absent on an older one
+  wishes?: WishEntry[]
   // the project's pipeline is older than the views the cockpit reads (no `description`, no `discover --list`)
   isBehind: boolean
   journals: Record<string, JournalEvent[]>
@@ -279,6 +284,7 @@ export type Detail =
   | { kind: 'rule'; id: string; back: Detail | null }
   | { kind: 'spec-context'; context: string; back: Detail | null }
   | { kind: 'spec-criterion'; context: string; key: string; back: Detail | null }
+  | { kind: 'wish'; id: string; back?: Detail | null }
 
 // The factory's rulebook as `factory.sh rules --format json` prints it (dca-factory 0.103.0): every rule, each kind's
 // flow — per stage the gate before it, what it is told, the gate after it, what a pass does, what the runner decides —
@@ -328,6 +334,7 @@ declare module 'claude-code' {
       fileText: string
       outputLines: string[]
       specDelta: SpecDelta | null
+      wishView: WishView | null
       rules: RulesView | null
       spec: SpecView | null
       ruleKind: string
@@ -368,3 +375,39 @@ export type SpecContext = {
   health?: { tested: number; orphaned: number; untested: number; undelivered: number }
 }
 export type SpecView = { contexts: SpecContext[] }
+
+// A wish in the trail under the wish field (`requests --format json`'s `wishes`).
+export type WishEntry = { id: string; words: string; by: string; state: string; tone: string; text: string }
+
+// One step of a wish's thread, as `requests --wish <id> --format json` gives it (dca-factory 0.228.0).
+export type WishStep = {
+  kind: string
+  icon: string
+  state: string
+  title: string
+  said: string
+  reader?: string
+  lines?: string[]
+  paraphrase?: string
+  verdict?: string
+  differs?: string
+  became?: string
+  rows?: { kind: string; outcome: string; text: string; source: string; word: string; became: string }[]
+  risk?: { place: string; why: string }
+  records?: string[]
+  answers?: { record: string; question: string; answer: string }[]
+}
+
+// One wish as a thread: its words, the draft as it stands, the steps, its records and what a person can do.
+export type WishView = {
+  id: string
+  state: string
+  state_text: string
+  words: string
+  by: string
+  figures: { took?: string; cost?: string; rounds?: string }
+  story: { id: string; kind: string; title: string; status: string; criteria: { key: string; text: string; happy: boolean }[] } | null
+  steps: WishStep[]
+  records: DecisionRecord[]
+  actions: Action[]
+}

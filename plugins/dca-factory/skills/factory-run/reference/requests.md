@@ -151,6 +151,9 @@ The prompt says so: *request `<id>` of the factory, written by `<person>` … yo
 
 - A story written or released here is read by the fresh readers all the same (`factory-backlog/reference/review.md`):
   what a source decides is corrected, every open row becomes a decision record beside the story before any release.
+  For a wish the records carry `request: <id>` and the review's rows their `round`, `reader` and `record`: the wish's
+  own view (`factory.sh requests --wish <id> --format json`, `/api/view/wish?id=<id>`) reads them into one thread, and
+  its records stand there (`place: wish`), not under Decide.
 
 1. **The request is the person's confirmation of what it names.** Write what they asked for, as theirs: `by:` is
    the request's `by:`, `at:` now. A press on "accept" is the acceptance; an answer's option key is the answer; a

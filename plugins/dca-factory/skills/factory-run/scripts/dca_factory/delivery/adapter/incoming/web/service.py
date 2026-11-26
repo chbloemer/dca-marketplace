@@ -28,6 +28,7 @@ import zlib
 from .....building_blocks import UseCaseException
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from ....application.status.show_project_file import ShowProjectFileQuery, ShowProjectFileInputPort
+from ....application.requests.show_wish_file import ShowWishFileQuery, ShowWishFileInputPort
 from ....application.status.follow_factory_log import FollowFactoryLogQuery, FollowFactoryLogInputPort
 from ....domain.model.handed_file import MAX_BYTES, MAX_FILES
 from ....domain.model.shown_file import FileNotShown, Refusal, ShownAs
@@ -44,6 +45,7 @@ class WebRoot(typing.Protocol):
     imported."""
 
     def show_project_file(self, cwd: str) -> ShowProjectFileInputPort: ...
+    def show_wish_file(self, cwd: str) -> ShowWishFileInputPort: ...
     def write_request(self, cwd: str) -> WriteRequestInputPort: ...
     def take_back_request(self, cwd: str) -> TakeBackRequestInputPort: ...
     def retry_request(self, cwd: str) -> RetryRequestInputPort: ...
@@ -228,6 +230,7 @@ VIEWS = {
     "decisions": lambda q: ["--list-decisions", "--format", "json"],
     "discover": lambda q: ["--discover-list", "--format", "json"],
     "requests": lambda q: ["--requests", "--format", "json"],
+    "wish": lambda q: ["--requests", "--wish", q["id"], "--format", "json"],
     "help": lambda q: ["--help-view", "--format", "json"],
     "spec-delta": lambda q: ["--spec-delta", q["id"], "--format", "json"],
     "spec": lambda q: ["--spec", "--format", "json", "--health"],
@@ -360,7 +363,29 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.follow(query)
         if url.path == "/api/file":
             return self.project_file((query.get("path") or [""])[0])
+        if url.path == "/api/wish-file":
+            return self.wish_file((query.get("wish") or [""])[0], (query.get("name") or [""])[0])
         return self.refuse(404, "no such view")
+
+    def wish_file(self, wish, name):
+        """A file of a wish's (WP-234) — handed over beside its words, or kept in its draft's `files/` —, by the name
+        the factory kept it under, as `ShowWishFile` shows it."""
+        if self.server.fixture:                       # a fixture keeps no file: its one picture is drawn
+            data = fixtures.sketch_png()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(data)))
+            self.common_headers()
+            self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
+            self.end_headers()
+            self.wfile.write(data)
+            return None
+        try:
+            with in_project(self.server.project):
+                shown = wiring.show_wish_file(self.server.project).execute(ShowWishFileQuery(wish, name))
+        except FileNotShown as refused:
+            return self.refuse(NOT_SHOWN[refused.refusal], str(refused))
+        return self.shown_file(shown)
 
     def project_file(self, given):
         """A file a record, a report or a story names (WP-184), as `ShowProjectFile` shows it — the domain decides
@@ -371,6 +396,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 shown = wiring.show_project_file(self.server.project).execute(ShowProjectFileQuery(given))
         except FileNotShown as refused:
             return self.refuse(NOT_SHOWN[refused.refusal], str(refused))
+        return self.shown_file(shown)
+
+    def shown_file(self, shown):
         page = shown.shown_as is ShownAs.PAGE
         kind = shown.kind.value
         self.send_response(200)
@@ -441,10 +469,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         for key, value in values.items():
             if not ID_WORD.match(value):
                 return self.refuse(400, f"{key}: {value!r} is no id")
-        if name in ("story", "epic", "spec-delta") and not values.get("id"):
+        if name in ("story", "epic", "spec-delta", "wish") and not values.get("id"):
             return self.refuse(400, f"the {name} view names an id")
         if self.server.fixture and name not in fixtures.LIVE_VIEWS:
-            canned = fixtures.view(self.server.fixture, name)
+            canned = fixtures.view(self.server.fixture, name, values.get("id", ""))
             return self.json(200, canned) if canned is not None else self.refuse(404, f"the fixture has no view {name}")
         code, out, error = run_cli(self.server.project, VIEWS[name](values))
         start = out.find("{")

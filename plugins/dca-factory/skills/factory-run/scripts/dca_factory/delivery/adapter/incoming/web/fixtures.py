@@ -9,6 +9,8 @@ beside. The words are a small lending library's, no project's. The rulebook and 
 """
 
 import copy
+import struct
+import zlib
 
 #: The views a fixture answers from the factory itself.
 LIVE_VIEWS = ("help", "rules")
@@ -92,6 +94,8 @@ def _status_all():
                   story="a-late-return-is-fined", hot=True, action=dict(label="answer", request=dict(kind="answer", open="record"))),
              dict(column="delivered", count=3, total=9, percent=33, line="33 %", last_text="2026-11-01T15:02:00Z")],
         waiting=[dict(story="a-late-return-is-fined", mark="question", what="a question", record="q-1", place="decide"),
+                 dict(story="a-reader-sees-the-due-date", mark="question", what="an open question", record="w-q-1", place="wish"),
+                 dict(story="a-reader-sees-the-due-date", mark="question", what="an open question", record="w-q-2", place="wish"),
                  dict(story="the-desk-sees-the-queue", mark="look", what="a result to look at", record="a-1", place="decide"),
                  dict(story="a-reader-reserves-a-copy", mark="look", what="a draft waits for your release", place="decide", draft=True,
                       action=_action("release", "release", primary=True, story="a-reader-reserves-a-copy")),
@@ -147,8 +151,8 @@ def _requests_all():
                        operations=[dict(name="retry", label="retry"), dict(name="drop", label="drop")])],
         wishes=[dict(id="w-1", words="readers may reserve a copy", state="running", tone="wait", text="writing",
                      started="2026-11-03T09:00:00Z", by="Ben", operations=[dict(name="drop", label="take back")]),
-                dict(id="w-2", words="a reminder before the due date", state="waiting", tone="ask", text="asks back",
-                     place="decide", by="Ann", operations=[]),
+                dict(id="w-2", words="a reader who reserved a book sees when it is expected back", state="waiting", tone="ask",
+                     text="asks you back — answer it in its thread", place="wish", by="Ann", files=1, operations=[]),
                 dict(id="w-3", words="the desk sees who waits", state="done", tone="ok",
                      text="became the draft story the-desk-sees-the-queue", by="Ann",
                      made=[dict(kind="story", id="the-desk-sees-the-queue", title="The desk sees the queue")],
@@ -157,6 +161,112 @@ def _requests_all():
                 dict(id="w-4", words="fines in another currency", state="failed", tone="bad", text="failed", by="Ben",
                      operations=[dict(name="retry", label="retry"), dict(name="drop", label="drop")])],
         counts=dict(failed=1), counts_text="4 requests")
+
+
+_DRAFT = "a-reader-sees-the-due-date"
+_SKETCH = "wish-file?wish=w-2&name=sketch.png"
+
+
+def _wish_record(rid, number, text, why, a, a_note, b):
+    return dict(id=rid, kind="question", story=_DRAFT, stage="backlog", place="wish", request="w-2", state="open",
+                path=f"product/epics/reservations/{_DRAFT}/decisions/{number}.md", text=text,
+                sections=[dict(heading="Why it asks", text=why)],
+                actions=[_action("a", "answer", primary=True, text=a, note=a_note, record=rid, option="a"),
+                         _action("b", "answer", text=b, record=rid, option="b"),
+                         _action("answer", "answer", open_="words", text="in your words", draft=f"answer:{rid}", record=rid)])
+
+
+_WISH_RECORDS = [
+    _wish_record("w-q-1", "01", "A loan was **extended** — which due date does the reader see?",
+                 "Lending's glossary: an extension moves a loan's `due date`. The story does not say which one shows.",
+                 "the moved date — what the library expects now", "the critic's recommendation",
+                 "the first date, and „extended“ beside it"),
+    _wish_record("w-q-2", "02", "Who is the **reader** here — every reader, or a member who signed in?",
+                 "Reader 1 read „member“. Only a member has a reservations page; a walk-in reserves at the desk.",
+                 "a member, on their reservations page", "what the description's surfaces say",
+                 "every reader — the desk tells a walk-in the date too")]
+
+_CRITERIA = [dict(key="due-date-shown", happy=True, open="",
+                  text="Given a reservation that waits for a lent copy, When the reader opens their reservations, Then the "
+                       "loan's **due date** shows beside it"),
+             dict(key="no-loan-no-date", happy=False, open="",
+                  text="Given a copy on the shelf, When the reader opens their reservations, Then no date shows")]
+
+
+def _wish(state, state_text, figures, steps, story, records=(), actions=()):
+    return dict(id="w-2", kind="wish", state=state, state_text=state_text,
+                words="A reader who reserved a book should see when it is expected back — like in my sketch.", by="Ann",
+                asked="2026-11-24T10:42:00Z",
+                files=[dict(name="sketch.png", kind="image", href=_SKETCH, kept="story")], figures=figures,
+                story=story, steps=steps, records=list(records), actions=list(actions))
+
+
+def _wish_all():
+    words = dict(kind="words", icon="words", state="done", title="Your wish", said="Ann · 10:42 · 1 file beside the words")
+    story = dict(id=_DRAFT, kind="story", title="A reader sees when a reserved book comes back", epic="reservations",
+                 context="Reservations", status="draft", path=f"product/epics/reservations/{_DRAFT}/story.md",
+                 criteria=_CRITERIA, files=[dict(name="sketch.png", href=_SKETCH)])
+    written = dict(kind="written", icon="write", state="done", title="Written as a draft story",
+                   said="in Reservations · under the epic reservations", lines=["2 criteria"])
+    reader1 = dict(kind="reader", reader="comprehension", icon="read", state="ran", title="Reader 1 explains it back",
+                   said="a fresh context, the story alone",
+                   paraphrase="A **member** with a reservation sees, on their reservations page, the date the reserved "
+                              "book is due back.", verdict="differs",
+                   differs="It says „member“ — the story says „reader“. A walk-in has no reservations page.", became="w-q-2")
+    critic = dict(kind="reader", reader="critic", icon="critic", state="ran", title="Reader 2 checks it against the sources",
+                  said="the story, the glossary, the spec, the profile, the code files the story names, the rules",
+                  rows=[dict(kind="source-decides", outcome="corrected", text="„return date“ → **due date**",
+                             source="product/spec/lending/glossary.md:9", word="due date", became=""),
+                        dict(kind="open", outcome="asked", text="An extended loan has a new due date — which one shows?",
+                             source="", word="", became="w-q-1")],
+                  risk=dict(place="danger-zone", why="how a date reads to a reader is taste — „14 Dec“ or „in 3 days“"))
+    scout = dict(kind="reader", reader="scout", icon="critic", state="ran",
+                 title="Reader 3 reads the project's code the change reaches",
+                 said="the story, the designed domain and the project's own code as far as the change reaches",
+                 rows=[dict(kind="source-decides", outcome="corrected", text="„BookReserved“ → **ReservationPlaced**",
+                            source="product/spec/reservations/glossary.md:22", word="ReservationPlaced", became="")])
+    release_next = dict(kind="release", icon="release", state="next", title="Release",
+                        said="the backlog runs it once released")
+    writing = _wish("running", "writing", dict(took="1 min", rounds=""), [
+        words, dict(kind="written", icon="write", state="running", title="Written as a draft",
+                    said="the backlog skill reads the description and the glossaries",
+                    lines=["read product/overview.md, the glossary of Reservations"]),
+        *[dict(kind="reader", reader=r, icon=i, state="next", title=t, said=g) for r, i, t, g in (
+            ("comprehension", "read", "Reader 1 explains it back", "a fresh context, the story alone"),
+            ("critic", "critic", "Reader 2 checks it against the sources", "the story, the glossary, the spec, the rules"),
+            ("scout", "critic", "Reader 3 reads the project's code the change reaches", "the project's own code"))],
+        release_next], None, actions=[dict(label="output", primary=False, creates=False, text="what the writing does now",
+                                          request=dict(kind="follow", fields=dict(request="w-2")), skill="")])
+    asks = _wish("waiting", "asks you — 2 questions", dict(took="4 min", rounds="1 of 2"), [
+        words, written, reader1, critic, scout,
+        dict(kind="questions", icon="ask", state="waiting", round=1, title="Two questions for you",
+             said="the readers could not settle these from the sources — answer them, then they read again",
+             records=["w-q-1", "w-q-2"], answers=[]),
+        dict(kind="reread", icon="read", state="next", title="The readers read again",
+             said="on the story with your answers — at most one more round; an unchanged story is never read twice", rows=[]),
+        release_next], dict(story, criteria=_CRITERIA + [dict(key="date-follows-extension", happy=False, open="w-q-1",
+                                                               text="Given the loan is extended, the date shown … (waits for your answer)")]),
+        _WISH_RECORDS,
+        [dict(_action("release", "release", primary=True, text="the backlog runs it once released", story=_DRAFT),
+              waits_on=["w-q-1", "w-q-2"])])
+    answered = [dict(r, state="answered", actions=[], text=r["text"] + " → a (Ann)") for r in _WISH_RECORDS]
+    ready = _wish("done", "ready to release — a draft story", dict(took="6 min", rounds="2 of 2"), [
+        words, written, reader1, critic, scout,
+        dict(kind="questions", icon="ask", state="done", round=1, title="Two questions for you",
+             said="answered — the answers stand in the story", records=["w-q-1", "w-q-2"],
+             answers=[dict(record=r["id"], question=q["text"], answer=f"a — {q['actions'][0]['text']}")
+                      for r, q in zip(answered, _WISH_RECORDS)]),
+        dict(kind="reread", icon="read", state="ran", title="The readers read again",
+             said="on the story with your answers — nothing left open",
+             rows=[dict(kind="source-decides", outcome="corrected", text="„reader“ → **member** in every criterion",
+                        source="product/overview.md:31", word="member", became="")]),
+        dict(kind="release", icon="release", state="now", title="Release",
+             said="yours to release — the backlog runs it then")], story, answered,
+        [dict(_action("release", "release", primary=True, text="the backlog runs it once released", story=_DRAFT),
+              waits_on=[])])
+    writing["steps"][0] = dict(words, said="Ben · 09:00")
+    return {"w-1": dict(writing, id="w-1", words="readers may reserve a copy", by="Ben", files=[]), "w-2": asks,
+            "w-3": dict(ready, id="w-3")}
 
 
 def _decisions_all():
@@ -176,7 +286,8 @@ def _decisions_all():
         dict(id="q-2", kind="question", place="discover", path=".dca-factory/discovery/empty-shelves/q-2.md",
              text="Which readers find the shelves empty?",
              sections=[dict(heading="Why it asks", text="Your words say readers find no copy. Members, walk-ins and the school classes borrow differently — the report names one group's problem, and the epics it proposes follow from that.")],
-             actions=[_action("answer", "answer", open_="words", text="in your words", draft="answer:q-2")])])
+             actions=[_action("answer", "answer", open_="words", text="in your words", draft="answer:q-2")]),
+        *_WISH_RECORDS])
 
 
 def _discover_all():
@@ -271,12 +382,36 @@ def _empty():
 
 FIXTURES = {
     "all-states": dict(status=_status_all(), requests=_requests_all(), decisions=_decisions_all(), discover=_discover_all(),
-                       spec=_spec_all(), story=_story_all(), epic={}, part=_part_all(), output={}, **{"spec-delta": {}}),
+                       spec=_spec_all(), story=_story_all(), wish=_wish_all(), epic={}, part=_part_all(), output={}, **{"spec-delta": {}}),
     "empty": _empty(),
 }
 
 
-def view(fixture, name):
-    """The canned view, a copy — or None where the fixture has none."""
+#: The views a fixture holds per id: one canned view for each id it knows.
+BY_ID = ("wish",)
+
+
+def view(fixture, name, view_id=""):
+    """The canned view, a copy — or None where the fixture has none; a view held per id, the one of that id."""
     views = FIXTURES.get(fixture) or {}
-    return copy.deepcopy(views[name]) if name in views else None
+    found = views.get(name)
+    if name in BY_ID:
+        found = (found or {}).get(view_id)
+    return copy.deepcopy(found) if found is not None else None
+
+
+def sketch_png(width=360, height=240):
+    """The picture a fixture's wish was handed: a plain sheet with three rows, drawn here so a fixture keeps no file."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    rows = []
+    for y in range(height):
+        line = bytearray([0])
+        for x in range(width):
+            edge = 20 <= x < width - 20 and any(top <= y < top + 52 for top in (24, 92, 160))
+            border = edge and (x in (20, width - 21) or y in (24, 75, 92, 143, 160, 211))
+            cover = edge and 32 <= x < 58 and any(top + 10 <= y < top + 42 for top in (24, 92, 160))
+            line += bytes((28, 36, 51) if border else (231, 217, 184) if cover else (251, 250, 246))
+        rows.append(bytes(line))
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b"")

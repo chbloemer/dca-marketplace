@@ -120,8 +120,9 @@ def operations_of(state: str) -> typing.List[str]:
 
 
 #: Where a question a request's skill asks back is answered: beside what the request was about — a discovery's on the
-#: discover tab, the description's on describe —; every other on decide, beside the stories.
-PLACE_OF_KIND = {"discover": "discover", "describe": "describe"}
+#: discover tab, the description's on describe, a wish's in its own thread (`wish`, on backlog) —; every other on
+#: decide, beside the stories.
+PLACE_OF_KIND = {"discover": "discover", "describe": "describe", "wish": "wish"}
 
 
 def place_of(request_id: str) -> str:

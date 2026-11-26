@@ -5,6 +5,9 @@ from __future__ import annotations
 from ..delivery.adapter.incoming.requests.settle import Settlement
 from ..delivery.adapter.outgoing.files.shown_files import ShownProjectFiles
 from ..delivery.application.status.show_project_file import ShowProjectFileUseCase
+from ..delivery.application.requests.show_wish import ShowWishUseCase
+from ..delivery.application.requests.show_wish_file import ShowWishFileUseCase
+from ..delivery.adapter.outgoing.files.wish_files import WishFiles
 from ..delivery.adapter.outgoing.files.handed_files import HandedFileFolder
 from ..delivery.adapter.outgoing.discovery.discovery_list_files import DiscoveryListFiles
 from ..delivery.adapter.outgoing.process.factory_process_files import FactoryProcessFiles
@@ -149,6 +152,18 @@ def take_back_request(cwd: str) -> TakeBackRequestUseCase:
 def retry_request(cwd: str) -> RetryRequestUseCase:
     requests = RequestFiles(cwd)
     return RetryRequestUseCase(requests, requests, request_events(), FileTransactions(), stamp_utc)
+
+
+def show_wish(cwd: str) -> ShowWishUseCase:
+    import datetime
+    return ShowWishUseCase(RequestFiles(cwd), MadeItemFiles(cwd), WishFiles(cwd), DecisionInboxFiles(cwd),
+                           StoryFiles(cwd), HandedFileFolder(),
+                           lambda: datetime.datetime.now(datetime.timezone.utc))
+
+
+def show_wish_file(cwd: str) -> ShowWishFileUseCase:
+    return ShowWishFileUseCase(RequestFiles(cwd), WishFiles(cwd), DecisionInboxFiles(cwd), HandedFileFolder(),
+                               ShownProjectFiles(cwd))
 
 
 def list_requests(cwd: str) -> ListRequestsUseCase:

@@ -53,14 +53,14 @@ def reader_states(readers: typing.Any) -> typing.List[str]:
     return []
 
 
-def rows_of(body: str) -> typing.List[typing.Dict[str, str]]:
-    """The table under `## Findings`, one dict per row by its lowercased header."""
+def rows_of(body: str, section: str = "findings") -> typing.List[typing.Dict[str, str]]:
+    """The table under `## <section>` (`## Findings` by default), one dict per row by its lowercased header."""
     rows: typing.List[typing.Dict[str, str]] = []
     header: typing.List[str] = []
     inside = False
     for line in body.splitlines():
         if line.startswith("## "):
-            inside = line[3:].strip().lower() == "findings"
+            inside = line[3:].strip().lower() == section
             continue
         if not inside or not line.strip().startswith("|"):
             continue
@@ -72,10 +72,22 @@ def rows_of(body: str) -> typing.List[typing.Dict[str, str]]:
     return rows
 
 
+#: What a row's round, reader and a reading's verdict may say — the wish's thread reads them as written.
+ROUNDS = ("", "1", "2")
+READER_NAMES = ("", "comprehension", "critic", "scout")
+VERDICTS = ("same", "differs")
+
+
 def open_rows(cwd: str, body: str) -> typing.List[str]:
-    """Each row that leaves something to ask, as `<n>: <why>`."""
+    """Each row that leaves something to ask, as `<n>: <why>` — and a row whose round, reader or verdict the thread
+    could not read."""
     found = []
+    for reading in rows_of(body, "readings"):
+        if reading.get("round", "") not in ROUNDS[1:] or reading.get("verdict", "").lower() not in VERDICTS:
+            found.append(f"reading {reading.get('round', '?')}: round 1 or 2, verdict same or differs")
     for row in rows_of(body):
+        if row.get("round", "") not in ROUNDS or row.get("reader", "").lower() not in READER_NAMES:
+            found.append(f"{row.get('#', '?')}: round 1 or 2, reader comprehension, critic or scout")
         number, kind, became = row.get("#", "?"), row.get("kind", "").lower(), row.get("became", "").lower()
         if became == "answered":
             continue
