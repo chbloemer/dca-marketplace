@@ -101,8 +101,9 @@ story is delivered without one and a danger-zone story waits for it.
 ## Release
 
 The gate refuses a story stamped `approved_contract:` 40 or newer without a `review.md` on its digest, or with a row
-not `corrected` or `answered`. Releasing: set `status: approved` and `approved_contract: <the profile's contract:>` in
-the same edit, then commit story and record together. A review whose readers did not run passes; say so to the person
+not `corrected` or `answered`. Releasing: commit story and record together, then
+`factory.sh backlog release <story>` — it stamps `approved_contract:` with `status: approved` and refuses a story whose
+review is missing, stale or leaves a row open. A review whose readers did not run passes; say so to the person
 before they release.
 
 ## Headless

@@ -84,10 +84,11 @@ class Prove(unittest.TestCase):
             self.assertIn("delivered_by=hand:ana", claim)
             self.assertEqual(layout.story_kind(front), "adopt")
 
-    def test_prove_refuses_an_open_story_and_a_gate_delivery_with_its_pass_on_record(self):
+    def test_prove_adopts_an_open_story_and_refuses_a_gate_delivery_with_its_pass_on_record(self):
         with project() as p:
-            p.story("S-1")
-            self.assertEqual(quiet(cli.prove, p.root, p.runs, p.epics, "S-1")[0], 1)
+            path = p.story("S-1")
+            self.assertEqual(quiet(cli.prove, p.root, p.runs, p.epics, "S-1")[0], 0)
+            self.assertIn("status: adopted", read(path))
             p.story("S-2", text=DELIVERED.format(id="S-2", by="delivered_by: gate\n"))
             p.evidence("S-2", "gate-document.101010.txt", "gate:pass delivered — x\ngate:pass story S-2 stage document\n")
             self.assertEqual(quiet(cli.prove, p.root, p.runs, p.epics, "S-2")[0], 1)

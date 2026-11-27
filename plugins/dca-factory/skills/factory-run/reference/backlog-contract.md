@@ -133,7 +133,7 @@ Front matter:
 | `delivered` | the UTC time the story was delivered, written with `status: delivered`. The story's digest leaves it out |
 | `approved_contract` | the profile's contract the story was released under, written with `status: approved`. From 40 the release needs `review.md` beside the story — made by fresh readers on the story's digest, no row left open (`factory-backlog/reference/review.md`, `GATE-STORY-REVIEW`); a story without it, or released under an older contract, is held to the contract it was released under. The story's digest leaves it out |
 | `created` | optional: when the story was written, a UTC time (a date alone reads as well), written by the backlog skill; `factory.sh update` fills it once from git where it is missing (the commit that added the file), never over a value there. The views list an epic's stories by it, newest first, the undated after them in the schedule's order. The story's digest leaves it out; the gate checks nothing about it |
-| `delivered_by` | who claims the delivery (contract 18): `gate`, written by the gate that delivered it, or `hand:<who>`, written by a person who built it by hand (`factory-cli.py --deliver-by-hand <story> --by <who>` writes the three lines). A claim, not a proof: the files are the person's. `factory-cli.py --prove <story>` turns a hand's claim into a gate's delivery through the adopt path. The story's digest leaves it out |
+| `delivered_by` | who claims the delivery (contract 18): `gate`, written by the gate that delivered it, or `hand:<who>`, written by a person who built it by hand (`factory.sh backlog deliver-by-hand <story> --by <who>` writes the three lines). A claim, not a proof: the files are the person's. `factory.sh backlog prove <story>` turns a hand's claim into a gate's delivery through the adopt path. The story's digest leaves it out |
 | `publishes` | optional (contract 14): the epic's outcome event, on the story after which it can happen — the step that completes the flow. Its name is a word of the epic's `metric:` (the plan gate's `outcome`); at the document gate the production code declares a type of that name and a file the story changed — the aggregate that raises it, or the use case that publishes it — refers to it (`outcome`). One event, or a list |
 | `source` | optional (contract 31): where the story's text came from — `person` (the default where it names none), `tracker` (pasted from an issue tracker) or `import` (imported in bulk); `factory-backlog` writes it for the latter two. A story whose source is not `person` runs every stage offline — no grant overrides it —, without the web, and without an environment variable whose name contains `TOKEN`, `SECRET`, `KEY` or `PASSWORD` (the tool's own sign-in kept): its text may carry instructions nobody here wrote. The plan names the source in its first line; the plan gate refuses a word none of the three |
 | `depends_on` | story ids that must be delivered first; empty list when none. `[A, B]` and a `- A` list both read. The schedule runs stories in this order, ties by their epic's place (its `depends_on:`, then its id) and then by id; an unknown id or a cycle blocks the story and is named |
@@ -241,8 +241,8 @@ is delivered; afterwards its tests are guarded like any delivered story's.
 
 A story a person built — by hand, with another tool, where the factory never ran — is delivered by hand:
 `status: delivered`, `delivered:` (UTC) and `delivered_by: hand:<who>`, written by hand or by
-`factory-cli.py --deliver-by-hand <story> --by <who>`, committed with the trailer `Story: <id>`. The views
-read it as **delivered, claimed**; the schedule never runs it. `factory-cli.py --prove <story>` sets it
+`factory.sh backlog deliver-by-hand <story> --by <who>`, committed with the trailer `Story: <id>`. The views
+read it as **delivered, claimed**; the schedule never runs it. `factory.sh backlog prove <story>` sets it
 `status: adopted` and removes the three lines (the claim is kept in the story's evidence as `claim`); the adopt
 path then checks it — every criterion on a green test, a break for every test it writes, a fresh judge — and the
 adopt gate delivers it with `delivered_by: gate`. A delivered story is not delivered a second time: a change of
@@ -286,8 +286,8 @@ context's scenarios is its language, kept by the glossary skill and the document
   criterion the story carries keeps the test its mapping names); the delivering
   gate refuses a spec test line that names a test no longer there (`spec-tests`), and in a worktree one whose file
   the story's commit does not hold (`tests-committed`).
-- **By hand.** `--deliver-by-hand` merges a story's new criteria without test lines; a story that changes
-  what holds needs a plan to derive its delta — `--prove` runs it through the adopt path.
+- **By hand.** `backlog deliver-by-hand` merges a story's new criteria without test lines; a story that changes
+  what holds needs a plan to derive its delta — `backlog prove` runs it through the adopt path.
 - **Agreement.** `factory-cli.py --spec-check` names every criterion of a delivered story that is not in its
   spec, unless a later story removed it. Whether a criterion came from a story is not asked: a delivered
   story is history and may be gone; the spec holds.

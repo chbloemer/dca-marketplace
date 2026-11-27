@@ -274,6 +274,13 @@ class StoryAdoptedForProof(DomainEvent):
     at: Moment
 
 
+class StoryAdopted(DomainEvent):
+    """A person said the story describes behaviour the project already has: the adopt path proves it."""
+
+    story: StoryId
+    at: Moment
+
+
 class StoryAdoptedOnPlan(DomainEvent):
     """The plan found every scenario of the released story holding on today's code: adopted, it is proven, never
     built."""
@@ -323,6 +330,23 @@ class StoryDeliveredByGate(DomainEvent):
     at: Moment
 
 
+class StorySuperseded(DomainEvent):
+    """A person took a story out of the backlog: it runs no more, another story — where named — carries its intent."""
+
+    story: StoryId
+    replacement: typing.Optional[StoryId]
+    at: Moment
+
+
+class DeliveredNotSuperseded(DomainException):
+    """A delivered story's change is undone by a new story, not by superseding it."""
+
+    def __init__(self, story: StoryId) -> None:
+        super().__init__(f"{story.value} is delivered — a delivered story's change is undone by a new story, not by "
+                         "superseding it")
+        self.story = story
+
+
 class Story(AggregateRoot[StoryId]):
     """One story: its status, its epic, the assumptions it carries, its delivery, and what it says (`content`: its
     criteria, what it depends on and publishes — read-only, what the gate checks). Released, a draft becomes approved
@@ -350,6 +374,8 @@ class Story(AggregateRoot[StoryId]):
         self._created: typing.Optional[Moment] = None
         #: the scenarios this story gave away in this life of the aggregate
         self._split_off: typing.Tuple[ScenarioKey, ...] = ()
+        #: the story that carries its intent, where a person superseded it in this life of the aggregate
+        self._superseded_by: typing.Optional[StoryId] = None
 
     @classmethod
     def restore(cls, story_id: StoryId, epic: EpicId, status: StoryStatus,
@@ -438,6 +464,11 @@ class Story(AggregateRoot[StoryId]):
                                             f"{request.value}, {by.value}, {at.value})."))
         self.register_event(StoryReleased(self._id, by, at))
 
+    def ensure_delivered(self) -> None:
+        """Only a delivered story is taken back: one that is not raises before anything else is asked."""
+        if self._status is not StoryStatus.DELIVERED:
+            raise NotDelivered(self._id)
+
     def reopen(self, correction: CitedCorrection, at: Moment) -> None:
         """Taken back for the correction it cites: approved again, it runs from plan, and no longer says delivered."""
         if self._status is not StoryStatus.DELIVERED:
@@ -460,6 +491,17 @@ class Story(AggregateRoot[StoryId]):
         self._delivery = None
         self.register_event(StoryAdoptedForProof(self._id, claim.by, at))
         return claim
+
+    def adopt(self, at: Moment) -> None:
+        """A story that is not delivered describes behaviour the project already has: adopted, the adopt path proves
+        it and builds nothing."""
+        if self._status is StoryStatus.DELIVERED:
+            raise AlreadyDelivered(self._id, self._delivery.by if self._delivery else BY_NOBODY_KNOWN)
+        if self._status is StoryStatus.SUPERSEDED:
+            raise NothingToDeliver(self._id)
+        self._status = StoryStatus.ADOPTED
+        self._marked = True
+        self.register_event(StoryAdopted(self._id, at))
 
     def take_answer(self, sentence: Detail, cites: Detail, at: Moment) -> bool:
         """An answer a stage applied, an answered line of the story — once per record it cites: False where the story
@@ -523,6 +565,19 @@ class Story(AggregateRoot[StoryId]):
                    f"them — the plan split them into the adopted story `{into.value}`"), PLAN_ADOPT))
         self.register_event(ScenariosSplitOff(self._id, into, tuple(scenarios), at))
         return split
+
+    @property
+    def superseded_by(self) -> typing.Optional[StoryId]:
+        return self._superseded_by
+
+    def supersede(self, replacement: typing.Optional[StoryId], at: Moment) -> None:
+        """Taken out of the backlog by a person: superseded, it runs no more; a delivered story is not superseded."""
+        if self._status is StoryStatus.DELIVERED:
+            raise DeliveredNotSuperseded(self._id)
+        self._status = StoryStatus.SUPERSEDED
+        self._marked = True
+        self._superseded_by = replacement
+        self.register_event(StorySuperseded(self._id, replacement, at))
 
     def deliver_by_hand(self, by: Person, at: Moment) -> Delivery:
         """A person built it: delivered, claimed by them — not proven. Returns the delivery."""

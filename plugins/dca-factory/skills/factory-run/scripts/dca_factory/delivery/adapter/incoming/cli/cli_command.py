@@ -104,7 +104,7 @@ from .schedule_view import schedule_lines, start_lines
 from .help_view import render_help_md, render_help_text
 from ....application.shared.pipeline_workflow import workflow
 
-from . import checkout_commands, delivery_commands, root, session_commands, upkeep_commands
+from . import checkout_commands, delivery_commands, root, session_commands, upkeep_commands, verb_commands
 from .common import placed
 from .question_command import stages_shell
 from .delivery_commands import owned_confirm, reopen, deliver_by_hand, claim_command, undeliver_branch, prove
@@ -579,6 +579,8 @@ LIFECYCLE = {"--request": request_command, "--requests": requests_command, "--wo
 def main(argv: typing.Sequence[str]) -> int:
     if argv[:1] == ["--run"]:                    # `factory.sh run` once its checks passed: the runner itself
         return run_main(argv[1:])
+    if argv[:1] == ["--verb"]:                   # the verbs dcf shares (WP-237)
+        return verb_commands.verb_main(argv[1:])
     lifecycle = LIFECYCLE.get(argv[0]) if argv else None
     if lifecycle:                                # the factory as a process, its requests and its page (WP-91)
         return lifecycle(argv[1:])

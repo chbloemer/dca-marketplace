@@ -4474,7 +4474,7 @@ def verify_setup(runner, verbose=False):
             code, output = run_runner(project_runner(root), root, verb)
             check(f"verbs: `{verb}` is gone", code == 2, f"exit {code}")
         code, output = run_runner(project_runner(root), root, "status", "STORY-1")
-        check("verbs: `status <story>` is gone — `status --story X`", code == 2, f"exit {code}")
+        check("verbs: `status <story>` names the story, as dcf takes it (WP-237)", code == 0, f"exit {code}")
         code, output = run_runner(project_runner(root), root, "backlog")
         check("verbs: `backlog` shows the backlog by epic with what comes next, and works nothing off",
               code == 0 and "Backlog —" in output and "STORY-1 can start from plan" in output
@@ -7616,7 +7616,7 @@ def run_groups(args):
              "→ b (the-expert)" in listing.stdout, listing.stdout[-600:]),
             ("inbox: the summary counts what waits on a human, and Next says how to answer — in an agent and in a shell",
              "5 records · 3 wait for you" in listing.stdout and "/factory-decisions" in listing.stdout
-             and "under `## Answer`" in listing.stdout, listing.stdout[-600:]),
+             and "factory.sh answer " in listing.stdout, listing.stdout[-600:]),
         ]
         bold = next((r for r in inbox.get("records", []) if r["id"] == "STORY-9-01"), {})
         expectations.append(("inbox: options written bold with a dash after the label read as options a, b, c, "
@@ -9362,8 +9362,8 @@ def run_groups(args):
              and re.search(r"✗ STORY-2\s+interrupted\?\s+test", story2) is not None,
              part(out, "Waiting for you", "Backlog") + story2),
             ("status: what needs a person is listed first, with the story and what to do",
-             re.search(r"\? STORY-1\s+waiting for your answer\n\s+agent\s+/factory-decisions\n\s+shell\s+write the answer "
-                       r"into product/epics/sample/STORY-1/decisions/01\.md", part(out, "Waiting for you", "Running")) is not None,
+             re.search(r"\? STORY-1\s+waiting for your answer\n\s+agent\s+/factory-decisions\n\s+shell\s+bash \.agents/factory/"
+                       r"factory\.sh answer STORY-1-01 <option>", part(out, "Waiting for you", "Running")) is not None,
              part(out, "Waiting for you", "Running")),
             ("status: one row per story, grouped under its epic; its tokens by class, per epic and in total, with the cost",
              "sample" in part(out, "Backlog", "Tokens") and "STORY-1" in part(out, "Backlog", "Tokens")
@@ -10447,6 +10447,160 @@ def run_groups(args):
                              wish.returncode == 1 and "new wish" in wish.stdout and delivered(root),
                              wish.stdout.strip()[-200:]))
 
+    # WP-237: the verbs dcf shares — written by a command, committed alone, `refused: …` on stderr and exit 1
+    def verb_project(root, *more):
+        backlog_project(root, extra_sources=(("product/epics/sample/STORY-1/decisions/01.md", DECISION),) + more)
+        for step in (["init", "-q"], ["config", "user.name", "Jane Doe"], ["config", "user.email", "jane@example.com"],
+                     ["add", "-A"], ["commit", "-qm", "the fixture", "--no-verify"]):
+            subprocess.run(["git", *step], cwd=root, capture_output=True)
+        return root
+
+    def verb(root, *argv):
+        return cli_run(root, "--verb", *argv)
+
+    def last_commit(root):
+        return subprocess.run(["git", "show", "--stat", "--format=%s", "HEAD"], cwd=root, capture_output=True,
+                              text=True).stdout
+
+    def journal_of(root, story="STORY-1"):
+        path = os.path.join(root, ".dca-factory", "evidence", story, "journal.tsv")
+        return open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
+
+    def set_story(root, old, new):
+        text = open(story_file(root), encoding="utf-8").read().replace(old, new)
+        write_file(root, "product/epics/sample/STORY-1/story.md", text)
+        subprocess.run(["git", "commit", "-qam", "edit", "--no-verify"], cwd=root, capture_output=True)
+
+    for root in throwaway():
+        verb_project(root)
+        offered = verb(root, "answer", "STORY-1-01", "c")
+        unknown = verb(root, "answer", "STORY-1-09", "a")
+        done = verb(root, "answer", "STORY-1-01", "a", "--why", "the title asks for it", "--applies", "test")
+        again = verb(root, "answer", "STORY-1-01", "b")
+        text = open(os.path.join(root, record_file("STORY-1-01")), encoding="utf-8").read()
+        shown = last_commit(root)
+        expectations.append(("answer: the option, who, when, why and the stage go into `## Answer`, the record is "
+                             "committed alone and `QuestionAnswered` lands; an option not offered, an unknown and an "
+                             "answered record are refused",
+                             done.returncode == 0 and "answer: a\nby: Jane Doe\nat: " in text
+                             and "rationale: the title asks for it\napplies: test\n" in text
+                             and "decisions/01.md" in shown and "story.md" not in shown
+                             and "QuestionAnswered\trecord=STORY-1-01" in journal_of(root)
+                             and offered.returncode == 1 and "refused: STORY-1-01 offers a, b — not c" in offered.stderr
+                             and unknown.returncode == 1 and "refused: STORY-1-09 — no such record" in unknown.stderr
+                             and again.returncode == 1 and "refused: STORY-1-01 is answered already" in again.stderr,
+                             f"{done.returncode}/{offered.returncode}/{unknown.returncode}/{again.returncode}; "
+                             f"{done.stdout}{done.stderr}{offered.stderr}{again.stderr}; {shown}"))
+
+    acceptance = ("product/epics/sample/STORY-1/decisions/accept-1.md",
+                  "---\nid: STORY-1-accept-1\nstory: STORY-1\nstage: document\nkind: acceptance\n"
+                  "asked: 2026-09-25T15:00:00Z\ndigest: none\n---\n\n# Accept STORY-1?\n")
+    for root in throwaway():
+        verb_project(root, acceptance)
+        accepted = verb(root, "accept", "STORY-1")
+        text = open(os.path.join(root, record_file("STORY-1-accept-1")), encoding="utf-8").read()
+        none = verb(root, "accept", "STORY-1")
+        expectations.append(("accept: the open acceptance takes `answer: accepted`, committed at once, "
+                             "`DeliveryAccepted` lands; a story with none open is refused",
+                             accepted.returncode == 0 and "answer: accepted\nby: Jane Doe" in text
+                             and "accept-1.md" in last_commit(root) and "DeliveryAccepted" in journal_of(root)
+                             and none.returncode == 1 and "refused: STORY-1 waits for no acceptance" in none.stderr,
+                             f"{accepted.returncode}/{none.returncode}; {accepted.stderr}{none.stderr}"))
+
+    for root in throwaway():
+        verb_project(root, acceptance)
+        set_story(root, "status: approved", "status: delivered\ndelivered: 2026-09-26T07:40:00Z\ndelivered_by: gate")
+        uncorrected = verb(root, "reopen", "STORY-1")
+        corrected = verb(root, "accept", "STORY-1", "--correct", "the list shows the oldest first")
+        carried = "- answered: correction — the list shows the oldest first (STORY-1-accept-1)" in open(
+            story_file(root), encoding="utf-8").read()
+        reopened = verb(root, "reopen", "STORY-1")
+        text = open(story_file(root), encoding="utf-8").read()
+        expectations.append(("accept --correct, reopen: the correction answers the acceptance and the story carries "
+                             "it, both committed; reopen refuses a story citing none, then takes the delivered story "
+                             "back to `status: approved`, committed alone, `StoryReopened` landed",
+                             uncorrected.returncode == 1 and "cites no answered correction" in uncorrected.stderr
+                             and corrected.returncode == 0 and carried and "CorrectionAsked" in journal_of(root)
+                             and reopened.returncode == 0 and "status: approved" in text and "delivered:" not in text
+                             and "story.md" in last_commit(root) and "StoryReopened" in journal_of(root),
+                             f"{uncorrected.returncode}/{corrected.returncode}/{reopened.returncode}; "
+                             f"{uncorrected.stderr}{corrected.stderr}{reopened.stdout}{reopened.stderr}"))
+
+    for root in throwaway():
+        verb_project(root)
+        not_delivered = verb(root, "reopen", "STORY-1")
+        unconfirmed = verb(root, "confirm-owned", "STORY-1")
+        expectations.append(("reopen, confirm-owned: a story that is not delivered and one waiting for no "
+                             "confirmation are refused in dcf's words",
+                             not_delivered.returncode == 1 and "refused: STORY-1 is not delivered" in not_delivered.stderr
+                             and unconfirmed.returncode == 1
+                             and "refused: STORY-1 waits for no confirmation" in unconfirmed.stderr,
+                             not_delivered.stderr + unconfirmed.stderr))
+
+    for root in throwaway():
+        verb_project(root)
+        set_story(root, "status: approved", "status: draft")
+        held = verb(root, "release", "STORY-1")
+        still = "status: draft" in open(story_file(root), encoding="utf-8").read()
+        set_story(root, "- open: Does an archived thing count?", "- answered: it does not (STORY-1-01)")
+        subprocess.run(["git", "rm", "-q", record_file("STORY-1-01")], cwd=root, capture_output=True)
+        subprocess.run(["git", "commit", "-qm", "no record", "--no-verify"], cwd=root, capture_output=True)
+        released = verb(root, "release", "STORY-1")
+        text = open(story_file(root), encoding="utf-8").read()
+        twice = verb(root, "release", "STORY-1")
+        expectations.append(("backlog release: a draft with an open question is refused and stays a draft; one that "
+                             "holds is approved, committed, `StoryReleased` lands; released twice changes nothing",
+                             held.returncode == 1 and "open question" in held.stderr and still
+                             and released.returncode == 0 and "status: approved" in text
+                             and "story.md" in last_commit(root) and "StoryReleased" in journal_of(root)
+                             and twice.returncode == 0 and "released already" in twice.stdout,
+                             f"{held.returncode}/{released.returncode}/{twice.returncode}; {held.stderr}"
+                             f"{released.stdout}{released.stderr}"))
+
+    for root in throwaway():
+        verb_project(root, ("product/epics/sample/STORY-3/story.md", story("STORY-3", ("STORY-1",))))
+        unknown = verb(root, "supersede", "STORY-1", "--for", "STORY-9")
+        kept = "status: approved" in open(story_file(root), encoding="utf-8").read()
+        superseded = verb(root, "supersede", "STORY-1", "--for", "STORY-3")
+        text = open(story_file(root), encoding="utf-8").read()
+        expectations.append(("backlog supersede: an unknown replacement is refused; then `status: superseded` and "
+                             "`superseded_by:`, committed, the dependent story named",
+                             unknown.returncode == 1 and kept and superseded.returncode == 0
+                             and "status: superseded" in text and "superseded_by: STORY-3" in text
+                             and "STORY-3 depends on" in superseded.stdout and "StorySuperseded" in journal_of(root),
+                             f"{unknown.returncode}/{superseded.returncode}; {unknown.stderr}{superseded.stdout}"))
+
+    for root in throwaway():
+        verb_project(root)
+        set_story(root, "status: approved", "status: delivered\ndelivered: 2026-09-26T07:40:00Z\ndelivered_by: gate")
+        refused = verb(root, "supersede", "STORY-1")
+        expectations.append(("backlog supersede: a delivered story is refused — undone by a new story",
+                             refused.returncode == 1 and "undone by a new story" in refused.stderr, refused.stderr))
+
+    for root in throwaway():
+        verb_project(root)
+        nobody = verb(root, "deliver-by-hand", "STORY-1")
+        by_hand = verb(root, "deliver-by-hand", "STORY-1", "--by", "Jane")
+        text = open(story_file(root), encoding="utf-8").read()
+        expectations.append(("backlog deliver-by-hand: without --by exit 2; with it `delivered_by: hand:Jane`, "
+                             "committed",
+                             nobody.returncode == 2 and "--by names who delivered it" in nobody.stderr
+                             and by_hand.returncode == 0 and "delivered_by: hand:Jane" in text
+                             and "story.md" in last_commit(root),
+                             f"{nobody.returncode}/{by_hand.returncode}; {by_hand.stdout}{by_hand.stderr}"))
+        proved = verb(root, "prove", "STORY-1")
+        expectations.append(("backlog prove: a story delivered by hand goes to `status: adopted`, committed",
+                             proved.returncode == 0 and "status: adopted" in open(story_file(root), encoding="utf-8").read()
+                             and "story.md" in last_commit(root), proved.stdout + proved.stderr))
+
+    for root in throwaway():
+        verb_project(root, ("product/epics/sample/STORY-7/story.md", story("STORY-7")))
+        free = verb(root, "free-id", "STORY")
+        usage = verb(root, "answer", "STORY-1-01")
+        expectations.append(("backlog free-id: the id after the highest; a verb with too few words is a usage error",
+                             free.returncode == 0 and free.stdout.strip() == "STORY-8" and usage.returncode == 2,
+                             f"{free.stdout.strip()}; {usage.returncode}"))
+
     # WP-85: a discovery report under product/discovery/<topic>/ — the shape, the sources, the proposed work
     discovery = DISCOVERY
     for label, files, want_code, want_text in (
@@ -11144,7 +11298,8 @@ def run_groups(args):
                          not hits, ", ".join(hits[:5])))
     # the skills call only the runner's verbs, which mirror them (WP-62 item 11)
     verbs = {"setup", "backlog", "run", "status", "decisions", "discover", "follow", "help", "update", "verify", "check",
-             "up", "down", "serve", "request", "requests", "rules", "brief", "lessons"}
+             "up", "down", "serve", "request", "requests", "rules", "brief", "lessons", "answer", "accept", "reopen",
+             "confirm-owned", "release-claim"}
     called = []
     for folder, _, names in os.walk(skills_root):
         for name in names:

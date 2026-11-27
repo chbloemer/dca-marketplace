@@ -133,6 +133,8 @@ def status(args: typing.List[str]) -> int:
         elif word == "--live":
             live = True
             view.append("--live")
+        elif not word.startswith("-") and not story:
+            story = word                            # `status <story>`, as dcf takes it
         else:
             raise Usage()
     told = ["--story", story] if story else []
@@ -152,8 +154,17 @@ def status(args: typing.List[str]) -> int:
     return read_command(["--status", *told, *view])
 
 
+#: the backlog's verbs dcf shares (WP-237): each writes, commits alone and lands its event
+BACKLOG_VERBS = ("release", "supersede", "deliver-by-hand", "free-id", "prove")
+
+
 def backlog(args: typing.List[str]) -> int:
     # The person's view of the backlog; the runner reads the schedule's lines from the gate itself.
+    if args[:1] and args[0] in BACKLOG_VERBS:
+        return verb(args)
+    if args[:1] == ["backfill-created"]:
+        needs(args, 1, 1)
+        return read_command(["--backfill-created"])
     if args[:1] == ["--check"]:
         return gate_command(["--check-backlog"])
     return read_command(["--status", "--part", "backlog", *args])
@@ -171,10 +182,30 @@ def spec_delta(args: typing.List[str]) -> int:
     return read_command(["--spec-delta", *args])
 
 
-def release(args: typing.List[str]) -> int:
+def release_claim(args: typing.List[str]) -> int:
     # A claim on the remote given up by hand (WP-93): this factory's, or with --force another's.
     needs(args, 1)
     return read_command(["--release-claim", *args])
+
+
+def release(args: typing.List[str]) -> int:
+    """The claim verb's earlier name, kept for one version: `release` is dcf's word for releasing a draft
+    (`backlog release`)."""
+    err("factory: `release` gives up a claim under its new name `release-claim`; the old name goes in the next "
+        "version — `backlog release <story>` releases a draft")
+    return release_claim(args)
+
+
+def verb(args: typing.List[str]) -> int:
+    """A verb dcf shares (WP-237): the cli's, beside the gate the project installed."""
+    needs(args, 1)
+    return read_command(["--verb", *args])
+
+
+def gate(args: typing.List[str]) -> int:
+    """`gate <story> <stage>`, as dcf takes it: the project's gate over one stage of one story."""
+    needs(args, 2)
+    return gate_command(["--story", args[0], "--stage", args[1], *args[2:]])
 
 
 def integrate(args: typing.List[str]) -> int:
@@ -245,7 +276,13 @@ PASSED_ON: typing.Dict[str, typing.Callable[[typing.List[str]], int]] = {
     "brief": brief,
     "spec-delta": spec_delta,
     "release": release,
+    "release-claim": release_claim,
+    "answer": lambda args: verb(["answer", *args]),
+    "accept": lambda args: verb(["accept", *args]),
+    "reopen": lambda args: verb(["reopen", *args]),
+    "confirm-owned": lambda args: verb(["confirm-owned", *args]),
     "integrate": integrate,
+    "gate": gate,
     "follow": lambda args: read_command(["--follow", *args]),
     "discover": discover,
     # The help works before the pipeline is installed too: then the plugin's cli explains it.

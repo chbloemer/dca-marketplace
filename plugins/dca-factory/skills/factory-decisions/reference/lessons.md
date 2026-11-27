@@ -33,18 +33,17 @@ itself — a lesson or a deterministic check saves the round trip. The recommend
 
 ## Take the answer
 
-The answer is a place, `not now` or `never`, and only the person gives it (step 4 of the skill). Show the block before
-it is written, as for every record:
+The answer is a place, `not now` or `never`, and only the person gives it (step 4 of the skill). Show the command
+before it runs, as for every record:
 
 ```
-## Answer
-answer: <the option's key>
-by: <the person>
-at: <now, UTC>
-written: <the file the owning skill wrote, relative to the project>
+bash .agents/factory/factory.sh answer <record> <the option's key> --by "<the person>" --why "written: <file>"
 ```
 
-- **`not now`, `never`** — write the block alone; nothing else is written. A press on the page writes it without a
+`--why` names the file the owning skill wrote, relative to the project; the verb writes `answer:`, `by:`, `at:` and
+`rationale:`, commits the record alone and lands `LessonAnswered`.
+
+- **`not now`, `never`** — the verb alone, without `--why`; nothing else is written. A press on the page writes it without a
   session. `never` keeps the same candidate from coming back; `not now` lets it back once more stories show it.
 - **A place in the project** — the factory writes no rule and no knowledge itself. Run the skill that owns the place
   with the lesson's evidence, and let it write in its own way, on the person's confirmation of what it writes:
@@ -58,15 +57,15 @@ written: <the file the owning skill wrote, relative to the project>
   | `profile-check` — a check the profile names | `/factory-setup` |
   | `criterion` — a criterion the stories of this kind lack | `/factory-backlog` |
 
-  Then write the answer block with `written:` naming each file the skill changed, so the record links what was
+  Then run the verb with `--why "written: <files>"` naming each file the skill changed, so the record links what was
   written. The next story's brief carries it like any other part of the project: the plan reads the description and
   the glossary, the gate runs the profile's checks and the rule suite.
 - **`factory`, `rule-library`, `knowledge-catalog`** — the correction is the maintainers', not the project's: nothing
-  in the project changes. Write the answer block, then run `python3 .agents/factory/factory-cli.py --lessons --issue
+  in the project changes. Run the verb, then `python3 .agents/factory/factory-cli.py --lessons --issue
   <record id>` (`factory.sh lessons --issue <record id>`): it writes the anonymised issue text under
   `.dca-factory/issues/` and prints it. Show it to the person as it is; they send it to the maintainers of the
-  pipeline, the rule suite or the knowledge. Nothing leaves the machine by itself, and you send nothing. Name the file
-  in `written:`. The text's shape is a contract (`factory-run/reference/file-contracts.md`, *An issue text for the
+  pipeline, the rule suite or the knowledge. Nothing leaves the machine by itself, and you send nothing. The verb
+  takes no `--why` here: the issue text lies under `.dca-factory/issues/` by the record's id. The text's shape is a contract (`factory-run/reference/file-contracts.md`, *An issue text for the
   maintainers*).
 
 ## Do not

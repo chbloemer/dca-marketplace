@@ -51,5 +51,5 @@ it, in this session or another (see `reference/file-contracts.md`, *Decision rec
 resume a story whose record is answered, run the stage it resumes at — the earlier of `stage:` in the
 record and `applies:` in the answer — with the answer in front of it; the gate checks that its new file cites the id, and stamps the record
 applied. The human answers through `factory-decisions` — in this session or another — which lists
-the records (`factory-cli.py --list-decisions`), explains one and writes `## Answer` only on their
+the records (`factory.sh decisions`), explains one and runs `factory.sh answer` (or `accept`) only on their
 confirmation.

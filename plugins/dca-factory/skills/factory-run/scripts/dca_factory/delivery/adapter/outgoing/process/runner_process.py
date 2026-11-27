@@ -644,8 +644,8 @@ class Run(ProfileSource):
             record = next((row[2] for row in rows if row[0] == rid and len(row) > 2), "")
             if record and record != "-" and os.path.isfile(record):
                 applies = next((row[1] for row in rows if row[0] == rid and len(row) > 1 and row[1] != "-"), "")
-                err(f"factory:   decision {rid} → {record} — answer it there under '## Answer'")
-                err(f"factory:   with answer:, by: and at:, then: factory.sh run --story {story} — it resumes at "
+                err(f"factory:   decision {rid} → {record} — answer it: factory.sh answer {rid} <option> --why \"…\"")
+                err(f"factory:   then: factory.sh run --story {story} — it resumes at "
                     f"{applies or stage}, or earlier where the answer's applies: names an earlier stage")
             else:
                 err(f"factory:   decision {rid} is named but its record {record or 'beside the story'} does not exist.")

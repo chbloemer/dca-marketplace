@@ -77,6 +77,7 @@ class ReopenStoryUseCase(ReopenStoryInputPort):
 
     def execute(self, command: ReopenStoryCommand) -> ReopenStoryResult:
         story = self._stories.get(command.story)
+        story.ensure_delivered()
         record = self._acceptances.correction_of(story.id)
         if record is None:
             return NoCorrection()

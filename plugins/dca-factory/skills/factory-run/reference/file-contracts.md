@@ -148,7 +148,7 @@ nothing rewrites it. A line without `seq=` takes its position in the file.
 | `suite` | the test command's key (`test`, `test.integration`, `e2eTest`, …) | `executed=<n>` — the cases its reports show ran | a gate, for each whole run of a test command it judges for the story; once the story is delivered, a level with a run that executed a test is tested — before the first such story, a required level that runs no test is `gate:skip … no test of this level yet` |
 | `contradiction` | the stage that stopped because the story, the plan and the tests cannot all hold | `decision=<id>,…` | the runner, when the stage's `## needs-human` carries a `contradiction:` line |
 | `pipeline-changed` | the stage before whose gate the installed pipeline differed | — | the runner |
-| `owned-confirmed` | the parts a person confirmed, comma-separated | — | `--owned-confirm` |
+| `owned-confirmed` | the parts a person confirmed, comma-separated | — | `confirm-owned` |
 | `part` | a stage a shared process carried | `process=<window>`, `stream=<file>`, `seconds=`, `input=`, `cache_read=`, `cache_write=`, `output=`; `cost=` — the process's cost split by the parts' weight, an estimate — where the stream reports one | the runner after the process's `usage` line; `freeze_all` for a stream a stopped runner left |
 | `denied` | the stage the call fell in, `-` outside one | `process=`, `stream=`, `tool=`, `call=` (the call cut to a line) | as `part` |
 | `stream` | the stream's file name | `process=`, `parts=<n>`, `denied=<n>` — the stream is frozen and never read for the record again | as `part` |
@@ -193,7 +193,7 @@ records, the base tree and the tools' output. The gate and the runner write the 
 it and never writes there — the runner names it to no tool as a folder to write. `.owned-digest` holds, while a
 stage window is open, the digest of what is the person's — the story file and every decision's `## Answer`; the
 window's end compares, and a change leaves `.owned-changed`: the story is stopped and the gate refuses (`owned`)
-until `factory-cli.py --owned-confirm <story>`. The gate's own writes (delivered, reopened, `## Applied`) are
+until `factory.sh confirm-owned <story>`. The gate's own writes (delivered, reopened, `## Applied`) are
 not a change. Nothing the factory needs
 *after* a run lives in either, but the journal: the install keeps `.dca-factory/` out of git but for
 `<evidence>/<story>/journal.tsv` (`/.dca-factory/*` and the lines that let the journals in; a project whose
@@ -203,12 +203,12 @@ in the story itself: the gate that delivers — the document gate, the adopt gat
 integrate gate, all through one function — writes `status: delivered`, `delivered: <UTC time>` and
 `delivered_by: gate` into its front matter when it passes; built or adopted, the three lines are the same (one
 end state). No stage and no skill writes them; `draft → approved` is the person's, `→ delivered` the gate's — or
-a person's who delivered the story by hand (`delivered_by: hand:<who>`, `--deliver-by-hand`), a claim the views
-show as such until `--prove` has the adopt path check it. The plan gate's story digest leaves the three lines
+a person's who delivered the story by hand (`delivered_by: hand:<who>`, `backlog deliver-by-hand`), a claim the views
+show as such until `backlog prove` has the adopt path check it. The plan gate's story digest leaves the three lines
 out — the front matter read by lines, a `---` inside a line is text — so a delivery never reads as "the story
 changed after it was planned". When the gate stamps an answer `## Applied`, it writes the answer into the story
 as an `answered:` line under `## Assumptions` and takes the planned digest anew in the same write; any other
-change after plan still re-plans. A reopen (`--reopen`, on an answered
+change after plan still re-plans. A reopen (`factory.sh reopen`, on an answered
 correction the story cites) takes the lines out again and moves the delivered pass's hand-overs to
 `.dca-factory/evidence/<story>/pass-<n>/`, so the first pass stays readable beside the next.
 
@@ -312,7 +312,7 @@ file would pass in the worktree and be gone with it), the main line's side of ev
 name and sent back to the integrate stage the same way, no round counted), the commit on the target's tip (`moved` otherwise, and the step merges
 again), the story's tests green, the required suites, `architecture` and `format` — and fast-forwards the main
 checkout's branch to the commit; where the main line gained a commit while the gate ran, that too is `moved`, and
-the step merges again, at most three times. Only then does it write `status: delivered`, and the files that delivery
+the step merges again, at most three times. Only then does the step write `status: delivered`, and the files that delivery
 wrote — the story's folder (state, decisions, findings) and the spec it merged — are committed on the main line by
 path, `chore(<context>): deliver <id>`, nothing else of the main checkout with them, so the next story's worktree
 starts from them. A main checkout on another branch,
@@ -450,12 +450,13 @@ rationale: <optional>
   as it still is delivers it at the next document gate; any other answer is a correction, written
   into the same story (criteria, an `answered:` line citing the id), which then runs again from
   plan and is asked again in a record of its own. The gate exits 3 while one is open — a question,
-  not a refusal; the runner stops and counts no round. `factory-cli.py --reopen <story>` takes a
+  not a refusal; the runner stops and counts no round. `factory.sh reopen <story>` takes a
   delivered story back for a correction the story cites — not while another story holds the checkout
   with unfinished code; after an accepted record it refuses a correction that changes a criterion
   (a new wish is a new story).
-- Only a human writes `## Answer`, or a skill writing the human's exact words on their explicit
-  confirmation. A recommendation, a timeout, a preselected option or an unconfirmed draft is not
+- Only a human answers — through the verbs `factory.sh answer <record> <option>` and `factory.sh accept <story>`,
+  which a skill runs on their explicit confirmation; the verb writes `## Answer`, commits the record alone and lands
+  the event. A recommendation, a timeout, a preselected option or an unconfirmed draft is not
   an answer.
 - The stage the story resumes at (the earlier of `stage:` and `applies:`) **applies** the answer when it runs again: its new file no longer ends in
   `## needs-human` and cites the id where the answer landed (`Decision US-3-01 answered b: …`).

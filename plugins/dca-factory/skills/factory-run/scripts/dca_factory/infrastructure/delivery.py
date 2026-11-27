@@ -2,7 +2,21 @@
 
 from __future__ import annotations
 
+import contextlib
 import typing
+
+from ..delivery.adapter.outgoing.git.backlog_changes import BacklogChangeFiles
+from ..delivery.application.backlog.check_backlog import CheckBacklogCommand
+from ..delivery.application.backlog.release_checked import ReleaseCheckedUseCase
+from ..delivery.application.backlog.supersede_story import SupersedeStoryUseCase
+from ..delivery.application.decisions.accept_or_correct import AcceptOrCorrectUseCase
+from ..delivery.application.decisions.answer_record import AnswerRecordUseCase
+from ..delivery.adapter.outgoing.files.owned_files import write_story_fields
+from ..delivery.adapter.outgoing.files.review_files import review_facts
+from ..delivery.adapter.outgoing.files.story_layout import APPROVED_CONTRACT_KEY
+from ..delivery.domain.model.story import StoryId
+from ..delivery.domain.model.story_review import REVIEW_CONTRACT, ReviewStanding
+from ..delivery.domain.model.verdict import FindingState
 
 from ..delivery.adapter.incoming.requests.settle import Settlement
 from ..delivery.adapter.outgoing.files.shown_files import ShownProjectFiles
@@ -407,3 +421,56 @@ def show_running_page() -> ShowRunningPageUseCase:
 
 def show_discovery(cwd: str) -> ShowDiscoveryUseCase:
     return ShowDiscoveryUseCase(DiscoveryListFiles(cwd), RequestFiles(cwd), StoryFiles(cwd))
+
+
+# --- the verbs dcf shares (WP-237): written by a command, committed alone, their event in the journal ----------------
+
+
+def verb_changes(cwd: str, runs: str) -> BacklogChangeFiles:
+    """The checkout's changes as a verb commits them: through the commit hook, without the integrate lock — a verb
+    writes the backlog and the records, never code."""
+    return BacklogChangeFiles(cwd, runs, lambda: None, contextlib.nullcontext)
+
+
+def answer_record(cwd: str, runs: str) -> AnswerRecordUseCase:
+    return AnswerRecordUseCase(DecisionRecordFiles(cwd), verb_changes(cwd, runs), JournalEventPublisher(runs),
+                               FileTransactions())
+
+
+def accept_or_correct(cwd: str, epics: str, runs: str) -> AcceptOrCorrectUseCase:
+    return AcceptOrCorrectUseCase(StoryFiles(cwd, epics), DecisionRecordFiles(cwd, epics), verb_changes(cwd, runs),
+                                  JournalEventPublisher(runs), FileTransactions())
+
+
+def release_checked(cwd: str, epics: str, runs: str, profile: typing.Mapping[str, typing.Any]) -> ReleaseCheckedUseCase:
+    from .gate_checks import check_backlog
+
+    stories = StoryFiles(cwd, epics)
+    contract = str(profile.get("contract", "")).strip()
+
+    def problems(story: StoryId) -> typing.List[str]:
+        checked = check_backlog(cwd, epics, profile).execute(CheckBacklogCommand(story))
+        found = [f.said.value for v in checked.verdicts for f in v.findings if f.state is FindingState.FAIL]
+        if contract.isdigit() and int(contract) >= REVIEW_CONTRACT.value:
+            facts = review_facts(cwd, stories.path_of(story))
+            review = facts.review
+            if review is None:
+                found.append(f"no review — `/factory-backlog release` runs the fresh readers first and writes "
+                             f"`review.md` beside the story, `digest: {facts.digest.value}`")
+            elif review.standing is ReviewStanding.STALE:
+                found.append(f"`review.md` was made on an earlier text — the story's digest now is {facts.digest.value}")
+            elif review.open_rows:
+                found.append("`review.md` leaves rows open — " + "; ".join(row.value for row in review.open_rows))
+        return found
+
+    def stamp(story: StoryId) -> None:
+        if contract.isdigit():
+            write_story_fields(stories.path_of(story), **{APPROVED_CONTRACT_KEY: contract})
+
+    return ReleaseCheckedUseCase(stories, DecisionRecordFiles(cwd, epics), problems, stamp,
+                                 verb_changes(cwd, runs), JournalEventPublisher(runs), FileTransactions())
+
+
+def supersede_story(cwd: str, epics: str, runs: str) -> SupersedeStoryUseCase:
+    return SupersedeStoryUseCase(StoryFiles(cwd, epics), verb_changes(cwd, runs), JournalEventPublisher(runs),
+                                 FileTransactions())

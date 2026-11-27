@@ -57,8 +57,10 @@ def project_record_path(request_id: str, topic: str) -> str:
     return os.path.join(project_decisions_dir(), f"{stamp}-{word}.md")
 
 
-def answer_appended(given: str, by: str, at: str) -> str:
-    return f"\n## Answer\nanswer: {given}\nby: {by}\nat: {at}\n"
+def answer_appended(given: str, by: str, at: str, why: str = "", applies: str = "") -> str:
+    """The `## Answer` section: what, by whom, when — and why and the stage it applies at, where the person said."""
+    extra = (f"rationale: {why}\n" if why else "") + (f"applies: {applies}\n" if applies else "")
+    return f"\n## Answer\nanswer: {given}\nby: {by}\nat: {at}\n{extra}"
 
 
 class DecisionRecordFiles(DecisionRecordRepository):
@@ -98,7 +100,9 @@ class DecisionRecordFiles(DecisionRecordRepository):
         path = self.path_of(aggregate.id)
         if answer is not None and decision_state(read_text(path))[1].get("answer") != answer.given.value:
             with open(path, "a", encoding="utf-8") as handle:
-                handle.write(answer_appended(answer.given.value, answer.by.value, answer.at.value))
+                handle.write(answer_appended(answer.given.value, answer.by.value, answer.at.value,
+                                             " ".join(answer.why.value.split()) if answer.why else "",
+                                             answer.applies.value if answer.applies else ""))
         if applied is not None and decision_state(read_text(path))[0] != DecisionState.APPLIED.value:
             stamp_applied(path, applied.stage.value, applied.at.value)
         return aggregate

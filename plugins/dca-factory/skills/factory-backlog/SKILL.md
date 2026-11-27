@@ -23,7 +23,7 @@ The same words from a person, a view that sends them, or another tool — one me
 | `/factory-backlog epic <id> --from <report>` | the person releases the proposal `### <id>` of that discovery report: write it as an epic (step 2a) |
 | `/factory-backlog stories <epic>` | cut the next stories of that epic, each `status: draft` |
 | `/factory-backlog journey <epic>` | the epic is delivered and unguarded: propose its journey (section *A journey*) — the `## Journey` timeline from the delivered stories' operations and events, ending in the outcome event, and the journey item as `status: draft` — or the `- none: <why>` line, if the person decides against one |
-| `/factory-backlog release <story> [<story> …]` | the person releases these drafts: run the review (step 5a) where none stands on the story's digest, then the question pass (step 6) for each, set `status: approved` and `approved_contract:` where nothing is left open, and say which stay drafts and why |
+| `/factory-backlog release <story> [<story> …]` | the person releases these drafts: run the review (step 5a) where none stands on the story's digest, then the question pass (step 6) for each, release each with `factory.sh backlog release <story>…` where nothing is left open, and say which stay drafts and why |
 | `/factory-backlog release <epic>` | the person releases a whole epic: the same for every draft story of it — an id that names a folder under the epics with an `epic.md` is an epic, one that names a story's folder a story |
 | `/factory-backlog <story>: <finding>` | a judge's finding to settle (the cockpit sends it so): a story where it changes behaviour, a task where it does not (section *A task*) |
 | `/factory-backlog <name>#<n>: <finding>` | a finding of the project's own (`product/findings/<name>.md` — a test flaky in more than one story is `flaky#<n>`): the same, the task's `closes:` names that row |
@@ -136,7 +136,7 @@ that smuggles the decision in.
    contradicts one of its own open assumptions is not ready — the judge will stop the run for it,
    so resolve it now: either the assumption is answered, or the criterion is not yet a criterion.
 8a. **Give a new story an id no factory uses.** Where the profile names `claim_remote:` (several factories on one
-   backlog), take the id from `python3 .agents/factory/factory-cli.py --free-id <PREFIX>` — it fetches and skips
+   backlog), take the id from `bash .agents/factory/factory.sh backlog free-id <PREFIX>` — it fetches and skips
    every id the remote main line, its `Story:` history or a remote claim uses; otherwise the next number of the
    epic's prefix. Never reuse the id of a delivered story, also one whose folder is gone.
 8b. **Say when it was written.** Every new epic, story, task and journey item carries `created:` in its front
@@ -144,10 +144,11 @@ that smuggles the decision in.
    it; never change it on an item that has one.
 9. **Leave `status: draft` unless the human releases it.** The gate refuses to plan a draft story,
    which is the one check no script can replace. Say plainly that the story is waiting for their
-   release, and set `approved` only when they say so — with `approved_contract: <the profile's contract:>` in the same
-   edit, and `review.md` committed beside it. Commit the story once it is released, the release
-   line included: the runner starts a story from the main line's commit and leaves one the checkout
-   holds uncommitted, or changed since its commit, `blocked`.
+   release, and release it only when they say so: commit the story and `review.md` beside it, then
+   `bash .agents/factory/factory.sh backlog release <story>…` — it refuses a draft that fails the check, leaves a
+   question `open:` or lacks the review its contract asks for, and names why; one that holds gets `status: approved`,
+   `approved_contract:` and the release line, committed alone. Never edit the `status:` line: the runner starts a
+   story from the main line's commit, and only the verb lands the release the factory counts.
 10. **Check it with the gate, not with your own judgement:**
    `python3 .agents/factory/story-gate.py --check-backlog --story <id>` — the plan gate's checks on
    the story, writing nothing. Not `--stage plan`: that one records the story and the tests as the run

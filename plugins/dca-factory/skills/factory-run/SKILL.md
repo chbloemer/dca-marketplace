@@ -207,7 +207,7 @@ of these:
   the adopt gate; nothing is built, every mapped test is green;
 - **a journey item** (`kind: journey`) — a guard over delivered stories: plan, test, judge, document;
   its test gate expects the test green;
-- **a story delivered by hand** (`--deliver-by-hand`, `--prove`) — never the way to change a
+- **a story delivered by hand** (`factory.sh backlog deliver-by-hand <id> --by <who>`, `backlog prove <id>`) — never the way to change a
   delivered story: that is a new story;
 - **several factories on one backlog** (`claim_remote:`) — claim the story first
   (`factory-cli.py --claim-story <id>`; exit 3: another factory has it, stop and say who);

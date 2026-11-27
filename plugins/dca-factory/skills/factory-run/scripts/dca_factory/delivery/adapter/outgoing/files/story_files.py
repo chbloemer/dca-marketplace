@@ -149,6 +149,8 @@ class StoryFiles(StoryRepository):
         written_state = dict(status=status_of(front.get("status")).value, delivered=delivered_on(front) or None,
                              delivered_by=deliverer_of(front).line().value or None)
         changed = {key: value for key, value in state.items() if value != written_state[key]}
+        if aggregate.superseded_by is not None and front.get("superseded_by") != aggregate.superseded_by.value:
+            changed["superseded_by"] = aggregate.superseded_by.value
         if changed:
             write_story_fields(path, **changed)
         written = {line.strip() for line in section_of(body, ASSUMPTIONS) or []}

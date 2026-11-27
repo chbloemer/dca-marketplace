@@ -11,7 +11,7 @@ from ..shared.pending import mark_pending
 from ..shared.decision_inbox import DecisionInbox, Facts
 from ..shared.requests import PENDING, RequestStore, place_of
 from ..shared.story_repository import StoryRepository
-from ..shared.actions import Action, make_action, NamesStory, offered
+from ..shared.actions import Action, make_action, NamesStory, offered, RUNNER
 from ..status.texts import parse_time
 from ...domain.model.decision_record import DecisionState, SETTLES_ALONE
 from ...domain.model.story_words import Detail
@@ -66,9 +66,9 @@ class ListDecisionsUseCase(ListDecisionsInputPort):
             records.append(inbox_record(facts, self._stories.names_story, pending))
         records.sort(key=lambda r: (r["rank"], r["id"]))
         waiting = [r for r in records if (record_waits(r["state"]) or r["state"] == UNREADABLE)]
-        # what a person does with the first record that waits: the inbox skill, or the answer written by hand
+        # what a person does with the first record that waits: the inbox skill, or the verb in a shell
         how = make_action(self._stories.names_story, skill="/factory-decisions",
-                          shell=f"write the answer into {waiting[0]['path']} under `## Answer`") if waiting else None
+                          shell=f"{RUNNER} answer {waiting[0]['id']} <option> --why \"<your words>\"") if waiting else None
         return dict(project=self._inbox.project_name(), story=query.story, records=records, waiting=len(waiting),
                     store=self._inbox.where(), how=how)
 

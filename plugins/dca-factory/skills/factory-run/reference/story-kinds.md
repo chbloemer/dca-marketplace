@@ -30,9 +30,9 @@ story — `status: delivered`, `delivered_by: gate`, the same end state as a bui
 
 ## A story delivered by hand
 
-A person who built a story themselves marks it `factory-cli.py --deliver-by-hand <story> --by <who>`
+A person who built a story themselves marks it `factory.sh backlog deliver-by-hand <story> --by <who>`
 (`status: delivered`, `delivered:`, `delivered_by: hand:<who>`): delivered, claimed; the schedule never runs
-it. `factory-cli.py --prove <story>` sets it `status: adopted`, and the next run checks it as an adopted story
+it. `factory.sh backlog prove <story>` sets it `status: adopted`, and the next run checks it as an adopted story
 above — the gate then writes `delivered_by: gate`. Neither is the way to change a delivered story: a change of
 delivered behaviour is a new story.
 

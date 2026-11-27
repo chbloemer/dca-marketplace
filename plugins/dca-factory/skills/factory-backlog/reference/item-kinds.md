@@ -63,7 +63,7 @@ Draft the story from it in the contract — the words become `## Story`, rules a
 catalogue's order, word for word, followed by what the question pass (step 6) turns up. A new epic gets its
 four fields from these answers, never from the wish alone. Everything else is as for any story — the checks
 against the description, the gate's `--check-backlog`, the measuring window. On "run it now" the story is
-released (`status: approved`) and you hand its id back to `/factory-run`; on "keep it as a draft" it waits for
+released (`factory.sh backlog release <id>`) and you hand its id back to `/factory-run`; on "keep it as a draft" it waits for
 its release like any other.
 
 ## A story pasted from a tracker

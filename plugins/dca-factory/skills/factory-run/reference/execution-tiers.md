@@ -63,4 +63,4 @@ session did in it. The marks also record what the stage changed — the start it
 changed-files record — so call the stage's gate **after** `--stage-end`: a gate inside the window
 (a stage checking its own work) skips the files check and says the stage is still open. `--stage-end`
 exits 7 where the story file or a `## Answer` changed inside the window: stop the story and tell the human —
-`factory-cli.py --owned-confirm <id>` is theirs to run once they looked.
+`factory.sh confirm-owned <id>` is theirs to run once they looked.

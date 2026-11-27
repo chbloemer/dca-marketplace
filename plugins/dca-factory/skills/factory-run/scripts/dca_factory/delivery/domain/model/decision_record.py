@@ -135,6 +135,10 @@ class Answer(Value):
     given: Given
     by: Person
     at: Moment
+    #: why the person chose it, where they said
+    why: typing.Optional[Detail] = None
+    #: the stage the answer applies at, where the person named one — else the stage that asked
+    applies: typing.Optional[StageName] = None
 
 
 class QuestionAnswered(DomainEvent):
@@ -430,13 +434,23 @@ class DecisionRecord(AggregateRoot[RecordId]):
         first = line.value.strip().strip("`*").split()
         return bool(first) and first[0].strip("`*").lower() in SETTLES_ALONE
 
-    def choose(self, option: OptionKey, by: Person, at: Moment) -> None:
-        """A person's choice among the options of an open record — the option is the whole answer."""
+    def choose(self, option: OptionKey, by: Person, at: Moment, why: typing.Optional[Detail] = None,
+               applies: typing.Optional[StageName] = None) -> None:
+        """A person's choice among the options of an open record — the option is the whole answer, the reason and the
+        stage it applies at kept beside it where the person gave them."""
         if self._state is not DecisionState.OPEN:
             raise NotOpen(self._id, self._state)
         if option not in self._options:
             raise OptionNotOffered(self._id, option, self._options)
-        self.answer(Answer(Given(option.value), by, at))
+        self.answer(Answer(Given(option.value), by, at, why, applies))
+
+    def correct(self, correction: Detail, by: Person, at: Moment) -> None:
+        """An acceptance answered with the person's correction: the delivery is not yet what they wanted."""
+        if self._kind is not RecordKind.ACCEPTANCE:
+            raise NoAcceptance(self._id)
+        if Given(correction.value).accepts():
+            raise ValueError("a correction that begins with `accept` reads as an acceptance")
+        self.answer(Answer(Given(correction.value), by, at))
 
     def accept(self, by: Person, at: Moment) -> None:
         """An acceptance answered `accepted`: the delivery is what the person wanted."""

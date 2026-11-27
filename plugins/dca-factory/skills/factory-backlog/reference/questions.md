@@ -96,4 +96,4 @@ their number do not.
 - question: Run it now, or keep it as a draft?
 - options: run it now · keep it as a draft
 - default: run it now
-- answer goes to: `status: approved` (run it now) or `status: draft`; `/factory-run` runs an approved story at once
+- answer goes to: `factory.sh backlog release <id>` (run it now) or the story stays `status: draft`; `/factory-run` runs an approved story at once

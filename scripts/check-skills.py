@@ -16,6 +16,10 @@ Every SKILL.md stays under 500 lines and ~5,000 tokens (characters / 4), the pub
 on every call, and warns past 300 lines or ~3,000 tokens. Every SKILL.md stays under 32 KiB, because some tools stop reading a project document there and cut the
 rest without saying so: an instruction past that point does not exist for them. Detail moves into files
 beside the skill that its SKILL.md names.
+
+No factory skill tells a model to write a decision record's `## Answer` or to set a story's state: the verbs
+(`factory.sh answer`, `accept`, `reopen`, `confirm-owned`, `backlog release|supersede|prove`) write, commit and land
+the event.
 """
 
 import glob
@@ -309,6 +313,59 @@ def check_rule_markers(root):
     return problems
 
 
+# A factory skill acts through the verbs (`factory.sh answer`, `accept`, `reopen`, `confirm-owned`,
+# `backlog release|supersede|prove`): a verb writes, commits alone and lands the event; a model writing the file gets
+# the form wrong and raises none. A sentence that tells the model to write a record's `## Answer` or to set a story's
+# state — any but the `draft` a new story is written with — is a problem; one that forbids it, or names who else
+# writes it (the gate, the verb), is not.
+HAND_WRITE = re.compile(r"\b(?:write|writes|append|appends|set|sets|change|changes|edit|edits)\b[^.;]*?"
+                        r"(?:`## Answer`|`answer: [^`]*`|`status:\s*(?:approved|superseded|adopted|delivered)`"
+                        r"|`(?:approved|superseded|adopted)`)"
+                        r"|`## Answer`[^.;]*?\b(?:write|append)", re.I)
+NOT_BY_HAND = re.compile(r"\b(?:never|not|no|don't|nobody|refuses?|the gate|the step|the runner|the verb|verbs?"
+                         r"|factory\.sh|factory-cli)\b", re.I)
+SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z`*(-])")
+
+
+def hand_writes(text):
+    """The sentences of <text> that tell a model to write an answer or a story's state by hand."""
+    return [sentence for sentence in SENTENCE.split(" ".join(text.split()))
+            if HAND_WRITE.search(sentence) and not NOT_BY_HAND.search(sentence)]
+
+
+def check_hand_writes(root):
+    """No factory skill tells a model to write a record's answer or a story's state itself."""
+    problems = []
+    skills = os.path.join(root, "plugins", "dca-factory", "skills")
+    for top, dirs, files in os.walk(skills):
+        dirs[:] = sorted(d for d in dirs if d not in ("scripts", "templates"))
+        for name in sorted(f for f in files if f.endswith(".md")):
+            path = os.path.join(top, name)
+            with open(path, encoding="utf-8") as handle:
+                for sentence in hand_writes(handle.read()):
+                    problems.append(f"dca-factory/skills/{os.path.relpath(path, skills)}: writes by hand what a verb "
+                                    f"writes — `{sentence[:120]}`")
+    return problems
+
+
+# The hand-write check's own cases: (sentence, flagged).
+SELF_TEST_HAND = (
+    ("Write `answer: accepted` into the record.", True),
+    ("Set `status: approved` and `approved_contract:` once they say so.", True),
+    ("Present the `## Answer` block you are about to append, then write it.", True),
+    ("Change the `status:` line to `status: superseded` in the same edit.", True),
+    ("Do not write `## Answer` from a recommendation.", False),
+    ("Run `factory.sh accept <story>`, which writes `answer: accepted`.", False),
+    ("The gate writes `status: delivered` when it passes.", False),
+    ("Write the story with `status: draft` and a first assumption.", False),
+)
+
+
+def hand_self_test():
+    return [f"hand-write check {'missed' if flagged else 'flagged'}: {text}"
+            for text, flagged in SELF_TEST_HAND if bool(hand_writes(text)) != flagged]
+
+
 def check_every_stage(root):
     """Each sentence every stage holds to stands in one `STAGE-COMMON-<n>` rule file, and no stage's frame repeats it."""
     problems = []
@@ -330,13 +387,14 @@ def check_every_stage(root):
 def main():
     read = dca_java_types(ROOT)
     patterns = boundary_patterns(read)
-    failures = self_test(patterns) + self_test(boundary_patterns()) + budget_self_test()
+    failures = self_test(patterns) + self_test(boundary_patterns()) + budget_self_test() + hand_self_test()
     for failure in failures:
         print(f"check-skills: self-test: {failure}", file=sys.stderr)
     if "--self-test" in sys.argv[1:]:
         print(f"check-skills: self-test {'failed' if failures else 'passed'} "
               f"({len(SELF_TEST_RED)} red and {len(SELF_TEST_GREEN)} green lines, "
-              f"with and without the dca-java type list; {len(SELF_TEST_BUDGET)} budget cases)")
+              f"with and without the dca-java type list; {len(SELF_TEST_BUDGET)} budget cases, "
+              f"{len(SELF_TEST_HAND)} hand-write cases)")
         return 1 if failures else 0
     problems, counted = [], 0
     for plugin in sorted(os.listdir(os.path.join(ROOT, "plugins"))):
@@ -377,6 +435,12 @@ def main():
     print("check-skills: no skill of the factory marks a told rule's paragraph"
           if not markers else f"check-skills: {len(markers)} rule-marker problem(s)")
     problems += markers
+    by_hand = check_hand_writes(ROOT)
+    for problem in by_hand:
+        print(f"check-skills: {problem}", file=sys.stderr)
+    print("check-skills: no factory skill writes a record's answer or a story's state by hand — the verbs do"
+          if not by_hand else f"check-skills: {len(by_hand)} hand-write problem(s)")
+    problems += by_hand
     sizes, (size, where) = check_skill_sizes(ROOT)
     for problem in sizes:
         print(f"check-skills: {problem}", file=sys.stderr)

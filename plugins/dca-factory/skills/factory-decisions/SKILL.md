@@ -10,9 +10,10 @@ license: PolyForm-Shield-1.0.0 — complete terms in LICENSE.md, what is yours i
 the answer. The same words from a person, a view that sends them, or another tool.
 
 Input: the records under `<story>/decisions/` in each story's folder, the story and the stage file each one
-names, and what the human says. Output: at most one `## Answer` section per record, in the human's
-words, on their say-so. You write no plan, no test and no code, and you never write an answer that
-was not given to you.
+names, and what the human says. Output: at most one answer per record, on their say-so, written by the
+factory's verbs — `factory.sh answer`, `accept`, `reopen`, `confirm-owned`, `backlog supersede|prove` (*The verbs*,
+below). You never write a record's `## Answer` or a story's `status:` yourself, no plan, no test and no code, and
+you never answer what was not given to you.
 
 The record's contract is in `factory-run/reference/file-contracts.md`, *Decision records*; read it
 once per project. The state of a record is read off the file: no `## Answer` is **open**; one with
@@ -20,6 +21,19 @@ once per project. The state of a record is read off the file: no `## Answer` is 
 `## Answer` missing the name or the time is a **draft**, and a draft unblocks nothing. When the gate stamps
 `## Applied`, it also writes the answer into the story — `- answered: <the chosen option's text, or the answer
 verbatim> (<record id>)` under `## Assumptions`; write neither yourself.
+
+## The verbs
+
+Each writes, commits what it wrote alone and lands its event in the journal; a refusal is one `refused: …` line on
+stderr, exit 1, and nothing written — show it as it is. `bash .agents/factory/factory.sh <verb>`:
+
+| Verb | Does |
+|---|---|
+| `answer <record> <option> [--why <words>] [--by <who>] [--applies <stage>]` | a question's or a lesson's answer: the option, who, now, why, the stage it applies at |
+| `accept <story> [--correct "<code>: <words>"] [--by <who>]` | the open acceptance: accepted, or the correction — which the story then carries |
+| `reopen <story>` | a delivered story taken back for its answered correction |
+| `confirm-owned <story>` | the person's word that the story or answer a stage changed is as they want it |
+| `backlog supersede <story> [--for <story>]` · `backlog prove <story>` | a story taken out of the backlog · adopted: the code has it |
 
 ## Do
 
@@ -37,32 +51,35 @@ verbatim> (<record id>)` under `## Assumptions`; write neither yourself.
 3. **Discuss without touching the file.** The human may weigh the options, ask what a term means,
    reject the premise, want a third option, or defer. All of that changes nothing on disk. A
    question you cannot answer from the files is a question back to them, said as one.
-4. **Take the answer only from the human.** An answer is an option key from the record or the
-   human's own words. It is not the recommendation because nobody objected, not the option you
+4. **Take the answer only from the human.** An answer is an option key from the record, the
+   human's own words beside it going into `--why`. It is not the recommendation because nobody objected, not the option you
    find best, not a default, and not silence. If what they said is incomplete — "b, but only for
    archived ones older than a year" is an answer *and* a constraint the story must carry — say
-   what you would write and where the rest goes (the story, via the backlog skill).
+   what you would write and where the rest goes (the story, via the backlog skill). Words that fit no option are
+   not an answer the verb takes: say so — the stage asks again with the option the person named.
 4a. **Measure the answering.** Explaining and answering a story's questions is part of what the story
    cost. When you start on a record, run `python3 .agents/factory/factory-cli.py --window-start decisions
    --story <its story>`; once its answer is written (or the human defers), `--window-end decisions
    --story <its story>`. The window claims nothing and starts nothing.
-5. **Show the exact wording before it is written.** Present the `## Answer` block you are about to
-   append — `answer:`, `by:`, `at:`, `rationale:` — and the record it goes into. Write it when the
-   human confirms **that block**. An instruction explicit enough to leave nothing open ("write
+5. **Show the exact command before it runs.** Present the verb you are about to run — `factory.sh answer
+   <record> <option> --why "<their words>" --by "<who>"` — and the record it answers. Run it when the
+   human confirms **that command**; the verb writes `answer:`, `by:`, `at:` (now, UTC) and `rationale:`. An instruction explicit enough to leave nothing open ("write
    answer b, by me, rationale: archived is history") is the confirmation; do not ask again once it
    is given. Ordinary discussion — "b sounds right" in the middle of weighing — is not.
 5a. **An answer that changes a test goes back to the test stage.** Where the chosen option changes what
    a test expects or drops an assertion — whichever stage asked — add `applies: test` to the block. The
    story then resumes at the test stage, whose red check accepts an expectation changed on a decision;
    resumed at the stage that asked, the changed test no longer matches its red proof and the build gate
-   refuses it round after round. An answer that changes only production code needs no `applies:` line. A task has no test stage: never write `applies: test` for one — its build is where a test may change
-   (`applies: build`), and nothing sends a task to test.
+   refuses it round after round — `--applies test` on the verb. An answer that changes only production code needs
+   no `--applies`. A task has no test stage: never `--applies test` for one — its build is where a test may change
+   (`--applies build`), and nothing sends a task to test.
 
 5d. **A run's question: did its sources show it?** Write `seen_at_writing: yes|no` into the record on the same
    confirmation, naming the source for a `yes` — lessons count a `yes` as a miss of the story's review.
-5b. **An answer that sets the story's status is written into the story too.** Where the chosen option is to set
-   the story `superseded` or `adopted`, change the `status:` line in its `story.md` in the same breath, on the same
-   confirmation — show that line beside the block. The status is the person's to write, never a stage's: left
+5b. **An answer that sets the story's status is set by its verb too.** Where the chosen option is to set the story
+   `superseded` or `adopted`, run `factory.sh backlog supersede <story>` (`--for <story>` where another carries its
+   intent) or `factory.sh backlog prove <story>` in the same breath, on the same confirmation — show it beside the
+   answer. Never edit the `status:` line. The status is the person's, never a stage's: left
    for a stage, the story would run its plan again for nothing. A superseded story runs no further; the runner
    removes its worktree when it next starts, and nothing of it reaches the main line.
 5c. **An answer that changes the story's scenarios is written into the story too.** Where the chosen option moves a
@@ -72,13 +89,13 @@ verbatim> (<record id>)` under `## Assumptions`; write neither yourself.
    so the answer and the story move together. A scenario that moves to another story goes there through the backlog
    skill, on the same confirmation. Not while a stage of the story runs (`/factory-status` shows it): then write the
    answer alone and say that the story change waits until the stage has stopped.
-6. **`by:` is the person, `at:` is now.** Ask whose decision it is if it is not obvious from the
-   session; the git `user.name` is a suggestion to confirm, not an answer. `at:` is the current
-   time in UTC, ISO 8601. You are not the decider and your name goes nowhere in the record.
-7. **Never overwrite an answer.** A record whose `## Answer` carries `answer:`, `by:` and `at:` is
-   answered; say so, show it, and stop. A change of mind is a new question — say that the stage would have to ask again,
-   and why the old answer stays as history. A draft (an `## Answer` without `by:` or `at:`) may be
-   completed with the missing lines once the human confirms it is theirs.
+6. **`--by` is the person.** Ask whose decision it is if it is not obvious from the session; the git `user.name`
+   (the verb's default) is a suggestion to confirm, not an answer. The verb stamps `at:` itself. You are not the
+   decider and your name goes nowhere in the record.
+7. **Never overwrite an answer.** The verb refuses an answered record (`refused: <record> is answered already`);
+   say so, show the answer, and stop. A change of mind is a new question — say that the stage would have to ask
+   again, and why the old answer stays as history. A draft (an `## Answer` without `by:` or `at:`, written by hand
+   before the verbs) is the person's to complete in the file.
 8. **Say what happens next, and do not do it.** After writing: name the stage that applies the answer
    (the earlier of the stage that asked and `applies:`) and how the
    story continues — a worker that is running (a listening session, or the person's runner) picks
@@ -109,7 +126,7 @@ it. Explaining one takes more than the record:
 4. **"Not now" is an answer too**, recorded like any other: the behaviour waits, the story is
    dropped, or a smaller piece fits the map as it stands.
 
-Once the human has answered and the `## Answer` is written, bring the description in line **in the
+Once the human has answered and the verb has written it, bring the description in line **in the
 same step** — this is the one place you write beyond the record: the designed map through the
 skill the profile names as `carrier.domain:` (the context-map skill, where installed; by hand in its
 format otherwise) — a new context with its glossary file, `product/spec/<context>/glossary.md`, through the
@@ -130,18 +147,18 @@ Show what holds before and after the story beside the record: `python3 .agents/f
 per criterion its verb (added, changed, removed with the plan's reason, moved between features) and its lines before
 and after, a new feature named. Show it as it prints; a person accepts what the spec will say, not only the story.
 
-- **Accepted** — write `answer: accepted`. The document gate then delivers the story in its next run,
+- **Accepted** — `factory.sh accept <story>`. The document gate then delivers the story in its next run,
   which starts there by itself — `/factory-run <story>` in a session, or the person's `factory.sh run
   --story <story>` in a shell; no stage runs again. Start neither from here: answering is not running
   the story (step 8). The story's commit follows — the code, the tests and `.dca-factory/runs/<story>/`.
-- **A correction** — what the human wants different, in their words: write `answer: correction: <code>:
-  <their words>`. The code says why, one of `structural`, `behavioural`, `domain-concept`, `domain-boundary`,
+- **A correction** — what the human wants different, in their words: `factory.sh accept <story> --correct
+  "<code>: <their words>"`, which answers `correction: <code>: <their words>` and writes `- answered: correction —
+  … (<record id>)` under the story's `## Assumptions`. The code says why, one of `structural`, `behavioural`, `domain-concept`, `domain-boundary`,
   `domain-invariant`, `domain-term`, `assumption` (a rule the code decided that neither the story nor an answer
   settled); propose the one their words point to and write it once they confirm it — never choose it alone. The
-  status counts corrections by code; the bench reads them. Then bring it into **the same story** through the backlog skill's rules: changed or
-  new criteria, one `- answered: <the human's words> (<record id>)` line under `## Assumptions` — the
-  same line the gate writes for a decision's answer once it is applied — and under
-  `## Changed expectations` what the story had delivered that no longer holds. The story then runs
+  status counts corrections by code; the bench reads them. Then bring it into **the same story** through the backlog
+  skill's rules: changed or new criteria, and under `## Changed expectations` what the story had delivered that no
+  longer holds — the `answered:` line the verb wrote stays. The story then runs
   again from plan — the schedule sees it changed — in its own `.dca-factory/runs/<story>/`, holding the checkout
   until it is accepted.
 - **Before a story was accepted, every answer is a correction**, a changed criterion included; the
@@ -150,16 +167,16 @@ and after, a new feature named. Show it as it prints; a person accepts what the 
   `/factory-backlog` with `## Changed expectations`. Say which it is and let the human decide; the
   gate refuses to reopen a story for a changed criterion after an acceptance.
 - **A story already delivered** — the human looked after delivery: write a record for it yourself
-  (`<story>-accept-<n>`, `kind: acceptance`, `stage: document`, `digest:` of the story now) with their
-  correction as the answer, write the correction into the story as above, then take it back with
-  `python3 .agents/factory/factory-cli.py --reopen <story>`. It refuses without an answered
-  correction the story cites.
+  (`<story>-accept-<n>`, `kind: acceptance`, `stage: document`, `digest:` of the story now, no `## Answer`),
+  answer it with `factory.sh accept <story> --correct "<code>: <words>"`, write the criteria into the story as
+  above, then take it back with `factory.sh reopen <story>`. It refuses without an answered correction the story
+  cites.
 
 **Speak in skills.** You run the commands; the person gets the result and, for a next step, the
 skill that does it (`/factory-status`, `/factory-decisions`, `/factory-run <story>`,
 `/factory-backlog`) — never a shell command to type, unless the person asks how to do something
 without a session. You may run `factory.sh` for everything that starts no tool — `setup`,
-`backlog`, `status`, `decisions`, `update`, `verify`, `check` — but never `run`: it starts a tool
+`backlog`, `status`, `decisions`, the verbs, `update`, `verify`, `check` — but never `run`: it starts a tool
 process per stage (`claude -p` and the like) on top of this session, and the runner refuses it
 inside one anyway.
 
@@ -170,8 +187,8 @@ the same deviation in several stories and asks where its correction belongs. No 
 its `## Evidence`; the answer is a place, `not now` or `never`, the person's as always. A place is written by **the
 skill that owns it** — the description skill for the description, the glossary skill for the glossary, the method's
 skills for a project rule or node, `/factory-setup` for a profile check, `/factory-backlog` for a criterion — run with
-the lesson's evidence; you write none of it yourself. The answer block then carries `written: <file>` so the record
-links what was written. The table of places and owners, and what goes up to the maintainers:
+the lesson's evidence; you write none of it yourself. Then `factory.sh answer <record> <place> --why "written:
+<file>"`, so the record links what was written. The table of places and owners, and what goes up to the maintainers:
 `reference/lessons.md`, beside this file.
 
 ## Findings without a class
@@ -183,65 +200,33 @@ afterwards: `reference/classify-findings.md`, beside this file.
 ## Run for a request
 
 When the factory runs you for a person's request — the prompt says *request `<id>` … you run headless* — follow
-`factory-run/reference/requests.md`, *Run headless*. The request is the explicit confirmation of step 5: write the
-block it names without showing it first, `by:` the request's person, `at:` now, the request's words as `rationale:`
-where it gives an option and words. Answer only the record the request names — a record of the project's own
+`factory-run/reference/requests.md`, *Run headless*. The request is the explicit confirmation of step 5: run the
+verb it names without showing it first, `--by` the request's person, the request's words as `--why` where it gives
+an option and words. Answer only the record the request names — a record of the project's own
 (`product/decisions/`, no `story:`) like a story's. An acceptance correction without a reason code takes the one the
 words point to where exactly one fits; else ask the code as a record beside the story, the seven codes as its
 options. The structural follow-ups and the correction's way into the story are the same as on a person's say-so.
 
-**Pictures and files.** A record may show pictures beside its text — a screenshot a test took, a mockup per option —
-lying in the record's folder (`<nn>/<name>.png`, a mockup `<nn>/<name>.html`: one static page, HTML and inline CSS,
-no script) and named as `![<option>: what it shows](<nn>/<name>.png)` (`templates/decision.md.tmpl`); the page shows
-them above the options, a mockup in a frame that runs no script. Mockups are made only when a person asks for
-them: an answer that asks to *see* the options ("show me mockups") is not an answer — write it into the record as the
-person's request, and the stage that asked makes the pictures when it asks again. Files a person handed over with an
-answer or a correction are listed in the prompt (`requests.md` rule 7); one that is part of the story goes beside it,
-`<story>/files/<name>`, named in the story's text.
+**Pictures and files** a record shows or a person hands over: `reference/pictures.md`, beside this file.
 
 ## Do not
 
-- Do not write `## Answer` from a recommendation, a timeout, a majority of options or your own
-  judgement. The whole file exists so that a suggestion cannot be mistaken for a decision.
-- Do not edit anything but the record — not the story, not the plan, not the code — apart from the
-  project description after a structural answer, and the story after an acceptance correction or an
-  answer that sets its status or changes its scenarios (5b, 5c). The stage that asked propagates the
+- Do not answer from a recommendation, a timeout, a majority of options or your own judgement. The whole
+  record exists so that a suggestion cannot be mistaken for a decision.
+- Do not write a record's `## Answer` or a story's `status:` with the editor — the verbs write them, commit them
+  and land the event a scan would otherwise have to find.
+- Do not edit anything else — not the plan, not the code — apart from the project description after a structural
+  answer, and the story's criteria after an acceptance correction or an answer that changes its scenarios (5c). The stage that asked propagates the
   answer; two writers on one plan is how an answer gets applied twice.
 - Do not invent a record. A question that reached you as a sentence and has no file is the asking
   stage's omission; the next gate refuses it, and the fix is that stage writing the record. The one
   record you write is a human's acceptance correction for a story already delivered (above).
 - Do not confirm a stage's change for the human. A story the schedule shows stopped because "the story or
   an answer changed under a stage" waits for the human to look at what changed (the story's `git diff`, the
-  record); only on their word run `python3 .agents/factory/factory-cli.py --owned-confirm <story>`.
+  record); only on their word run `factory.sh confirm-owned <story>`.
 - Do not summarise several records into one answer. Each is answered on its own, even when the
   same word settles them all.
 
 ## Example
 
-```
-$ python3 .agents/factory/factory-cli.py --list-decisions
-US-3-01  open      US-3/plan  asked 2026-09-22T20:40:00Z  Does an archived entry count?
-US-2-01  applied   US-2/plan  asked 2026-09-21T09:12:00Z  Which currency does the total carry?  → b by the-expert
-decisions: 2 record(s), 1 waiting for an answer — in each story's folder (<story>/decisions/)
-```
-
-Explained: "US-3 (plan stage) asks whether archived entries count as 'the thing' the reader
-sees. The plan cites the glossary, `docs/glossary.md:41`, where *archived* is a state, and the
-story's criterion `shows-the-thing`, which does not say. Options: a — shown and marked; b —
-hidden. The stage recommends b. Nothing is decided until you say."
-
-Human: "b. Archived is history, not inventory. Write it as mine."
-
-Shown, then written on that confirmation:
-
-```markdown
-## Answer
-answer: b
-by: <the human's name>
-at: 2026-09-22T21:04:00Z
-rationale: archived is history, not inventory.
-```
-
-"Written to `product/epics/<epic>/US-3/decisions/01.md`. The plan stage asked; a running worker picks it
-up by itself, otherwise `/factory-run US-3` resumes it at the plan stage — it re-plans with the
-answer, and the gate stamps the record applied."
+A record listed, explained, answered through the verb: `reference/example.md`, beside this file.

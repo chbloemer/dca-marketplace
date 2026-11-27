@@ -310,12 +310,13 @@ class StatusOverview:
         open_records = [(path, front) for path, front, _body, st, _a in records if DecisionState(st).waits]
         shown = self._facts.shown
         record = shown(open_records[0][0]) if open_records else ""
-        by_hand = f"write the answer into {record} under `## Answer`" if record else ""
+        rid = str(open_records[0][1].get("id", "")).strip() if open_records else ""
+        by_hand = f"{RUNNER} answer {rid or record} <option> --why \"<your words>\"" if record else ""
         if state == "waiting" and any(is_acceptance(f) for _p, f in open_records):
             record = next(shown(p) for p, f in open_records if is_acceptance(f))
             return "look", "waiting for your acceptance", self._action(
                 skill="/factory-decisions", look=str(profile.get("run", "")).strip() or "start the application",
-                shell=f"write accepted or your correction into {record} under `## Answer`", label="look at it",
+                shell=f"{RUNNER} accept {story_id} [--correct \"<code>: <your words>\"]", label="look at it",
                 primary=True)
         if state == "waiting":
             return "question", "waiting for your answer", self._action(skill="/factory-decisions", shell=by_hand,
@@ -323,7 +324,7 @@ class StatusOverview:
         if state == "unreleased":
             return "question", "draft — waits for your release", self._action(
                 text="release it", skill=f"/factory-backlog release {story_id}",
-                shell=f"set `status: approved` in {str(story.get('path', 'the story')).replace(chr(92), '/')}",
+                shell=f"{RUNNER} backlog release {story_id}",
                 label="release", primary=True)
         if state == "stopped":
             return "stopped", "stopped", self._action(text=detail, skill=f"/factory-status {story_id}",

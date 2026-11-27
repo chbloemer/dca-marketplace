@@ -11,7 +11,7 @@ from ....application.delivery.confirm_owned import Confirmed, ConfirmOwnedComman
 from ....application.shared.story_claims import Claim
 from ....application.delivery.deliver_by_hand import (
     ChangesWhatHolds, ClaimedElsewhere, DeliverByHandCommand, DeliveredByHand)
-from ....application.delivery.prove_delivery import AdoptedForProof, ProveDeliveryCommand
+from ....application.delivery.prove_delivery import AdoptedForProof, AdoptedOpen, ProveDeliveryCommand
 from ....application.delivery.reopen_story import (
     CheckoutHeld, NewWish, NoCorrection, NotCited, Reopened, ReopenStoryCommand)
 from ....domain.model.moment import Moment
@@ -149,8 +149,8 @@ def prove(cwd: str, runs: str, epics: str, story_id: str) -> int:
     try:
         result = story_command(lambda: root.wiring.prove_delivery(cwd, epics, runs).execute(
             ProveDeliveryCommand(StoryId(story_id), Moment(stamp))))
-    except NotDelivered:
-        print(f"prove: {story_id} is not delivered — `--prove` checks a claimed delivery; an open story runs as it is")
+    except NothingToDeliver:
+        print(f"prove: {story_id} is superseded — nothing to prove")
         return 1
     except NothingToProve:
         print(f"prove: {story_id} is delivered by the gate with its pass on record — nothing to prove")
@@ -160,6 +160,10 @@ def prove(cwd: str, runs: str, epics: str, story_id: str) -> int:
             print(f"prove: {', '.join(h.value for h in result.holders)} holds the checkout with unfinished code — "
                   f"one story at a time; prove {story_id} once it is delivered")
             return 1
+        case AdoptedOpen():
+            print(f"prove: {story_id} is `status: adopted` — the adopt path checks it (`factory.sh run --story "
+                  f"{story_id}`) and builds nothing")
+            return 0
         case AdoptedForProof():
             pass
         case _:
