@@ -57,10 +57,10 @@ def project_record_path(request_id: str, topic: str) -> str:
     return os.path.join(project_decisions_dir(), f"{stamp}-{word}.md")
 
 
-def answer_appended(given: str, by: str, at: str, why: str = "", applies: str = "") -> str:
+def answer_appended(given: str, by: str, at: str, why: str = "", applies: str = "", line: str = "answer") -> str:
     """The `## Answer` section: what, by whom, when — and why and the stage it applies at, where the person said."""
     extra = (f"rationale: {why}\n" if why else "") + (f"applies: {applies}\n" if applies else "")
-    return f"\n## Answer\nanswer: {given}\nby: {by}\nat: {at}\n{extra}"
+    return f"\n## Answer\n{line}: {given}\nby: {by}\nat: {at}\n{extra}"
 
 
 class DecisionRecordFiles(DecisionRecordRepository):
@@ -102,7 +102,7 @@ class DecisionRecordFiles(DecisionRecordRepository):
             with open(path, "a", encoding="utf-8") as handle:
                 handle.write(answer_appended(answer.given.value, answer.by.value, answer.at.value,
                                              " ".join(answer.why.value.split()) if answer.why else "",
-                                             answer.applies.value if answer.applies else ""))
+                                             answer.applies.value if answer.applies else "", answer.kind.value))
         if applied is not None and decision_state(read_text(path))[0] != DecisionState.APPLIED.value:
             stamp_applied(path, applied.stage.value, applied.at.value)
         return aggregate
@@ -198,6 +198,8 @@ ANSWER_FIELDS = tuple(field.value for field in DOMAIN_ANSWER_FIELDS)
 def decision_state(text: str) -> typing.Tuple[str, typing.Dict[str, str]]:
     """('open' | 'draft' | 'answered' | 'applied', answer fields) — the state as the domain reads it off the sections."""
     answer = fields_of(section_of(text, "answer"))
+    if answer.get("option") and not answer.get("answer"):
+        answer["answer"] = answer["option"]          # `option: a` is the chosen option; `answer:` alone, the words
     sections = {section for section in Section if section_of(text, section.value) is not None}
     return DecisionState.of(sections, {AnswerField(f) for f, value in answer.items() if value}).value, answer
 

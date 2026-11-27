@@ -173,7 +173,7 @@ class Answered(unittest.TestCase):
         self.assertEqual(sentence(RECORD, "Neither:\n  keep it  as is"), "Neither: keep it as is")
 
     def test_an_answer_in_own_words_leaves_the_words_alone_in_the_story(self):
-        self.assertEqual(sentence(RECORD, "own — keep both, the newer one first"), "keep both, the newer one first")
+        self.assertEqual(sentence(RECORD, "keep both, the newer one first"), "keep both, the newer one first")
 
     def test_every_option_form_a_stage_writes_reads_as_its_label_and_text(self):
         record = ("# Q\n\n## Options\n"

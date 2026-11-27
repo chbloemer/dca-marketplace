@@ -14,4 +14,4 @@ files.
 CONTRACT = 41
 
 
-VERSION = "0.230.0"
+VERSION = "0.231.0"

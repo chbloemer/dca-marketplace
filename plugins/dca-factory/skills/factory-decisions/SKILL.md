@@ -17,7 +17,7 @@ you never answer what was not given to you.
 
 The record's contract is in `factory-run/reference/file-contracts.md`, *Decision records*; read it
 once per project. The state of a record is read off the file: no `## Answer` is **open**; one with
-`answer:`, `by:` and `at:` is **answered**; a gate-written `## Applied` is **applied**; an
+`option:` or `answer:`, `by:` and `at:` is **answered**; a gate-written `## Applied` is **applied**; an
 `## Answer` missing the name or the time is a **draft**, and a draft unblocks nothing. When the gate stamps
 `## Applied`, it also writes the answer into the story — `- answered: <the chosen option's text, or the answer
 verbatim> (<record id>)` under `## Assumptions`; write neither yourself.
@@ -55,16 +55,15 @@ stderr, exit 1, and nothing written — show it as it is. `bash .agents/factory/
    human's own words beside it going into `--why`. It is not the recommendation because nobody objected, not the option you
    find best, not a default, and not silence. If what they said is incomplete — "b, but only for
    archived ones older than a year" is an answer *and* a constraint the story must carry — say
-   what you would write and where the rest goes (the story, via the backlog skill). Words that fit one option clearly
-   are that option, the words in `--why`; words that fit none are the answer itself — `answer <record> --own
-   "<their words>"`, unchanged, never an option they did not name. An acceptance takes words only as `accept --correct`.
+   what you would write and where the rest goes (the story, via the backlog skill). Words that clearly name one option
+   are that option, the words in `--why`; words that fit none go unchanged as `--own "<their words>"`.
 4a. **Measure the answering.** Explaining and answering a story's questions is part of what the story
    cost. When you start on a record, run `python3 .agents/factory/factory-cli.py --window-start decisions
    --story <its story>`; once its answer is written (or the human defers), `--window-end decisions
    --story <its story>`. The window claims nothing and starts nothing.
 5. **Show the exact command before it runs.** Present the verb you are about to run — `factory.sh answer
    <record> <option> --why "<their words>" --by "<who>"` — and the record it answers. Run it when the
-   human confirms **that command**; the verb writes `answer:`, `by:`, `at:` (now, UTC) and `rationale:`. An instruction explicit enough to leave nothing open ("write
+   human confirms **that command**; the verb writes `option:` (`--own`: `answer:`), `by:`, `at:` and `rationale:`. An instruction explicit enough to leave nothing open ("write
    answer b, by me, rationale: archived is history") is the confirmation; do not ask again once it
    is given. Ordinary discussion — "b sounds right" in the middle of weighing — is not.
 5a. **An answer that changes a test goes back to the test stage.** Where the chosen option changes what

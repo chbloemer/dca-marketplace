@@ -40,7 +40,7 @@ before it runs, as for every record:
 bash .agents/factory/factory.sh answer <record> <the option's key> --by "<the person>" --why "written: <file>"
 ```
 
-`--why` names the file the owning skill wrote, relative to the project; the verb writes `answer:`, `by:`, `at:` and
+`--why` names the file the owning skill wrote, relative to the project; the verb writes `option:`, `by:`, `at:` and
 `rationale:`, commits the record alone and lands `LessonAnswered`.
 
 - **`not now`, `never`** — the verb alone, without `--why`; nothing else is written. A press on the page writes it without a

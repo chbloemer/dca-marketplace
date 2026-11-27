@@ -10491,10 +10491,10 @@ def run_groups(args):
         again = verb(root, "answer", "STORY-1-01", "b")
         text = open(os.path.join(root, record_file("STORY-1-01")), encoding="utf-8").read()
         shown = last_commit(root)
-        expectations.append(("answer: the option, who, when, why and the stage go into `## Answer`, the record is "
+        expectations.append(("answer: the option (`option:`), who, when, why and the stage go into `## Answer`, the record is "
                              "committed alone and `QuestionAnswered` lands; an option not offered, an unknown and an "
                              "answered record are refused",
-                             done.returncode == 0 and "answer: a\nby: Jane Doe\nat: " in text
+                             done.returncode == 0 and "option: a\nby: Jane Doe\nat: " in text
                              and "rationale: the title asks for it\napplies: test\n" in text
                              and "decisions/01.md" in shown and "story.md" not in shown
                              and "QuestionAnswered\trecord=STORY-1-01" in journal_of(root)
@@ -10511,11 +10511,11 @@ def run_groups(args):
         own = verb(root, "answer", "STORY-1-01", "--own", "keep both, the newer one first", "--applies", "plan")
         text = open(os.path.join(root, record_file("STORY-1-01")), encoding="utf-8").read()
         shown = last_commit(root)
-        expectations.append(("answer --own: the person's words are the answer — `answer: own — <words>`, committed "
+        expectations.append(("answer --own: the person's words are the answer — `answer: <words>` and no `option:`, committed "
                              "alone, `QuestionAnswered` lands; empty words are refused, an option beside `--own` is a "
                              "usage error",
                              own.returncode == 0 and "answered: STORY-1-01 — in own words" in own.stdout
-                             and "answer: own — keep both, the newer one first\nby: Jane Doe\nat: " in text
+                             and "answer: keep both, the newer one first\nby: Jane Doe\nat: " in text and "option:" not in text
                              and "applies: plan\n" in text and "decisions/01.md" in shown
                              and "QuestionAnswered\trecord=STORY-1-01" in journal_of(root)
                              and empty.returncode == 1 and "refused: STORY-1-01 — own words are empty" in empty.stderr
@@ -12597,7 +12597,7 @@ def verify_requests(runner, verbose=False):
         ended = open(journal, encoding="utf-8").read() if os.path.isfile(journal) else ""
         check("requests: an option for a request's own question is settled by the factory — written, committed, the "
               "request gone — and no tool runs for it",
-              "REQ request:answer" not in lines(log) and not requests_of(root) and "answer: b" in committed
+              "REQ request:answer" not in lines(log) and not requests_of(root) and "option: b" in committed
               and "by: Ann" in committed and "by=factory" in ended, f"{lines(log)} {requests_of(root)} {ended[-300:]!r}")
 
     # the same shortcut on a press in a session's view: `request … --settle` settles at once, or writes nothing
@@ -12616,7 +12616,7 @@ def verify_requests(runner, verbose=False):
         moved = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True).stdout != head
         check("requests: --settle settles an option for a request's own question at once — committed, no request "
               "written, no tool",
-              code == 0 and '"settled": true' in out and moved and "answer: b" in committed and "by: Ann" in committed
+              code == 0 and '"settled": true' in out and moved and "option: b" in committed and "by: Ann" in committed
               and not requests_of(root) and not lines(log), f"exit {code}; {out.strip()[-200:]} {requests_of(root)}")
     for root in throwaway():
         log, env = fixture(root, status="draft")

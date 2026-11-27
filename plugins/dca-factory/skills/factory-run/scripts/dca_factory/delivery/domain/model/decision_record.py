@@ -128,8 +128,13 @@ class Given(Value):
 #: The answer an acceptance takes where the person accepts the delivery.
 ACCEPTED = Given("accepted")
 
-#: What an answer in the person's own words begins with, in place of an option: `own — <words>`.
-OWN = "own — "
+
+
+class AnswerKind(enum.Enum):
+    """What an answer gives: an option the record offers (`option:`), or the person's words (`answer:`)."""
+
+    OPTION = "option"
+    WORDS = "answer"
 
 
 class Answer(Value):
@@ -142,6 +147,8 @@ class Answer(Value):
     why: typing.Optional[Detail] = None
     #: the stage the answer applies at, where the person named one — else the stage that asked
     applies: typing.Optional[StageName] = None
+    #: an option the record offers, or the person's words — the line it is written under
+    kind: AnswerKind = AnswerKind.WORDS
 
 
 class QuestionAnswered(DomainEvent):
@@ -390,8 +397,6 @@ class DecisionRecord(AggregateRoot[RecordId]):
         if given is None:
             return None
         said = " ".join(given.value.replace("**", "").split())
-        if said.startswith(OWN):
-            return Detail(said[len(OWN):])
         label = LABEL.match(said)
         if label:
             named = next((o.line for o in self._content.option_lines
@@ -463,12 +468,12 @@ class DecisionRecord(AggregateRoot[RecordId]):
             raise NotOpen(self._id, self._state)
         if option not in self._options:
             raise OptionNotOffered(self._id, option, self._options)
-        self.answer(Answer(Given(option.value), by, at, why, applies))
+        self.answer(Answer(Given(option.value), by, at, why, applies, AnswerKind.OPTION))
 
     def answer_in_own_words(self, words: Detail, by: Person, at: Moment,
                             applies: typing.Optional[StageName] = None) -> None:
-        """A person's answer in their own words where no option says it — `own — <words>`, the words the whole
-        answer; the stage that asked reads them as its instruction."""
+        """A person's answer in their own words where no option says it — `answer: <words>`, no `option:`; the stage
+        that asked reads them as its instruction."""
         if self._kind is RecordKind.ACCEPTANCE:
             raise OwnWordsNotForAcceptance(self._id)
         if self._state is not DecisionState.OPEN:
@@ -476,7 +481,7 @@ class DecisionRecord(AggregateRoot[RecordId]):
         said = " ".join(words.value.split())
         if not said:
             raise OwnWordsEmpty(self._id)
-        self.answer(Answer(Given(OWN + said), by, at, None, applies))
+        self.answer(Answer(Given(said), by, at, None, applies))
 
     def correct(self, correction: Detail, by: Person, at: Moment) -> None:
         """An acceptance answered with the person's correction: the delivery is not yet what they wanted."""

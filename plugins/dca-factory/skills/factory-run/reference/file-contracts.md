@@ -414,7 +414,7 @@ tag: scope
 <the stage's view, opening with the label it recommends — never an answer>
 
 ## Answer
-answer: b
+option: b
 by: the-expert
 at: 2026-09-22T21:00:00Z
 rationale: <optional>
@@ -441,7 +441,8 @@ rationale: <optional>
   a plan's question answered `applies: test` re-plans first and lists the tests that change — and the test
   stage's "expectation changed on a decision" reads `applies:` before `stage:`.
 - The state is **read off the file, never stored in it**: no `## Answer` is *open*; an
-  `## Answer` with `answer:`, `by:` and `at:` is *answered*; a gate-written `## Applied` is
+  `## Answer` with `option:` (an option chosen) or `answer:` (the person's words), `by:` and `at:` is *answered* —
+  an older record's `answer: <key>` reads as `option:`; a gate-written `## Applied` is
   *applied*. An `## Answer` missing the name or the time is a draft, and a draft unblocks nothing.
 - **An acceptance record** — `id` `<story>-accept-<n>`, front matter `kind: acceptance`,
   `stage: document` and `digest:` (the story's SHA-256 when it was asked) — is written by the
