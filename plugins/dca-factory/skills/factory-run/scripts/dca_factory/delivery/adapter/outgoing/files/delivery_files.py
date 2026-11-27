@@ -42,12 +42,14 @@ def proposal_words(term: str) -> typing.Set[str]:
 
 #: A proposal may name the context whose glossary takes it: `- <term> — <context>: <definition>`.
 PROPOSAL_CONTEXT = re.compile(r"^(.*?)\s+[—–-]\s+`?([a-z][a-z0-9-]*)`?$")
+#: The same after the code word's parenthesis with a comma: `- <term> (<code>), <context>: <definition>`.
+PROPOSAL_CONTEXT_AFTER_CODE = re.compile(r"^(.*\))\s*,\s*`?([a-z][a-z0-9-]*)`?$")
 
 
 def proposal_parts(item: str) -> typing.Tuple[str, str]:
     """(term, context) of a proposal's head — the part before the colon; context "" where it names none."""
     head = item.strip().strip("`*")
-    match = PROPOSAL_CONTEXT.match(head)
+    match = PROPOSAL_CONTEXT.match(head) or PROPOSAL_CONTEXT_AFTER_CODE.match(head)
     return (match.group(1).strip().strip("`*"), match.group(2)) if match else (head, "")
 
 
