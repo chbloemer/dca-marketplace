@@ -29,7 +29,7 @@ stderr, exit 1, and nothing written — show it as it is. `bash .agents/factory/
 
 | Verb | Does |
 |---|---|
-| `answer <record> <option> [--why <words>] [--by <who>] [--applies <stage>]` | a question's or a lesson's answer: the option, who, now, why, the stage it applies at. `<record>` is the record's id as `decisions` lists it (`CTX-22-01`), never its file path |
+| `answer <record> (<option> [--why <words>] \| --own "<words>") [--by <who>] [--applies <stage>]` | a question's or a lesson's answer: the option, who, now, why, the stage it applies at. `<record>` is the record's id as `decisions` lists it (`CTX-22-01`), never its file path |
 | `accept <story> [--correct "<code>: <words>"] [--by <who>]` | the open acceptance: accepted, or the correction — which the story then carries |
 | `reopen <story>` | a delivered story taken back for its answered correction |
 | `confirm-owned <story>` | the person's word that the story or answer a stage changed is as they want it |
@@ -55,8 +55,9 @@ stderr, exit 1, and nothing written — show it as it is. `bash .agents/factory/
    human's own words beside it going into `--why`. It is not the recommendation because nobody objected, not the option you
    find best, not a default, and not silence. If what they said is incomplete — "b, but only for
    archived ones older than a year" is an answer *and* a constraint the story must carry — say
-   what you would write and where the rest goes (the story, via the backlog skill). Words that fit no option are
-   not an answer the verb takes: say so — the stage asks again with the option the person named.
+   what you would write and where the rest goes (the story, via the backlog skill). Words that fit one option clearly
+   are that option, the words in `--why`; words that fit none are the answer itself — `answer <record> --own
+   "<their words>"`, unchanged, never an option they did not name. An acceptance takes words only as `accept --correct`.
 4a. **Measure the answering.** Explaining and answering a story's questions is part of what the story
    cost. When you start on a record, run `python3 .agents/factory/factory-cli.py --window-start decisions
    --story <its story>`; once its answer is written (or the human defers), `--window-end decisions
@@ -202,7 +203,7 @@ afterwards: `reference/classify-findings.md`, beside this file.
 When the factory runs you for a person's request — the prompt says *request `<id>` … you run headless* — follow
 `factory-run/reference/requests.md`, *Run headless*. The request is the explicit confirmation of step 5: run the
 verb it names without showing it first, `--by` the request's person, the request's words as `--why` where it gives
-an option and words. Answer only the record the request names — a record of the project's own
+an option and words; words without an option are step 4's — the option they clearly name, else `--own` with them. Answer only the record the request names — a record of the project's own
 (`product/decisions/`, no `story:`) like a story's. An acceptance correction without a reason code takes the one the
 words point to where exactly one fits; else ask the code as a record beside the story, the seven codes as its
 options. The structural follow-ups and the correction's way into the story are the same as on a person's say-so.

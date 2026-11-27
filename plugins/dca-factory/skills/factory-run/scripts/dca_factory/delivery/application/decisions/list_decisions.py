@@ -127,5 +127,5 @@ def record_actions(record: Facts, names_story: NamesStory) -> typing.List[Action
                           note=(("the factory's count recommends it" if record["kind"] == "lesson"
                                  else "the stage's recommendation") if o["key"] == record["recommended"] else ""))
                      for o in record["options"]],
-                   make_action(names_story, text="Your answer, in your words", skill=f"{head}: answer",
+                   make_action(names_story, text="Your answer — an option, or in your own words where none says it", skill=f"{head}: answer",
                                label="answer"))

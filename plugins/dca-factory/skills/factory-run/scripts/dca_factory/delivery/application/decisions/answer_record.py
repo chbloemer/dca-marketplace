@@ -7,7 +7,8 @@ import dataclasses
 import typing
 
 from ....building_blocks import DomainEventPublisher, TransactionBoundary, UseCase
-from ...domain.model.decision_record import ANSWERED_STATES, NotOpen, OptionKey, OptionNotOffered, RecordId
+from ...domain.model.decision_record import (ANSWERED_STATES, NotOpen, OptionKey, OptionNotOffered, OwnWordsEmpty,
+                                             OwnWordsNotForAcceptance, RecordId)
 from ...domain.model.moment import Moment
 from ...domain.model.person import Person
 from ...domain.model.stage import StageName
@@ -20,11 +21,14 @@ from ..shared.decision_record_repository import DecisionRecordRepository, Record
 @dataclasses.dataclass(frozen=True)
 class AnswerRecordCommand:
     record: RecordId
-    option: OptionKey
+    #: the option chosen — None where the person answers in their own words
+    option: typing.Optional[OptionKey]
     by: Person
     at: Moment
     why: typing.Optional[Detail] = None
     applies: typing.Optional[StageName] = None
+    #: the person's own words as the answer, in place of an option
+    own: typing.Optional[Detail] = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -68,19 +72,24 @@ class AnswerRecordUseCase(AnswerRecordInputPort):
         except RecordNotFound:
             return AnswerRefused(f"{rid} — no such record")
         try:
-            record.choose(command.option, command.by, command.at, command.why, command.applies)
+            if command.option is None:
+                record.answer_in_own_words(command.own or Detail(""), command.by, command.at, command.applies)
+            else:
+                record.choose(command.option, command.by, command.at, command.why, command.applies)
+        except (OwnWordsEmpty, OwnWordsNotForAcceptance) as refused:
+            return AnswerRefused(str(refused))
         except NotOpen as refused:
             if record.state in ANSWERED_STATES:
                 return AnswerRefused(f"{rid} is answered already")
             return AnswerRefused(str(refused))
         except OptionNotOffered:
             return AnswerRefused(f"{rid} offers {', '.join(o.value for o in record.options)} — not "
-                                 f"{command.option.value}")
+                                 f"{command.option.value if command.option else ''}")
 
         def save() -> None:
             self._records.save(record)
             self._events.publish_and_clear_events(record)
 
         _, committed = commit_written(self._changes, lambda: self._transactions.in_transaction(save),
-                                      f"chore(decisions): {rid} answered {command.option.value}\n\nBy: {command.by.value}\n")
+                                      f"chore(decisions): {rid} answered {command.option.value if command.option else 'in own words'}\n\nBy: {command.by.value}\n")
         return RecordAnswered(record.id, committed.head, committed.refusal)

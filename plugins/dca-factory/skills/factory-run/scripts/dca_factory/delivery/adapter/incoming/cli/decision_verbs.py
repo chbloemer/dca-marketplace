@@ -19,19 +19,21 @@ from .verb_common import VerbUsage, committed_line, now, person, refused, split
 
 
 def answer(args: typing.Sequence[str]) -> int:
-    words, named = split("answer", args, ("--why", "--by", "--applies"))
-    if len(words) != 2:
-        raise VerbUsage("answer")
-    record, option = words
+    words, named = split("answer", args, ("--why", "--by", "--applies", "--own"))
+    own = "--own" in named
+    if len(words) != (1 if own else 2) or (own and "--why" in named):
+        raise VerbUsage("answer")                 # an option and `--own` exclude each other; own words need no why
+    record, option = words[0], ("" if own else words[1])
     why, applies = named.get("--why", "").strip(), named.get("--applies", "").strip()
     result = root.wiring.answer_record(os.getcwd(), place("runs")).execute(AnswerRecordCommand(
-        RecordId(record), OptionKey(option), person(named.get("--by", "")), now(),
-        Detail(why) if why else None, StageName(applies) if applies else None))
+        RecordId(record), None if own else OptionKey(option), person(named.get("--by", "")), now(),
+        Detail(why) if why else None, StageName(applies) if applies else None,
+        Detail(named.get("--own", "")) if own else None))
     match result:
         case AnswerRefused():
             return refused(result.why)
         case RecordAnswered():
-            print(f"answered: {result.record.value} — {option}")
+            print(f"answered: {result.record.value} — {'in own words' if own else option}")
             committed_line(Committed(result.commit, result.refusal))
             return 0
         case _:

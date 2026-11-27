@@ -10504,6 +10504,25 @@ def run_groups(args):
                              f"{done.returncode}/{offered.returncode}/{unknown.returncode}/{again.returncode}; "
                              f"{done.stdout}{done.stderr}{offered.stderr}{again.stderr}; {shown}"))
 
+    for root in throwaway():
+        verb_project(root)
+        empty = verb(root, "answer", "STORY-1-01", "--own", "  ")
+        both = verb(root, "answer", "STORY-1-01", "a", "--own", "keep both")
+        own = verb(root, "answer", "STORY-1-01", "--own", "keep both, the newer one first", "--applies", "plan")
+        text = open(os.path.join(root, record_file("STORY-1-01")), encoding="utf-8").read()
+        shown = last_commit(root)
+        expectations.append(("answer --own: the person's words are the answer — `answer: own — <words>`, committed "
+                             "alone, `QuestionAnswered` lands; empty words are refused, an option beside `--own` is a "
+                             "usage error",
+                             own.returncode == 0 and "answered: STORY-1-01 — in own words" in own.stdout
+                             and "answer: own — keep both, the newer one first\nby: Jane Doe\nat: " in text
+                             and "applies: plan\n" in text and "decisions/01.md" in shown
+                             and "QuestionAnswered\trecord=STORY-1-01" in journal_of(root)
+                             and empty.returncode == 1 and "refused: STORY-1-01 — own words are empty" in empty.stderr
+                             and both.returncode == 2,
+                             f"{own.returncode}/{empty.returncode}/{both.returncode}; {own.stdout}{own.stderr}"
+                             f"{empty.stderr}{both.stderr}; {text[-300:]}"))
+
     acceptance = ("product/epics/sample/STORY-1/decisions/accept-1.md",
                   "---\nid: STORY-1-accept-1\nstory: STORY-1\nstage: document\nkind: acceptance\n"
                   "asked: 2026-09-25T15:00:00Z\ndigest: none\n---\n\n# Accept STORY-1?\n")

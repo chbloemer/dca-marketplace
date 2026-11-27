@@ -44,7 +44,7 @@
 #   factory.sh requests [--format text|json] [--drop <id>] [--retry <id>]   the requests and their state
 #   factory.sh status [<story>] [--all] [--story <id>] [--epic <id>] [--usage] [--refusals] [--brief]   what runs, what waits, what comes next; --all: every story and the cost; --refusals: form against substance
 #   factory.sh decisions [--story <id>]      the decision inbox
-#   factory.sh answer <record> <option> [--why <words>] [--by <who>] [--applies <stage>]   the person's answer (<record>: the id, e.g. CTX-22-01, not the path)
+#   factory.sh answer <record> <option> [--why <words>] | --own "<words>"  [--by <who>] [--applies <stage>]   the person's answer (<record>: the id, e.g. CTX-22-01, not the path)
 #                    written into the record, committed alone, its event in the journal; `refused: …` and exit 1
 #                    for an answered record, an option it does not offer, a record nobody keeps
 #   factory.sh accept <story> [--correct <words>] [--by <who>]   the open acceptance answered: accepted, or the

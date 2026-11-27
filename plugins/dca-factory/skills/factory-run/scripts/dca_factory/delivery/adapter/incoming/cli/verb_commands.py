@@ -18,7 +18,7 @@ from .verb_common import VerbUsage, refused
 
 #: what each verb takes, as `factory.sh help` and a usage error say it
 USAGE = {
-    "answer": "answer <record> <option> [--why <words>] [--by <who>] [--applies <stage>]",
+    "answer": "answer <record> (<option> [--why <words>] | --own \"<words>\") [--by <who>] [--applies <stage>]",
     "accept": "accept <story> [--correct <words>] [--by <who>]",
     "reopen": "reopen <story>",
     "confirm-owned": "confirm-owned <story>",
