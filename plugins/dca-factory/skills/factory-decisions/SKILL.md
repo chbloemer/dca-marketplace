@@ -29,7 +29,7 @@ stderr, exit 1, and nothing written — show it as it is. `bash .agents/factory/
 
 | Verb | Does |
 |---|---|
-| `answer <record> <option> [--why <words>] [--by <who>] [--applies <stage>]` | a question's or a lesson's answer: the option, who, now, why, the stage it applies at |
+| `answer <record> <option> [--why <words>] [--by <who>] [--applies <stage>]` | a question's or a lesson's answer: the option, who, now, why, the stage it applies at. `<record>` is the record's id as `decisions` lists it (`CTX-22-01`), never its file path |
 | `accept <story> [--correct "<code>: <words>"] [--by <who>]` | the open acceptance: accepted, or the correction — which the story then carries |
 | `reopen <story>` | a delivered story taken back for its answered correction |
 | `confirm-owned <story>` | the person's word that the story or answer a stage changed is as they want it |
