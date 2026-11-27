@@ -7979,6 +7979,18 @@ def run_groups(args):
                    f"## Answer\nanswer: {answered}\nby: the-lead\nat: {at}\n")
 
     for root in throwaway():
+        # an open lesson's shell form is the answer verb with the record's id, never a hand edit of the file
+        cleanup_project(root, class_rows(10, "code | naming | incorrect", 1, 10))
+        write_file(root, "product/decisions/lesson-finding-code-naming.md",
+                   "---\nid: lesson-finding-code-naming\nkind: lesson\nlesson: finding\nkey: code/naming\n"
+                   "stories: 3\n---\n\n# code/naming\n")
+        shown = cli_text(root, "--status")
+        expectations.append(("status: an open lesson's shell form is `factory.sh answer <id> <option>`, never "
+                             "\"write the answer into …\"",
+                             "answer lesson-finding-code-naming <option>" in shown
+                             and "write the answer into" not in shown, shown[-800:]))
+
+    for root in throwaway():
         # the lesson of the class itself, never its coarser key; answered `instructions`, the task names the lines
         # that fit its type
         rows = [a + b + c for a, b, c in zip(

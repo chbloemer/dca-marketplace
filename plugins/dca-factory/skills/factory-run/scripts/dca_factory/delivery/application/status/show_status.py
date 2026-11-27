@@ -116,8 +116,7 @@ class StatusOverview:
                                     record=facts.shown(path), draft=False,
                                     place=place_of(str(front.get("request", "")).strip()) if not error else "decide",
                                     action=self._action(skill="/factory-decisions",
-                                                        shell=f"write the answer into {facts.shown(path)} under "
-                                                              "`## Answer`",
+                                                        shell=f"{RUNNER} answer {name} <option> --why \"<your words>\"",
                                                         label="answer", primary=True)))
         running: typing.List[Model] = []
         held = facts.claim() if live else None
