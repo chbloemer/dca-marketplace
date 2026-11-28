@@ -27,9 +27,14 @@ class BytecodeByContent(unittest.TestCase):
                         ignore=shutil.ignore_patterns("__pycache__"))
         return target
 
-    def run_in(self, copy, cache=None, code=IMPORT):
+    def run_in(self, copy, cache=None, code=IMPORT, write=True):
+        """The import in a process of its own, bytecode written or not as the case says — never as the caller's
+        environment happens to say (`PYTHONDONTWRITEBYTECODE`)."""
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
+        if not write:
+            env["PYTHONDONTWRITEBYTECODE"] = "1"
         return subprocess.run([sys.executable, "-c", code, self.cache if cache is None else cache, copy],
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, env=env)
 
     def kept(self):
         store = os.path.join(self.cache, "by-content")
@@ -41,6 +46,10 @@ class BytecodeByContent(unittest.TestCase):
         self.assertGreaterEqual(len(first), 2)
         self.assertEqual(self.run_in(self.copy("two")).returncode, 0)
         self.assertEqual(self.kept(), first)
+
+    def test_where_bytecode_is_not_written_none_is_kept(self):
+        self.assertEqual(self.run_in(self.copy("one"), write=False).returncode, 0)
+        self.assertEqual(self.kept(), [])
 
     def test_a_changed_module_compiles_anew(self):
         self.run_in(self.copy("one"))
