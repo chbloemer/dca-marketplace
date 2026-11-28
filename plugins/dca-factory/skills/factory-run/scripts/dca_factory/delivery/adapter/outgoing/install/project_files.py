@@ -88,8 +88,12 @@ def copy_pipeline(source: str) -> None:
     must("put the runner in place", moved)
     must("copy the commit hook to .githooks/pre-commit",
          copied(os.path.join(source, "factory-run", "templates", "githooks", "pre-commit"), ".githooks/pre-commit"))
-    must("make the gate, the cli and the commit hook executable",
-         executable(".githooks/pre-commit", GATE, f"{FOLDER}/factory-cli.py"))
+    # the end of a commit: it gives back the main line's lock the pre-commit hook took
+    must("copy the commit's end to .githooks/reference-transaction",
+         copied(os.path.join(source, "factory-run", "templates", "githooks", "reference-transaction"),
+                ".githooks/reference-transaction"))
+    must("make the gate, the cli and the commit hooks executable",
+         executable(".githooks/pre-commit", ".githooks/reference-transaction", GATE, f"{FOLDER}/factory-cli.py"))
     # Which pipeline this project is governed by — committed with the project, so it is the same answer for everyone
     # who checks it out. Deliberately no path and no timestamp: both describe the machine that ran the install.
     version, contract = gate_field(GATE, "VERSION") or "", gate_field(GATE, "CONTRACT") or ""
@@ -114,7 +118,8 @@ def hooks_path() -> None:
     configured = configured.strip()
     if configured and configured != ".githooks":
         warn(f"factory: core.hooksPath is {configured}, not .githooks — left as it is. Call .githooks/pre-commit")
-        warn(f"factory:   from {configured}/pre-commit, or nothing checks a commit.")
+        warn(f"factory:   from {configured}/pre-commit and .githooks/reference-transaction from "
+             f"{configured}/reference-transaction, or nothing checks a commit.")
     elif git("config", "core.hooksPath", ".githooks")[0] == 0:
         say("factory: git hooks → .githooks")
     else:

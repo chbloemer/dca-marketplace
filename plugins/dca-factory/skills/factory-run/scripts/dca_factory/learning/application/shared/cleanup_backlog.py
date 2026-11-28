@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import typing
 
-from ....building_blocks import OutputPort
+from ....building_blocks import OutputPort, UseCaseException
 from ...domain.model.cleanup import (CleanupCandidate, CleanupState, CleanupTask, Earlier, FindingRow, OpenFinding,
                                      OpenFindings, earlier_tasks, instruction_lines, placed_lesson, waits_for)
 from ...domain.model.lesson import Decided
@@ -51,9 +51,15 @@ class CleanupBacklog(OutputPort, typing.Protocol):
         say where, as a person reads it."""
         ...
 
-    def keep(self, items: typing.Sequence[StoryId]) -> None:
-        """The drafts written now, committed — a draft never waits uncommitted in a person's checkout."""
+    def keep(self, items: typing.Sequence[StoryId]) -> typing.Optional[Detail]:
+        """The drafts written now, committed — a draft never waits uncommitted in a person's checkout. None when they
+        are; else why not, with the drafts taken back."""
         ...
+
+
+class DraftsNotKept(UseCaseException):
+    """The cleanup drafts were written, but their commit was refused and they were taken back; the message says
+    why."""
 
 
 #: A cleanup task's id: this prefix and the next free number.
@@ -104,5 +110,8 @@ class CleanupDrafts:
             written.append((task, self._backlog.write(task, at)))
             earlier.append(Earlier(task.item, candidate.files))
         if written:
-            self._backlog.keep([task.item for task, _ in written])
+            refused = self._backlog.keep([task.item for task, _ in written])
+            if refused is not None:
+                raise DraftsNotKept(f"the cleanup drafts {', '.join(t.item.value for t, _ in written)} could not be "
+                                    f"committed and were taken back: {refused.value}")
         return written

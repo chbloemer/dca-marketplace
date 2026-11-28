@@ -144,6 +144,7 @@ dca-factory.profile.yaml     your build and test commands, one per test source s
 .agents/factory/factory-cli.py           what shows and coordinates — status, help, usage, the checkout — beside it
 .agents/factory/dca_factory/             the package both are entry points of (stdlib only, no bytecode written)
 .githooks/pre-commit                     the change check on what every commit contains (core.hooksPath)
+.githooks/reference-transaction          gives back the main line's lock a commit held, as its ref update ends
 .claude/skills/.dca-factory-skills       what the install placed there, in which mode, from which kind of source
 ```
 

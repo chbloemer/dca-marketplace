@@ -11,7 +11,7 @@ from .....delivery.api.learning import LESSON_KIND
 from .....sharedkernel.adapter.outgoing.profile.profile_files import read_profile, resolve_profile
 from ....application.shared.lesson_records import LessonRecords
 from ....domain.model.lesson import Candidate, LessonKind, LessonPlace, Owner
-from ....domain.model.words import Moment, RecordId
+from ....domain.model.words import Detail, Moment, RecordId
 
 #: What repeated, as the record's title says it.
 TITLES = {
@@ -121,5 +121,6 @@ class DeliveryLessons(LessonRecords):
         profile = read_profile(resolve_profile(None, self._cwd))
         return delivery.ask_lesson(self._cwd, record.value, lesson_text(record, candidate, asked, profile))
 
-    def keep(self, records: typing.Sequence[RecordId]) -> None:
-        delivery.keep_lessons(self._cwd, [record.value for record in records])
+    def keep(self, records: typing.Sequence[RecordId]) -> typing.Optional[Detail]:
+        refusal = delivery.keep_lessons(self._cwd, [record.value for record in records])
+        return Detail(refusal) if refusal else None

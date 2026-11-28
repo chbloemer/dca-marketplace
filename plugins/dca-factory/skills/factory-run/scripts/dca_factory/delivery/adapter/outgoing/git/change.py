@@ -37,8 +37,8 @@ def pipeline_owned() -> typing.Callable[[str], bool]:
 
 #: Where an install or an update writes its copies: the pipeline itself, its commit hook and the agent tools' skill
 #: folders.
-INSTALL_PLACES = (PIPELINE_DIR, ".githooks/pre-commit", ".claude/skills/", ".codex/skills/", ".opencode/skills/",
-                  ".agents/skills/")
+INSTALL_PLACES = (PIPELINE_DIR, ".githooks/pre-commit", ".githooks/reference-transaction", ".claude/skills/",
+                  ".codex/skills/", ".opencode/skills/", ".agents/skills/")
 
 
 def installed(path: str) -> bool:

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Required Notice: Copyright (c) 2026 Christoph Bloemer — PolyForm Shield 1.0.0, see LICENSE.md (https://polyformproject.org/licenses/shield/1.0.0)
+# The end of a commit. The pre-commit hook took the main line's lock once its checks passed and holds
+# it through the commit; git calls this hook as the commit's ref update ends — `committed` or
+# `aborted` — and the lock is given back, only the one this git process took. Every other ref update
+# finds no lock of its own and changes nothing. It never refuses: its exit is ignored for those states.
+
+cat >/dev/null   # git hands the updated refs on stdin
+case "${1:-}" in
+  committed|aborted)
+    if [ -f .agents/factory/factory.sh ]; then
+      FACTORY_COMMIT_PID="$PPID" bash .agents/factory/factory.sh check --commit-ended >/dev/null 2>&1
+    fi
+    ;;
+esac
+exit 0

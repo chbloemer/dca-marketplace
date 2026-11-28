@@ -22,6 +22,7 @@ load_workflow()
 if typing.TYPE_CHECKING:
     from ..delivery.application.backlog.check_backlog import CheckBacklogInputPort
     from ..delivery.application.delivery.check_change import CheckChangeInputPort
+    from ..delivery.application.delivery.end_commit import EndCommitInputPort
     from ..delivery.application.delivery.check_parity import CheckParityInputPort
     from ..delivery.application.delivery.check_stage import Verdict
     from ..delivery.application.description.check_description import CheckDescriptionInputPort
@@ -49,6 +50,11 @@ def check_backlog(cwd: str, epics: str, profile: Profile) -> CheckBacklogInputPo
 def check_change(cwd: str, profile: Profile) -> CheckChangeInputPort:
     from . import gate_checks
     return gate_checks.check_change(cwd, profile)
+
+
+def end_commit(cwd: str) -> EndCommitInputPort:
+    from . import gate_checks
+    return gate_checks.end_commit(cwd)
 
 
 def check_parity() -> CheckParityInputPort:
@@ -142,6 +148,9 @@ class GateCall:
 
     def check_parity(self) -> CheckParityInputPort:
         return check_parity()
+
+    def end_commit(self, cwd: str) -> EndCommitInputPort:
+        return end_commit(cwd)
 
     def check_profile(self, profile: Profile) -> CheckProfileInputPort:
         return check_profile(profile)

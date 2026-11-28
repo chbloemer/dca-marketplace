@@ -39,6 +39,7 @@ from ..delivery.application.delivery import pass_actions  # noqa: F401 — regis
 from ..delivery.application.delivery import process_checks  # noqa: F401 — registers the checks that run processes
 from ..delivery.application.delivery import stage_checks  # noqa: F401 — registers the checks over the evidence alone
 from ..delivery.application.delivery.check_change import CheckChangeUseCase
+from ..delivery.application.delivery.end_commit import EndCommitUseCase
 from ..delivery.application.delivery.check_parity import CheckParityUseCase
 from ..delivery.application.delivery.check_stage import run_checks, run_passed, StageRun, Verdict
 from ..delivery.adapter.outgoing.files.acceptance_record_files import AcceptanceRecordFiles
@@ -69,8 +70,16 @@ def check_backlog(cwd: str, epics: str, profile: typing.Mapping[str, typing.Any]
 
 
 def check_change(cwd: str, profile: typing.Mapping[str, typing.Any]) -> CheckChangeUseCase:
-    lock = MainLineLockFolder(lock_path(main_checkout(cwd), place("runs")), "the commit hook", bounded_wait())
-    return CheckChangeUseCase(profile, ChangeIndexFiles(cwd), StageRunFiles(cwd, "", profile), lock)
+    return CheckChangeUseCase(profile, ChangeIndexFiles(cwd), StageRunFiles(cwd, "", profile), commit_lock(cwd))
+
+
+def commit_lock(cwd: str) -> MainLineLockFolder:
+    """The main line's lock as a person's commit takes it in its hooks: waited for a bounded time."""
+    return MainLineLockFolder(lock_path(main_checkout(cwd), place("runs")), "the commit hook", bounded_wait())
+
+
+def end_commit(cwd: str) -> EndCommitUseCase:
+    return EndCommitUseCase(commit_lock(cwd))
 
 
 def check_parity() -> CheckParityUseCase:

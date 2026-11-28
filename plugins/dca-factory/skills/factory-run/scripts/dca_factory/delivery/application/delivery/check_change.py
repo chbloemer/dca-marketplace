@@ -61,8 +61,8 @@ class CheckChangeUseCase(CheckChangeInputPort):
     def execute(self, command: CheckChangeCommand) -> Verdict:
         result = self._checked(command)
         if command.staged and not result.failed:
-            # last, right before git lands the commit: the checks may take minutes, the holder is asked after them
-            holder = self._main_line.holder()
+            # last: the checks may take minutes, the lock is taken after them and held through the commit itself
+            holder = self._main_line.hold_for_commit()
             if holder is not None:
                 result.take((change.main_line_held(holder),))
         return result

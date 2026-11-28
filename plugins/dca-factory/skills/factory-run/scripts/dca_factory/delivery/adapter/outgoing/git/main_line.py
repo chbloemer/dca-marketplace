@@ -57,3 +57,19 @@ def commit_on_main_line(home: str, paths: typing.Sequence[str], message: str) ->
             return Committed(git(root, "rev-parse", "--short", "HEAD")[1].strip(), "")
     except MainLineHeld as held:
         return Committed("", str(held))
+
+
+def take_back(paths: typing.Sequence[str]) -> None:
+    """What a refused commit leaves of the pipeline's own writes, taken back: a file it made is removed, a tracked
+    file it removed is restored — nothing is left that reads as a person's change."""
+    for path in dict.fromkeys(paths):
+        folder, name = os.path.dirname(path) or ".", os.path.basename(path)
+        while folder and not os.path.isdir(folder):
+            name, folder = os.path.join(os.path.basename(folder), name), os.path.dirname(folder)
+        if not folder:
+            continue
+        tracked = bool(git(folder, "ls-files", "--", name)[1])
+        if os.path.isfile(path) and not tracked:
+            os.remove(path)
+        elif not os.path.exists(path) and tracked:
+            git(folder, "checkout", "HEAD", "--", name)

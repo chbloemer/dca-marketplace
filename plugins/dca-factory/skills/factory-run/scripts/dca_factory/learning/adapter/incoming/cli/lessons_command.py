@@ -13,6 +13,7 @@ import sys
 import time
 import typing
 
+from .....building_blocks import UseCaseException
 from ....application.show_cleanup import ShowCleanupInputPort, ShowCleanupQuery
 from ....application.show_effect import ShowEffectInputPort, ShowEffectQuery
 from ....application.show_lessons import ShowLessonsInputPort, ShowLessonsQuery
@@ -114,6 +115,23 @@ def render_cleanup(model: typing.Dict[str, typing.Any], form: str) -> int:
     return 0
 
 
+def write_both(cwd: str) -> int:
+    """The lesson records and the cleanup drafts written and committed; what each wrote, a line per record."""
+    written = wiring.write_lessons(cwd).execute(
+        WriteLessonsCommand(Moment(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))))["written"]
+    for one in written:
+        print(f"{one['id']}\t{one['kind']}\t{one['path']}")
+    print(f"factory: {len(written)} lesson record(s) written — they wait in decide beside the stories; none holds "
+          "a story back")
+    drafted = wiring.write_cleanup(cwd).execute(
+        WriteCleanupCommand(Moment(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))))["written"]
+    for one in drafted:
+        print(f"{one['id']}\tcleanup\t{one['key']}\t{one['context']}\t{len(one['closes'])} rows\t{one['path']}"
+              + "".join(f"\tafter {d}" for d in one["depends_on"]))
+    print(f"factory: {len(drafted)} cleanup task(s) drafted — a person releases each like any task")
+    return 0
+
+
 def main(argv: typing.Sequence[str]) -> int:
     parser = argparse.ArgumentParser(prog="factory-cli.py --lessons", description="what repeats across the stories")
     parser.add_argument("--lessons", action="store_true", required=True)
@@ -141,19 +159,11 @@ def main(argv: typing.Sequence[str]) -> int:
               "maintainers yourself, the factory sends nothing")
         return 0
     if args.write:
-        written = wiring.write_lessons(cwd).execute(
-            WriteLessonsCommand(Moment(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))))["written"]
-        for one in written:
-            print(f"{one['id']}\t{one['kind']}\t{one['path']}")
-        print(f"factory: {len(written)} lesson record(s) written — they wait in decide beside the stories; none holds "
-              "a story back")
-        drafted = wiring.write_cleanup(cwd).execute(
-            WriteCleanupCommand(Moment(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))))["written"]
-        for one in drafted:
-            print(f"{one['id']}\tcleanup\t{one['key']}\t{one['context']}\t{len(one['closes'])} rows\t{one['path']}"
-                  + "".join(f"\tafter {d}" for d in one["depends_on"]))
-        print(f"factory: {len(drafted)} cleanup task(s) drafted — a person releases each like any task")
-        return 0
+        try:
+            return write_both(cwd)
+        except UseCaseException as refused:
+            print(f"factory: {refused}", file=sys.stderr)
+            return 1
     if args.cleanup:
         return render_cleanup(wiring.show_cleanup(cwd, args.epics).execute(ShowCleanupQuery()), args.format)
     if args.effect:

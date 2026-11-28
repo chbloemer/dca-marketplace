@@ -214,6 +214,7 @@ class DeliveryCleanup(CleanupBacklog):
         return "\n".join(said) or ("- No lesson placed a rule for this class in the project yet: each finding's own "
                                    "fix is what the code follows, the same correction in every place.")
 
-    def keep(self, items: typing.Sequence[StoryId]) -> None:
-        delivery.keep_items(self._cwd, self._written, [i.value for i in items])
+    def keep(self, items: typing.Sequence[StoryId]) -> typing.Optional[Detail]:
+        refusal = delivery.keep_items(self._cwd, self._written, [i.value for i in items])
         self._written = []
+        return Detail(refusal) if refusal else None

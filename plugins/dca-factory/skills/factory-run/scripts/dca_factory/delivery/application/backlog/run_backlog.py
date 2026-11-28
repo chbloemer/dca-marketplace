@@ -6,7 +6,7 @@ from __future__ import annotations
 import dataclasses
 import typing
 
-from ....building_blocks import UseCase
+from ....building_blocks import UseCase, UseCaseException
 from ..requests.request_queue import RequestQueue, RunAsked
 from ..shared.backlog_schedule import BacklogSchedule, ScheduleRead
 from ..shared.backlog_worker import BacklogCheckout, BacklogWorker, Child
@@ -283,7 +283,12 @@ class RunBacklogUseCase(RunBacklogInputPort):
         """What repeats across the stories becomes a lesson in decide, beside the stories — none waits for it."""
         if self._lessons is None or self._now is None:
             return
-        for rid, kind, where in self._lessons(self._now()):
+        try:
+            proposed = self._lessons(self._now())
+        except UseCaseException as refused:
+            self._lines.out(f"factory: what repeats across the stories was not filed — {refused}")
+            return
+        for rid, kind, where in proposed:
             if kind == "task":
                 self._lines.out(f"factory: a cleanup task waits as a draft — open findings of one class closed together "
                                 f"({where}); release it like any task: /factory-backlog release {rid}")

@@ -289,9 +289,10 @@ changes. `.dca-factory/worktrees/` is kept out of the main checkout's status in 
 delivered yet: the gate says `integrate` and the runner integrates it, one story at a time under
 `.dca-factory/integrate.lock` — the main line's one lock, held from the merge to the landing. Every other commit the
 factory makes on the main line holds it too (the verbs, a question asked, an applied answer, an acceptance asked,
-lessons and cleanup drafts, requests, the delivery commit), and the commit hook refuses a person's commit while
-another writer holds it, after a bounded wait (`FACTORY_MAIN_LINE_WAIT`, 300 s), naming the holder from the lock's
-`holder` file. It commits the story's code on its branch — every tracked file it changed and the
+lessons and cleanup drafts, requests, the delivery commit). A person's commit takes it in its pre-commit hook once
+the checks passed — after a bounded wait (`FACTORY_MAIN_LINE_WAIT`, 300 s), else refused, naming the holder from the
+lock's `holder` file — and holds it through the commit; `.githooks/reference-transaction` gives it back when the ref
+update ends, committed or aborted. A lock whose process is gone, or older than `FACTORY_STALE_AFTER`, is taken over. It commits the story's code on its branch — every tracked file it changed and the
 untracked ones a stage window made (`.dca-factory/evidence/<story>/stages-made.txt`, kept across rounds, recorded
 however the window ended — a tool that exits non-zero after writing a file has still made it) or a hand-over lists
 (`tests.md`'s, `build.md`'s, `tidy.md`'s files); an untracked file neither names, such as a gate command's report

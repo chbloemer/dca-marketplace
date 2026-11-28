@@ -14,7 +14,12 @@ from dca_factory.delivery.adapter.outgoing.files.acceptance_record_files import 
 from dca_factory.delivery.adapter.outgoing.files.journal_events import JournalEventPublisher
 from dca_factory.delivery.adapter.outgoing.git.backlog_changes import BacklogChangeFiles
 from dca_factory.delivery.adapter.outgoing.git.main_line_lock import (
-    HOLDER_FILE, TOKEN_VARIABLE, MainLineLockFolder, lock_path)
+    COMMIT_VARIABLE, HOLDER_FILE, TOKEN_VARIABLE, MainLineLockFolder, lock_path)
+from dca_factory.delivery.application.shared.main_line_lock import MainLineHeld
+from dca_factory.learning.application.shared.cleanup_backlog import CleanupDrafts, DraftsNotKept
+from dca_factory.learning.domain.model.words import Detail, Moment as LearningMoment, RecordId as LearningRecordId
+from dca_factory.learning.adapter.outgoing.delivery.delivery_lessons import DeliveryLessons
+from dca_factory.delivery.api import learning as delivery_api
 from dca_factory.delivery.adapter.outgoing.git.record_commits import MainLineRecordCommits
 from dca_factory.delivery.application.delivery.ask_acceptance import AskAcceptanceCommand, AskAcceptanceUseCase
 from dca_factory.delivery.application.delivery.check_change import CheckChangeCommand, CheckChangeUseCase
@@ -65,6 +70,75 @@ class MainLineLockTest(unittest.TestCase):
 
     def tearDown(self):
         os.environ.pop(TOKEN_VARIABLE, None)
+        os.environ.pop(COMMIT_VARIABLE, None)
+
+    # a person's commit holds the lock from its pre-commit hook through its ref update
+    def test_a_factory_writer_waits_while_a_persons_commit_holds_the_main_line(self):
+        with project() as p:
+            r = Repository(p)
+            git_process = subprocess.Popen(["sleep", "30"])
+            self.addCleanup(git_process.wait)
+            self.addCleanup(git_process.kill)
+            os.environ[COMMIT_VARIABLE] = str(git_process.pid)
+            self.assertIsNone(MainLineLockFolder(r.lock, "the commit hook", 0.2).hold_for_commit())
+            os.environ.pop(COMMIT_VARIABLE)
+            self.assertTrue(os.path.isdir(r.lock), "the lock outlives the pre-commit hook")
+            with self.assertRaises(MainLineHeld) as held:
+                MainLineLockFolder(r.lock, "a verb", 0.3).take()
+            self.assertIn(f"a person's commit (git pid {git_process.pid})", str(held.exception))
+            os.environ[COMMIT_VARIABLE] = "1"              # another git process's ref update ends: not its lock
+            MainLineLockFolder(r.lock, "the commit hook", 0).end_commit()
+            self.assertTrue(os.path.isdir(r.lock))
+            threading.Timer(0.5, self.ended, (r.lock, git_process.pid)).start()
+            os.environ.pop(COMMIT_VARIABLE)
+            writer = MainLineLockFolder(r.lock, "a verb", 10)
+            writer.take()
+            writer.drop()
+            self.assertFalse(os.path.exists(r.lock))
+
+    @staticmethod
+    def ended(path, pid):
+        """The commit's reference-transaction hook: its ref update ended."""
+        before = os.environ.get(COMMIT_VARIABLE)
+        os.environ[COMMIT_VARIABLE] = str(pid)
+        try:
+            MainLineLockFolder(path, "the commit hook", 0).end_commit()
+        finally:
+            if before is None:
+                os.environ.pop(COMMIT_VARIABLE, None)
+
+    def test_the_lock_of_a_commit_whose_git_process_is_gone_is_taken_over_at_once(self):
+        with project() as p:
+            r = Repository(p)
+            gone = subprocess.Popen(["true"])
+            gone.wait()
+            os.environ[COMMIT_VARIABLE] = str(gone.pid)
+            self.assertIsNone(MainLineLockFolder(r.lock, "the commit hook", 0).hold_for_commit())
+            os.environ.pop(COMMIT_VARIABLE)
+            writer = MainLineLockFolder(r.lock, "a verb", 0)
+            writer.take()
+            writer.drop()
+            self.assertFalse(os.path.exists(r.lock))
+
+    # the learning use cases report a refused commit of what they wrote
+    def test_a_refused_commit_of_lesson_records_is_refused_and_taken_back(self):
+        with project() as p:
+            Repository(p)
+            profiles.set_places({})
+            lessons = DeliveryLessons(p.root)
+            path = os.path.join(p.root, delivery_api.ask_lesson(p.root, "lesson-a", "---\nid: lesson-a\n---\n"))
+            write(os.path.join(p.root, ".git", "index.lock"), "")
+            refused = lessons.keep([LearningRecordId("lesson-a")])
+            self.assertIsNotNone(refused)
+            self.assertFalse(os.path.exists(path), "the record written is taken back")
+
+    def test_a_refused_commit_of_cleanup_drafts_is_a_failure(self):
+        drafts = CleanupDrafts(RefusingBacklog(), None)
+        drafts.task = lambda candidate, item, after: Task(item)
+        drafts.drawn = lambda: ((), [Candidate()])
+        with self.assertRaises(DraftsNotKept) as refused:
+            drafts.write(LearningMoment("2026-11-29T10:00:00Z"))
+        self.assertIn("git refused", str(refused.exception))
 
     # (a) a verb's commit waits for the lock integrate holds, and is refused, naming it, once the wait is over
     def test_a_verbs_commit_is_refused_while_integrate_holds_the_main_line(self):
@@ -146,6 +220,32 @@ class MainLineLockTest(unittest.TestCase):
     def ask(p):
         return AskAcceptanceUseCase(AcceptanceRecordFiles(p.root, p.epics, p.runs, {}), MainLineRecordCommits(p.epics),
                                     JournalEventPublisher(p.runs), Directly())
+
+
+class Candidate:
+    files = ()
+
+
+class Task:
+    def __init__(self, item):
+        self.item = item
+
+
+class RefusingBacklog:
+    def tasks(self):
+        return []
+
+    def open_findings(self):
+        return []
+
+    def taken(self, item):
+        return False
+
+    def write(self, task, at):
+        return "product/epics/cleanup/CLEANUP-1/story.md"
+
+    def keep(self, items):
+        return Detail("git refused: index.lock")
 
 
 class Index:

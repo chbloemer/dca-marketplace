@@ -87,6 +87,7 @@ if typing.TYPE_CHECKING:
     from ....application.backlog.check_backlog import CheckBacklogInputPort
     from ....application.delivery.check_change import CheckChangeInputPort
     from ....application.delivery.check_parity import CheckParityInputPort
+    from ....application.delivery.end_commit import EndCommitInputPort
     from ....application.description.check_description import CheckDescriptionInputPort
     from ....application.profile.check_profile import CheckProfileInputPort
 
@@ -101,6 +102,7 @@ class GateRoot(typing.Protocol):
     def check_backlog(self, cwd: str, epics: str, profile: Profile) -> CheckBacklogInputPort: ...
     def check_change(self, cwd: str, profile: Profile) -> CheckChangeInputPort: ...
     def check_parity(self) -> CheckParityInputPort: ...
+    def end_commit(self, cwd: str) -> EndCommitInputPort: ...
     def check_profile(self, profile: Profile) -> CheckProfileInputPort: ...
     def check_description(self, cwd: str, profile: typing.Mapping[str, str]) -> CheckDescriptionInputPort: ...
     def check_discovery(self, cwd: str, folder: str, topic: str) -> typing.Tuple[bool, str]: ...
@@ -253,6 +255,9 @@ def main(argv: typing.Sequence[str]) -> int:
                         help="run the profile's checks outside a story and exit")
     parser.add_argument("--staged", action="store_true",
                         help="with --change: check the Git index, refuse when the working tree differs")
+    parser.add_argument("--commit-ended", action="store_true",
+                        help="with --change: the commit's ref update ended (its reference-transaction hook) — the main "
+                             "line's lock its pre-commit hook took is given back")
     parser.add_argument("--checks", help="with --change: only these checks (compile test architecture format)")
     parser.add_argument("--record-suites", action="store_true",
                         help="the runner's gates: record every passing suite run in the evidence folder's suites.tsv, signed "
@@ -343,6 +348,14 @@ def main(argv: typing.Sequence[str]) -> int:
         for state, check, message in result.entries:
             print(f"gate:{state} {check} — {message}")
         return 1 if result.failed else (3 if any(e[0] == "note" and e[1] not in ADVICE for e in result.entries) else 0)
+    if args.change and args.commit_ended:
+        from ....application.delivery.end_commit import EndCommitCommand
+        try:
+            read_profile(resolve_profile(args.profile, cwd))
+        except GateError:
+            pass   # no profile: the places stand as their defaults
+        wiring.end_commit(cwd).execute(EndCommitCommand())
+        return 0
     if args.change or args.parity:
         result, label = ReportedVerdict(), "change" if args.change else "parity"
         try:

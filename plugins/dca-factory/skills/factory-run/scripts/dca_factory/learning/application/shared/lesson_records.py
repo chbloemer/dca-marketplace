@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import typing
 
-from ....building_blocks import OutputPort
+from ....building_blocks import OutputPort, UseCaseException
 from ...domain.model.lesson import Candidate, LessonKind, Signals
-from ...domain.model.words import Count, Moment, RecordId
+from ...domain.model.words import Count, Detail, Moment, RecordId
 from .lesson_signals import LessonSignals
 
 
@@ -26,9 +26,15 @@ class LessonRecords(OutputPort, typing.Protocol):
         first — and say where, as a person reads it."""
         ...
 
-    def keep(self, records: typing.Sequence[RecordId]) -> None:
-        """The records written or withdrawn now, committed — a lesson never waits uncommitted in a person's checkout."""
+    def keep(self, records: typing.Sequence[RecordId]) -> typing.Optional[Detail]:
+        """The records written or withdrawn now, committed — a lesson never waits uncommitted in a person's checkout.
+        None when they are; else why not, with what was written or withdrawn taken back."""
         ...
+
+
+class LessonsNotKept(UseCaseException):
+    """The lesson records were written, but their commit was refused and they were taken back; the message says
+    why."""
 
 
 class LessonProposals:
@@ -62,5 +68,8 @@ class LessonProposals:
             written.append((record.value, candidate.kind, self._records.write(record, candidate, at)))
             touched.append(record)
         if touched:
-            self._records.keep(touched)
+            refused = self._records.keep(touched)
+            if refused is not None:
+                raise LessonsNotKept(f"the lesson records {', '.join(r.value for r in touched)} could not be "
+                                     f"committed and were taken back: {refused.value}")
         return written

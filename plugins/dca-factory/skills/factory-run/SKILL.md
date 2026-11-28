@@ -26,7 +26,7 @@ reference when its step comes, not before.
 | the stack profile | `dca-factory.profile.yaml` | create it from the template by detecting the build (`reference/first-run.md`) |
 | an architecture the gate can check | the project's rule suite and building blocks | this is **not** the pipeline's job: the project installs it once with the method's setup skill (in a DCA project `/dca-init`), and the factory never calls a skill that writes code. Without one, the build gate skips the architecture check and names it |
 | the gate | `.agents/factory/story-gate.py` — it decides; `factory-cli.py` beside it shows and coordinates (status, schedule, marks, the checkout) | the installer writes both |
-| the commit guard | `.githooks/pre-commit` | the installer writes it and sets `core.hooksPath` |
+| the commit guard | `.githooks/pre-commit`, `.githooks/reference-transaction` | the installer writes them and sets `core.hooksPath` |
 
 Read `reference/backlog-contract.md` for the backlog format and `reference/file-contracts.md`
 for what each stage reads and writes. Both are part of this skill.

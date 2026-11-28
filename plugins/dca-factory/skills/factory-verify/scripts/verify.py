@@ -8237,6 +8237,9 @@ def run_groups(args):
         shutil.copy(os.path.join(os.path.dirname(args.gate), "..", "templates", "githooks", "pre-commit"),
                     os.path.join(root, ".githooks", "pre-commit"))
         os.chmod(os.path.join(root, ".githooks", "pre-commit"), 0o755)
+        shutil.copy(os.path.join(os.path.dirname(args.gate), "..", "templates", "githooks", "reference-transaction"),
+                    os.path.join(root, ".githooks", "reference-transaction"))
+        os.chmod(os.path.join(root, ".githooks", "reference-transaction"), 0o755)
         copy_scripts(args.gate, root)
         shutil.copy(args.runner, os.path.join(root, ".agents", "factory", "factory.sh"))   # the hook calls `check`
         subprocess.run(["git", "config", "core.hooksPath", ".githooks"], cwd=root, capture_output=True)
@@ -8258,6 +8261,25 @@ def run_groups(args):
                              accepted.returncode == 0 and log[:1] == ["fixed"] and "broken" not in log
                              and "ran 1 case(s)" in accepted.stderr,
                              f"log {log}; {(accepted.stdout + accepted.stderr).strip().splitlines()[-3:]}"))
+        lock = os.path.join(root, ".dca-factory", "integrate.lock")
+        expectations.append(("change: the main line's lock a commit held is given back as its ref update ends",
+                             accepted.returncode == 0 and refused.returncode != 0 and not os.path.exists(lock),
+                             os.listdir(lock) if os.path.isdir(lock) else "no lock"))
+        # a commit aborted after its pre-commit hook took the lock — here by its commit-msg hook — leaves no lock a
+        # writer has to wait for: its git process is gone, so the next writer takes it over at once
+        write_file(root, ".githooks/commit-msg", "#!/bin/sh\nexit 1\n")
+        os.chmod(os.path.join(root, ".githooks", "commit-msg"), 0o755)
+        write_file(root, "src/state", "fixed, and changed again\n")
+        aborted = subprocess.run(commit + ["aborted"], cwd=root, capture_output=True, text=True, env=environment)
+        taken = subprocess.run([sys.executable, "-c",
+                                "import sys; sys.path.insert(0, sys.argv[1]);"
+                                "from dca_factory.delivery.adapter.outgoing.git.main_line_lock import MainLineLockFolder;"
+                                "lock = MainLineLockFolder(sys.argv[2], 'a factory writer', 0);"
+                                "lock.take(); lock.drop(); print('taken')",
+                                os.path.dirname(args.gate), lock], capture_output=True, text=True)
+        expectations.append(("change: the lock of an aborted commit is free for the next writer at once",
+                             aborted.returncode != 0 and taken.stdout.strip() == "taken" and not os.path.exists(lock),
+                             (taken.stdout + taken.stderr).strip().splitlines()[-3:]))
     for name, ok, detail in drain(expectations):
         print(f"  {'ok   ' if ok else 'FAIL '} {name}")
         note_result(name, ok, detail)

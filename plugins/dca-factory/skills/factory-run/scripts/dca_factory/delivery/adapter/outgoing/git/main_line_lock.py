@@ -25,6 +25,9 @@ WAIT_VARIABLE = "FACTORY_MAIN_LINE_WAIT"
 DEFAULT_WAIT = 300
 LOCK_NAME = "integrate.lock"
 HOLDER_FILE = "holder"
+#: The git process a commit runs in, as its hooks name it (`$PPID`): a person's commit holds the lock from its
+#: pre-commit hook to the end of its ref update, for as long as that process lives.
+COMMIT_VARIABLE = "FACTORY_COMMIT_PID"
 
 #: How often this process holds each lock (by its real path).
 _DEPTH: typing.Dict[str, int] = {}
@@ -66,6 +69,29 @@ class MainLineLockFolder(MainLineLock):
         finally:
             self.drop()
 
+    def hold_for_commit(self) -> typing.Optional[Detail]:
+        process = commit_process()
+        if process is None:
+            return self.holder()
+        if self._mine():
+            return None
+        try:
+            self.take()
+        except MainLineHeld:
+            return Detail(self._named())
+        # the lock outlives this hook: it is the commit's, given back by its ref update or when git ends
+        key = self._key()
+        _DEPTH.pop(key, None)
+        _MADE.discard(key)
+        os.environ.pop(TOKEN_VARIABLE, None)
+        self._write_holder(self._token(), f"a person's commit (git pid {process})", process)
+        return None
+
+    def end_commit(self) -> None:
+        process = commit_process()
+        if process is not None and self._life() == process and not self._mine():
+            _remove(self._path)
+
     def holder(self) -> typing.Optional[Detail]:
         end = None if self._wait is None else time.time() + self._wait
         while True:
@@ -95,15 +121,14 @@ class MainLineLockFolder(MainLineLock):
                 raise MainLineHeld(f"no place for the main line's lock at {self._path}: {error}") from error
             else:
                 token = secrets.token_hex(8)
-                with open(os.path.join(self._path, HOLDER_FILE), "w", encoding="utf-8") as handle:
-                    handle.write(f"{token}\n{self._holder}\n")
+                self._write_holder(token, self._holder, os.getpid())
                 os.environ[TOKEN_VARIABLE] = token
                 _DEPTH[key] = 1
                 _MADE.add(key)
                 return
             if self._stale():
-                print(f"factory: {self._path} is older than its holder may hold it — {self._named()} ended without "
-                      f"giving it back; taken over.", file=sys.stderr)
+                print(f"factory: {self._path} — {self._named()} ended without giving it back; taken over.",
+                      file=sys.stderr)
                 _remove(self._path)
                 continue
             if end is not None and time.time() >= end:
@@ -123,6 +148,19 @@ class MainLineLockFolder(MainLineLock):
         if self._mine():
             os.environ.pop(TOKEN_VARIABLE, None)
             _remove(self._path)
+
+    def _write_holder(self, token: str, name: str, life: int) -> None:
+        with open(os.path.join(self._path, HOLDER_FILE), "w", encoding="utf-8") as handle:
+            handle.write(f"{token}\n{name}\n{life}\n")
+
+    def _life(self) -> typing.Optional[int]:
+        """The process the lock lasts as long as — its third line —; None where it names none."""
+        try:
+            with open(os.path.join(self._path, HOLDER_FILE), encoding="utf-8") as handle:
+                lines = handle.read().split("\n")
+            return int(lines[2]) if len(lines) > 2 and lines[2].strip().isdigit() else None
+        except OSError:
+            return None
 
     def _key(self) -> str:
         return os.path.realpath(self._path)
@@ -147,6 +185,11 @@ class MainLineLockFolder(MainLineLock):
             return "a holder that has not named itself yet"
 
     def _stale(self) -> bool:
+        """Its holder ended without giving it back: the process it lasts as long as is gone, or it is older than a
+        holder may hold it (`FACTORY_STALE_AFTER`)."""
+        life = self._life()
+        if life is not None and not alive(life):
+            return True
         stale = int(os.environ.get("FACTORY_STALE_AFTER") or 7200)
         try:
             return time.time() - os.path.getmtime(self._path) > stale
@@ -159,3 +202,23 @@ def _remove(path: str) -> None:
         os.remove(os.path.join(path, HOLDER_FILE))
     with contextlib.suppress(OSError):
         os.rmdir(path)
+
+
+def commit_process() -> typing.Optional[int]:
+    """The git process of the commit whose hook this is; None outside a commit hook."""
+    value = os.environ.get(COMMIT_VARIABLE, "").strip()
+    return int(value) if value.isdigit() else None
+
+
+def alive(pid: int) -> bool:
+    """Whether the process lives — where the platform can tell without touching it; on Windows only the lock's age
+    says it ended."""
+    if os.name == "nt":
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True

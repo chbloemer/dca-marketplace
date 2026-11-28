@@ -13,6 +13,12 @@
 # folder, the evidence) is no part of that comparison, so a running factory refuses no commit. The stack profile declares the commands and, in its
 # `required:` line, which of them must hold; without that line nothing is mandatory, and a
 # declared command that runs red still refuses the commit.
+#
+# Once the checks passed, the commit takes the main line's lock (waited for a bounded time while
+# integrate or another factory writer holds it, then refused, naming the holder) and holds it through
+# the commit itself: the reference-transaction hook gives it back when the ref update ends, committed
+# or aborted. A commit that ends before that — its git process gone — leaves a lock the next writer
+# takes over.
 
 set -uo pipefail
 
@@ -36,9 +42,12 @@ args=(check --staged)
 [ -n "$CHECKS" ] && args+=(--checks "$CHECKS")
 [ -n "${FACTORY_PROFILE:-}" ] && args+=(--profile "$FACTORY_PROFILE")
 
+# git's process: the commit holds the lock as long as it lives
+export FACTORY_COMMIT_PID="$PPID"
 bash "$RUNNER" "${args[@]}" >&2
 code=$?
 if [ "$code" -ne 0 ]; then
+  bash "$RUNNER" check --commit-ended >/dev/null 2>&1
   echo "pre-commit: commit refused. Fix the above, or commit with --no-verify and say why." >&2
 fi
 exit "$code"

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
 import os
 
 from ....application.shared.backlog_changes import Committed
@@ -11,8 +10,7 @@ from ....domain.model.decision_record import RecordId
 from ....domain.model.story import StoryId
 from ..files.decision_record_files import decisions_store
 from ..files.story_layout import find_story
-from .main_line import commit_on_main_line
-from .repository import git
+from .main_line import commit_on_main_line, take_back
 
 
 class MainLineRecordCommits(RecordCommits):
@@ -26,11 +24,8 @@ class MainLineRecordCommits(RecordCommits):
         store = decisions_store(where)
         name = record.value[len(story.value) + 1:] if record.value.startswith(story.value + "-") else record.value
         path = os.path.join(store, name + ".md")
-        new = os.path.isfile(path) and not git(os.path.dirname(path), "ls-files", "--", os.path.basename(path))[1]
         kept = commit_on_main_line(os.path.dirname(where), [where, store],
                                    f"chore({story.value}): record {record.value}\n\nStory: {story.value}\n")
-        if kept.refusal and new:
-            # written by this step and refused: taken back, so nothing is left that reads as a person's change
-            with contextlib.suppress(OSError):
-                os.remove(path)
+        if kept.refusal:
+            take_back([path])
         return kept

@@ -21,7 +21,7 @@ from ..adapter.outgoing.files.journal_files import journal_events
 from ..adapter.outgoing.files.status_facts import correction_code
 from ..adapter.outgoing.files.stage_evidence_files import closes_of
 from ..adapter.outgoing.files.story_layout import EPIC_FILE, STORY_FILE, story_files, story_id_of, story_kind
-from ..adapter.outgoing.git.main_line import commit_on_main_line
+from ..adapter.outgoing.git.main_line import commit_on_main_line, take_back
 from ..adapter.outgoing.git.repository import git
 from ..application.shared.front import is_acceptance
 from ..application.delivery.check_stage import ORDER
@@ -217,11 +217,11 @@ def ask_lesson(cwd: str, record: str, text: str) -> str:
     return shown(path)
 
 
-def keep_lessons(cwd: str, records: typing.Sequence[str]) -> None:
+def keep_lessons(cwd: str, records: typing.Sequence[str]) -> str:
     """The lesson records written or withdrawn now, committed on their own: a lesson is the project's record, never a
     file left for a person's next commit to meet."""
     paths = [os.path.join(cwd, project_decisions_dir(), record + ".md") for record in records]
-    commit_on_main_line(cwd, paths, "chore(lessons): ask " + ", ".join(records) + "\n")
+    return kept_or_taken_back(cwd, paths, "chore(lessons): ask " + ", ".join(records) + "\n")
 
 
 def gate_checks() -> typing.Tuple[str, ...]:
@@ -280,6 +280,14 @@ def file_item(cwd: str, epic: str, item: str, text: str, epics: typing.Optional[
     return path
 
 
-def keep_items(cwd: str, paths: typing.Sequence[str], items: typing.Sequence[str]) -> None:
+def keep_items(cwd: str, paths: typing.Sequence[str], items: typing.Sequence[str]) -> str:
     """The backlog files written now, committed on their own — a draft never waits uncommitted in a person's checkout."""
-    commit_on_main_line(cwd, paths, "chore(cleanup): draft " + ", ".join(items) + "\n")
+    return kept_or_taken_back(cwd, paths, "chore(cleanup): draft " + ", ".join(items) + "\n")
+
+
+def kept_or_taken_back(cwd: str, paths: typing.Sequence[str], message: str) -> str:
+    """<paths> committed on the main line: "" when they are, else why not — and what was written taken back."""
+    kept = commit_on_main_line(cwd, paths, message)
+    if kept.refusal:
+        take_back(paths)
+    return kept.refusal
