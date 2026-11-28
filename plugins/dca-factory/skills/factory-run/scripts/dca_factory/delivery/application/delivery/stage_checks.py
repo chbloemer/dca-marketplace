@@ -33,6 +33,8 @@ from ..shared.pipeline_workflow import workflow
 
 #: The contract that holds a build to the plan's files, and the one that holds a criterion's test to the real use case.
 PLAN_FILES_CONTRACT = ContractNumber(22)
+#: From this contract a judge round's build hand-over names the cause of each fix (`fix-cause`).
+CAUSE_CONTRACT = ContractNumber(42)
 TESTS_REAL_CONTRACT = ContractNumber(21)
 #: The contract that holds a criterion's adapter test to the name the plan gave it.
 TESTS_PLANNED_CONTRACT = ContractNumber(34)
@@ -179,6 +181,12 @@ def _plan_files(run: Run) -> None:
 @check("round-scope", stages=("build",), rule="GATE-ROUND-SCOPE")
 def _round_scope(run: Run) -> None:
     run.result.take(KeptChecks.round_scope(run.story, StageName(run.stage.name), mapped(run), run.evidence))
+
+
+@check("fix-cause", stages=("build",), rule="GATE-FIX-CAUSE")
+def _fix_cause(run: Run) -> None:
+    if run.contract.value >= CAUSE_CONTRACT.value:
+        run.result.take(KeptChecks.fix_cause(run.story, StageName(run.stage.name), run.evidence))
 
 
 @check("size", stages=weighed, rule="GATE-SIZE")

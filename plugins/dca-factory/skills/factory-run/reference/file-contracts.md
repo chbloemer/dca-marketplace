@@ -351,7 +351,7 @@ Type | Qualifier | In plain words | Defect | Fix |`): one row per finding, `| # 
 Origin | Outcome | In plain words | Defect | Fix | Status | Target | Type | Qualifier |`, `Status` `open`; the class
 (contract 39) is the judge's, from three closed lists — target `story`, `plan`, `code`, `test`, `docs`, `glossary`,
 `profile`; type `assignment`, `checking`, `algorithm`, `interface`, `relationship`, `timing`, `documentation`,
-`duplication`, `naming`, `dead-code`, `comment`, `traceability`, `domain-concept`, `domain-boundary`, `domain-invariant`,
+`duplication`, `naming`, `dead-code`, `symptom-fix`, `comment`, `traceability`, `domain-concept`, `domain-boundary`, `domain-invariant`,
 `domain-term`; qualifier `missing`, `incorrect`, `extraneous` (`finding_class.py`, `GATE-JUDGE-CLASS`, experimental);
 a file from before it reads with the three cells empty and gains them when the next row is added — or once, by the
 request `classify-findings` (`factory.sh update` names it while rows wait), which fills only those cells, from the lists

@@ -91,6 +91,10 @@ tag: <one word from the list below>
 
 <!-- rule: STAGE-COMMON-32 -->
 
+## Fix the cause, never only the symptom
+
+<!-- rule: STAGE-COMMON-38 -->
+
 ## The gate is your test run
 
 <!-- rule: STAGE-COMMON-33 -->

@@ -7102,7 +7102,24 @@ def run_groups(args):
              (".dca-factory/evidence/STORY-1/changed-build.txt",
               "modified\tsrc/main/Thing.java\nmodified\tsrc/main/Other.java\n"),
              (".dca-factory/runs/STORY-1/build.md", "## Files\n\n- `src/main/Thing.java` — the term\n"
-              "- `src/main/Other.java` — beside it\n")))),
+              "- `src/main/Other.java` — beside it\n\ncause: the term was taken from the request, not the glossary\n")))),
+        (Case("fix-cause: a round whose build hand-over names no cause is refused", "build", 1,
+              must_fail=("fix-cause",), text=("names no cause",)),
+         dict(green=both_green, ledger=both_green, extra_sources=(
+             ("src/main/Thing.java", "class Thing {}\n"),
+             (".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: `changes-requested`\n\n## Confirmed defects\n"
+              "| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n"
+              "| ddd | src/main/Thing.java:1 | major | w | domain-term: says Item | rename |\n"),
+             (".dca-factory/runs/STORY-1/build.md", "## Files\n\n- `src/main/Thing.java` — the term\n")))),
+        (Case("fix-cause: a round whose build hand-over names its cause passes", "build", 0,
+              text=("gate:pass fix-cause",)),
+         dict(green=both_green, ledger=both_green, extra_sources=(
+             ("src/main/Thing.java", "class Thing {}\n"),
+             (".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: `changes-requested`\n\n## Confirmed defects\n"
+              "| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n"
+              "| ddd | src/main/Thing.java:1 | major | w | domain-term: says Item | rename |\n"),
+             (".dca-factory/runs/STORY-1/build.md", "## Files\n\n- `src/main/Thing.java` — the term\n\n"
+              "cause: the term was taken from the request, not the glossary\n")))),
         (Case("round-scope: outside a round the check is skipped", "build", 0, must_skip=("round-scope",)),
          dict(green=both_green, ledger=both_green)),
         # 0.188.1: what the build takes back stands in build.md; plan.md stays as its gate passed it

@@ -201,4 +201,11 @@ vocabulary and no project path. Published installation:
 
 Conventional commits, scope = plugin or skill: `feat(dca-core): …`, `docs: …`, `chore(bootstrap): …`.
 
+**Fix the cause, never only the symptom.** A `fix(…)` commit that touches `plugins/` carries a line `Cause: <why the
+failure could happen at all, and where it is fixed>`, and a verify case that fails without the fix. A retry, a
+tolerance, a special case, a skip, a wider pattern, a fallback, a sleep or a swallowed error is no fix unless the cause
+is outside the system, and then the `Cause:` line says so. `scripts/check-commits.py` holds it in CI (`commits` job);
+a local `commit-msg` hook may call `python3 scripts/check-commits.py --message-file "$1"`. The factory ships the same rule to every project
+(`STAGE-COMMON-38`, `STAGE-JUDGE-5D`, `GATE-FIX-CAUSE`).
+
 2026-09-09 WP-38: shared resolved-preset contract drives bootstrap/scaffold imports and wiring; publisher examples use the published API, event contracts use events/, business version remains valid. Scaffold Spring/none/.NET smoke and canonical/mirror catalog checks passed.

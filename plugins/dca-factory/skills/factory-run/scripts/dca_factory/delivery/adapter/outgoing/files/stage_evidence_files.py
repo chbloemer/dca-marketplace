@@ -250,6 +250,10 @@ def spec_front(story: Story) -> typing.Dict[str, typing.Any]:
             "kind": story.kind.value if story.kind in (StoryKind.JOURNEY, StoryKind.TASK) else ""}
 
 
+
+#: A line that names a fix's cause: `cause: …`, bulleted or not, any case.
+CAUSE_LINE = re.compile(r"^\s*(?:[-*]\s+)?cause:\s*\S", re.IGNORECASE)
+
 class StageEvidenceFiles(StageEvidence):
     """The evidence of the project <cwd> with its run folder <runs>, its epics under <epics> and its profile, read
     once."""
@@ -380,6 +384,12 @@ class StageEvidenceFiles(StageEvidence):
     def judged_defects(self, story: Story) -> typing.Tuple[JudgedDefect, ...]:
         return tuple(JudgedDefect(Detail(where), Detail(severity))
                      for where, severity in judged_defects(self._runs, story.id.value))
+
+    def named_causes(self, story: StoryId, stage: StageName) -> typing.Optional[Count]:
+        text = self._run_file(story, stage_files()[stage.value])
+        if text is None:
+            return None
+        return Count(sum(1 for line in text.splitlines() if CAUSE_LINE.match(line)))
 
     def judge_sent_back(self, story: Story) -> bool:
         return judge_sent_back(self._runs, story.id.value)

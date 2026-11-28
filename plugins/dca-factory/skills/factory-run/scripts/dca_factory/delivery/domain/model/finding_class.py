@@ -51,6 +51,9 @@ class FindingType(enum.Enum):
     DUPLICATION = "duplication"
     NAMING = "naming"
     DEAD_CODE = "dead-code"
+    #: a retry, a tolerance, a special case, a skip, a wider pattern, a fallback, a sleep or a swallowed error that
+    #: makes a failure go away and leaves its cause where it was
+    SYMPTOM_FIX = "symptom-fix"
     COMMENT = "comment"
     #: a test, a scenario and a criterion that do not lead to one another — a test title no scenario has, a scenario
     #: no test proves

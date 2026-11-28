@@ -21,6 +21,7 @@ FILES_LISTED = CheckName("files-listed")
 TESTS_KEPT = CheckName("tests-kept")
 RED_PROOF = CheckName("red-proof")
 ROUND_SCOPE = CheckName("round-scope")
+FIX_CAUSE = CheckName("fix-cause")
 
 #: How a changed test is named in a finding.
 SUFFIX = {TestChange.CHANGED: "", TestChange.REMOVED: " (removed)", TestChange.SWITCHED_OFF: " (switched off)"}
@@ -114,6 +115,24 @@ class KeptChecks(DomainService):
         return (ROUND_SCOPE.note(Said(
             f"round scope: {len(changed) - len(beyond)} of {len(changed)} changed file(s) within the verdict's "
             f"{len(refused)} file(s), {len(beyond)} beyond{named}")),)
+
+    @staticmethod
+    def fix_cause(story: Story, stage: StageName, evidence: StageEvidence) -> Findings:
+        """In a round the judge sent back, the stage's hand-over names the cause of what it fixed — a fix that cannot
+        say why the failure could happen hides it. That a `cause:` line is there is checked; whether it is the cause,
+        the judge reads."""
+        if not evidence.judge_sent_back(story):
+            return (FIX_CAUSE.skip(Said("no round: the judge's last verdict did not send the story back")),)
+        blocking = [d for d in evidence.judged_defects(story) if d.severity.value in BLOCKING]
+        if not blocking:
+            return (FIX_CAUSE.skip(Said("the verdict that sent the story back names no blocking defect")),)
+        named = evidence.named_causes(story.id, stage)
+        if named is None or named.value == 0:
+            return (FIX_CAUSE.fail(Said(
+                f"the round fixes {len(blocking)} blocking defect(s) and the {stage.value} hand-over names no cause — "
+                f"write `cause: <why it could happen, and where it is fixed>` for each fix")),)
+        return (FIX_CAUSE.ok(Said(f"the {stage.value} hand-over names {named.value} cause(s) for "
+                                  f"{len(blocking)} blocking defect(s)")),)
 
     def tests_kept(self, story: Story, evidence: StageEvidence) -> Findings:
         """A test that existed before the story keeps every line it expected; it changes only where a decision is

@@ -22,6 +22,25 @@ on:
   workflow_dispatch:
 
 jobs:
+  # A fix of the plugins names its cause (AGENTS.md, "Fix the cause"): every `fix(…)` commit the push or the pull
+  # request brings that touches plugins/ carries a `Cause:` line.
+  commits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: A fix names its cause
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then BASE="$HEAD~1"; fi
+          python scripts/check-commits.py --range "$BASE..$HEAD"
   factory:
     strategy:
       fail-fast: false
@@ -51,13 +70,15 @@ jobs:
         run: |
           bash -n plugins/dca-factory/skills/factory-run/scripts/factory.sh
           bash -n plugins/dca-factory/skills/factory-run/templates/githooks/pre-commit
+          bash -n plugins/dca-factory/skills/factory-run/templates/githooks/reference-transaction
           python -m py_compile \
             plugins/dca-factory/skills/factory-run/scripts/story-gate.py \
             plugins/dca-factory/skills/factory-run/scripts/factory-cli.py \
             plugins/dca-factory/skills/factory-verify/scripts/verify.py \
             plugins/dca-factory/skills/factory-verify/scripts/observe.py \
             plugins/dca-core/skills/dca-init/scripts/dca-report.py \
-            scripts/render-rule-catalog.py
+            scripts/render-rule-catalog.py \
+            scripts/check-commits.py
       - name: Manifests are valid JSON
         run: |
           python -c "import json,glob,sys; [json.load(open(p)) for p in \

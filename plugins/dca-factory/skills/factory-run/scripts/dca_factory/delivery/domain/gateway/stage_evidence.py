@@ -91,6 +91,10 @@ class StageEvidence(DomainGateway, typing.Protocol):
         """The defects the judge's last verdict confirmed, as its `## Confirmed defects` table lists them."""
         ...
 
+    def named_causes(self, story: StoryId, stage: StageName) -> typing.Optional[Count]:
+        """How many `cause:` lines the stage's hand-over holds — None where it wrote none."""
+        ...
+
     def judge_sent_back(self, story: Story) -> bool:
         """Whether the judge's last verdict sent the story back — the stages run a round."""
         ...

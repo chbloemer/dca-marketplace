@@ -108,7 +108,7 @@ CHECKS: typing.List[Check] = []
 #: stage left, the tests last.
 ORDER = ("story", "contract", "status", "epic", "outcome", "story-words", "story-review", "rounds", "suites", "decisions", "minor-question", "plan", "adapter-shape", "guarded", "plan-adopts", "document",
          "pipeline", "owned", "brief", "adopt", "integrate", "plan-kept", "tests-mapped", "files-listed", "invariants", "test-design", "spec-delta",
-         "spec-tests", "spec-shape", "tests-committed", "tests-real", "tests-planned", "tests-assert-then", "plan-files", "round-scope", "invariants-cover", "size", "red-proof", "tests", "invariant-breaks",
+         "spec-tests", "spec-shape", "tests-committed", "tests-real", "tests-planned", "tests-assert-then", "plan-files", "round-scope", "fix-cause", "invariants-cover", "size", "red-proof", "tests", "invariant-breaks",
          "red-reproof", "commands")
 
 #: What a passing gate does, per stage — the writes a verdict makes.
