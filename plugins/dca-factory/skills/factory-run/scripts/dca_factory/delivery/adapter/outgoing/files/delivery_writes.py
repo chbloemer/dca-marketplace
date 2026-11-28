@@ -29,6 +29,8 @@ from ..claims.remote_claims import PUBLISHED
 from .guarded_files import announced_changes
 from ..git.integration import integration_target
 from ..git.repository import git, git_identity
+from ..git.main_line import main_line_lock
+from ....application.shared.main_line_lock import MainLineHeld
 from ..spec.story_spec_files import moved_tests, story_spec
 from .decision_record_files import ACCEPTANCE_KIND, acceptance_mode, acceptance_records, decisions_store
 from .judge_record import record_outcomes
@@ -225,12 +227,17 @@ def commit_delivery(result: typing.Any, home: str, story_id: str, front: Front,
     paths += story_journals(home)
     if not paths:
         return
-    git(home, "add", "-A", "--", *paths)
-    if git(home, "diff", "--cached", "--quiet", "HEAD", "--", *paths)[0] == 0:
-        return
     scope = re.sub(r"[^a-z0-9]+", "-", str(front.get("context", "")).lower()).strip("-") or "story"
-    done = git(home, *git_identity(home), "commit", "--no-verify", "--quiet", "-m",
-               f"chore({scope}): deliver {story_id}\n\nStory: {story_id}\n", "--", *paths)
+    try:
+        # under the main line's lock — integrate holds it already, and takes it again at no cost
+        with main_line_lock(home, f"the delivery of {story_id}").held():
+            git(home, "add", "-A", "--", *paths)
+            if git(home, "diff", "--cached", "--quiet", "HEAD", "--", *paths)[0] == 0:
+                return
+            done = git(home, *git_identity(home), "commit", "--no-verify", "--quiet", "-m",
+                       f"chore({scope}): deliver {story_id}\n\nStory: {story_id}\n", "--", *paths)
+    except MainLineHeld as held:
+        done = (1, str(held))
     if done[0] != 0:
         result.fail("committed", f"the delivery's files could not be committed on the main line: {done[1][:300]} — "
                                  f"commit {', '.join(paths)} by hand")

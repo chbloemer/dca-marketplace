@@ -14,11 +14,12 @@ from ..files.delivery_writes import story_journals
 from .change import in_places, people_places
 from .repository import git, git_identity
 from ....application.shared.backlog_changes import BacklogChanges
+from ....application.shared.main_line_lock import MainLineHeld
 
 
 class BacklogChangeFiles(BacklogChanges):
     """The main checkout <home> with its run folder <runs>; <profile> sets the places as they stand, <lock> is the
-    integrate lock a commit takes."""
+    main line's lock a commit holds (`MainLineLock.held`)."""
 
     def __init__(self, home: str, runs: str, profile: typing.Callable[[], typing.Any],
                  lock: typing.Callable[[], typing.ContextManager[None]]) -> None:
@@ -54,12 +55,16 @@ class BacklogChangeFiles(BacklogChanges):
 
     def commit(self, paths: typing.Sequence[str], message: str) -> Committed:
         paths = list(paths) + story_journals(self._home)   # what it did to a story is in that story's record too
-        with self._lock():
-            git(self._home, "add", "--", *paths)
-            # through the commit hook, as a person's backlog commit: it runs what the profile's `checks.backlog:` names
-            done = git(self._home, *git_identity(self._home), "commit", "--quiet", "-m", message, "--", *paths)
-            if done[0] != 0:
-                git(self._home, "reset", "--quiet", "--", *paths)
+        try:
+            with self._lock():
+                git(self._home, "add", "--", *paths)
+                # through the commit hook, as a person's backlog commit: it runs what the profile's `checks.backlog:`
+                # names
+                done = git(self._home, *git_identity(self._home), "commit", "--quiet", "-m", message, "--", *paths)
+                if done[0] != 0:
+                    git(self._home, "reset", "--quiet", "--", *paths)
+        except MainLineHeld as held:
+            return Committed("", str(held))
         if done[0] != 0:
             return Committed("", tail(done[1], 1500))
         return Committed(git(self._home, "rev-parse", "--short", "HEAD")[1].strip(), "")

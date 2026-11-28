@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import contextlib
 import typing
 
 from ..delivery.adapter.outgoing.git.backlog_changes import BacklogChangeFiles
+from ..delivery.adapter.outgoing.git.main_line_lock import MainLineLockFolder, bounded_wait, lock_path
 from ..delivery.application.backlog.check_backlog import CheckBacklogCommand
 from ..delivery.application.backlog.release_checked import ReleaseCheckedUseCase
 from ..delivery.application.backlog.supersede_story import SupersedeStoryUseCase
@@ -427,9 +427,10 @@ def show_discovery(cwd: str) -> ShowDiscoveryUseCase:
 
 
 def verb_changes(cwd: str, runs: str) -> BacklogChangeFiles:
-    """The checkout's changes as a verb commits them: through the commit hook, without the integrate lock — a verb
-    writes the backlog and the records, never code."""
-    return BacklogChangeFiles(cwd, runs, lambda: None, contextlib.nullcontext)
+    """The checkout's changes as a verb commits them: through the commit hook, under the main line's lock — waited for
+    a bounded time while integrate holds it, then refused, naming the holder."""
+    return BacklogChangeFiles(cwd, runs, lambda: None,
+                              MainLineLockFolder(lock_path(cwd, runs), "a verb of factory.sh", bounded_wait()).held)
 
 
 def answer_record(cwd: str, runs: str) -> AnswerRecordUseCase:

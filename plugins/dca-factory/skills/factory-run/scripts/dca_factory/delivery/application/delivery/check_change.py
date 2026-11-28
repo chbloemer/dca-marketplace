@@ -14,6 +14,7 @@ from ...domain.model.verdict import CheckName, FindingState
 from ...domain.model import change
 from ...domain.model.change import BACKLOG_ALONE, CHANGE_CHECKS, CheckKeys, NO_TEST
 from ..shared.change_index import ChangeIndex
+from ..shared.main_line_lock import MainLineLock
 from ..shared.stage_runs import StageRuns
 from .check_stage import Verdict
 from .pipeline_rules import decides
@@ -40,19 +41,33 @@ class CheckChangeInputPort(UseCase[CheckChangeCommand, Verdict], typing.Protocol
 class CheckChangeUseCase(CheckChangeInputPort):
     """The profile declares the commands; its `required:` line declares which of them must hold. Without that line
     the check reports what it ran and what it skipped, and fails only on a red command. A commit of the backlog alone
-    runs what `checks.backlog` names and nothing more."""
+    runs what `checks.backlog` names and nothing more. A commit (`staged`) that passed waits a bounded time while
+    another writer holds the main line — integrate between its merge and its landing — and is refused, naming the
+    holder, when it still does: the main line has one writer."""
 
-    def __init__(self, profile: typing.Mapping[str, typing.Any], index: ChangeIndex, runs: StageRuns) -> None:
+    def __init__(self, profile: typing.Mapping[str, typing.Any], index: ChangeIndex, runs: StageRuns,
+                 main_line: MainLineLock) -> None:
         self._profile = profile
         self._index = index
         self._runs = runs
+        self._main_line = main_line
 
     @decides(
         "GATE-POLICY",
         "GATE-SNAPSHOT",
         "GATE-SCOPE",
+        "GATE-ONE-WRITER",
     )
     def execute(self, command: CheckChangeCommand) -> Verdict:
+        result = self._checked(command)
+        if command.staged and not result.failed:
+            # last, right before git lands the commit: the checks may take minutes, the holder is asked after them
+            holder = self._main_line.holder()
+            if holder is not None:
+                result.take((change.main_line_held(holder),))
+        return result
+
+    def _checked(self, command: CheckChangeCommand) -> Verdict:
         result, profile = Verdict(), self._profile
         required = set(names(profile.get("required")))
         result.take(CheckKeys(tuple(CommandKey(r) for r in sorted(required))).policy_findings())

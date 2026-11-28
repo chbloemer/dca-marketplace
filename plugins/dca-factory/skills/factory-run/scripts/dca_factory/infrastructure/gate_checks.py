@@ -9,6 +9,10 @@ import os
 import time
 import typing
 
+from ..sharedkernel.adapter.outgoing.profile.profile_files import place
+from ..delivery.adapter.outgoing.git.main_line import main_checkout
+from ..delivery.adapter.outgoing.git.main_line_lock import MainLineLockFolder, bounded_wait, lock_path
+from ..delivery.adapter.outgoing.git.record_commits import MainLineRecordCommits
 from ..delivery.adapter.outgoing.stack.commands import MISSING_TOOLS
 from ..delivery.adapter.outgoing.git.checkout import Checkouts
 from ..delivery.adapter.outgoing.stack.stage_runs import StageRunFiles
@@ -65,7 +69,8 @@ def check_backlog(cwd: str, epics: str, profile: typing.Mapping[str, typing.Any]
 
 
 def check_change(cwd: str, profile: typing.Mapping[str, typing.Any]) -> CheckChangeUseCase:
-    return CheckChangeUseCase(profile, ChangeIndexFiles(cwd), StageRunFiles(cwd, "", profile))
+    lock = MainLineLockFolder(lock_path(main_checkout(cwd), place("runs")), "the commit hook", bounded_wait())
+    return CheckChangeUseCase(profile, ChangeIndexFiles(cwd), StageRunFiles(cwd, "", profile), lock)
 
 
 def check_parity() -> CheckParityUseCase:
@@ -112,9 +117,10 @@ def wire_delivery(run: typing.Any, checkouts: typing.Optional[Checkouts] = None)
     run.adoptions = AdoptOnPlanUseCase(StoryFiles(run.cwd, run.args.epics), events, transactions)
     run.splits = SplitOffOnPlanUseCase(StoryFiles(run.cwd, run.args.epics), events, transactions)
     run.answers = ApplyAnswerUseCase(DecisionRecordFiles(run.cwd, run.args.epics), StoryFiles(run.cwd, run.args.epics),
-                                     DecisionStampFiles(run.runs, run.args.epics), events, transactions)
+                                     DecisionStampFiles(run.runs, run.args.epics),
+                                     MainLineRecordCommits(run.args.epics), events, transactions)
     run.acceptances = AskAcceptanceUseCase(AcceptanceRecordFiles(run.cwd, run.args.epics, run.runs, run.profile),
-                                           events, transactions)
+                                           MainLineRecordCommits(run.args.epics), events, transactions)
     run.now = now
 
 

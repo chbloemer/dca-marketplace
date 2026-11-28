@@ -13,6 +13,7 @@ from ...domain.model.story import StoryId
 from ...domain.model.story_words import Detail, Place
 from ..shared.decision_record_repository import DecisionRecordRepository
 from ..shared.decision_stamps import DecisionStamps
+from ..shared.record_commits import RecordCommits, RecordNotKept
 from ..shared.story_repository import StoryRepository
 
 
@@ -38,13 +39,14 @@ class ApplyAnswerInputPort(UseCase[ApplyAnswerCommand, AnswerApplied], typing.Pr
 class ApplyAnswerUseCase(ApplyAnswerInputPort):
     """The record is applied by its aggregate — answered ones only —, and the story takes the answer as an answered
     line, once; both saved with their events in one transaction — the answer and the line it leaves are one
-    decision."""
+    decision. Both are committed in the same step; a refused commit is a failure (`RecordNotKept`)."""
 
     def __init__(self, records: DecisionRecordRepository, stories: StoryRepository, stamps: DecisionStamps,
-                 events: DomainEventPublisher, transactions: TransactionBoundary) -> None:
+                 commits: RecordCommits, events: DomainEventPublisher, transactions: TransactionBoundary) -> None:
         self._records = records
         self._stories = stories
         self._stamps = stamps
+        self._commits = commits
         self._events = events
         self._transactions = transactions
 
@@ -63,5 +65,7 @@ class ApplyAnswerUseCase(ApplyAnswerInputPort):
                 self._events.publish_and_clear_events(story)
 
         self._transactions.in_transaction(save)
-        self._stamps.keep(command.story, command.record)
+        kept = self._commits.keep(command.story, command.record)
+        if kept.refusal:
+            raise RecordNotKept(f"{command.record.value} is applied but could not be committed: {kept.refusal}")
         return AnswerApplied(self._stamps.regard(command.story) if taken else None)

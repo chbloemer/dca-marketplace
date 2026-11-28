@@ -37,6 +37,8 @@ from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     kept_places, place, PROFILE_FILE, read_profile, resolve_profile, set_places)
 from ..files.story_layout import find_story, is_delivered, story_kind
 from ..git.main_line import commit_on_main_line
+from ..git.main_line_lock import MainLineLockFolder
+from ....application.shared.main_line_lock import MainLineHeld
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
 from ..tools.streams import tokens_of
 from .....infrastructure.schedule import start_of
@@ -459,38 +461,25 @@ class Run(ProfileSource):
             return 1
 
     def take_lock(self) -> int:
-        """One integration at a time: the git work in the main checkout runs under a lock beside the run folder."""
-        with contextlib.suppress(OSError):
-            os.makedirs(os.path.dirname(self.lock_dir), exist_ok=True)
-        stale = int(os.environ.get("FACTORY_STALE_AFTER") or 7200)
-        while True:
-            try:
-                os.mkdir(self.lock_dir)
-                self.lock_held = True
-                return 0
-            except FileExistsError:
-                pass
-            except OSError:
-                if not os.path.isdir(os.path.dirname(self.lock_dir)):
-                    err(f"factory: no place for the lock at {self.lock_dir}")
-                    return 1
-            try:
-                age = int(time.time() - os.path.getmtime(self.lock_dir))
-            except OSError:
-                age = 0
-            if age > stale:
-                err(f"factory: {self.lock_dir} is {age}s old — its holder ended without giving it back; taken over.")
-                with contextlib.suppress(OSError):
-                    os.rmdir(self.lock_dir)
-                continue
-            self.sleep(2)
+        """The main line's one lock (`MainLineLockFolder`), beside the run folder: integrate holds it from its merge
+        to its landing, the worktrees are laid and the requests worked under it; waited for until it is free. 1 when
+        it has no place."""
+        try:
+            self.main_line().take()
+        except MainLineHeld as held:
+            err(f"factory: {held}")
+            return 1
+        self.lock_held = True
+        return 0
 
     def drop_lock(self) -> int:
         if self.lock_held:
             self.lock_held = False
-            with contextlib.suppress(OSError):
-                os.rmdir(self.lock_dir)
+            self.main_line().drop()
         return 0
+
+    def main_line(self) -> MainLineLockFolder:
+        return MainLineLockFolder(self.lock_dir, self.worker, None, self.sleep)
 
     def sleep(self, seconds: float) -> None:
         """A pause a TERM or HUP ends at once — nothing runs beside it."""
@@ -653,7 +642,11 @@ class Run(ProfileSource):
         # next commit to meet
         asked = [row[2] for row in rows if len(row) > 2 and row[2] not in ("", "-") and os.path.isfile(row[2])]
         if asked:
-            commit_on_main_line(os.path.dirname(asked[0]), asked, f"chore({story}): ask {', '.join(ids)}\n\nStory: {story}\n")
+            kept = commit_on_main_line(os.path.dirname(asked[0]), asked,
+                                       f"chore({story}): ask {', '.join(ids)}\n\nStory: {story}\n")
+            if kept.refusal:
+                err(f"factory:   the question could not be committed on the main line: {kept.refusal}")
+                return 1
         err(f"factory:   read {artefact} and decide; the stages after it were not run.")
         return 3 if ids else 1
 

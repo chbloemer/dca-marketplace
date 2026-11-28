@@ -12,6 +12,7 @@ from ...domain.model.story import StoryId
 from ...domain.model.stage import Role
 from ..shared.decision_record_repository import DecisionRecordRepository
 from ..shared.pipeline_workflow import role_of
+from ..shared.record_commits import RecordCommits, RecordNotKept
 
 
 @dataclasses.dataclass(frozen=True)
@@ -32,11 +33,13 @@ class AskAcceptanceInputPort(UseCase[AskAcceptanceCommand, AcceptanceAskedFor], 
 
 
 class AskAcceptanceUseCase(AskAcceptanceInputPort):
-    """The story's next acceptance record, made by the aggregate and saved with its event in one transaction."""
+    """The story's next acceptance record, made by the aggregate and saved with its event in one transaction, then
+    committed in the same step — a refused commit is a failure (`RecordNotKept`), never a record left behind."""
 
-    def __init__(self, records: DecisionRecordRepository, events: DomainEventPublisher,
+    def __init__(self, records: DecisionRecordRepository, commits: RecordCommits, events: DomainEventPublisher,
                  transactions: TransactionBoundary) -> None:
         self._records = records
+        self._commits = commits
         self._events = events
         self._transactions = transactions
 
@@ -49,4 +52,7 @@ class AskAcceptanceUseCase(AskAcceptanceInputPort):
             self._events.publish_and_clear_events(record)
 
         self._transactions.in_transaction(save)
+        kept = self._commits.keep(command.story, record.id)
+        if kept.refusal:
+            raise RecordNotKept(f"{record.id.value} was written but could not be committed: {kept.refusal}")
         return AcceptanceAskedFor(record.id)

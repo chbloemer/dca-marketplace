@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import typing
 
-from ....building_blocks import DomainException
+from ....building_blocks import DomainException, UseCaseException
 from ...domain.model.stage import Role, Stage, StageName, StoryKind, TESTED_KINDS, Trait
 from ...domain.model.plan_facts import HandOverName
 from ...domain.model.profile_facts import ContractNumber
@@ -317,7 +317,7 @@ def _decisions(run: Run) -> None:
         if isinstance(item, Applying):
             try:
                 applied = run.answers.execute(ApplyAnswerCommand(run.story.id, item.record, item.stage, run.now()))
-            except DomainException as refused:
+            except (DomainException, UseCaseException) as refused:
                 run.result.fail("decisions", str(refused))
                 continue
             run.result.take((item.finding(applied.written),))

@@ -17,6 +17,7 @@ SCOPE = CheckName("scope")
 TEST = CheckName("test")
 CONTRACT = CheckName("contract")
 IMPLEMENTATIONS = CheckName("implementations")
+MAIN_LINE = CheckName("main-line")
 
 #: The checks a change runs, by their profile keys; the test commands go by their own keys.
 CHANGE_CHECKS = ("compile", "test", "architecture", "lint", "format")
@@ -210,3 +211,9 @@ def missing(check: CheckName, key: CommandKey, requirement: Requirement) -> Find
 def index_changed(before: Detail, after: Detail) -> Finding:
     return SNAPSHOT.fail(Said(f"the index changed while the checks ran ({before.value[:12]} → {after.value[:12]}) "
                               f"— what was checked is not what would be committed"))
+
+
+def main_line_held(holder: Detail) -> Finding:
+    return MAIN_LINE.fail(Said(f"the main line is held by {holder.value} — a commit now would move it under a story "
+                               f"held to the gate; commit again once it gave the main line back"))
+

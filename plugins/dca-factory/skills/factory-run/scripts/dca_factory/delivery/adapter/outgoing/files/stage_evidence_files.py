@@ -63,7 +63,6 @@ from .decision_record_files import (
     record_of,
     decisions_store, needs_human_ids, read_decisions, record_path)
 from .epic_files import epic_dependency_problem
-from ..git.main_line import commit_on_main_line
 from .findings_files import confirmed_classes, confirmed_defects, findings_path, findings_rows, project_findings_path
 from .owned_files import owned_changes, regard_gate_line
 import glob
@@ -1066,11 +1065,6 @@ class DecisionStampFiles(DecisionStamps):
         where = find_story(self._epics, story.value)
         regard_gate_line(where, self._runs)
         return Place(shown(where))
-
-    def keep(self, story: StoryId, record: RecordId) -> None:
-        where = find_story(self._epics, story.value)
-        commit_on_main_line(os.path.dirname(where), [where, decisions_store(where)],
-                            f"chore({story.value}): apply {record.value}\n\nStory: {story.value}\n")
 
 
 class MainLineEvidence(StageEvidenceFiles):
