@@ -43,6 +43,12 @@ for _stream in (sys.stdout, sys.stderr):
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+
+def live_journal(path):
+    """A story's journal as the factory reads it: the running one beside it while the story is not delivered."""
+    running = os.path.join(os.path.dirname(path), "journal.running.tsv")
+    return running if os.path.basename(path) == "journal.tsv" and os.path.isfile(running) else path
+
 def can_symlink():
     """Whether a link made here is a link — asked the way the installer asks it, through `os.symlink`
     in Python, not through `ln -s`: on Windows an administrator's Python can link while MSYS's `ln -s`
@@ -401,7 +407,7 @@ def plan_digest_of(text):
 
 def plan_stamped(root):
     """The problems with the plan gate's stamp: its passing line carries the plan's digest and the contract."""
-    path = os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")
+    path = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
     plan = os.path.join(root, ".dca-factory", "runs", "STORY-1", "plan.md")
     lines = open(path, encoding="utf-8").read().splitlines() if os.path.isfile(path) else []
     passed = [l for l in lines if "\tgate\tplan\texit=0" in l]
@@ -1727,7 +1733,7 @@ def verify_runner(runner, verbose=False):
                                   env={"FACTORY_TOOL_CMD": rewrite, "FIXTURE_TESTS": shell_path(tests_path)})
         invoked = open(os.path.join(root, "invoked.txt"), encoding="utf-8").read().split() \
             if os.path.isfile(os.path.join(root, "invoked.txt")) else []
-        journal = os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")
+        journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
         check("runner: a stage that rewrites the gate is stopped before the gate after it runs, journaled, and the "
               "backlog is told to stop",
               code == 7 and invoked == ["plan", "test"] and "changed during STORY-1's run, before its test gate" in output
@@ -1843,8 +1849,8 @@ def verify_runner(runner, verbose=False):
               [l for l in output.splitlines() if "ran through" in l])
         journal = os.path.join(root, ".dca-factory", "evidence", "STORY-1")
         kept = os.listdir(journal) if os.path.isdir(journal) else []     # absent when nothing ran
-        journal_text = open(os.path.join(journal, "journal.tsv"), encoding="utf-8").read() \
-            if os.path.isfile(os.path.join(journal, "journal.tsv")) else ""
+        journal_text = open(live_journal(os.path.join(journal, "journal.tsv")), encoding="utf-8").read() \
+            if os.path.isfile(live_journal(os.path.join(journal, "journal.tsv"))) else ""
         check("runner: the journal records a start and an end per stage",
               len([l for l in journal_text.splitlines() if "\tstage-end\t" in l and "\treview:" not in l]) == 6)
         # WP-81: one reviewer per perspective before the judge, each its own window, each leaving its file
@@ -1895,7 +1901,7 @@ def verify_runner(runner, verbose=False):
                 args = ["run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in", "--shared-builder"] \
                     + (["--dry-run"] if dry else [])
                 code, output = run_runner(runner, root, *args, env=env)
-                journal = os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")
+                journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
                 starts = [l.split("\t")[2] for l in open(journal, encoding="utf-8").read().splitlines()
                           if "\tstage-start\t" in l and "\tstage-start\treview:" not in l] if os.path.isfile(journal) else []
                 lines = lambda path: (open(path, encoding="utf-8").read().splitlines() if os.path.isfile(path) else [])
@@ -1999,7 +2005,7 @@ def verify_runner(runner, verbose=False):
                 args = ["run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in", "--shared-verifier"] \
                     + (["--shared-builder"] if builder else []) + (["--dry-run"] if dry else [])
                 code, output = run_runner(runner, root, *args, env=env)
-                journal = os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")
+                journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
                 starts = [l.split("\t")[2] for l in open(journal, encoding="utf-8").read().splitlines()
                           if "\tstage-start\t" in l and "\tstage-start\treview:" not in l] if os.path.isfile(journal) else []
                 document = os.path.join(root, ".dca-factory", "runs", "STORY-1", "document.md")
@@ -2071,7 +2077,7 @@ def verify_runner(runner, verbose=False):
                        "FIXTURE_TESTS": shell_path(tests_path), "FIXTURE_GREEN": shell_path(os.path.join(root, "greens.txt"))}
                 args = ["run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in"] + (["--shared-verifier"] if verifier else [])
                 code, output = run_runner(runner, root, *args, env=env)
-                journal = os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")
+                journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
                 starts = [l.split("\t")[2] for l in open(journal, encoding="utf-8").read().splitlines()
                           if "\tstage-start\t" in l and "\tstage-start\treview:" not in l] if os.path.isfile(journal) else []
                 prompts_file = os.path.join(root, "prompts.txt")
@@ -2130,7 +2136,7 @@ def verify_runner(runner, verbose=False):
                    "FIXTURE_REWRITE": rewrite}
             code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in",
                                       "--shared-builder", "--shared-verifier", env=env)
-            journal = os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")
+            journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
             lines = open(journal, encoding="utf-8").read().splitlines() if os.path.isfile(journal) else []
             starts = [l.split("\t")[2] for l in lines if "\tstage-start\t" in l and "\tstage-start\treview:" not in l]
             stray = [l for l in lines if "\twrote\tplan.md\t" in l and "same=1" in l]
@@ -2255,7 +2261,7 @@ def verify_runner(runner, verbose=False):
                "FIXTURE_TESTS": shell_path(tests_path), "FIXTURE_GREEN": shell_path(os.path.join(root, "greens.txt"))}
         code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in",
                                   "--shared-builder", env=env)
-        journal = os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")
+        journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
         starts = [l.split("\t")[2] for l in open(journal, encoding="utf-8").read().splitlines()
                   if "\tstage-start\t" in l and "\tstage-start\treview:" not in l] if os.path.isfile(journal) else []
         prompts = open(os.path.join(root, "builder-prompts.txt"), encoding="utf-8").read().strip().splitlines() \
@@ -2326,7 +2332,7 @@ def verify_runner(runner, verbose=False):
                        "FIXTURE_TESTS": shell_path(tests_path), "FIXTURE_GREEN": shell_path(os.path.join(root, "greens.txt"))}
                 args = ["run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in"] + (["--shared-builder"] if shared else [])
                 code, output = run_runner(runner, root, *args, env=env)
-                journal = os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")
+                journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
                 starts = [l.split("\t")[2] for l in open(journal, encoding="utf-8").read().splitlines()
                           if "\tstage-start\t" in l and "\tstage-start\treview:" not in l] if os.path.isfile(journal) else []
                 prompts_file = os.path.join(root, "test-prompts.txt")
@@ -2404,7 +2410,7 @@ def verify_runner(runner, verbose=False):
                "FIXTURE_TESTS": shell_path(tests_path), "FIXTURE_GREEN": shell_path(os.path.join(root, "greens.txt"))}
         code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in",
                                   "--shared-builder", "--shared-verifier", env=env)
-        journal = os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")
+        journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
         starts = [l.split("\t")[2] for l in open(journal, encoding="utf-8").read().splitlines()
                   if "\tstage-start\t" in l and "\tstage-start\treview:" not in l] if os.path.isfile(journal) else []
         check("story-pass: a document gate refused over an earlier pass's build runs on from the build — "
@@ -2623,7 +2629,7 @@ def verify_runner(runner, verbose=False):
         code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--from", "test", "--tool", "stand-in",
                                   "--max-stages", "0", env={"FACTORY_TOOL_CMD": "false"})
         kept = glob.glob(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "rounds.*"))
-        journal_path = os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")
+        journal_path = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
         journal = open(journal_path, encoding="utf-8").read() if os.path.isfile(journal_path) else ""
         check("runner: a story stopped after three rounds does not run without --from",
               stopped_code == 1 and "stopped" in stopped and "── " not in stopped, stopped[-300:])
@@ -2877,7 +2883,7 @@ exit 0
             with open(os.path.join(root, "dca-factory.profile.yaml"), "a", encoding="utf-8") as handle:
                 handle.write(line)
             code, output = run_runner(runner, root, "run", "--story", "STORY-2", env=env)
-            journal = read_or_empty(os.path.join(root, ".dca-factory", "evidence", "STORY-2", "journal.tsv"))
+            journal = read_or_empty(live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-2", "journal.tsv")))
             check(f"runner: the judge's pass is followed by the mutation measure, {wanted.split('=')[1]} — skipped, "
                   f"named, and the story delivered all the same",
                   code == 0 and f"\tmutation\t-\t{wanted}" in journal and "mutation — skipped" in output
@@ -2897,7 +2903,7 @@ exit 0
         with open(os.path.join(root, "stand-in.sh"), "w", encoding="utf-8", newline="\n") as handle:
             handle.write(stand_in)
         code, output = run_runner(runner, root, "run", "--story", "STORY-2", "--separate-stages", env=env)
-        journal = read_or_empty(os.path.join(root, ".dca-factory", "evidence", "STORY-2", "journal.tsv"))
+        journal = read_or_empty(live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-2", "journal.tsv")))
         check("runner: a build stage that finds the specification contradicting itself stops for a person, journaled "
               "as a contradiction",
               code == 3 and "\tcontradiction\tbuild\tdecision=STORY-2-01" in journal
@@ -3017,7 +3023,7 @@ exit 0
         # the same refusal each time (WP-190): the second round starts fresh, the fresh restart refused as before stops
         # the story for a person, the round record naming each round
         evidence = os.path.join(root, ".dca-factory", "evidence", "STORY-2")
-        journal = read_or_empty(os.path.join(evidence, "journal.tsv"))
+        journal = read_or_empty(live_journal(os.path.join(evidence, "journal.tsv")))
         record = read_or_empty(os.path.join(evidence, "rounds.md"))
         check("runner: a gate that refuses the same way again restarts the stage fresh once, then stops the story",
               code == 1 and invocations(root).count("STORY-2 test") == 3 and "(RUN-ROUNDS-3)" in output
@@ -3068,7 +3074,7 @@ exit 0
         env = backlog_fixture(root)
         env.update({"FIXTURE_USAGE": claude_like, "FACTORY_USAGE_FORMAT": "claude-json"})
         code, output = run_runner(runner, root, "run", "--story", "STORY-2", "--tool", "stand-in", env=env)
-        journal = open(os.path.join(root, ".dca-factory", "evidence", "STORY-2", "journal.tsv"), encoding="utf-8").read()
+        journal = open(live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-2", "journal.tsv")), encoding="utf-8").read()
         stages = usage_json(os.path.join(root, ".agents", "factory", "story-gate.py"), root, "STORY-2")
         check("usage: each invocation's tokens land in the story's journal",
               code == 0 and journal.count("\tusage\t") == 9 and "output=900" in journal,
@@ -3270,8 +3276,8 @@ exit 0
         code, output = run_runner(runner, root, "run", "--story", "STORY-2", "--tool", "claude", env=env)
         seen = open(os.path.join(root, "models.log"), encoding="utf-8").read().split() \
             if os.path.isfile(os.path.join(root, "models.log")) else []
-        journal = open(os.path.join(root, ".dca-factory", "evidence", "STORY-2", "journal.tsv"), encoding="utf-8").read() \
-            if os.path.isfile(os.path.join(root, ".dca-factory", "evidence", "STORY-2", "journal.tsv")) else ""
+        journal = open(live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-2", "journal.tsv")), encoding="utf-8").read() \
+            if os.path.isfile(live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-2", "journal.tsv"))) else ""
         status = subprocess.run([sys.executable, cli_in(root), "--status",
                                  "--story", "STORY-2"], cwd=root, capture_output=True, text=True, encoding="utf-8").stdout
         build_row = next((l for l in status.splitlines() if "Stages" in l), "")
@@ -3415,7 +3421,7 @@ exit 0
         # every gate run over a story is on record, with who ran it, so a later gate can tell this pass's files and a
         # report can tell the runner's refusals from a stage's own checks
         gate_at = os.path.join(root, ".agents", "factory", "story-gate.py")
-        journal = os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")
+        journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
         def gate_lines():
             return [l for l in (open(journal, encoding="utf-8").read().splitlines() if os.path.isfile(journal) else [])
                     if "\tgate\tplan\t" in l]
@@ -3823,11 +3829,11 @@ exit 0
                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             # Wait for the stage itself to be under way — the claim taken and the stage's start in the
             # journal — rather than for a fixed time a loaded machine does not keep.
-            journal = os.path.join(root, ".dca-factory", "evidence", "STORY-2", "journal.tsv")
+            journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-2", "journal.tsv"))
             deadline = time.time() + 20
             while time.time() < deadline and not (
-                    os.path.exists(lock) and os.path.isfile(journal)
-                    and "stage-start" in open(journal, encoding="utf-8", errors="replace").read()):
+                    os.path.exists(lock) and os.path.isfile(live_journal(journal))
+                    and "stage-start" in open(live_journal(journal), encoding="utf-8", errors="replace").read()):
                 time.sleep(0.1)
             time.sleep(0.3)
             process.terminate()
@@ -3849,7 +3855,7 @@ exit 0
                 began = time.time()
                 code, output = run_runner(runner, root, "run", "--story", "STORY-2", "--tool", "stand-in",
                                           env=dict(limit_env, FACTORY_TOOL_CMD="sleep 30"))
-                journal = os.path.join(root, ".dca-factory", "evidence", "STORY-2", "journal.tsv")
+                journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-2", "journal.tsv"))
                 ended = open(journal, encoding="utf-8").read() if os.path.isfile(journal) else ""
                 check(f"runner: a stage past its time limit ({'FACTORY_STAGE_TIMEOUT' if limit_env else 'the profile'}"
                       ") is stopped and named, and the journal says it timed out",
@@ -3866,11 +3872,11 @@ exit 0
             process = subprocess.Popen([BASH, runner, "run", "--story", "STORY-2", "--tool", "stand-in"], cwd=root,
                                        env=dict(os.environ, FACTORY_TOOL_CMD=f"sleep 8; touch {shell_path(marker)}"),
                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            journal = os.path.join(root, ".dca-factory", "evidence", "STORY-2", "journal.tsv")
+            journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-2", "journal.tsv"))
             deadline = time.time() + 20
             while time.time() < deadline and not (
-                    os.path.exists(lock) and os.path.isfile(journal)
-                    and "stage-start" in open(journal, encoding="utf-8", errors="replace").read()):
+                    os.path.exists(lock) and os.path.isfile(live_journal(journal))
+                    and "stage-start" in open(live_journal(journal), encoding="utf-8", errors="replace").read()):
                 time.sleep(0.1)
             time.sleep(0.5)
             began = time.time()
@@ -5342,7 +5348,7 @@ def verify_places(args):
         for name in ("plan.md", "judge.md"):
             os.remove(os.path.join(root, ".dca-factory", "runs", "STORY-1", name))
         shown_ = cli(root, "--status", "--story", "STORY-1", "--format", "json")
-        journal = open(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"), encoding="utf-8").read()
+        journal = open(live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")), encoding="utf-8").read()
         try:
             signals = json.loads(shown_.stdout)["signals"]
         except (ValueError, KeyError):
@@ -6814,8 +6820,8 @@ def run_groups(args):
               text=("flaky com.example.OtherTest#holds",)),
          dict(green=both_green, ledger=both_green, profile=FLAKY_PROFILE, extra_sources=flaky_sources(),
               after=lambda root: [] if "flaky=com.example.OtherTest#holds" in read_or_empty(
-                  os.path.join(root, ".dca-factory/evidence/STORY-1/journal.tsv")) else
-              [f"the journal has no flaky= line: {read_or_empty(os.path.join(root, '.dca-factory/evidence/STORY-1/journal.tsv'))[-300:]}"])),
+                  live_journal(os.path.join(root, ".dca-factory/evidence/STORY-1/journal.tsv"))) else
+              [f"the journal has no flaky= line: {read_or_empty(live_journal(os.path.join(root, '.dca-factory/evidence/STORY-1/journal.tsv')))[-300:]}"])),
         (Case("build: a test outside the story red again on its own run keeps the suite red, named as outside the story",
               "build", 1, must_fail=("suite",), text=("outside this story's change",), absent=("flaky com.",)),
          dict(green=both_green, ledger=both_green, profile=FLAKY_PROFILE,
@@ -7183,7 +7189,7 @@ def run_groups(args):
                                          "build/test-results/arch/TEST-arch.xml && exit 1\n"),
                              ("arch-report.xml", ARCH_REPORT)),
               after=lambda root: [] if "rules=architecture/DCA-TAC-025,architecture/DCA-ADV-001" in open(
-                  os.path.join(root, ".dca-factory/evidence/STORY-1/journal.tsv"), encoding="utf-8").read()
+                  live_journal(os.path.join(root, ".dca-factory/evidence/STORY-1/journal.tsv")), encoding="utf-8").read()
               else ["the journal's gate line does not name architecture/DCA-TAC-025 and architecture/DCA-ADV-001"])),
         (Case("architecture: a refused suite whose reports name no rule is refused as before, naming none", "build", 1,
               must_fail=("architecture",), text=("`sh -c 'exit 1'` failed:",), absent=("rule(s)",)),
@@ -7316,8 +7322,8 @@ def run_groups(args):
               must_fail=("tests-green",)),
          dict(green=both_green[:1], ledger=both_green, after=lambda root: [] if re.search(
              r"\tgate\tbuild\texit=1\tfail=[^\t]*tests-green[^\t]*\t.*tests=com\.example\.WidgetUnitTest#showsNothingWhenEmpty",
-             read_or_empty(os.path.join(root, ".dca-factory/evidence/STORY-1/journal.tsv"))) else
-             [read_or_empty(os.path.join(root, ".dca-factory/evidence/STORY-1/journal.tsv"))[-400:]])),
+             read_or_empty(live_journal(os.path.join(root, ".dca-factory/evidence/STORY-1/journal.tsv")))) else
+             [read_or_empty(live_journal(os.path.join(root, ".dca-factory/evidence/STORY-1/journal.tsv")))[-400:]])),
         # --- the tidy gate ------------------------------------------------
         (Case("tidy: the build gate's checks, run again", "tidy", 0,
               must_pass=("tests-green", "architecture")),
@@ -8442,7 +8448,7 @@ def run_groups(args):
         page_test(root, "page.thing();")
         write_file(root, "src/test-pages/java/com/example/support/WidgetPage.java", "class WidgetPage {}\n")
         code, output = run_gate(args.gate, root, "tidy")
-        journal = open(os.path.join(evidence, "journal.tsv"), encoding="utf-8").read()
+        journal = open(live_journal(os.path.join(evidence, "journal.tsv")), encoding="utf-8").read()
         expectations.append(("red-reproof: a test tidy moved is red again on the red tree, its digest taken, the journal "
                              "names it",
                              code == 0 and "red-reproof" in checks_by_verdict(output)["pass"]
@@ -9089,7 +9095,7 @@ def run_groups(args):
                          + said("2026-09-23T10:02:01.000Z", "r1", 7) + "\n")
         with open(os.path.join(log_dir, session, "subagents", "agent-o.jsonl"), "w", encoding="utf-8") as handle:
             handle.write(said("2026-09-23T10:03:00.000Z", "o1", 3) + "\n")
-        journal = os.path.join(root, ".dca-factory", "evidence", "S-1", "journal.tsv")
+        journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "S-1", "journal.tsv"))
         os.makedirs(os.path.dirname(journal))
         with open(journal, "w", encoding="utf-8") as handle:
             handle.write("2026-09-23T10:00:00.000Z\twindow-start\tbacklog\ttool=claude-session\n"
@@ -9133,7 +9139,7 @@ def run_groups(args):
                 response("2026-09-23T10:09:00.000Z", "m9", 999)]) + "\n")          # after it
         with open(os.path.join(log_dir, session, "subagents", "agent-a.jsonl"), "w", encoding="utf-8") as handle:
             handle.write(response("2026-09-23T10:02:00.000Z", "a1", 7) + "\n")
-        journal = os.path.join(root, ".dca-factory", "evidence", "S-1", "journal.tsv")
+        journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "S-1", "journal.tsv"))
         os.makedirs(os.path.dirname(journal))
         with open(journal, "w", encoding="utf-8") as handle:
             handle.write("2026-09-23T10:00:30.000Z\tstage-start\tplan\ttool=claude-session\n")
@@ -9141,6 +9147,7 @@ def run_groups(args):
         # the mark runs "now"; the log is from the past, so the window is closed by hand as the mark would
         subprocess.run([sys.executable, args.cli, "--stage-end", "plan", "--story", "S-1"], cwd=root,
                        env=environment, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        journal = live_journal(journal)             # the story runs: its journal is the running one now
         lines = open(journal, encoding="utf-8").read().splitlines()
         recorded = [l for l in lines if "\tusage\t" in l]
         if recorded:
@@ -9490,7 +9497,7 @@ def run_groups(args):
         ]
     for root in throwaway():
         # switched off: the gate records the stage and reads no session log
-        journal = os.path.join(root, ".dca-factory", "evidence", "S-1", "journal.tsv")
+        journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "S-1", "journal.tsv"))
         os.makedirs(os.path.dirname(journal))
         with open(journal, "w", encoding="utf-8") as handle:
             handle.write("2026-09-23T10:00:30.000Z\tstage-start\tplan\ttool=claude-session\n")
@@ -9522,7 +9529,7 @@ def run_groups(args):
             handle.write(entry("2026-09-23T10:02:00.000Z", 7) + "\n")
         with open(os.path.join(day, "rollout-2026-09-23T10-00-00-other-999.jsonl"), "w", encoding="utf-8") as handle:
             handle.write("not json — a log that must not be opened\n")
-        journal = os.path.join(root, ".dca-factory", "evidence", "S-1", "journal.tsv")
+        journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "S-1", "journal.tsv"))
         os.makedirs(os.path.dirname(journal))
         with open(journal, "w", encoding="utf-8") as handle:
             handle.write("2026-09-23T10:01:00.000Z\tstage-start\tplan\ttool=codex-session\n"
@@ -9533,7 +9540,7 @@ def run_groups(args):
                              plan.get("runs") == 1 and plan.get("measured") == 1 and plan.get("output") == 7, plan))
     for root in throwaway():
         # a union merge: one branch read the window, the other still points at the log; lines interleave
-        journal = os.path.join(root, ".dca-factory", "evidence", "S-1", "journal.tsv")
+        journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "S-1", "journal.tsv"))
         os.makedirs(os.path.dirname(journal))
         window = "window=2026-09-23T10:00:00.000Z/2026-09-23T10:05:00.000Z"
         with open(journal, "w", encoding="utf-8") as handle:
@@ -9666,7 +9673,7 @@ def run_groups(args):
                              text=True, encoding="utf-8")
         expectations.append(("claim: a session's stage mark is refused while another worker holds the checkout",
                              out.returncode == 3 and not os.path.exists(
-                                 os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")), out.stdout))
+                                 live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))), out.stdout))
     for name, ok, detail in drain(expectations):
         print(f"  {'ok   ' if ok else 'FAIL '} {name}")
         note_result(name, ok, detail)
@@ -10201,7 +10208,7 @@ def run_groups(args):
                 "output_tokens": 5}}}) + "\n" for ago in (1000, 90)))
         env = dict(os.environ, CLAUDE_CONFIG_DIR=home)
         subprocess.run([sys.executable, args.cli, "--release", "nobody"], cwd=root, env=env, capture_output=True)
-        journal = open(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"), encoding="utf-8").read()
+        journal = open(live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")), encoding="utf-8").read()
         document_lines = [l for l in journal.splitlines() if "\tdocument\t" in l]
         judge_lines = [l for l in journal.splitlines() if "\tjudge\t" in l]
         expectations.append(("usage: a release freezes a story's settled last window into its journal by appending "
@@ -10514,7 +10521,7 @@ def run_groups(args):
                               text=True).stdout
 
     def journal_of(root, story="STORY-1"):
-        path = os.path.join(root, ".dca-factory", "evidence", story, "journal.tsv")
+        path = live_journal(os.path.join(root, ".dca-factory", "evidence", story, "journal.tsv"))
         return open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
 
     def set_story(root, old, new):
@@ -10831,7 +10838,7 @@ def run_groups(args):
                              f"refusal {refusal.returncode}; before {stopped}, after {rows.get('STORY-1')}"))
     for root in throwaway():
         os.makedirs(os.path.join(root, ".dca-factory", "evidence", "S-1"))
-        journal = os.path.join(root, ".dca-factory", "evidence", "S-1", "journal.tsv")
+        journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "S-1", "journal.tsv"))
         line = "2026-01-01T00:00:00Z\tusage\tbuild\ttool=claude-session\twindow=2026-01-01T00:00:00Z/2026-01-01T00:01:00Z\tsession=claude:abc\n"
         write_file(root, ".dca-factory/evidence/S-1/journal.tsv", "2026-01-01T00:00:00Z\tstage-start\tbuild\ttool=claude-session\n" + line)
         before = open(journal, encoding="utf-8").read()
@@ -11161,9 +11168,9 @@ def run_groups(args):
         backlog_project(root, extra_sources=((".dca-factory/runs/STORY-1/plan.md", "# Plan\n"),))
         refused = subprocess.run([sys.executable, args.gate, "--story", "STORY-1", "--stage", "test"], cwd=root,
                                  capture_output=True, text=True, encoding="utf-8")
-        journal = open(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"), encoding="utf-8").read()
+        journal = open(live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")), encoding="utf-8").read()
         gate_line = next((l for l in journal.splitlines() if "\tgate\ttest\t" in l), "")
-        with open(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"), "a", encoding="utf-8") as h:
+        with open(live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")), "a", encoding="utf-8") as h:
             h.write("2026-10-10T10:00:00Z\tgate\tbuild\texit=1\tfail=files-listed\tby=runner\tseq=90\n"
                     "2026-10-10T10:01:00Z\tgate\tbuild\texit=1\tfail=files-listed,tests-red\tby=runner\tseq=91\n"
                     "2026-10-10T10:02:00Z\tgate\tbuild\texit=1\tby=runner\tseq=92\n")
@@ -11889,7 +11896,7 @@ def verify_worktrees(runner, verbose=False):
                       f"waited {waited}; resumed {resumed}; prompt {prompt[:300]!r}")
                 continue
             prompt = read(root, ".git/stand-in.log.test-prompt")
-            journal = read(root, ".dca-factory/evidence/STORY-1/journal.tsv")
+            journal = read(root, os.path.relpath(live_journal(os.path.join(root, ".dca-factory/evidence/STORY-1/journal.tsv")), root))
             records = os.listdir(os.path.join(root, "product/epics/sample/STORY-1/decisions"))
             if changed.endswith(".java"):
                 check("worktree: a resumed story whose own mapped test the main line changed goes to its test stage "
@@ -12161,7 +12168,7 @@ def verify_worktrees(runner, verbose=False):
         with open(os.path.join(root, "stand-in.sh"), "w", encoding="utf-8", newline="\n") as handle:
             handle.write(script)
         code, output = run_runner(runner, root, "run", "--story", "STORY-1", env=dict(env, FACTORY_LIMIT_WAIT="1"))
-        journal = read(root, ".dca-factory/evidence/STORY-1/journal.tsv")
+        journal = read(root, os.path.relpath(live_journal(os.path.join(root, ".dca-factory/evidence/STORY-1/journal.tsv")), root))
         kept = glob.glob(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "plan.*-limit1.out"))
         plans = [l for l in lines(log) if l.split()[1:2] == ["plan"]]
         check("limit: a stage that hit the tool's usage limit waits, runs again with a note, and the story is "

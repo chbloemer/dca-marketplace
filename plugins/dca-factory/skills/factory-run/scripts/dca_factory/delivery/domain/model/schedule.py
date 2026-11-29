@@ -42,6 +42,8 @@ class Entry(Value):
     standing: Standing
     holds: typing.FrozenSet[Holding]
     running: typing.Optional[Running]
+    #: the story and its epic as they read now — a stop taken on another digest is no verdict on this one
+    digest: Detail = Detail("")
 
 
 class EpicGraph(Value):

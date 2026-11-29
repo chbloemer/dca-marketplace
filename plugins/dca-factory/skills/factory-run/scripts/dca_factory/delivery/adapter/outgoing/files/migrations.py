@@ -19,7 +19,7 @@ import typing
 from .....contract import CONTRACT
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
-from .....sharedkernel.adapter.outgoing.profile.profile_files import (
+from .....sharedkernel.adapter.outgoing.profile.profile_files import (journals_under, 
     DEFAULTS, evidence_dir, evidence_rel, METHOD_PROFILE, METHOD_ROOT, place, PROFILE_FILE, read_flat, read_profile,
     resolve_profile, set_places, shown)
 from .....spec.api import (
@@ -140,7 +140,7 @@ def migrate_record(runs: str, say: Say) -> None:
     journal that is the record is left alone, so a second update writes nothing; a story whose process still runs
     is recorded by a later command."""
     done, partial = 0, []
-    ids = {os.path.basename(os.path.dirname(j)) for j in glob.glob(os.path.join(evidence_dir(runs, "*"), "journal.tsv"))}
+    ids = {os.path.basename(os.path.dirname(j)) for j in journals_under(evidence_dir(runs))}
     ids |= {name for name in (os.listdir(runs) if os.path.isdir(runs) else [])
             if os.path.isdir(os.path.join(runs, name)) and not name.startswith(".")}
     for story_id in sorted(ids):

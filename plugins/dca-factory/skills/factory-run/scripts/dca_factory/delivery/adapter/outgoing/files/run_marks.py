@@ -13,9 +13,10 @@ from ..pipeline.stage_rows import stage_windows, stage_files
 from .story_layout import EPIC_FILE, epic_folder
 from ....domain.model.stage import StoryKind
 from ....domain.model.story_state import Judged, AcceptanceVerdict, HandOverText
-from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
+from .....sharedkernel.adapter.outgoing.profile.profile_files import journal_in, evidence_dir
 from .decision_record_files import acceptance_records, latest_verdict
 from .journal_files import journal_events
+from ..git.repository import git
 from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from ....application.status.texts import parse_time
@@ -29,7 +30,7 @@ OWNED_CHANGED = ".owned-changed"
 
 def last_ended(runs: str, story_id: str, names: typing.Container[str]) -> typing.Optional[str]:
     """Which of the named windows ended last in the story's journal, or None."""
-    journal = os.path.join(evidence_dir(runs, story_id), "journal.tsv")
+    journal = journal_in(evidence_dir(runs, story_id))
     last = None
     if os.path.isfile(journal):
         for line in read_text(journal).splitlines():
@@ -41,7 +42,7 @@ def last_ended(runs: str, story_id: str, names: typing.Container[str]) -> typing
 
 def window_open(runs: str, story_id: str, window: str) -> bool:
     """True while the journal's last mark for that exact window name is its start."""
-    journal = os.path.join(evidence_dir(runs, story_id), "journal.tsv")
+    journal = journal_in(evidence_dir(runs, story_id))
     if not os.path.isfile(journal):
         return False
     last = None
@@ -56,7 +57,7 @@ def stage_open(runs: str, story_id: str, stage: str) -> bool:
     """True while the journal's last mark for the stage is its start: the stage is running (plan to tidy
     also while a shared builder, which marks itself `builder`, runs them; judge and document also while a
     shared verifier, `verifier`, runs them)."""
-    journal = os.path.join(evidence_dir(runs, story_id), "journal.tsv")
+    journal = journal_in(evidence_dir(runs, story_id))
     if not os.path.isfile(journal):
         return False
     last = None
@@ -205,6 +206,15 @@ def backlog_digest(story_path: typing.Optional[str]) -> str:
     return digest.hexdigest()
 
 
+def checkout_digest(story_path: typing.Optional[str], home: str) -> str:
+    """The inputs a refusal of the main checkout was taken on: the story and its epic, the main line's commit and
+    what the checkout holds uncommitted. A refusal holds until one of them changes (WP-243 #4)."""
+    digest = hashlib.sha256(backlog_digest(story_path).encode())
+    for args in (("rev-parse", "HEAD"), ("status", "--porcelain", "--untracked-files=all")):
+        digest.update(git(home, *args)[1].encode("utf-8", "surrogateescape"))
+    return digest.hexdigest()
+
+
 def story_title(front: typing.Mapping[str, typing.Any], body: str) -> str:
     """The story's own name: `title:` in its front matter, else its first heading."""
     if str(front.get("title", "")).strip():
@@ -258,7 +268,7 @@ def running_stages(runs: str) -> typing.List[typing.Tuple[str, str, str]]:
     usage limit (`limit` line, #161) reads as started at the reset it waits for: alive until then."""
     found: typing.List[typing.Tuple[str, str, str]] = []
     for story in run_stories(runs):
-        journal = os.path.join(evidence_dir(runs, story), "journal.tsv")
+        journal = journal_in(evidence_dir(runs, story))
         if not os.path.isfile(journal):
             continue
         open_stage: typing.Optional[typing.Tuple[str, str]] = None

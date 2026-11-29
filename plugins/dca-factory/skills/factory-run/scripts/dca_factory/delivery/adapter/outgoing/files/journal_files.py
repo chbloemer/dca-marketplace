@@ -1,16 +1,21 @@
 """Each story's journal as a file: `<evidence>/<story>/journal.tsv`, one event a line, numbered (`seq=`) — the
-story's record. One writer at a time on a journal; a line from before sequence numbers takes its position."""
+story's record. One writer at a time on a journal; a line from before sequence numbers takes its position.
+
+While the story is not delivered its journal is `journal.running.tsv` beside it, ignored by git: a running story
+changes no tracked file of the main checkout. The delivery commit folds it into `journal.tsv` (`fold_journal`);
+whatever is appended to a delivered story goes to `journal.tsv` again."""
 
 from __future__ import annotations
 
 import contextlib
 import glob
 import os
+import shutil
 import time
 import typing
 
 from .story_layout import find_story, story_digest, story_id_of
-from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, JOURNAL, place
+from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, JOURNAL, journal_in, journals_under, place, RUNNING_JOURNAL
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import MarkdownError, read_front_matter, read_text
 from ....application.shared.story_claims import ClaimHeld
 from ....application.shared.story_journal import Window
@@ -24,7 +29,50 @@ Event = typing.Dict[str, typing.Any]
 
 
 def journal_path(runs: str, story_id: str) -> str:
-    return os.path.join(evidence_dir(runs, story_id), JOURNAL)
+    """The story's journal to read: the running one while it exists, else the committed one."""
+    return journal_in(evidence_dir(runs, story_id))
+
+
+#: The events that decide whether a story stands delivered by its journal: the last of them.
+DELIVERED_EVENT, REOPENED_EVENT = "StoryDelivered", "StoryReopened"
+
+
+def committed_journal(path: str) -> str:
+    """The committed journal of the folder `path` names a journal in — running or committed."""
+    return os.path.join(os.path.dirname(path), JOURNAL)
+
+
+def delivered_by_journal(events: typing.Sequence[Event]) -> bool:
+    """Whether the journal's last delivery or reopening event is a delivery."""
+    last = [e["name"] for e in events if e["kind"] == "event" and e["name"] in (DELIVERED_EVENT, REOPENED_EVENT)]
+    return bool(last) and last[-1] == DELIVERED_EVENT
+
+
+def writing_journal(path: str) -> str:
+    """Where an append to the journal `path` goes — the one decision between the running and the committed journal.
+    A journal that is not a story's (another name) is itself. A running journal that exists takes it; a story
+    delivered by its committed journal takes it there; else the running journal begins, from the committed one."""
+    if os.path.basename(path) not in (JOURNAL, RUNNING_JOURNAL):
+        return path
+    committed = committed_journal(path)
+    running = os.path.join(os.path.dirname(path), RUNNING_JOURNAL)
+    if os.path.isfile(running):
+        return running
+    if os.path.isfile(committed) and delivered_by_journal(parse_events(committed)):
+        return committed
+    if os.path.isfile(committed):
+        shutil.copyfile(committed, running)
+    return running
+
+
+def fold_journal(folder: str) -> bool:
+    """The running journal becomes the committed one — the delivery commit's step. True when one was folded."""
+    running, committed = os.path.join(folder, RUNNING_JOURNAL), os.path.join(folder, JOURNAL)
+    if not os.path.isfile(running):
+        return False
+    with journal_lock(committed):
+        os.replace(running, committed)
+    return True
 
 
 def journal_events(runs: str, story_id: str) -> typing.List[Event]:
@@ -33,6 +81,13 @@ def journal_events(runs: str, story_id: str) -> typing.List[Event]:
 
 
 def read_events(path: str) -> typing.List[Event]:
+    """The events of a journal; for a story's journal the running one where it exists."""
+    if os.path.basename(path) == JOURNAL:
+        path = journal_in(os.path.dirname(path))
+    return parse_events(path)
+
+
+def parse_events(path: str) -> typing.List[Event]:
     events: typing.List[Event] = []
     if not os.path.isfile(path):
         return events
@@ -94,8 +149,10 @@ def journal_append(runs: str, story_id: str, kind: str, name: str, *fields: typi
 
 def append_event(path: str, kind: str, name: str, *fields: typing.Any, at: typing.Optional[str] = None) -> int:
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with journal_lock(path):
-        seq = 1 + max((e["seq"] for e in read_events(path)), default=0)
+    story_journal = os.path.basename(path) in (JOURNAL, RUNNING_JOURNAL)
+    with journal_lock(committed_journal(path) if story_journal else path):
+        path = writing_journal(path)
+        seq = 1 + max((e["seq"] for e in parse_events(path)), default=0)
         stamp = at or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         cells = [stamp, kind, name] + [str(f) for f in fields if str(f)] + [f"seq={seq}"]
         with open(path, "a", encoding="utf-8") as handle:
@@ -157,7 +214,7 @@ class StoryJournalFiles(StoryJournal):
 
     def windows_opened_by(self, request: str) -> typing.Sequence[Window]:
         windows = []
-        for path in sorted(glob.glob(journal_path(self._runs, "*"))):
+        for path in journals_under(evidence_dir(self._runs)):
             story = os.path.basename(os.path.dirname(path))
             windows += [Window(StoryId(story), e["name"]) for e in read_events(path)
                         if e["kind"] == "window-start" and e["fields"].get("request") == request]

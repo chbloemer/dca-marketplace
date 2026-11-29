@@ -81,7 +81,9 @@ async function readText($: EngineInterface, path: string): Promise<string> {
 }
 
 async function loadJournal($: EngineInterface, root: string, story: string): Promise<JournalEvent[]> {
-  return parseJournal(await readText($, `${root}/${EVIDENCE}/${story}/journal.tsv`))
+  // a story not delivered keeps its journal in the ignored running file; the committed one once it is delivered
+  const running = await readText($, `${root}/${EVIDENCE}/${story}/journal.running.tsv`)
+  return parseJournal(running || await readText($, `${root}/${EVIDENCE}/${story}/journal.tsv`))
 }
 
 // The hand-overs, and the story's diff once the gate has produced it.

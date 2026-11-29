@@ -26,7 +26,7 @@ from ..git.repository import git
 from ..git.worktrees import has_worktree, uncommitted_story
 from .epic_files import epic_graph, graph_of
 from .owned_files import run_owned
-from .run_marks import running_stages, stale_after, story_title
+from .run_marks import backlog_digest, running_stages, stale_after, story_title
 from .snapshots import DELETED, tree_snapshot
 from .story_facts_files import StoryFactsFiles
 from .story_layout import (
@@ -76,7 +76,7 @@ class BacklogFiles(BacklogFacts):
                 tuple(depends_on(front)), str(front.get("context", "")).strip(),
                 os.path.isfile(os.path.join(self.runs, story_id, stage_files()[stage_of(Role.TESTS)])),
                 has_worktree(story_id, self.home), StoryFactsFiles(self.cwd, self.runs, story_id, front, path, story),
-                story))
+                story, digest=backlog_digest(path)))
         return found
 
     def epics(self) -> EpicGraph:

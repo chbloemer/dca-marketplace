@@ -53,22 +53,29 @@ class Scheduling(DomainService):
     With slots — the runner, which gives every story a worktree of its own — a story's code is in its worktree, so a
     story that waits holds nothing: up to that many stories run at once, `busy` names the ones this runner runs
     already. A story with a worktree goes first (it has code), then the order; between stories of one epic the one
-    whose context no running story changes. `skip` names the stories that stopped in this run: they read as stopped,
-    so what depends on them is blocked."""
+    whose context no running story changes. `skip` names the stories that stopped in this run, each with the digest
+    it stopped on: they read as stopped, so what depends on them is blocked — until the story's digest is another,
+    then the stop is no verdict on it any more and it runs again."""
 
     @staticmethod
     def schedule(stories_read: typing.Sequence[Story], entries: typing.Mapping[StoryId, Entry], graph: EpicGraph,
                  main_line: MainLine, slots: typing.Optional[Slots] = None, busy: typing.Tuple[StoryId, ...] = (),
-                 skip: typing.Tuple[StoryId, ...] = ()) -> Schedule:
+                 skip: typing.Optional[typing.Mapping[StoryId, Detail]] = None) -> Schedule:
         """Every story's place in the order, and the ones that start now — over the stories and what their runs
         left (<entries>, by story)."""
         stories = {s.id: _Row(s.epic, s.content.depends_on, s.content.context, entries[s.id].holds)
                    for s in stories_read}
         standings: Standings = {s.id: entries[s.id].standing for s in stories_read}
-        for story in skip:
+        set_aside = False
+        for story, taken_on in (skip or {}).items():
+            # a stop is a verdict on the story as it stopped: one that changed since runs again (WP-243 #4)
+            if taken_on.value and story in entries and entries[story].digest.value \
+                    and entries[story].digest != taken_on:
+                continue
             if story in standings and standings[story].state not in DONE:
                 standings[story] = Standing(StateName.STOPPED, None,
-                                            Detail("stopped in this run — skipped (--keep-going)"))
+                                            Detail("stopped in this run — skipped (--keep-going) until it changes"))
+                set_aside = set_aside or bool(taken_on.value)
         order, cycle = Scheduling._order(stories, graph)
         Scheduling._block(order, cycle, stories, standings, graph)
         # A story the runner would give a worktree is taken from the main line's commit: one the checkout holds
@@ -96,9 +103,11 @@ class Scheduling(DomainService):
                 standings[name] = noted(standings[name], Detail(
                     f"stage {stage} started {since} and never ended — possibly interrupted"))
         holders = [s for s in order if Holding.CHECKOUT in stories[s].holds]
-        if slots:
-            return Scheduling._slotted(order, stories, standings, holders, slots, busy)
-        return Scheduling._alone(order, stories, standings, holders, main_line)
+        found = Scheduling._slotted(order, stories, standings, holders, slots, busy) if slots \
+            else Scheduling._alone(order, stories, standings, holders, main_line)
+        # a story set aside on its digest waits for its change: a later look may run it again
+        return Schedule(found.order, found.standings, found.starts, found.reason, True) \
+            if set_aside and not found.waits else found
 
     @staticmethod
     def _order(stories: typing.Mapping[StoryId, _Row],

@@ -13,7 +13,8 @@ import typing
 
 from ....application.delivery.check_stage import Verdict
 from .journal_files import journal_append
-from .run_marks import backlog_digest, step_open
+from .run_marks import backlog_digest, checkout_digest, step_open
+from .....sharedkernel.adapter.outgoing.profile.profile_files import factory_home
 from .plan_stamp import plan_stamp_fields
 
 
@@ -53,6 +54,11 @@ def gate_fields(result: Verdict, args: typing.Any, code: int) -> typing.List[str
     return fields
 
 
+def fields_failed(fields: typing.Sequence[str]) -> typing.List[str]:
+    """The checks a gate event's `fail=` field names."""
+    return next((f[len("fail="):].split(",") for f in fields if f.startswith("fail=")), [])
+
+
 def journal_gate(result: Verdict, args: typing.Any, story_id: typing.Optional[str],
                  story_path: typing.Optional[str], code: int, contract: typing.Optional[int] = None) -> int:
     """Every gate run over a story is an event (`gate_fields`); a delivery journaled its passing verdict before its
@@ -63,6 +69,9 @@ def journal_gate(result: Verdict, args: typing.Any, story_id: typing.Optional[st
     fields = gate_fields(result, args, code)
     if args.stage == stage_of(Role.PLANS) and code == 1 and story_path:
         fields.append(f"backlog={backlog_digest(story_path)}")
+    if code != 0 and "checkout" in fields_failed(fields):
+        # what the main checkout refused is a verdict on it and the story as they stood: a change of either asks again
+        fields.append(f"checkout={checkout_digest(story_path, factory_home() or os.getcwd())}")
     if args.stage == stage_of(Role.PLANS) and code == 0 and contract is not None:
         fields.extend(plan_stamp_fields(args.runs, story_id, contract))
     with contextlib.suppress(OSError):

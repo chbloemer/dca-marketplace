@@ -12,7 +12,7 @@ import os
 import typing
 from datetime import datetime, timezone
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
-from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, place, read_profile, resolve_profile
+from .....sharedkernel.adapter.outgoing.profile.profile_files import journal_in, journals_under, evidence_dir, place, read_profile, resolve_profile
 from .journal_files import append_event, journal_writer, read_events
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from ..tools.streams import (current_session, log_kind, READER_MARK, session_usage, session_usage_allowed,
@@ -33,7 +33,7 @@ def mark_window(cwd: str, runs: str, story_id: str, name: str, edge: str,
     if name not in WINDOWS:
         print(f"window: {name!r} is none of {', '.join(WINDOWS)}")
         return 2
-    journal = os.path.join(evidence_dir(runs, story_id), "journal.tsv")
+    journal = journal_in(evidence_dir(runs, story_id))
     os.makedirs(os.path.dirname(journal), exist_ok=True)
     now = datetime.now(timezone.utc)
     stamp = now.strftime("%Y-%m-%dT%H:%M:%S.") + f"{now.microsecond // 1000:03d}Z"
@@ -71,7 +71,7 @@ def mark_window(cwd: str, runs: str, story_id: str, name: str, edge: str,
 def mark_stage(cwd: str, runs: str, story_id: str, stage: str, edge: str,
                session_log: typing.Optional[str] = None) -> int:
     """`--stage-start`/`--stage-end` for a stage run inside a session: the same journal the runner writes."""
-    journal = os.path.join(evidence_dir(runs, story_id), "journal.tsv")
+    journal = journal_in(evidence_dir(runs, story_id))
     os.makedirs(os.path.dirname(journal), exist_ok=True)
     now = datetime.now(timezone.utc)
     stamp = now.strftime("%Y-%m-%dT%H:%M:%S.") + f"{now.microsecond // 1000:03d}Z"
@@ -205,7 +205,7 @@ def freeze_all(runs: str) -> None:
     start of its own ever comes back to freeze them; the next command that writes anyway — a stage
     of another story, a claim, a release, a listening loop's look — does it for them. Never fails
     the command it rides on."""
-    for journal in glob.glob(os.path.join(evidence_dir(runs, "*"), "journal.tsv")):
+    for journal in journals_under(evidence_dir(runs)):
         with contextlib.suppress(OSError, GateError, ValueError):
             freeze_windows(journal)
         with contextlib.suppress(OSError, GateError, ValueError):

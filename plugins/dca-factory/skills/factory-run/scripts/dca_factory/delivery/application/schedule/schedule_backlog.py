@@ -20,6 +20,20 @@ from ..delivery.pipeline_rules import decides
 Model = typing.Dict[str, typing.Any]
 
 
+#: Between a skipped story and the digest it stopped on, in `--skip`: `<story>@<digest>`.
+SKIP_ON = "@"
+
+
+def skipped_on(skip: typing.Iterable[str]) -> typing.Dict[StoryId, Detail]:
+    """{story: the digest it stopped on} from `--skip`'s `<story>@<digest>` — no digest: "" (stays set aside)."""
+    found: typing.Dict[StoryId, Detail] = {}
+    for entry in skip:
+        story, _, digest = entry.partition(SKIP_ON)
+        if story.strip():
+            found[StoryId(story.strip())] = Detail(digest.strip())
+    return found
+
+
 @decides(
     "RUN-SCHEDULE-1",
     "RUN-SCHEDULE-2",
@@ -52,10 +66,10 @@ def schedule_backlog(backlog: BacklogFacts, now: datetime.datetime, slots: typin
             standing, frozenset(holds),
             Running(StageName(open_stage.stage), Detail(open_stage.since),
                     Liveness.ALIVE if since and (now - since).total_seconds() <= stale_after else Liveness.SILENT)
-            if open_stage else None)
+            if open_stage else None, Detail(row.digest))
     schedule = Scheduling.schedule([row.story for row in rows], entries, backlog.epics(), backlog.main_line(rows),
                                    Slots(slots) if slots else None, tuple(StoryId(s) for s in busy),
-                                   tuple(StoryId(s) for s in skip))
+                                   skipped_on(skip))
     stories: Model = {}
     for row in rows:
         standing, entry = schedule.standings[row.story.id], entries[row.story.id]

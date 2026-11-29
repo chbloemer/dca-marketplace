@@ -25,7 +25,7 @@ from ..git.worktrees import has_worktree
 from .decision_record_files import acceptance_state, needs_human_ids, record_of, records_of
 from .journal_files import journal_events
 from .run_marks import (
-    backlog_digest, current_stage_files, gate_passed_since, OWNED_CHANGED, pass_marks, STORY_DIGEST, judged_of, verdict_in)
+    backlog_digest, checkout_digest, current_stage_files, gate_passed_since, OWNED_CHANGED, pass_marks, STORY_DIGEST, judged_of, verdict_in)
 from .story_layout import story_digest
 from ....application.shared.story_facts import StoryFacts
 
@@ -103,6 +103,10 @@ class StoryFactsFiles(StoryFacts):
         if self.present(".gate-integrate.txt") \
                 and not passes.get(f"wrote:{stage_files()['build']}", 0) > passes.get("fail:integrate", 0):
             marks.add(Mark.INTEGRATE_REFUSED)
+            taken = next((e["fields"].get("checkout") for e in reversed(journal_events(self.runs, self.story_id))
+                          if e["kind"] == "gate" and e["fields"].get("exit") != "0"), None)
+            if taken and taken != checkout_digest(self.story_path, factory_home() or self.cwd):
+                marks.add(Mark.CHECKOUT_CHANGED)
         if has_worktree(self.story_id, factory_home() or self.cwd):
             marks.add(Mark.WORKTREE)
             if gate_passed_since(self.runs, self.story_id, "adopt", "judge"):

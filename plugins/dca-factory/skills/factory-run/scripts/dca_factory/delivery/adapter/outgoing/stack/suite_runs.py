@@ -14,7 +14,7 @@ from ..files.run_shots import collect_shots
 from ....domain.model.shot import Instant, RunOrigin, taken_since
 from ..files.hand_over_patterns import SELECTOR
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
-from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, evidence_rel, JOURNAL, runs_top
+from .....sharedkernel.adapter.outgoing.profile.profile_files import journals_under, evidence_dir, evidence_rel, JOURNAL, runs_top
 from ..files.journal_files import append_event, journal_path, read_events
 from ....domain.model.story_words import Count
 from ....domain.model.suite_run import CommandKey, CommandRun, Retried, SuiteCommands, SuiteRule, SuiteRun
@@ -156,7 +156,7 @@ def level_untested(cwd: str, key: str) -> bool:
     that executed a test. A delivered story whose journal holds no suite run at all is from before these lines: then
     nothing can be told, and the level counts as tested — the gate stays as strict as it was."""
     delivered = 0
-    for path in glob.glob(os.path.join(cwd, evidence_rel(), "*", JOURNAL)):
+    for path in journals_under(os.path.join(cwd, evidence_rel())):
         events = read_events(path)
         if not any(e["kind"] == "event" and e["name"].startswith("StoryDelivered") for e in events):
             continue

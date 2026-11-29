@@ -52,7 +52,7 @@ class RunBacklogUseCase(RunBacklogInputPort):
         self._worker = worker
         self._queue = queue
         self._lines = lines
-        self._skipped: typing.Dict[str, int] = {}
+        self._skipped: typing.Dict[str, typing.Tuple[int, str]] = {}
 
     def execute(self, command: RunBacklogCommand) -> int:
         self._skipped = {}
@@ -101,7 +101,7 @@ class RunBacklogUseCase(RunBacklogInputPort):
                 if refreshed and refreshed != claims:
                     self._lines.out(refreshed)
                 claims = refreshed
-            schedule = self._schedule.read(1, (), tuple(self._skipped))
+            schedule = self._schedule.read(1, (), self._skip_set())
             if not schedule.readable:
                 return self._unreadable(schedule)
             if schedule.following:
@@ -122,6 +122,7 @@ class RunBacklogUseCase(RunBacklogInputPort):
                     return 0
                 code = self._worker.run(story, start)
                 if code == 0:
+                    self._skipped.pop(story, None)          # it ran again on its change and went on
                     last = following
                     continue
                 if code == 3 or self._skip(command, story, code):     # 3: waits for a decision; the schedule skips it
@@ -181,6 +182,7 @@ class RunBacklogUseCase(RunBacklogInputPort):
                     self._queue.run_ended(ran_for.pop(story), code)
                 if code == 0:
                     seen.add((story, start))
+                    self._skipped.pop(story, None)          # it ran again on its change and went on
                 elif code != 3 and not self._skip(command, story, code):
                     self._lines.err(f"factory: story {story} stopped (exit {code}) — no further story starts; the "
                                     "running ones finish.")
@@ -213,7 +215,7 @@ class RunBacklogUseCase(RunBacklogInputPort):
                     launched = True
                 loose = 0 if lane else sum(1 for _c, r in asked.values() if not stories_of(r))
                 backlog = not lane or self._checkout.backlog_on()
-                schedule = self._schedule.read(max(0, slots - loose), sorted(busy), tuple(self._skipped)) if backlog \
+                schedule = self._schedule.read(max(0, slots - loose), sorted(busy), self._skip_set()) if backlog \
                     else ScheduleRead(True, "factory: the backlog is off — a person's requests are worked, and a story "
                                             "asked to run; `factory.sh up` works the backlog off.")
                 if not schedule.readable:
@@ -260,19 +262,23 @@ class RunBacklogUseCase(RunBacklogInputPort):
         (4 with the cap reached), a configuration nothing could run with (2). True when the run goes on."""
         if not command.keep_going or code in (2, 5) or (code == 4 and self._worker.capped()):
             return False
-        self._skipped[story] = code
+        self._skipped[story] = (code, self._schedule.digest(story))
         self._lines.err(f"factory: story {story} stopped (exit {code}) — --keep-going skips it and what depends on "
                         "it; the backlog run goes on.")
         return True
+
+    def _skip_set(self) -> typing.Tuple[str, ...]:
+        """The stories set aside, each with the digest it stopped on: the schedule voids a skip whose story changed."""
+        return tuple(f"{story}@{digest}" for story, (_code, digest) in self._skipped.items())
 
     def _skipped_exit(self) -> int:
         """The run's exit once nothing more can start: 0, or the first stop's code where --keep-going skipped one."""
         if not self._skipped:
             return 0
         self._lines.err("factory: stopped in this run and skipped: "
-                        + ", ".join(f"{story} (exit {code})" for story, code in self._skipped.items())
+                        + ", ".join(f"{story} (exit {code})" for story, (code, _digest) in self._skipped.items())
                         + " — `factory.sh status` says why.")
-        return next(iter(self._skipped.values()))
+        return next(iter(self._skipped.values()))[0]
 
     def _unreadable(self, schedule: ScheduleRead) -> int:
         self._lines.err(schedule.text)

@@ -1,6 +1,6 @@
 {
   "name": "dca-factory-cockpit",
-  "version": "0.46.0",
+  "version": "0.47.0",
   "license": "PolyForm-Shield-1.0.0",
   "description": "Claude Code only, optional: the dca-factory cycle as a cockpit in a pane — the foundation (describe, set up) beside the cycle discover, backlog, run, decide, delivered — live, with a background worker, and a band above the prompt for what waits and what runs. Draws what factory.sh prints; the factory works the same without it.",
   "author": {

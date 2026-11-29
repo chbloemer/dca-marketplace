@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import difflib
+import glob
 import os
 import typing
 
@@ -200,6 +201,27 @@ def evidence_dir(runs: str, story_id: typing.Optional[str] = None) -> str:
 #: number orders the events, never the clock: two events in one second, a file written in the same second as a gate
 #: ran, are told apart by it. The runner, the gate and the cli append through `journal_append`, nothing else writes.
 JOURNAL = "journal.tsv"
+
+#: Where a story's journal lives while the story is not delivered: beside the committed one, ignored by git (the
+#: project's ignore lets in only `journal.tsv`). A running story appends here, so the main checkout holds no tracked
+#: file a running process keeps changing; the delivery commit makes it the committed journal (`fold_journal`).
+RUNNING_JOURNAL = "journal.running.tsv"
+
+
+def journal_in(folder: str) -> str:
+    """The journal to read in a story's evidence folder: the running one where it exists, else the committed one."""
+    running = os.path.join(folder, RUNNING_JOURNAL)
+    return running if os.path.isfile(running) else os.path.join(folder, JOURNAL)
+
+
+def journals_under(root: str) -> typing.List[str]:
+    """The journal to read of every story under the evidence folder `root` that has one, running or committed."""
+    found = []
+    for folder in sorted(glob.glob(os.path.join(root, "*"))):
+        journal = journal_in(folder)
+        if os.path.isfile(journal):
+            found.append(journal)
+    return found
 
 
 def unquoted(value: str) -> str:

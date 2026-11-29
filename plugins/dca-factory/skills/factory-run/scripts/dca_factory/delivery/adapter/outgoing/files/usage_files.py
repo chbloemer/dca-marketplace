@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import typing
-from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
+from .....sharedkernel.adapter.outgoing.profile.profile_files import journal_in, evidence_dir
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from ..tools.streams import session_reader, session_usage, session_usage_allowed
 from ....application.status.texts import parse_time
@@ -43,7 +43,7 @@ def journal_usage(runs: str, story_id: str, resolve: bool = True) -> typing.Dict
     """{stage: {invocations, measured, input, cache_read, cache_write, output, cost}} from the journal.
 
     `resolve=False` counts only what the journal carries itself, without opening a session log."""
-    journal = os.path.join(evidence_dir(runs, story_id), "journal.tsv")
+    journal = journal_in(evidence_dir(runs, story_id))
     stages: typing.Dict[str, typing.Dict[str, typing.Any]] = {}
     if not os.path.isfile(journal):
         return stages

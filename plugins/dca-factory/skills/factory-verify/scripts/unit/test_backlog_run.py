@@ -117,9 +117,13 @@ class Schedule:
         self.waits = waits
 
     def read(self, slots, busy, skip):
-        named = [(s, "plan") for s in self.stories if s not in busy and s not in skip][:max(slots, 1)]
+        held = {entry.partition("@")[0] for entry in skip}
+        named = [(s, "plan") for s in self.stories if s not in busy and s not in held][:max(slots, 1)]
         text = "\n".join(f"next: {s} {start}" for s, start in named) or "next: none — nothing ready"
         return ScheduleRead(True, text, tuple(named), self.waits)
+
+    def digest(self, story):
+        return "d1"
 
 
 class Worker:

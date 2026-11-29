@@ -36,6 +36,8 @@ class BacklogStory:
     #: the story as the schedule orders it — under `key`, an id given twice under its key with its path
     story: Story
     standing: typing.Optional[Standing] = None
+    #: the story and its epic as they read now — what a verdict taken on them was taken on
+    digest: str = ""
 
 
 @dataclasses.dataclass(frozen=True)

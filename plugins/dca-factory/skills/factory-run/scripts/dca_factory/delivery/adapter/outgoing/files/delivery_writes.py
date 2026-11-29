@@ -15,7 +15,7 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
 from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
-    FLAKY_FINDINGS, JOURNAL, evidence_dir, evidence_rel, factory_home, place, places_in, shown)
+    FLAKY_FINDINGS, JOURNAL, RUNNING_JOURNAL, evidence_dir, evidence_rel, factory_home, place, places_in, shown)
 from .....spec.api import (
     cross_moves, derived, lint_context, merge, merge_context, move_across, read_context, read_delta, read_spec,
     regroup_context, render_spec, scenarios_path, story_entries)
@@ -37,7 +37,7 @@ from .judge_record import record_outcomes
 from .findings_files import (
     PLAIN_COLUMN, append_finding_rows, confirmed_defects, findings_cells, findings_path, open_findings,
     project_findings_head, project_findings_path, record_findings)
-from .journal_files import flaky_tests
+from .journal_files import delivered_by_journal, flaky_tests, fold_journal, parse_events
 from .kept_files import RED_TREE, TESTS_BASELINE
 from .run_marks import write_mark
 from .snapshots import git_tree
@@ -202,8 +202,12 @@ def take_into_home(result: typing.Any, cwd: str, story_id: str, runs: str) -> bo
 
 def story_journals(home: str) -> typing.List[str]:
     """The story journals a commit takes along — every one git does not ignore (WP-150: the journal is the record,
-    committed): what a delivery and a request wrote into them goes with what they wrote."""
+    committed): what a delivery and a request wrote into them goes with what they wrote. A delivered story's running
+    journal is folded first; a story not delivered keeps its running journal out of every commit."""
     found: typing.List[str] = []
+    for running in glob.glob(os.path.join(home, evidence_rel(), "*", RUNNING_JOURNAL)):
+        if delivered_by_journal(parse_events(running)):
+            fold_journal(os.path.dirname(running))      # delivered on another way than this commit: its record now
     for journal in sorted(glob.glob(os.path.join(home, evidence_rel(), "*", JOURNAL))):
         rel = os.path.relpath(journal, home).replace("\\", "/")
         if git(home, "check-ignore", "-q", "--", rel)[0] != 0:
@@ -219,6 +223,8 @@ def commit_delivery(result: typing.Any, home: str, story_id: str, front: Front,
     events first: the commit carries the story's whole record, and nothing of the delivery is written after it."""
     if close:
         close()
+    # the story's running journal becomes its committed record in this commit, never before (WP-243 #8)
+    fold_journal(os.path.join(home, evidence_rel(), story_id))
     paths: typing.List[str] = []
     for path in dict.fromkeys(result.written):
         rel = os.path.relpath(os.path.abspath(path), home).replace("\\", "/")

@@ -18,7 +18,7 @@ import time
 import typing
 from ..git.worktree_steps import integrate_prepare, worktree_prune
 from .....sharedkernel.adapter.outgoing.profile.profile_files import place, shown
-from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
+from .....sharedkernel.adapter.outgoing.markdown.front_matter import MarkdownError, read_text
 from ..claims.remote_claims import claim_config_here
 from ..git.integration import lost_text, main_tests_lost
 from ..tools.agents import TOOL
@@ -32,8 +32,9 @@ from ....application.shared.backlog_schedule import ScheduleRead
 from ....domain.model.jump import Jumped, Restarted
 from ....domain.model.stage import StageName, StoryKind
 from ....domain.model.story_state import GateReport, Judged, Rounds
-from ..files.run_marks import judged_of
+from ..files.run_marks import backlog_digest, judged_of
 from ..files.journal_files import journal_events
+from ..files.story_layout import find_story
 from ..files.judge_rows_files import judge_rows, keep_judged_diff
 from ..files.judge_record import answered_places, record_judge_round, record_verdict
 from ....domain.model.judge_rows import JudgeRow
@@ -445,6 +446,12 @@ class RunnerBacklog(BacklogSchedule, BacklogCheckout, BacklogWorker):
         named = [line[len("next: "):] for line in lines if line.startswith("next: ")]
         following = tuple((text.split(" ", 1)[0], text.split(" ", 1)[-1]) for text in named if not text.startswith("none"))
         return ScheduleRead(True, out, following, any(line.startswith("wait: yes") for line in lines))
+
+    def digest(self, story: str) -> str:
+        try:
+            return backlog_digest(find_story(os.path.join(self._run.home, place("epics")), story))
+        except (MarkdownError, OSError):
+            return ""
 
     def prune(self) -> None:
         with self._run.locked():

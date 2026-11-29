@@ -24,5 +24,10 @@ class BacklogSchedule(OutputPort, typing.Protocol):
     """The schedule of the checkout, read off its files every time."""
 
     def read(self, slots: int, busy: typing.Sequence[str], skip: typing.Sequence[str]) -> ScheduleRead:
-        """The schedule for <slots> free slots, the stories in <busy> running, those in <skip> set aside."""
+        """The schedule for <slots> free slots, the stories in <busy> running, those in <skip> set aside — each
+        `<story>@<digest>`, the digest it stopped on."""
+        ...
+
+    def digest(self, story: str) -> str:
+        """The story and its epic as they read now: what a stop of the story is a verdict on."""
         ...

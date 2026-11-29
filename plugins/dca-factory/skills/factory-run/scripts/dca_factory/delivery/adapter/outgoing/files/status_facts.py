@@ -14,7 +14,7 @@ import typing
 from ..pipeline.stage_rows import all_stages, stage_course, stage_windows, stage_order
 from .findings_files import classed_rows, finding_records, findings_path, FINDINGS_FILE
 from .story_layout import delivered_on, find_story, story_kind
-from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, place, read_profile, resolve_profile, shown
+from .....sharedkernel.adapter.outgoing.profile.profile_files import journal_in, evidence_dir, place, read_profile, resolve_profile, shown
 from .decision_record_files import decision_files, records_of
 from ....application.profile.profile_rules import perspectives_of
 from ..tools.agents import TOOLS
@@ -133,7 +133,7 @@ def age_text(seconds: int) -> str:
 
 def journal_timeline(runs: str, story_id: str) -> typing.List[typing.Tuple[datetime.datetime, str, str, Facts]]:
     """[(time, kind, stage, fields)] of a story's journal, by time — a union merge interleaves lines."""
-    journal = os.path.join(evidence_dir(runs, story_id), "journal.tsv")
+    journal = journal_in(evidence_dir(runs, story_id))
     if not os.path.isfile(journal):
         return []
     events: typing.List[typing.Tuple[datetime.datetime, str, str, Facts]] = []
@@ -321,7 +321,7 @@ class StatusFactFiles(StatusFacts):
         return list(decision_files(self._cwd))
 
     def has_journal(self, story_id: str) -> bool:
-        return os.path.isfile(os.path.join(evidence_dir(self._runs, story_id), "journal.tsv"))
+        return os.path.isfile(journal_in(evidence_dir(self._runs, story_id)))
 
     def flaky_tests(self, story_id: str) -> typing.List[str]:
         return list(flaky_tests(self._runs, story_id))

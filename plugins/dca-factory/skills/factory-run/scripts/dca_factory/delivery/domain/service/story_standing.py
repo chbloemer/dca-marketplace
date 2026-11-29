@@ -118,6 +118,10 @@ class StoryStanding(DomainService):
             return Standing(StateName.STOPPED, None, Detail("the judge found a story conflict"))
         if Mark.INTEGRATE_REFUSED in run.marks:
             refused = run.integrate_report.integration() if run.integrate_report else frozenset()
+            if Refusal.CHECKOUT in refused and Mark.CHECKOUT_CHANGED in run.marks:
+                return Standing(StateName.IN_PROGRESS, self._workflow.role(Role.INTEGRATES), Detail(
+                    "the story or the main checkout changed since it could not take the story's commit — "
+                    "integrated again"))
             if Refusal.CHECKOUT in refused:
                 return Standing(StateName.STOPPED, None, Detail(
                     "the main checkout could not take the story's commit — see "

@@ -11,8 +11,8 @@ import os
 import time
 import typing
 from .story_layout import delivered_on, is_delivered, story_files, story_folder, story_id_of
-from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, JOURNAL, read_profile, resolve_profile
-from .journal_files import append_event, Event, journal_path, read_events
+from .....sharedkernel.adapter.outgoing.profile.profile_files import journals_under, evidence_dir, JOURNAL, read_profile, resolve_profile
+from .journal_files import append_event, fold_journal, Event, journal_path, read_events
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
 from ....application.status.texts import parse_time
 from .run_marks import verdict_in
@@ -120,7 +120,7 @@ def prune_raw(runs: str, epics: str, days: typing.Optional[int] = None,
         days = keep_days(read_profile(resolve_profile(None, os.getcwd())))
     limit = (now or time.time()) - days * 86400
     pruned: typing.List[typing.Tuple[str, int]] = []
-    candidates = [j for j in sorted(glob.glob(os.path.join(evidence_dir(runs, "*"), JOURNAL)))
+    candidates = [j for j in sorted(journals_under(evidence_dir(runs)))
                   if raw_material(os.path.dirname(j))]
     if not candidates:
         return pruned
@@ -146,6 +146,7 @@ def prune_raw(runs: str, epics: str, days: typing.Optional[int] = None,
         for name in raw:
             os.remove(name)
         append_event(journal, PRUNED, "-", f"files={len(raw)}", f"days={days}")
+        fold_journal(folder)                    # the story is delivered: its record is the committed journal
         pruned.append((story_id, len(raw)))
     return pruned
 

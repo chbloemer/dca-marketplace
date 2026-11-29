@@ -103,6 +103,7 @@ class Mark(enum.Enum):
     - PLAN_REFUSED     the plan gate refused the story;
     - REPAIRED         the story or its epic changed since that refusal;
     - INTEGRATE_REFUSED  the integrate gate refused the story, and no build wrote since;
+    - CHECKOUT_CHANGED the story or the main checkout changed since the main checkout refused the story's commit;
     - WORKTREE         the story has its worktree;
     - ADOPT_PASSED     the adopt gate passed after the judge's file was written;
     - DOCUMENT_PASSED  the document gate passed after its file was written."""
@@ -113,6 +114,7 @@ class Mark(enum.Enum):
     PLAN_REFUSED = "plan-refused"
     REPAIRED = "repaired"
     INTEGRATE_REFUSED = "integrate-refused"
+    CHECKOUT_CHANGED = "checkout-changed"
     WORKTREE = "worktree"
     ADOPT_PASSED = "adopt-passed"
     DOCUMENT_PASSED = "document-passed"

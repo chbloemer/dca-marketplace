@@ -13,7 +13,7 @@ import re
 import time
 import typing
 from .story_layout import file_digest
-from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
+from .....sharedkernel.adapter.outgoing.profile.profile_files import journal_in, evidence_dir
 from ..git.repository import git
 from .decision_record_files import NOTHING
 from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
@@ -513,7 +513,7 @@ def switched_off(before: typing.List[str], now: typing.List[str]) -> bool:
 
 def stage_windows(runs: str, story_id: str) -> typing.List[typing.Tuple[int, float]]:
     """(start, end) of every stage window in the story's journal, as epoch seconds; an open one ends now."""
-    journal = os.path.join(evidence_dir(runs, story_id), "journal.tsv")
+    journal = journal_in(evidence_dir(runs, story_id))
     windows: typing.List[typing.Tuple[int, float]] = []
     open_: typing.Dict[str, int] = {}
     if not os.path.isfile(journal):
