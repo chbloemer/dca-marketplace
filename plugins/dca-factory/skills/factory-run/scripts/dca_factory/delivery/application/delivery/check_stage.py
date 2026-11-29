@@ -97,6 +97,8 @@ class Check(typing.NamedTuple):
     rules: typing.Tuple[Bound, ...]
     #: what it said about its stages where it registered
     select: Stages = None
+    #: it judges the stage's own hand-over — its output: a gate before the stage, over its inputs, does not run it
+    judges_output: bool = False
 
 
 #: The checks a gate run holds a story to, in this order: every check that needs no process first, and a refusal among
@@ -149,11 +151,13 @@ def placed(entry: Check, workflow: Workflow) -> Check:
 
 def check(name: str, stages: Stages = None, needs_process: bool = False,
           unrun: typing.Optional[typing.Callable[[Run], typing.List[str]]] = None,
-          kinds: typing.FrozenSet[StoryKind] = ALL_KINDS, *, rule: Rules) -> typing.Callable[[CheckRun], CheckRun]:
+          kinds: typing.FrozenSet[StoryKind] = ALL_KINDS, *, rule: Rules,
+          judges_output: bool = False) -> typing.Callable[[CheckRun], CheckRun]:
     """Register a check against the workflow's stages: `stages` names rows (None — every gated stage) or is a
     predicate over a row, placed once the workflow is loaded; `kinds` the story kinds it holds; `rule` what it holds
-    the story to — one rule, or one per name it reports under, by id. A check without a rule is no check: the rulebook
-    could not show it."""
+    the story to — one rule, or one per name it reports under, by id; `judges_output` where it judges the stage's own
+    hand-over, which a gate before the stage does not read. A check without a rule is no check: the rulebook could not
+    show it."""
     if name not in ORDER:
         raise ValueError(f"check {name}: not in the checks' order")
 
@@ -163,7 +167,7 @@ def check(name: str, stages: Stages = None, needs_process: bool = False,
 
     def register(function: CheckRun) -> CheckRun:
         entry = Check(name, function, (), needs_process, unrun or (lambda run: [name]), kinds,
-                      bind(rules, RulePart.CHECK, function, (), kinds), stages)
+                      bind(rules, RulePart.CHECK, function, (), kinds), stages, judges_output)
         CHECKS.append(placed(entry, workflow()) if loaded() else entry)
         CHECKS.sort(key=lambda c: ORDER.index(c.name))
         return function
@@ -187,9 +191,11 @@ on_load(place)
 
 def run_checks(run: Run) -> None:
     """The stage's checks over the run: those that start no process first; a refusal among them leaves the others
-    unrun and named."""
+    unrun and named. A gate before its stage runs none that judges the stage's own hand-over: that is the stage's
+    output, whatever an earlier pass left of it."""
     kind = StoryKind(run.kind)
-    chosen = [c for c in CHECKS if run.stage.name in c.stages and kind in c.kinds]
+    chosen = [c for c in CHECKS if run.stage.name in c.stages and kind in c.kinds
+              and not (c.judges_output and before(run))]
     for entry in (c for c in chosen if switched_off(c)):
         run.result.skip(entry.name, f"not run — {', '.join(b.rule for b in entry.rules)} disabled (state: disabled)")
     chosen = [c for c in chosen if not switched_off(c)]
@@ -204,6 +210,11 @@ def run_checks(run: Run) -> None:
         return
     for entry in process:
         entry.run(run)
+
+
+def before(run: Run) -> bool:
+    """Whether the run is the gate before its stage (`--before`) — over the stage's inputs alone."""
+    return bool(getattr(run.args, "before", False))
 
 
 def switched_off(entry: Check) -> bool:

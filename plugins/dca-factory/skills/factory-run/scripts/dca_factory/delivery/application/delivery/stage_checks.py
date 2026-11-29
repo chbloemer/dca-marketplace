@@ -7,7 +7,7 @@ import typing
 
 from ....building_blocks import DomainException, UseCaseException
 from ...domain.model.stage import Role, Stage, StageName, StoryKind, TESTED_KINDS, Trait
-from ...domain.model.plan_facts import HandOverName
+from ...domain.model.plan_facts import Amendments, HandOverName
 from ...domain.model.profile_facts import ContractNumber
 from ...domain.model.story_words import Count, Place, ScenarioKey, Selector
 from ...domain.model.test_facts import MappedTest, TestTable
@@ -134,7 +134,7 @@ def _pipeline(run: Run) -> None:
     run.result.take(GuardChecks.untouched(run.story, run.evidence))
 
 
-@check("guarded", stages=("plan",), rule="GATE-GUARDED")
+@check("guarded", stages=("plan",), rule="GATE-GUARDED", judges_output=True)
 def _guarded(run: Run) -> None:
     run.result.take(GuardChecks.announced(run.story, run.evidence))
 
@@ -175,7 +175,7 @@ def _tests_committed(run: Run) -> None:
 @check("plan-files", stages=("build",), rule="GATE-PLAN-FILES")
 def _plan_files(run: Run) -> None:
     if run.contract.value >= PLAN_FILES_CONTRACT.value:
-        run.result.take(DesignChecks.plan_files(run.story, run.evidence))
+        run.result.take(DesignChecks.plan_files(run.story, run.evidence, amendments(run)))
 
 
 @check("round-scope", stages=("build",), rule="GATE-ROUND-SCOPE")
@@ -231,7 +231,8 @@ def _files_listed(run: Run) -> None:
     run.result.take(KeptChecks(workflow()).tests_kept(run.story, run.evidence))
 
 
-@check("invariants", stages=lambda stage: red(stage) or stage.role is Role.PLANS, rule="GATE-INVARIANTS")
+@check("invariants", stages=lambda stage: red(stage) or stage.role is Role.PLANS, rule="GATE-INVARIANTS",
+       judges_output=True)
 def _invariants(run: Run) -> None:
     """At the plan gate the line each changed domain type has under `## Invariants` — the plan is where it is missing;
     at a red gate the whole check: the line, the table and each rule's own test."""
@@ -268,13 +269,24 @@ def plan_held_to(run: Run) -> ContractNumber:
     return typing.cast(ContractNumber, run.evidence.plan_origin(run.story.id).held_to(profile))
 
 
+def amendments(run: Run) -> Amendments:
+    """What the stages after the plan amended of it, read once per gate run — the one reader `plan-files`,
+    `invariants-cover` and `tests-planned` take it from, the homes the plan's contract had (`plan_held_to`)."""
+    cached = getattr(run, "plan_amendments", None)
+    if cached is None:
+        cached = run.evidence.amendments(run.story.id, plan_held_to(run))
+        run.plan_amendments = cached
+    return typing.cast(Amendments, cached)
+
+
 @check("tests-planned", stages=("test",), kinds=frozenset((StoryKind.STORY,)), rule="GATE-TESTS-PLANNED")
 def _tests_planned(run: Run) -> None:
     if plan_held_to(run).value >= TESTS_PLANNED_CONTRACT.value:
-        run.result.take(DesignChecks.tests_planned(run.story, mapped(run), run.evidence))
+        run.result.take(DesignChecks.tests_planned(run.story, mapped(run), run.evidence, amendments(run)))
 
 
-@check("adapter-shape", stages=("plan",), kinds=frozenset((StoryKind.STORY,)), rule="GATE-ADAPTER-SHAPE")
+@check("adapter-shape", stages=("plan",), kinds=frozenset((StoryKind.STORY,)), rule="GATE-ADAPTER-SHAPE",
+       judges_output=True)
 def _adapter_shape(run: Run) -> None:
     if plan_held_to(run).value >= ADAPTER_SHAPE_CONTRACT.value:
         run.result.take(ThenChecks.adapter_shape(run.story, run.evidence))
@@ -283,7 +295,7 @@ def _adapter_shape(run: Run) -> None:
 @check("invariants-cover", stages=("build", "tidy"), kinds=frozenset((StoryKind.STORY,)), rule="GATE-INVARIANTS-COVER")
 def _invariants_cover(run: Run) -> None:
     if plan_held_to(run).value >= INVARIANTS_COVER_CONTRACT.value:
-        run.result.take(DesignChecks.invariants_cover(run.story, run.evidence))
+        run.result.take(DesignChecks.invariants_cover(run.story, run.evidence, amendments(run)))
 
 
 @check("minor-question", stages=("test", "build", "tidy"), rule="GATE-MINOR-QUESTION")
@@ -333,7 +345,7 @@ def _decisions(run: Run) -> None:
             run.result.take((item,))
 
 
-@check("plan-adopts", stages=("plan",), rule="GATE-PLAN-ADOPTS")
+@check("plan-adopts", stages=("plan",), rule="GATE-PLAN-ADOPTS", judges_output=True)
 def _plan_adopts(run: Run) -> None:
     run.result.take(AdoptChecks.found(run.story, run.evidence))
 

@@ -42,3 +42,50 @@ class JournalMarks(Value):
 
     def has(self, kind: MarkKind, name: MarkName) -> typing.Optional[Seq]:
         return self.seqs.get((kind, name))
+
+
+class Digest(Value):
+    """A hand-over's content as a gate event names it — `gone` where there was none."""
+
+    value: str
+
+    def names(self, now: "Digest") -> bool:
+        """Whether this recorded digest names the content <now>: the same, or the shorter stamp of an older gate its
+        prefix; `gone` names only `gone`."""
+        if GONE in (self.value, now.value):
+            return self.value == now.value
+        return self.value == now.value or (len(self.value) >= 12 and now.value.startswith(self.value))
+
+
+#: The digest of a hand-over that was not there.
+GONE = "gone"
+
+
+class HandOverRead(Value):
+    """One hand-over a gate read, and its content as the gate read it."""
+
+    name: MarkName
+    digest: Digest
+
+
+class GateVerdict(Value):
+    """A gate's verdict that let the story on — it passed, or every check passed and a person is asked —, as the journal
+    keeps it: its stage, its number, and each hand-over it read."""
+
+    stage: MarkName
+    seq: Seq
+    reads: typing.Tuple[HandOverRead, ...]
+
+    def read(self, name: MarkName) -> typing.Optional[Digest]:
+        """The content of <name> the gate read — None where it did not read it, or found none."""
+        found = next((r.digest for r in self.reads if r.name == name), None)
+        return None if found is None or found.value == GONE else found
+
+
+class HandOverNow(Value):
+    """A hand-over as it stands: its content, and the number of the event that first saw this content — 0 where none
+    did."""
+
+    name: MarkName
+    digest: Digest
+    seen: Seq

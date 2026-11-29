@@ -48,7 +48,7 @@ from ..git.checkout import Checkouts
 from ..files.windows import freeze_all
 from ..files.usage_files import journal_usage
 from ..files.run_marks import back_in, run_stories, step_open
-from ..files.journal_files import journal_writer
+from ..files.journal_files import journal_events, journal_writer
 from ..files.kept_files import stale_red_proof
 from ..stack.commands import run as run_command
 from ..git.integration import integration_target, lost_text
@@ -59,7 +59,7 @@ from ..files.guarded_files import announced_changes, guarded_set, present_files
 from ..files.round_files import clear_fresh, fresh_stage, ROUNDS_RECORD
 from ..files.pipeline_digest import GATE_FILES, PIPELINE_FILES, STAMP, pipeline_digest
 from ..files.snapshots import Edge
-from ..files.verdicts import hand_over_digest, inputs_digest, standing_pass
+from ..files.verdicts import hand_over_reads, inputs_digest, reads_field, standing_pass
 from ..tools.tool_choice import ToolChoice
 from ..tools.tool_processes import err, exit_field, flush, ToolProcesses, utc
 from ....application.shared.run_stop import Stopped
@@ -837,8 +837,9 @@ class Run(ProfileSource):
             self.gates.owned("end", window, story, 1)
             raise
 
-    def gate(self, stage: str, story: str, gate_path: typing.Optional[str] = None) -> int:
-        """The gate of <stage> over <story> (`GateProcess.gate`), never under a pipeline that changed under the run."""
+    def gate(self, stage: str, story: str, gate_path: typing.Optional[str] = None, before: bool = False) -> int:
+        """The gate of <stage> over <story> (`GateProcess.gate`), never under a pipeline that changed under the run;
+        <before> the stage, over its inputs alone."""
         gate_path = gate_path or self.gate_path
         if not os.path.isfile(gate_path):
             err(f"factory: no gate at {gate_path} — run 'factory.sh setup'")
@@ -847,12 +848,12 @@ class Run(ProfileSource):
         os.makedirs(self.evidence(story), exist_ok=True)
         if self.guard_pipeline(stage, story):
             raise Stopped(7)
-        if self.verdict_stands(stage, story):
+        if self.verdict_stands(stage, story, before):
             return 0
-        return self.gates.gate(stage, story, gate_path)
+        return self.gates.gate(stage, story, gate_path, before)
 
     @decides("RUN-WINDOW-4")
-    def verdict_stands(self, stage: str, story: str) -> bool:
+    def verdict_stands(self, stage: str, story: str, before: bool = False) -> bool:
         """A builder stage's gate whose newest verdict on today's inputs is a pass is not judged again: the pass stands,
         journaled as standing (`reused=<seq>`) so the order of the passes stays the story's. Only the builder's gates —
         the verifier's and integrate's deliver, and a delivery is no verdict to reuse."""
@@ -865,15 +866,19 @@ class Run(ProfileSource):
             story_path: typing.Optional[str] = find_story(place("epics"), story)
         except GateError:
             story_path = None
-        inputs = inputs_digest(os.getcwd(), runs, story, stage, story_path, self.checkouts)
+        inputs = inputs_digest(os.getcwd(), runs, story, stage, story_path, self.checkouts, before)
         passed = standing_pass(runs, story, stage, inputs)
         if passed is None:
             return False
         print(f"factory: gate '{stage}' passed on these inputs at journal line {passed} — the verdict stands, it is not "
               f"judged again.")
-        self.journal_line(story, "\t".join([utc(), "gate", stage, "exit=0", "by=runner",
-                                             f"inputs={inputs}", f"hand_over={hand_over_digest(runs, story, stage)}",
-                                             f"reused={passed}"]))
+        stood: typing.Mapping[str, str] = next((e["fields"] for e in journal_events(runs, story)
+                                                if e["seq"] == passed), {})
+        self.journal_line(story, "\t".join([utc(), "gate", stage, "exit=0", "by=runner"]
+                                            + ([f"contract={stood['contract']}"] if stood.get("contract") else [])
+                                            + (["before=1"] if before else [])
+                                            + [f"inputs={inputs}", reads_field(hand_over_reads(runs, story, stage, before)),
+                                               f"reused={passed}"]))
         return True
 
 
@@ -1001,8 +1006,8 @@ class Run(ProfileSource):
         prompts = [(f"Review the change of backlog story {story} from the {name} perspective: apply the `{carrier}` "
                     f"skill to the diff {self.evidence(story)}/story.diff, as *A review the runner started* in "
                     f"{every} says. Its input beside the diff: the story and its epic (epic.md "
-                    f"beside it), {self.runs}/{story}/plan.md, tests.md and build.md, and the product and technical "
-                    f"description. Your report: {folder}/{name}.md. "
+                    f"beside it), {self.runs}/{story}/plan.md with its amendments.md, tests.md and build.md, and the "
+                    f"product and technical description. Your report: {folder}/{name}.md. "
                     f"{self.where_things_are(self.tools.tool_for(f'review:{name}', tool), story)}")
                    for name, carrier in zip(names, carriers)]
         if dry:
@@ -1109,20 +1114,9 @@ class Run(ProfileSource):
                 f"(`<Class>--<method>.patch`, the smallest change to the production code that turns it red).")
 
     def gate_before(self, stage: str, story: str) -> int:
-        """The gate of <stage> before the stage runs. A hand-over an earlier pass left — a story stopped and resumed,
-        or started again `--from` the stage — is set aside while the gate runs and put back after it: it is the
-        stage's input, not yet its output, and the gate after it checks what the stage writes."""
-        artefact = self.artefact(story, stage)
-        if not os.path.isfile(artefact):
-            return self.gate(stage, story)
-        aside = f"{self.evidence(story)}/{os.path.basename(artefact)}.before-gate"
-        os.makedirs(self.evidence(story), exist_ok=True)
-        os.replace(artefact, aside)
-        try:
-            return self.gate(stage, story)
-        finally:
-            if not os.path.isfile(artefact):
-                os.replace(aside, artefact)
+        """The gate of <stage> before the stage runs (`--before`): it judges the stage's inputs — never the stage's own
+        hand-over, which is its output, whatever an earlier pass left of it — and opens a new pass of the stage."""
+        return self.gate(stage, story, before=True)
 
     def quiet_gate(self, stage: str, story: str) -> int:
         """A gate whose lines nobody reads — the runner asks it only whether a file already holds."""

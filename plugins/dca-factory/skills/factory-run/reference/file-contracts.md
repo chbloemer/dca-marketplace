@@ -137,7 +137,7 @@ nothing rewrites it. A line without `seq=` takes its position in the file.
 | `step-start` · `step-end` | the runner's own step: `integrate` (merge, gate, fast-forward), `merge` (a resumed story brought onto the main line), `format` (`formatFix:` over a resolution) | `by=runner` at the start, `exit=0` or `stopped` at the end | the runner — read as running where no stage runs; no stage's figures count it. A delivery ends the integrate step itself, with its `gate` line, before its commit: the delivery commit holds the story's whole record |
 | `window-start` · `window-end` | the work outside a stage (`backlog`, `decisions`) | `tool=` at the start; `request=<id>` where a request's process opened it | `--window-start`, `--window-end` |
 | `usage` | the stage or the window | `tool=`, then `model=`, `input=`, `cache_read=`, `cache_write=`, `output=`, `cost=` where the tool reports a price and `seconds=` for a runner invocation — or `unknown`; in a session `window=<start>/<end>` with `session=<tool>:<id>` until the log is read, then a second line with the numbers and the same `window=`; a window a request opened carries `request=<id>` and its even share of the request process's priced usage | the runner, the stage and window marks |
-| `gate` | the stage the gate ran for | `exit=<n>`; `fail=<check>,…` on a refusal, and `tests=<selector>,…` (at most twenty) where a refused test check names its failing tests; `by=runner`, `by=<stage>` (a stage's own run under the runner) or `by=session`; the plan gate's refusal adds `backlog=<digest>` of the story and its epic; `flaky=<test>,…` names the tests outside the story that a whole suite ran red and a run of their own green (WP-113); `inputs=<digest>` of what it judged — the gate's version, the stage, the story's folder, its epic, the hand-overs up to the stage's own, the project's tree without the run's protocol (left out outside a repository) — and `hand_over=<digest>` of the stage's own hand-over (`gone` for none); a builder stage's pass that stands on the same inputs is journaled by the runner with `reused=<seq>` of the line it stands on instead of being judged again (`RUN-WINDOW-4`) | the gate, on every run over a story |
+| `gate` | the stage the gate ran for | `exit=<n>`; `fail=<check>,…` on a refusal, and `tests=<selector>,…` (at most twenty) where a refused test check names its failing tests; `by=runner`, `by=<stage>` (a stage's own run under the runner) or `by=session`; the plan gate's refusal adds `backlog=<digest>` of the story and its epic; `flaky=<test>,…` names the tests outside the story that a whole suite ran red and a run of their own green (WP-113); `contract=<n>` the contract it held the story to; `before=1` for the gate before a stage (the plan's), which reads none of the stage's own hand-over and of the tree only what the project describes (the description, the spec, the profiles, the context map, the instruction files); `inputs=<digest>` of what it judged — the gate's version, the stage, the story's folder, its epic, the hand-overs it read, the project's tree without the run's protocol (left out outside a repository) — and `read=<hand-over>@<digest>,…` of each hand-over it read (`gone` for none): a gate after a stage reads the stages' up to its own and, after the plan, `amendments.md`; a builder stage's pass that stands on the same inputs is journaled by the runner with `reused=<seq>` of the line it stands on instead of being judged again (`RUN-WINDOW-4`) | the gate, on every run over a story |
 | `wrote` | a hand-over: `plan.md`, `tests.md`, `build.md`, `tidy.md`, `judge.md`, `document.md` | `sha=<digest>` of its content, `sha=gone` once it is removed; `same=1` for a file of the window's stages that a window run to its end left as it was | the gate, at a window's start and end and at every gate run, for each file whose content differs from its last `wrote` |
 | `outdated` | `document.md` | `by=integrate` | the runner, when the integrate gate refuses |
 | `questioned` | `backlog` | `digest=<story digest>`, `request=<id>` | the runner, for each draft a wish or a next-stories request wrote: its question pass ran on the story as it stands — a release of it then needs no skill |
@@ -170,13 +170,33 @@ The journals are committed: the install's `.gitignore` keeps the pipeline's fold
 `<evidence>/<story>/journal.tsv` in, `merge=union` merges them, and the delivery's commit on the main line carries
 them.
 
-**The current pass.** A stage file counts from its last `wrote`, or from a later pass of its own gate (or its exit 3: every check passed, a person is asked) for
-`test`, `build`, `tidy` and `document` — those gates run after their file is written, so a pass vouches for the
-file as it stands. An `outdated` after that makes it an earlier pass's. In the stages' order, a file that counts
-from before the file ahead of it belongs to an earlier pass, and so does every file after it. A plan refusal holds
-while the story and its epic still match its `backlog=` digest; an integrate refusal holds until a `wrote
-build.md` follows it. A skeleton (`plan.md`, `document.md`) is the pipeline's only where the pipeline wrote it in
-that run: a file an earlier pass left is the stage's to bring up to date or leave as it is, and its gate decides.
+**The current pass.** A stage file holds while a gate that read it let the story on (exit 0, or exit 3: every check
+passed, a person is asked) with every stage file up to it as it stands now — its `read=`; a gate from before `read=`
+read what the journal had seen of each file when it ran. A later change of an earlier stage's file undoes it, a change
+of a later one or of `amendments.md` does not; an `outdated` after the gate makes it an earlier pass's. A file no gate
+reads before the running one (`judge.md`) holds where its content was written after the content of the file ahead of
+it. In the stages' order, the first file that does not hold and every file after it belong to an earlier pass. The
+order of the writes decides nothing else. A plan refusal holds while the story and its epic still match its
+`backlog=` digest; an integrate refusal holds until a `wrote build.md` follows it. A skeleton (`plan.md`,
+`document.md`) is the pipeline's only where the pipeline wrote it in that run: a file an earlier pass left is the
+stage's to bring up to date or leave as it is, and its gate decides.
+
+**The plan and its amendments.** A plan pass begins with the gate before the plan stage (`before=1`); the first
+passing gate of the pass that read `plan.md` fixes it (`plan-kept`): a stage after the plan never changes it. What a
+later stage adds or takes back is an amendment, in `.dca-factory/runs/<story>/amendments.md` — one file, one reader
+for `plan-files`, `invariants-cover` and `tests-planned`:
+
+```markdown
+## Invariants
+- <Element>: <rule>; <rule>              (a domain type the plan did not weigh, or `none — <why>`)
+## Files
+- `<path>` — <why>                       (a planned file taken back)
+## Tests
+- `<old Class#method>` → `<new Class#method>`[, `<new>`] — <why>   (a planned test renamed or split; `→ none` dropped)
+```
+
+A plan that came about under a contract before 44 also has its amendments where its contract kept them: build.md's
+`## Invariants` and `## Plan changes`, tests.md's `## Plan changes`.
 
 **Refusals.** `factory-cli.py --refusals [--story <id>] [--format json]` (`factory.sh status --refusals`) counts
 each story's `gate` lines with `exit=1`: the runner's (`by=runner`, or no `by`) apart from the stages' own

@@ -15,9 +15,7 @@ order: 3
      persistence; assert what the use case returns, stores or publishes; external systems stubbed at the protocol
      (`http.stub:`). A bare `integration` in an older plan = port.
    - `integration (adapter: <Adapter>, test: <Class>#<method>)`: the adapter's translation against a stubbed input
-     port answering with the outcome, under exactly the plan's name, mapped to that criterion (`tests-planned`). A round
-     that renames, splits or drops it writes `- `<old>` → `<new>` — <why>` under `## Plan changes` in tests.md, never
-     into plan.md.
+     port answering with the outcome, under exactly the plan's name, mapped to that criterion (`tests-planned`).
    - A refusal the stub answers with is the one the criterion's port test proves, in the `## Context` style (returned:
      the same case; thrown: the very failure type); both tests stand in the criterion's rows.
    - **A stored-state clause is never asserted at the adapter level** — the stub answers what you told it, so the test

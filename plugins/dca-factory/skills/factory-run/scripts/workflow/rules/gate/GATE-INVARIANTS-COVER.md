@@ -9,7 +9,7 @@ kinds:
 - story
 reports:
 - invariants-cover
-pass: every domain type the story's change touched has a line under `## Invariants` — the plan's, or build.md's for a type the build reached
+pass: every domain type the story's change touched has a line under `## Invariants` — the plan's, or the amendments' for a type a later stage reached
 fail: a domain type the story changed has no line under the plan's `## Invariants`
 ---
 
@@ -24,4 +24,6 @@ The domain layer is where the profile's `layer.domain` places it — blank-separ
 project with the method's configuration (`dca.profile.yaml`) and no such line, every folder named `domain` or
 `<Project>.Domain`. A type is
 a changed production file there, named by its file; a test source, a file of no type of its own (`package-info`,
-`__init__`, `index`) is none. Its line names it, with its rules or `none — <why>`.
+`__init__`, `index`) is none. Its line names it, with its rules or `none — <why>`, under the plan's `## Invariants`
+or under `## Invariants` in the run's amendments (`amendments.md`) — one reader for every check of the plan's form; a
+plan that came about under a contract before 44 also has them in build.md's `## Invariants`.

@@ -1,5 +1,8 @@
-"""The plan's stamp in the journal: a passing plan gate records the plan's digest and the contract it held the plan
-to (`plan=`, `contract=`), so a later gate knows which rules the plan came about under (`PlanOrigin`)."""
+"""The plan's stamp in the journal: the first passing gate of the current plan pass that read the plan — the plan gate
+the plan stage runs over what it wrote, else the first gate after it — records the plan's digest among what it read
+(`read=plan.md@<digest>`) and the contract it held the story to (`contract=`). A plan pass begins with the gate
+before the plan stage (`before=1`), which reads no plan; the plan stays as its stamp says until the next one begins, so
+a later stage cannot change it (`PlanOrigin`). No write order decides: only what the gates recorded they judged."""
 
 from __future__ import annotations
 
@@ -8,8 +11,11 @@ import os
 import typing
 
 from .journal_files import journal_events
+from .verdicts import GONE, digest_of, recorded_reads, same_digest
+from ..pipeline.stage_rows import stage_files, stage_of
 from ....domain.model.plan_facts import PlanOrigin, PlanStamp
 from ....domain.model.profile_facts import ContractNumber
+from ....domain.model.stage import Role
 
 
 def plan_digest(runs: str, story_id: str) -> str:
@@ -21,42 +27,40 @@ def plan_digest(runs: str, story_id: str) -> str:
         return hashlib.sha256(handle.read()).hexdigest()[:12]
 
 
-def plan_stamp_fields(runs: str, story_id: str, contract: int) -> typing.List[str]:
-    """A passing plan gate's stamp: the plan's digest and the contract it was held to."""
-    digest = plan_digest(runs, story_id)
-    return [f"plan={digest}", f"contract={contract}"] if digest else []
+def opens_plan_pass(event: typing.Mapping[str, typing.Any]) -> bool:
+    """A passing gate before the plan stage — the start of a plan pass: `before=1`; a plan gate of an older gate that
+    recorded no plan it read (no `read=`, its stamp or own hand-over none) was one too."""
+    fields = event["fields"]
+    if event["kind"] != "gate" or event["name"] != stage_of(Role.PLANS) or fields.get("exit") != "0":
+        return False
+    if fields.get("before") == "1":
+        return True
+    return "read" not in fields and recorded_reads(event).get(stage_files()[stage_of(Role.PLANS)], GONE) == GONE
 
 
 def plan_origin(runs: str, story_id: str) -> PlanOrigin:
-    """The stamp of the first passing plan gate that saw the plan as it stands; a plan only gates without a stamp have
-    passed is from before the stamps; a plan no passing gate has seen is new."""
-    digest = plan_digest(runs, story_id)
+    """The plan as the journal's verdicts know it: in the current plan pass — since the newest gate before the plan
+    stage —, the first passing gate that read a plan stamped it; the plan as it stands is that one (stamped, with the
+    contract that gate held the story to) or another (changed after its gate). No gate of the pass read a plan yet: a
+    new plan; plan gates passed, but none ever stamped a plan: a plan from before the stamps."""
+    name = stage_files()[stage_of(Role.PLANS)]
+    now = digest_of(os.path.join(runs, story_id, name))
+    if now == GONE:
+        return PlanOrigin(PlanStamp.NEW)
     events = journal_events(runs, story_id)
-    passed = [event for event in events
-              if event["kind"] == "gate" and event["name"] == "plan" and event["fields"].get("exit") == "0"]
-    for event in passed:
-        if digest and event["fields"].get("plan") == digest and event["fields"].get("contract", "").isdigit():
-            return PlanOrigin(PlanStamp.STAMPED, ContractNumber(int(event["fields"]["contract"])))
-    if digest and passed and not any("plan" in event["fields"] for event in passed):
-        return PlanOrigin(PlanStamp.BEFORE_STAMPS)
-    if digest and any(event["fields"].get("plan") for event in passed) and rewritten_after_a_later_gate(events):
-        return PlanOrigin(PlanStamp.CHANGED)
+    passed = [e for e in events if e["kind"] == "gate" and e["fields"].get("exit") == "0"]
+    plan_gates = [e for e in passed if e["name"] == stage_of(Role.PLANS)]
+    if plan_gates and not any(recorded_reads(e).get(name, GONE) != GONE for e in passed):
+        if not any("before" in e["fields"] or "read" in e["fields"] for e in plan_gates):
+            return PlanOrigin(PlanStamp.BEFORE_STAMPS)
+    opened = max((i for i, e in enumerate(passed) if opens_plan_pass(e)), default=-1)
+    for event in passed[opened + 1:]:
+        stamp = recorded_reads(event).get(name, GONE)
+        if stamp == GONE:
+            continue
+        contract = event["fields"].get("contract", "")
+        held = ContractNumber(int(contract)) if contract.isdigit() else None
+        if same_digest(stamp, now):
+            return PlanOrigin(PlanStamp.STAMPED, held)
+        return PlanOrigin(PlanStamp.CHANGED, held)
     return PlanOrigin(PlanStamp.NEW)
-
-
-#: The gates of the stages after the plan — a plan written after one of them was rewritten by a later stage.
-LATER_GATES = ("test", "build", "tidy", "document")
-
-
-def rewritten_after_a_later_gate(events: typing.Sequence[typing.Any]) -> bool:
-    """Whether the last write of plan.md came after a gate of a later stage, with no plan gate between — a later stage
-    rewrote the plan. A plan stage that plans again after an answer writes it after the plan gate, which runs before it."""
-    last_write = max((i for i, e in enumerate(events) if e["kind"] == "wrote" and e["name"] == "plan.md"), default=None)
-    if last_write is None:
-        return False
-    for event in reversed(events[:last_write]):
-        if event["kind"] == "gate" and event["name"] == "plan":
-            return False
-        if event["kind"] == "gate" and event["name"] in LATER_GATES:
-            return True
-    return False

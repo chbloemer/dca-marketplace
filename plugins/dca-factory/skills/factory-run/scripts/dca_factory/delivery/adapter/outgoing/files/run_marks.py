@@ -20,7 +20,10 @@ from ..git.repository import git
 from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from ....application.status.texts import parse_time
-from ....domain.model.journal_marks import JournalMarks, MarkKind, MarkName, Seq
+from ....domain.model.journal_marks import (
+    Digest, GateVerdict, HandOverNow, HandOverRead, JournalMarks, MarkKind, MarkName, Seq)
+from .verdicts import digest_of, GONE, read_hand_overs, recorded_reads
+from .story_layout import file_digest
 from ....domain.model.stage import StageName
 from ....application.shared.pipeline_workflow import workflow
 
@@ -192,16 +195,62 @@ def gate_passed_since(runs: str, story_id: str, gate: str, stage: str) -> bool:
         and marks.get(f"pass:{gate}", 0) >= marks.get(f"wrote:{stage_files()[stage]}", 0) > 0
 
 
-def current_stage_files(runs: str, story_id: str, order: typing.Iterable[str]) -> typing.Dict[str, str]:
-    """{stage: text} for the stage files of the story's current pass, from the journal's order alone. A stage that
-    ran again — a re-plan, a build after `changes-requested`, a test stage applying an answer — makes every later file
-    an earlier pass's: it stays on disk as history, but it no longer says where the story stands. A stage whose gate
-    passed after the file before it was written holds for this pass, though its own file is older: a shared session
-    that went back to its test stage after the build and had the build gate pass again."""
+def current_stage_files(runs: str, story_id: str, order: typing.Iterable[str],
+                        judging: typing.Optional[str] = None) -> typing.Dict[str, str]:
+    """{stage: text} for the stage files of the story's current pass. A stage holds while a gate that read its file let
+    the story on with every file up to it as it stands now (`Workflow.holding_by_verdicts`): a stage that ran again —
+    a re-plan, a build after `changes-requested`, a test stage applying an answer — changed a file the later stages'
+    gates read, and their files stay on disk as history, but they no longer say where the story stands. <judging> is
+    the stage whose gate runs now."""
     folder = os.path.join(runs, story_id)
+    order = list(order)
     present = {StageName(stage) for stage in order if os.path.isfile(os.path.join(folder, stage_files()[stage]))}
-    holding = workflow().holding(journal_marks(pass_marks(runs, story_id)), [StageName(s) for s in order], present)
+    events = journal_events(runs, story_id)
+    holding = workflow().holding_by_verdicts([StageName(s) for s in order], hand_overs_now(folder, present, events),
+                                             gate_verdicts(events), StageName(judging) if judging else None)
     return {stage.value: read_text(os.path.join(folder, stage_files()[stage.value])) for stage in holding}
+
+
+def gate_verdicts(events: typing.Sequence[typing.Any]) -> typing.List[GateVerdict]:
+    """The verdicts that let the story on — a pass, or every check passed and a person asked (exit 3) —, each with
+    the hand-overs it recorded it read. A gate from before `read=` recorded at most its own hand-over: what else it
+    read is the content the journal had seen of each when it ran. A hand-over marked an earlier pass's (`outdated`)
+    is no longer judged by a verdict before the mark."""
+    found: typing.List[typing.Tuple[str, int, typing.Dict[str, str]]] = []
+    seen: typing.Dict[str, str] = {}
+    outdated: typing.Dict[str, int] = {}
+    for event in events:
+        if event["kind"] == "wrote":
+            seen[event["name"]] = str(event["fields"].get("sha", GONE))[:16]
+        elif event["kind"] == "outdated":
+            outdated[event["name"]] = event["seq"]
+        elif event["kind"] == "gate" and event["fields"].get("exit") in ("0", "3"):
+            reads = recorded_reads(event)
+            if "read" not in event["fields"]:
+                reads = {**{name: seen.get(name, GONE) for name in read_hand_overs(event["name"])}, **reads}
+            found.append((event["name"], event["seq"], reads))
+    return [GateVerdict(MarkName(stage), Seq(seq), tuple(HandOverRead(MarkName(name), Digest(digest))
+                                                        for name, digest in reads.items() if seq > outdated.get(name, 0)))
+            for stage, seq, reads in found]
+
+
+def hand_overs_now(folder: str, present: typing.AbstractSet[StageName],
+                   events: typing.Sequence[typing.Any]) -> typing.Dict[StageName, HandOverNow]:
+    """{stage: its hand-over as it stands} — its digest, and the newest event that saw this content written; none
+    where it was marked an earlier pass's (`outdated`) since."""
+    found: typing.Dict[StageName, HandOverNow] = {}
+    for stage in present:
+        name = stage_files()[stage.value]
+        path = os.path.join(folder, name)
+        full = file_digest(path)
+        seen = 0
+        for event in events:
+            if event["kind"] == "wrote" and event["name"] == name:
+                seen = event["seq"] if event["fields"].get("sha") == full else 0
+            elif event["kind"] == "outdated" and event["name"] == name:
+                seen = 0
+        found[stage] = HandOverNow(MarkName(name), Digest(digest_of(path)), Seq(seen))
+    return found
 
 
 def backlog_digest(story_path: typing.Optional[str]) -> str:

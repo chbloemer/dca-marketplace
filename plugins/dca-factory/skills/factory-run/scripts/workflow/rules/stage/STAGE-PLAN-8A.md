@@ -19,5 +19,4 @@ order: 9
    - The build writes no guard not named here: an unplanned check is code no test asked for.
    - Name also the types the build will only reach (a new way to make an identifier from a request among them): the
      plan gate refuses a changed domain type without its line, the build gate one the change touched that the plan
-     never named (`invariants-cover`). One the build reaches after all gets its line in build.md, never a plan change
-     once tests are written.
+     never named (`invariants-cover`).

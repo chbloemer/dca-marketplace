@@ -31,7 +31,7 @@ Writes the production code that turns the story's red tests green, with the smal
 
 Read what every stage is told first (its file: in the prompt).
 
-Input, nothing else: the story, `plan.md`, `tests.md` (in `.dca-factory/runs/<story>/`), `## Look and feel` and
+Input, nothing else: the story, `plan.md` with its `amendments.md`, `tests.md` (in `.dca-factory/runs/<story>/`), `## Look and feel` and
 `## Qualities` of `product/overview.md` (or `product:`), in a repeat round the gate or judge report. Open the plan's
 and the tests' `## Files` first; search the tree only for the rest.
 Output: the production code and `.dca-factory/runs/<story>/build.md`.
@@ -89,4 +89,3 @@ That is the whole file: no criteria restated, no gate outcome; no hand-over edit
 <!-- rule: STAGE-BUILD-NOT3 -->
 <!-- rule: STAGE-BUILD-NOT4 -->
 <!-- rule: STAGE-BUILD-NOT5 -->
-<!-- rule: STAGE-BUILD-NOT6 -->

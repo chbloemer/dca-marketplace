@@ -6,6 +6,7 @@ import enum
 import typing
 
 from ....building_blocks import Value
+from .design_facts import ElementRules
 from .profile_facts import ByteSize, ContractNumber
 from .story_state import Detail
 from .story_words import Place, ScenarioKey, Selector
@@ -25,8 +26,8 @@ class PlannedTest(Value):
 
 
 class TestRename(Value):
-    """A planned test a later stage renamed, split or dropped, and why — tests.md's `## Plan changes`,
-    `- `<old>` → `<new>`[, `<new>`] — <why>`, or `→ none`. The plan stays as its gate passed it."""
+    """A planned test a later stage renamed, split or dropped, and why — `- `<old>` → `<new>`[, `<new>`] — <why>`, or
+    `→ none`. The plan stays as its gate passed it; the rename is an amendment (`Amendments`)."""
 
     old: Selector
     new: typing.Tuple[Selector, ...]
@@ -51,14 +52,13 @@ class PlanLevels(Value):
     adapter: typing.FrozenSet[ScenarioKey]
     both: typing.FrozenSet[ScenarioKey]
     named: typing.Tuple[PlannedTest, ...] = ()
-    renames: typing.Tuple[TestRename, ...] = ()
 
-    def held_names(self) -> typing.Tuple[PlannedTest, ...]:
-        """The adapter tests a criterion is held to: the plan's, each one a later stage renamed or split replaced by
-        its new names, one it dropped gone."""
+    def held_names(self, renames: typing.Tuple[TestRename, ...]) -> typing.Tuple[PlannedTest, ...]:
+        """The adapter tests a criterion is held to: the plan's, each one a later stage renamed or split (<renames>,
+        the amendments') replaced by its new names, one it dropped gone."""
         held: typing.List[PlannedTest] = []
         for planned in self.named:
-            rename = next((r for r in self.renames if planned.test is not None and same_test(planned.test, r.old)), None)
+            rename = next((r for r in renames if planned.test is not None and same_test(planned.test, r.old)), None)
             if rename is None:
                 held.append(planned)
             else:
@@ -83,18 +83,45 @@ class FileChange(enum.Enum):
 
 
 class PlannedFile(Value):
-    """A file the plan's `## Files` says becomes new or is removed, whether it is there after the build, and the reason
-    build.md's `## Plan changes` gives where the build took the planned change back."""
+    """A file the plan's `## Files` says becomes new or is removed, and whether it is there after the build."""
 
     place: Place
     change: FileChange
     _exists: bool
-    withdrawn: typing.Optional[Detail] = None
 
     @property
     def exists(self) -> bool:
         """Whether the file is there after the build."""
         return self._exists
+
+
+#: The one file of a run where the stages after the plan amend it, and the contract from which it is that file — a plan
+#: held to an earlier one keeps the homes its contract had (build.md's `## Invariants` and `## Plan changes`, tests.md's
+#: `## Plan changes`).
+AMENDMENTS_FILE = HandOverName("amendments.md")
+AMENDMENTS_CONTRACT = ContractNumber(44)
+
+
+class WithdrawnFile(Value):
+    """A planned file a later stage took back, and why — `- `<path>` — <why>`."""
+
+    place: Place
+    why: Detail
+
+
+class Amendments(Value):
+    """What the stages after the plan amended of it: the plan stays as its gate passed it, and every later change of
+    it stands in one file of the run (`amendments.md`) — a domain type's invariants the plan did not weigh, a planned
+    file taken back, a planned test renamed, split or dropped. The one answer the checks of the plan's form read beside
+    the plan (`plan-files`, `invariants-cover`, `tests-planned`)."""
+
+    invariants: typing.Tuple[ElementRules, ...] = ()
+    withdrawn: typing.Tuple[WithdrawnFile, ...] = ()
+    renames: typing.Tuple[TestRename, ...] = ()
+
+    def why_withdrawn(self, place: Place) -> typing.Optional[Detail]:
+        """Why a later stage took the planned file back — None where none did."""
+        return next((w.why for w in self.withdrawn if w.place == place), None)
 
 
 class AdoptRow(Value):
@@ -139,9 +166,10 @@ class PlannedDigest(enum.Enum):
 
 
 class PlanStamp(enum.Enum):
-    """What the journal knows of the plan as it stands: a passing plan gate stamped it with its contract; plan gates
-    passed before stamps existed and none stamped it; no gate has passed it yet — a new plan; or a stamped plan gate
-    passed it, and it was changed after — by a stage after the plan."""
+    """What the journal knows of the plan as it stands: the first gate of the current plan pass that read it passed it,
+    with its contract; plan gates passed before stamps existed and none stamped it; no gate of this plan pass has read
+    it yet — a new plan; or a gate of this plan pass passed another plan — it was changed after its gate. A plan pass
+    begins with the gate before the plan stage, which reads no plan."""
 
     STAMPED = "stamped"
     BEFORE_STAMPS = "before stamps"

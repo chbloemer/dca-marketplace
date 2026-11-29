@@ -10,6 +10,10 @@ from .hand_over_patterns import SELECTOR
 from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from ....domain.service.design_checks import CLAUSES_MARKER, INVARIANTS_MARKER
+from ....domain.model.design_facts import ElementName, ElementRules, Rule
+from ....domain.model.plan_facts import AMENDMENTS_CONTRACT, AMENDMENTS_FILE, Amendments, TestRename, WithdrawnFile
+from ....domain.model.story_state import Detail
+from ....domain.model.story_words import Place, Selector
 from .test_files import contains, in_package
 
 
@@ -274,7 +278,7 @@ def mocked_ports(text: str, markers: typing.Sequence[str], suffixes: typing.Iter
 
 #: A plan's `## Files` line that says what becomes of the file: `- `<path>` — changes: new …` or `… changes: removed …`.
 PLAN_FILE_LINE = re.compile(r"^\s*[-*]\s*`([^`]+)`\s*[—–-]+\s*changes:\s*(new|removed)\b", re.I)
-#: A line of build.md's `## Plan changes`: a planned file the build took back, and why — `- `<path>` — <why>`.
+#: A planned file a later stage took back, and why — `- `<path>` — <why>`.
 PLAN_CHANGE_LINE = re.compile(r"^\s*[-*]\s*`([^`]+)`\s*[—–-]+\s*(.+?)\s*$")
 
 
@@ -285,19 +289,51 @@ BREAK_IGNORE = (".git", "build", "bin", "obj", "target", "node_modules", ".gradl
 ASSERTION_STATEMENT = re.compile(r"\b(?:assert\w*|expect\w*|andExpect\w*|verify\w*|should\w*)\b", re.IGNORECASE)
 
 
-#: A line of tests.md's `## Plan changes`: a planned test renamed, split or dropped — `- `<old>` → `<new>`[, `<new>`]
-#: — <why>`, `→ none` for one dropped.
+#: A planned test renamed, split or dropped — `- `<old>` → `<new>`[, `<new>`] — <why>`, `→ none` for one dropped.
 TEST_RENAME = re.compile(r"^\s*[-*]\s*`([^`]+#[^`]+)`\s*(?:→|->)\s*(.+?)\s+[—–]\s*(.+?)\s*$")
 
 
-def test_renames(runs: str, story_id: str) -> typing.List[typing.Tuple[str, typing.List[str], str]]:
-    """(old, [new, …], why) for each planned test tests.md's `## Plan changes` renames, splits or drops."""
-    path = os.path.join(runs, story_id, "tests.md")
-    text = read_text(path) if os.path.isfile(path) else ""
+def test_renames_in(lines: typing.Optional[typing.Sequence[str]]) -> typing.List[typing.Tuple[str, typing.List[str], str]]:
+    """(old, [new, …], why) for each planned test the <lines> rename, split or drop."""
     found = []
-    for line in section_of(text, "plan changes") or []:
+    for line in lines or []:
         match = TEST_RENAME.match(line)
         if match:
             new = [n for n in re.findall(r"`([^`]+#[^`]+)`", match.group(2))]
             found.append((match.group(1).strip(), new, match.group(3)))
     return found
+
+
+def withdrawn_in(lines: typing.Optional[typing.Sequence[str]]) -> typing.Dict[str, str]:
+    """{path: why} for each planned file the <lines> take back — `- `<path>` — <why>`."""
+    return {m.group(1).strip(): m.group(2).strip() for m in (PLAN_CHANGE_LINE.match(line) for line in lines or []) if m}
+
+
+def read_amendments(runs: str, story_id: str, held_to: int) -> Amendments:
+    """What the stages after the plan amended of it — the one reader the checks of the plan's form take it from:
+    `amendments.md` of the run, its `## Invariants` (`- <Element>: <rule>; …`), `## Files` (`- `<path>` — <why>`, a
+    planned file taken back) and `## Tests` (`- `<old>` → `<new>` — <why>`, a planned test renamed, split or dropped).
+    A plan held to a contract before the file (<held_to>) keeps the homes its contract had beside it: build.md's
+    `## Invariants` and `## Plan changes`, tests.md's `## Plan changes`."""
+    def text(name: str) -> str:
+        path = os.path.join(runs, story_id, name)
+        return read_text(path) if os.path.isfile(path) else ""
+    invariants: typing.Dict[str, typing.List[str]] = {}
+    withdrawn: typing.Dict[str, str] = {}
+    renames: typing.List[typing.Tuple[str, typing.List[str], str]] = []
+    homes = [(text(AMENDMENTS_FILE.value), "invariants", "files", "tests")]
+    if held_to < AMENDMENTS_CONTRACT.value:
+        homes += [(text("build.md"), "invariants", "plan changes", ""), (text("tests.md"), "", "", "plan changes")]
+    for body, invariant_section, file_section, test_section in homes:
+        if invariant_section:
+            for element, rules in (plan_invariants(body) or {}).items():
+                invariants.setdefault(element, rules)
+        if file_section:
+            for path, why in withdrawn_in(section_of(body, file_section)).items():
+                withdrawn.setdefault(path, why)
+        if test_section:
+            renames += test_renames_in(section_of(body, test_section))
+    return Amendments(
+        tuple(ElementRules(ElementName(e), tuple(Rule(r) for r in rules)) for e, rules in invariants.items()),
+        tuple(WithdrawnFile(Place(path), Detail(why)) for path, why in withdrawn.items()),
+        tuple(TestRename(Selector(old), tuple(Selector(n) for n in new), Detail(why)) for old, new, why in renames))

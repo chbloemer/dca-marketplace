@@ -42,8 +42,9 @@ from ....domain.model.delivery_facts import (
 from ....domain.model.design_facts import (
     ChangedDomainType, ContextMapFacts, ElementName, ElementRules, InvariantFacts, InvariantRow, PortName, Rule)
 from ....domain.model.plan_facts import (
+    Amendments,
     AdoptRow, FileChange, HandOverName, HandOverSize, PlanAdoption, PlanLevels, PlannedDigest, PlannedFile,
-    PlannedTest, PlanOrigin, TestRename)
+    PlannedTest, PlanOrigin)
 from ....domain.model.profile_facts import (
     ByteSize, ContractNumber, GateRelease, InstructionFile, ModelKey, ProfileKey, ProfileText, UnknownKey)
 from ....domain.model.story_words import (
@@ -100,7 +101,7 @@ from .story_layout import file_digest
 from .guarded_files import announced_changes, guarded_set, story_changed
 from ....domain.model.guarded import GuardedFacts
 from .design_files import (
-    adapter_shapes, adapter_tests, asserts_at, test_renames, locate_selector, MOCK_MARKERS, mocked_ports, PLAN_CHANGE_LINE, PLAN_FILE_LINE, plan_domain_elements,
+    adapter_shapes, adapter_tests, asserts_at, read_amendments, locate_selector, MOCK_MARKERS, mocked_ports, PLAN_FILE_LINE, plan_domain_elements,
     plan_invariants, read_clause_rows, read_invariant_rows, scenario_actions, scenario_clauses)
 from .run_marks import OWNED_CHANGED
 from .story_layout import EPIC_FILE, epic_folder, find_story
@@ -109,16 +110,7 @@ from ....domain.model.decision_record import DecisionState
 
 Front = typing.Mapping[str, typing.Any]
 
-#: Where a project keeps its context map when the profile names none.
-CONTEXT_MAP_CANDIDATES = (
-    "product/domain.md",
-    "docs/context-map.md",
-    "docs/architecture/context-map.md",
-    "context-map.md",
-)
-
-#: The instruction files a tool loads first, in the order they are looked for.
-INSTRUCTION_FILES = ("AGENTS.md", "CLAUDE.md")
+from .....sharedkernel.adapter.outgoing.profile.profile_files import CONTEXT_MAP_CANDIDATES, INSTRUCTION_FILES
 
 
 def happy_paths(body: str) -> typing.List[str]:
@@ -420,9 +412,7 @@ class StageEvidenceFiles(StageEvidence):
                           frozenset(ScenarioKey(k) for k in alone),
                           frozenset(ScenarioKey(k) for k in both),
                           tuple(PlannedTest(ScenarioKey(k), Selector(t) if t else None)
-                                for k, t in adapter_tests(self._runs, story.value)),
-                          tuple(TestRename(Selector(old), tuple(Selector(n) for n in new), Detail(why))
-                                for old, new, why in test_renames(self._runs, story.value)))
+                                for k, t in adapter_tests(self._runs, story.value)))
 
     def plan_origin(self, story: StoryId) -> PlanOrigin:
         return plan_origin(self._runs, story.value)
@@ -440,10 +430,8 @@ class StageEvidenceFiles(StageEvidence):
         path = os.path.join(self._runs, story.value, name)
         return read_text(path) if os.path.isfile(path) else None
 
-    def build_invariants(self, story: Story) -> typing.Tuple[ElementRules, ...]:
-        build = self._run_file(story.id, "build.md")
-        named = plan_invariants(build) if build is not None else None
-        return tuple(ElementRules(ElementName(e), tuple(Rule(r) for r in rules)) for e, rules in (named or {}).items())
+    def amendments(self, story: StoryId, held_to: ContractNumber) -> Amendments:
+        return read_amendments(self._runs, story.value, held_to.value)
 
     def changed_domain_types(self, story: Story) -> typing.Optional[typing.Tuple[ChangedDomainType, ...]]:
         changed = story_changed(self._cwd, self._runs, story.id.value, self._checkouts)
@@ -509,10 +497,6 @@ class StageEvidenceFiles(StageEvidence):
         lines = section_of(plan, "files") if plan is not None else None
         if lines is None:
             return None
-        build = self._run_file(story, "build.md")
-        withdrawn = {m.group(1).strip(): m.group(2).strip() for m in
-                     (PLAN_CHANGE_LINE.match(l) for l in (section_of(build, "plan changes") or [] if build else []))
-                     if m}
         planned = []
         for line in lines:
             match = PLAN_FILE_LINE.match(line)
@@ -521,8 +505,7 @@ class StageEvidenceFiles(StageEvidence):
             rel = match.group(1).strip()
             planned.append(PlannedFile(
                 Place(rel), FileChange(match.group(2).lower()),
-                os.path.lexists(os.path.join(self._cwd, rel)),
-                Detail(withdrawn[rel]) if rel in withdrawn else None))
+                os.path.lexists(os.path.join(self._cwd, rel))))
         return tuple(planned)
 
     def stage_changes(self, story: StoryId, stage: StageName,
@@ -869,7 +852,7 @@ class StageEvidenceFiles(StageEvidence):
         runs, story_id = self._runs, story.id.value
         order = order_for(story.kind.value)
         folder = os.path.join(runs, story_id)
-        texts = current_stage_files(runs, story_id, order)
+        texts = current_stage_files(runs, story_id, order, judging=stage_of(Role.DELIVERS))
         gaps = tuple(PassGap(HandOverName(stage_files()[s]),
                              os.path.isfile(os.path.join(folder, stage_files()[s])))
                      for s in order if s not in texts)

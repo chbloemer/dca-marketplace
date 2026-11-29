@@ -18,9 +18,9 @@ from ..model.delivery_facts import (
     ClassedFinding, DocumentFacts, Integration, MainTests, PerspectiveReports, PipelineFacts, StageChanges, StoryCommit,
     StoryPass)
 from ..model.guarded import GuardedFacts
-from ..model.design_facts import ChangedDomainType, ContextMapFacts, ElementRules, InvariantFacts, PortName
-from ..model.plan_facts import HandOverName, HandOverSize, PlanAdoption, PlanLevels, PlannedFile, PlanOrigin
-from ..model.profile_facts import GateRelease, InstructionFile, ModelKey, ProfileText, UnknownKey
+from ..model.design_facts import ChangedDomainType, ContextMapFacts, InvariantFacts, PortName
+from ..model.plan_facts import Amendments, HandOverName, HandOverSize, PlanAdoption, PlanLevels, PlannedFile, PlanOrigin
+from ..model.profile_facts import ContractNumber, GateRelease, InstructionFile, ModelKey, ProfileText, UnknownKey
 from ..model.story_words import Count, Place, RowId, Selector
 from ..model.suite_run import CommandKey
 from ..model.test_facts import (
@@ -124,8 +124,10 @@ class StageEvidence(DomainGateway, typing.Protocol):
         """The hand-overs of these names the story's run holds, with the bytes the stage wrote of each."""
         ...
 
-    def build_invariants(self, story: Story) -> typing.Tuple[ElementRules, ...]:
-        """The invariants lines the build stage's file adds for types the plan did not weigh — none where it adds none."""
+    def amendments(self, story: StoryId, held_to: ContractNumber) -> Amendments:
+        """What the stages after the plan amended of it — `amendments.md` of the run; a plan held to a contract before
+        the file (`AMENDMENTS_CONTRACT`) also has its amendments where its contract kept them (build.md's
+        `## Invariants` and `## Plan changes`, tests.md's `## Plan changes`)."""
         ...
 
     def changed_domain_types(self, story: Story) -> typing.Optional[typing.Tuple[ChangedDomainType, ...]]:

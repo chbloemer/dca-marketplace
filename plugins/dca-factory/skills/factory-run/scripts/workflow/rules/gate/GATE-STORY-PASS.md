@@ -15,3 +15,8 @@ skip: there is no story digest from the plan gate
 **When:** the document gate runs
 
 **Why:** a delivery rests on one pass through every stage of the current story
+
+A stage's file holds while a gate that read it let the story on with every stage file up to it as it stands now (the
+`read=` its journal line recorded) — never by which file was written after which; a change of an earlier file undoes
+it, a change of the plan's amendments does not. A file no gate reads before the document gate (the judge's) holds
+where it was written after the file ahead of it.

@@ -312,15 +312,23 @@ reviews, layout) — a round spent with the work right —, else `substance`.
 
 **Type:** Value Object
 
-### Current pass · Journal marks (JournalMarks)
+### Current pass · Gate verdict (GateVerdict)
 
-**Definition:** Which of a story's hand-overs say where it stands, read from the journal's order alone: each file by
-the number of its latest write (a file gated after it is written also by its gate's later pass or hold), none that
-was marked an earlier pass's since. Up the run order, the first file older than one before it ends the current pass —
-a stage that ran again makes every later file history. The rules: the workflow's (`Workflow.written_at`,
-`Workflow.holding`).
+**Definition:** Which of a story's hand-overs say where it stands, read from what the gates recorded they judged: a
+file holds while a gate that read it let the story on with every file up to it as it stands now (`read=` of its
+journal line); a change of an earlier file makes every later one history, a change of the plan's amendments none. A
+file no gate reads before the running one holds where it was written after the file ahead of it. The rule: the
+workflow's (`Workflow.holding_by_verdicts`).
 
 **Type:** Concept
+
+### Amendments (Amendments)
+
+**Definition:** What the stages after the plan changed of it, in one file of the run (`amendments.md`): a domain
+type's invariants the plan did not weigh, a planned file taken back, a planned test renamed, split or dropped. The plan
+stays as the first gate of its plan pass read it; the checks of the plan's form read the amendments beside it.
+
+**Type:** Value Object
 
 ### Test edit (TestEdit)
 

@@ -21,7 +21,7 @@ Reviews the story's change from the review perspectives and returns one verdict,
 
 Read what every stage is told first (its file: in the prompt).
 
-Input, nothing else: the story and its `epic.md`; `plan.md`, `tests.md`, `build.md`; `.dca-factory/evidence/<story>/story.diff`
+Input, nothing else: the story and its `epic.md`; `plan.md` with its `amendments.md`, `tests.md`, `build.md`; `.dca-factory/evidence/<story>/story.diff`
 (open a whole file only where the diff's context does not carry the question; explore no further than a finding
 needs); `product/overview.md`, `product/tech.md` (or `product:`, `tech:`); **the review files**
 `.dca-factory/runs/<story>/reviews/<perspective>.md`, one per perspective, written before you by reviewers in contexts

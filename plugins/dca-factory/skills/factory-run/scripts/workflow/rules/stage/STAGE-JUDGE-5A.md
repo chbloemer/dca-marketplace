@@ -10,5 +10,5 @@ order: 8
 
 # STAGE-JUDGE-5A
 
-5a. An **unplanned invariant** — named in build.md, or a guard in a changed domain type that the plan's `## Invariants`
+5a. An **unplanned invariant** — named in the run's amendments, or a guard in a changed domain type that the plan's `## Invariants`
    lacks and no unit test covers, whoever wrote it — is a confirmed `minor` (`plan` perspective), the rule as its fix.

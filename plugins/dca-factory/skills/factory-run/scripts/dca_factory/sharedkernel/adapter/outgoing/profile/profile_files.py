@@ -37,6 +37,18 @@ DEFAULTS = {
 PROFILE_FILE = "dca-factory.profile.yaml"
 
 
+#: Where a project keeps its context map when the profile names none.
+CONTEXT_MAP_CANDIDATES = (
+    "product/domain.md",
+    "docs/context-map.md",
+    "docs/architecture/context-map.md",
+    "context-map.md",
+)
+
+#: The instruction files a tool loads first, in the order they are looked for.
+INSTRUCTION_FILES = ("AGENTS.md", "CLAUDE.md")
+
+
 #: The method's configuration (WP-99): one file at the project root, flat `key: value`, every key optional — the
 #: places of the project description and the conventions every DCA skill reads. The factory's profile layers on it:
 #: default → `dca.profile.yaml` → `dca-factory.profile.yaml` → a flag.

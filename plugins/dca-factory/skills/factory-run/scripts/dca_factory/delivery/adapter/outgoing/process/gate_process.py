@@ -103,14 +103,14 @@ class GateProcess:
         if self.installed():
             self.call([flag, *more, "--story", story], quiet=True)
 
-    def gate(self, stage: str, story: str, gate_path: str) -> int:
-        """The gate of <stage> run over <story>, its report shown and kept for the observer; a refusal is kept where
-        the next stage reads it."""
+    def gate(self, stage: str, story: str, gate_path: str, before: bool = False) -> int:
+        """The gate of <stage> run over <story> — <before> the stage, over its inputs alone (`--before`) —, its report
+        shown and kept for the observer; a refusal is kept where the next stage reads it."""
         host = self._host
         report = f"{host.runs}/{story}/.gate-{stage}.txt"
         journal = host.evidence(story)
         flush()
-        argv = ["--story", story, "--stage", stage, "--record-suites"]
+        argv = ["--story", story, "--stage", stage, "--record-suites"] + (["--before"] if before else [])
         if host.runs_the_gate(gate_path):
             code = self._gate_here(argv, report)
         else:

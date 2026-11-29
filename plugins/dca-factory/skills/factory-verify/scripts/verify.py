@@ -405,13 +405,22 @@ def plan_digest_of(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
 
 
+#: A plan naming an adapter test a later round renames (WP-243 #33), and the page test that has the new name.
+OLD_NAMED_PLAN = ("# Plan\n\n## Acceptance criteria\n- shows-the-thing  →  level: integration (adapter: WidgetPage, test: "
+                  "WidgetPageTest#showsTheOldThing)\n- shows-nothing-when-empty  →  level: e2e\n")
+WIDGET_PAGE_TEST = ("src/test-pages/java/com/example/WidgetPageTest.java",
+                    "class WidgetPageTest { @MockitoBean private ShowWidgetInputPort port; @DisplayName(\"Shows the thing\") "
+                    "void showsTheThing() {} void showsOneThing() {} }\n")
+
+
 def plan_stamped(root):
-    """The problems with the plan gate's stamp: its passing line carries the plan's digest and the contract."""
+    """The problems with the plan's stamp: the passing plan gate that read the plan records its digest among what it
+    read, and the contract it held the story to."""
     path = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
     plan = os.path.join(root, ".dca-factory", "runs", "STORY-1", "plan.md")
     lines = open(path, encoding="utf-8").read().splitlines() if os.path.isfile(path) else []
     passed = [l for l in lines if "\tgate\tplan\texit=0" in l]
-    want = "plan=" + plan_digest_of(open(plan, encoding="utf-8").read())
+    want = "read=plan.md@" + plan_digest_of(open(plan, encoding="utf-8").read())
     if not any(want in l and "\tcontract=" in l for l in passed):
         return [f"no passing plan gate line with {want} and contract= — {passed}"]
     return []
@@ -1234,6 +1243,37 @@ def tests_rewritten_after_build(passes):
             ("plan.md", 1000), ("build.md", 1200), ("tests.md", 1300), ("tidy.md", 1350), ("judge.md", 1400),
             ("document.md", 1500))] + [(at, "gate", stage) for stage, at in passes])
     return prepare
+
+
+def verdict_journal(events, amendments=None):
+    """A journal whose gates recorded what they read (WP-243 #2/#25): `("wrote", name)` a hand-over seen written,
+    `("gate", stage, reads)` a passing gate with `reads` {hand-over: "now" | "old"} — the content it stands in now, or
+    another. `amendments`, where given, is written as the run's amendments.md before the journal."""
+    def prepare(root, _args):
+        folder = os.path.join(root, ".dca-factory", "runs", "STORY-1")
+        if amendments is not None:
+            write_file(root, ".dca-factory/runs/STORY-1/amendments.md", amendments)
+        def digest(name, which):
+            path = os.path.join(folder, name)
+            if which == "old" or not os.path.isfile(path):
+                return "0" * 16 if which == "old" else "gone"
+            return hashlib.sha256(open(path, "rb").read()).hexdigest()[:16]
+        lines = []
+        for seq, event in enumerate(events, 1):
+            if event[0] == "wrote":
+                full = hashlib.sha256(open(os.path.join(folder, event[1]), "rb").read()).hexdigest()
+                lines.append(f"2026-11-29T10:00:00Z\twrote\t{event[1]}\tsha={full}\tseq={seq}\n")
+            else:
+                read = ",".join(f"{name}@{digest(name, which)}" for name, which in event[2].items())
+                lines.append(f"2026-11-29T10:00:00Z\tgate\t{event[1]}\texit=0\tby=builder\tcontract=44\tread={read}"
+                             f"\tseq={seq}\n")
+        write_file(root, ".dca-factory/evidence/STORY-1/journal.tsv", "".join(lines))
+    return prepare
+
+
+#: Every hand-over up to a stage as it stands now — what its gate read when it passed it.
+def reads_now(*names, **which):
+    return {name: which.get(name.replace(".md", ""), "now") for name in names}
 
 
 def plan_corrected_after_tests(passes):
@@ -2420,8 +2460,9 @@ def verify_runner(runner, verbose=False):
               f"exit {code}; starts {starts}; {output.strip().splitlines()[-3:]}")
 
     # 0.57.1: the shared verifier rewrote tests.md after the build gate passed — the document gate's `story-pass`
-    # refuses over an earlier pass's build.md, and the round runs on from the build, not the document stage alone,
-    # which cannot fix it and ends in needs-human (bench 2026-10-02)
+    # refuses, and the round runs on from the stage whose file no gate read as it stands, not the document stage alone,
+    # which cannot fix it and ends in needs-human (bench 2026-10-02); WP-243 #2/#25: that stage's gate judges first, so
+    # a changed tests.md is judged again by its gate, and a stage whose gate passes is not invoked again
     stale_cmd = ('if [ "$FACTORY_STAGE" = verifier ]; then FACTORY_STAGE=judge sh -c "$FIXTURE_STAND_IN"; '
                  '"$FIXTURE_PY" .agents/factory/factory-cli.py --document-skeleton STORY-1 >/dev/null; '
                  'FACTORY_STAGE=document sh -c "$FIXTURE_STAND_IN"; '
@@ -2448,10 +2489,12 @@ def verify_runner(runner, verbose=False):
         journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
         starts = [l.split("\t")[2] for l in open(journal, encoding="utf-8").read().splitlines()
                   if "\tstage-start\t" in l and "\tstage-start\treview:" not in l] if os.path.isfile(journal) else []
-        check("story-pass: a document gate refused over an earlier pass's build runs on from the build — "
-              "builder, tidy, verifier, twice, delivered",
-              code == 0 and story_delivered(root) and starts == ["builder", "tidy", "verifier", "builder", "tidy", "verifier"]
-              and "runs stage 'build' again" in output,
+        check("story-pass: tests.md rewritten after the gates read it is judged again, never redone — the round asks "
+              "the test, build and tidy gates first on today's files, no stage of them runs again, the verifier does, "
+              "delivered",
+              code == 0 and story_delivered(root) and starts == ["builder", "tidy", "verifier", "verifier"]
+              and "runs stage 'test' again" in output and "stage 'test' is not invoked again" in output
+              and "stage 'tidy' is not invoked again" in output,
               f"exit {code}; starts {starts}; {output.strip().splitlines()[-4:]}")
 
     # 1c. a stage that writes no file stops the run, and says which file was missing
@@ -3469,10 +3512,11 @@ exit 0
         after = gate_lines()
         check("journal: a gate run is recorded with who ran it — a stage session under a runner (`by=builder`), a "
               "person or a session without one (`by=session`), each numbered, with the digest of the inputs it judged "
-              "and of its stage's hand-over",
+              "and of each hand-over it read",
               plain.returncode == 0 and staged.returncode == 0 and len(before) == 1
-              and re.search(r"\texit=0\tby=session\tinputs=[0-9a-f]{64}\thand_over=\w+\tseq=\d+$", before[0]) is not None
-              and len(after) == 2 and re.search(r"\texit=0\tby=builder\tinputs=[0-9a-f]{64}\thand_over=\w+\tseq=\d+$",
+              and re.search(r"\texit=0\tby=session\tcontract=\d+\tinputs=[0-9a-f]{64}\tread=plan\.md@\w+\tseq=\d+$",
+                            before[0]) is not None
+              and len(after) == 2 and re.search(r"\texit=0\tby=builder\tcontract=\d+\tinputs=[0-9a-f]{64}\tread=plan\.md@\w+\tseq=\d+$",
                                                 after[1]) is not None,
               (plain.returncode, staged.returncode, before, after, staged.stdout[-300:]))
         subprocess.run([sys.executable, cli_in(root), "--release"], cwd=root, capture_output=True)
@@ -6310,18 +6354,30 @@ def run_groups(args):
                              (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Acceptance criteria\n"
                               "- shows-the-thing  →  level: integration (adapter: WidgetPage, test: WidgetPageTest#showsOneThing)\n"
                               "- shows-nothing-when-empty  →  level: e2e\n")))),
-        # 0.188.3: a round renames a planned test in tests.md, never in plan.md
-        (Case("tests-planned: a planned test a round renamed under tests.md's `## Plan changes` is held to its new name",
+        # WP-243 #33: a round renames a planned test in the amendments, never in plan.md; a plan from before them keeps
+        # tests.md's `## Plan changes`
+        (Case("tests-planned: a planned test a round renamed in the amendments is held to its new name",
+              "test", 0, text=("gate:note tests-planned", "WidgetPageTest#showsTheOldThing → WidgetPageTest#showsTheThing", "amendments.md")),
+         dict(extra_sources=(WIDGET_PAGE_TEST, (".dca-factory/runs/STORY-1/plan.md", OLD_NAMED_PLAN),
+                             (".dca-factory/runs/STORY-1/amendments.md", "# Amendments\n\n## Tests\n- `WidgetPageTest#showsTheOldThing` → `WidgetPageTest#showsTheThing` — the judge: named after what it shows\n")))),
+        (Case("tests-planned: a rename under tests.md's `## Plan changes` is no amendment for a plan of today's contract",
+              "test", 1, must_fail=("tests-planned",), text=("shows-the-thing (WidgetPageTest#showsTheOldThing)", "amendments.md")),
+         dict(tests=TESTS + "\n## Plan changes\n- `WidgetPageTest#showsTheOldThing` → `WidgetPageTest#showsTheThing` — the judge: named after what it shows\n",
+              extra_sources=(WIDGET_PAGE_TEST, (".dca-factory/runs/STORY-1/plan.md", OLD_NAMED_PLAN)))),
+        (Case("tests-planned: a plan stamped under contract 43 keeps its rename under tests.md's `## Plan changes`",
               "test", 0, text=("gate:note tests-planned", "WidgetPageTest#showsTheOldThing → WidgetPageTest#showsTheThing")),
-         dict(tests=TESTS.replace("| shows-the-thing | com.example.WidgetPageTest#showsTheThing |\n", "| shows-the-thing | com.example.WidgetPageTest#showsTheThing |\n") + "\n## Plan changes\n- `WidgetPageTest#showsTheOldThing` → `WidgetPageTest#showsTheThing` — the judge: named after what it shows\n",
-              extra_sources=(("src/test-pages/java/com/example/WidgetPageTest.java", "class WidgetPageTest { @MockitoBean private ShowWidgetInputPort port; @DisplayName(\"Shows the thing\") void showsTheThing() {} void showsOneThing() {} }\n"), (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Acceptance criteria\n- shows-the-thing  →  level: integration (adapter: WidgetPage, test: WidgetPageTest#showsTheOldThing)\n- shows-nothing-when-empty  →  level: e2e\n")))),
-        (Case("tests-planned: a planned test renamed without its line under `## Plan changes` is refused", "test", 1,
-              must_fail=("tests-planned",), text=("shows-the-thing (WidgetPageTest#showsTheOldThing)", "## Plan changes")),
-         dict(extra_sources=(("src/test-pages/java/com/example/WidgetPageTest.java", "class WidgetPageTest { @MockitoBean private ShowWidgetInputPort port; @DisplayName(\"Shows the thing\") void showsTheThing() {} void showsOneThing() {} }\n"), (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Acceptance criteria\n- shows-the-thing  →  level: integration (adapter: WidgetPage, test: WidgetPageTest#showsTheOldThing)\n- shows-nothing-when-empty  →  level: e2e\n")))),
+         dict(tests=TESTS + "\n## Plan changes\n- `WidgetPageTest#showsTheOldThing` → `WidgetPageTest#showsTheThing` — the judge: named after what it shows\n",
+              extra_sources=(WIDGET_PAGE_TEST, (".dca-factory/runs/STORY-1/plan.md", OLD_NAMED_PLAN),
+                             (".dca-factory/evidence/STORY-1/journal.tsv",
+                              f"2026-11-01T10:00:00Z\tgate\tplan\texit=0\tby=runner\tplan={plan_digest_of(OLD_NAMED_PLAN)}\tcontract=43\tseq=1\n")))),
+        (Case("tests-planned: a planned test renamed without its amendment is refused", "test", 1,
+              must_fail=("tests-planned",), text=("shows-the-thing (WidgetPageTest#showsTheOldThing)", "`## Tests` in amendments.md")),
+         dict(extra_sources=(WIDGET_PAGE_TEST, (".dca-factory/runs/STORY-1/plan.md", OLD_NAMED_PLAN)))),
         (Case("tests-planned: a planned test a round split into two is held to both", "test", 0,
               text=("gate:note tests-planned",)),
-         dict(tests=TESTS.replace("| shows-the-thing | com.example.WidgetPageTest#showsTheThing |\n", "| shows-the-thing | com.example.WidgetPageTest#showsTheThing |\n| shows-the-thing | com.example.WidgetPageTest#showsOneThing |\n") + "\n## Plan changes\n- `WidgetPageTest#showsTheOldThing` → `WidgetPageTest#showsTheThing`, `WidgetPageTest#showsOneThing` — split\n",
-              extra_sources=(("src/test-pages/java/com/example/WidgetPageTest.java", "class WidgetPageTest { @MockitoBean private ShowWidgetInputPort port; @DisplayName(\"Shows the thing\") void showsTheThing() {} void showsOneThing() {} }\n"), (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Acceptance criteria\n- shows-the-thing  →  level: integration (adapter: WidgetPage, test: WidgetPageTest#showsTheOldThing)\n- shows-nothing-when-empty  →  level: e2e\n")))),
+         dict(tests=TESTS.replace("| shows-the-thing | com.example.WidgetPageTest#showsTheThing |\n", "| shows-the-thing | com.example.WidgetPageTest#showsTheThing |\n| shows-the-thing | com.example.WidgetPageTest#showsOneThing |\n"),
+              extra_sources=(WIDGET_PAGE_TEST, (".dca-factory/runs/STORY-1/plan.md", OLD_NAMED_PLAN),
+                             (".dca-factory/runs/STORY-1/amendments.md", "## Tests\n- `WidgetPageTest#showsTheOldThing` → `WidgetPageTest#showsTheThing`, `WidgetPageTest#showsOneThing` — split\n")))),
         (Case("tests-planned: an older profile (contract 33) is not held to it", "test", 0,
               absent=("without naming its test",)),
          dict(profile=PROFILE + "contract: 33\n",
@@ -6816,12 +6872,26 @@ def run_groups(args):
               extra_sources=(UNIT_TWO, ("src/main/java/com/example/domain/WidgetId.java", "record WidgetId(String value) { static WidgetId fromText(String t) { return new WidgetId(t); } }\n"),
                              (".dca-factory/evidence/STORY-1/changed-build.txt", "modified\tsrc/main/java/com/example/domain/WidgetId.java\n"),
                              (".dca-factory/evidence/STORY-1/changed.txt", "modified\tsrc/main/java/com/example/domain/WidgetId.java\n"), (".dca-factory/runs/STORY-1/build.md", "## Files\n\n- `src/main/java/com/example/domain/WidgetId.java` — fromText\n"), (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Changes\n| Element | Kind |\n| --- | --- |\n| Widget | aggregate |\n\n## Invariants\n- Widget: none — no rule of its own\n- WidgetId: none — any text, parsed elsewhere\n")))),
-(Case("invariants-cover: a type the build reached gets its line in build.md, the plan stays as planned",
+        # WP-243 #33: a type the build reached gets its line in the amendments — one file, read beside the plan
+        (Case("invariants-cover: a type the build reached gets its line in the amendments, the plan stays as planned",
               "build", 0, must_pass=("invariants-cover",)),
          dict(tests=UNIT_TESTS, green=unit_two, ledger=unit_two, profile=PROFILE + "layer.domain: src/main/java/**/domain/**\n",
               extra_sources=(UNIT_TWO, ("src/main/java/com/example/domain/WidgetId.java", "record WidgetId(String value) { static WidgetId fromText(String t) { return new WidgetId(t); } }\n"),
                              (".dca-factory/evidence/STORY-1/changed-build.txt", "modified\tsrc/main/java/com/example/domain/WidgetId.java\n"),
+                             (".dca-factory/evidence/STORY-1/changed.txt", "modified\tsrc/main/java/com/example/domain/WidgetId.java\n"), (".dca-factory/runs/STORY-1/build.md", "## Files\n\n- `src/main/java/com/example/domain/WidgetId.java` — fromText\n"), (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Changes\n| Element | Kind |\n| --- | --- |\n| Widget | aggregate |\n\n## Invariants\n- Widget: none — no rule of its own\n"), (".dca-factory/runs/STORY-1/amendments.md", "## Invariants\n- WidgetId: none — any text, parsed elsewhere\n")))),
+        (Case("invariants-cover: a line in build.md is no amendment for a plan of today's contract — refused, naming the amendments",
+              "build", 1, must_fail=("invariants-cover",), text=("`## Invariants` in amendments.md",)),
+         dict(tests=UNIT_TESTS, green=unit_two, ledger=unit_two, profile=PROFILE + "layer.domain: src/main/java/**/domain/**\n",
+              extra_sources=(UNIT_TWO, ("src/main/java/com/example/domain/WidgetId.java", "record WidgetId(String value) { static WidgetId fromText(String t) { return new WidgetId(t); } }\n"),
+                             (".dca-factory/evidence/STORY-1/changed-build.txt", "modified\tsrc/main/java/com/example/domain/WidgetId.java\n"),
                              (".dca-factory/evidence/STORY-1/changed.txt", "modified\tsrc/main/java/com/example/domain/WidgetId.java\n"), (".dca-factory/runs/STORY-1/build.md", "## Files\n\n- `src/main/java/com/example/domain/WidgetId.java` — fromText\n\n## Invariants\n- WidgetId: none — any text, parsed elsewhere\n"), (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Changes\n| Element | Kind |\n| --- | --- |\n| Widget | aggregate |\n\n## Invariants\n- Widget: none — no rule of its own\n")))),
+        (Case("invariants-cover: a plan stamped under contract 43 keeps its line in build.md",
+              "build", 0, must_pass=("invariants-cover",)),
+         dict(tests=UNIT_TESTS, green=unit_two, ledger=unit_two, profile=PROFILE + "layer.domain: src/main/java/**/domain/**\n",
+              extra_sources=(UNIT_TWO, ("src/main/java/com/example/domain/WidgetId.java", "record WidgetId(String value) { static WidgetId fromText(String t) { return new WidgetId(t); } }\n"),
+                             (".dca-factory/evidence/STORY-1/changed-build.txt", "modified\tsrc/main/java/com/example/domain/WidgetId.java\n"),
+                             (".dca-factory/evidence/STORY-1/changed.txt", "modified\tsrc/main/java/com/example/domain/WidgetId.java\n"), (".dca-factory/runs/STORY-1/build.md", "## Files\n\n- `src/main/java/com/example/domain/WidgetId.java` — fromText\n\n## Invariants\n- WidgetId: none — any text, parsed elsewhere\n"), (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Changes\n| Element | Kind |\n| --- | --- |\n| Widget | aggregate |\n\n## Invariants\n- Widget: none — no rule of its own\n"),
+                             (".dca-factory/evidence/STORY-1/journal.tsv", f"2026-11-01T10:00:00Z\tgate\tplan\texit=0\tby=runner\tplan={plan_digest_of("# Plan\n\n## Changes\n| Element | Kind |\n| --- | --- |\n| Widget | aggregate |\n\n## Invariants\n- Widget: none — no rule of its own\n")}\tcontract=43\tseq=1\n")))),
         (Case("invariants-cover: a plan from before the stamps keeps its rules and passes", "build", 0,
               absent=("invariants-cover — the story changes",)),
          dict(tests=UNIT_TESTS, green=unit_two, ledger=unit_two, profile=PROFILE + "layer.domain: src/main/java/**/domain/**\n",
@@ -7041,6 +7111,38 @@ def run_groups(args):
         (Case("document: a build older than the tests, its gate not run since, is an earlier pass's", "document", 1,
               must_fail=("story-pass",), text=("build.md (written for an earlier pass)",)),
          dict(document=DOCUMENT, prepare=tests_rewritten_after_build((("build", 1210),)))),
+        # WP-243 #2/#25, the invariant: a stage holds while the hand-overs its passing gate read are unchanged — the
+        # order the files were written in decides nothing, and an amendment of the plan reopens no stage
+        (Case("story-pass: tests written after the build hold where every gate read them as they stand — no write order",
+              "document", 0, must_pass=("story-pass",), absent=("written for an earlier pass",)),
+         dict(document=DOCUMENT, prepare=verdict_journal(
+             [("wrote", "plan.md"), ("wrote", "build.md"), ("wrote", "tests.md"), ("wrote", "tidy.md"),
+              ("gate", "plan", reads_now("plan.md")), ("gate", "test", reads_now("plan.md", "tests.md")),
+              ("gate", "build", reads_now("plan.md", "tests.md", "build.md")),
+              ("gate", "tidy", reads_now("plan.md", "tests.md", "build.md", "tidy.md")),
+              ("wrote", "judge.md"), ("wrote", "document.md")]))),
+        (Case("story-pass: a build whose gate read other tests is an earlier pass's, though its file was written last",
+              "document", 1, must_fail=("story-pass",), text=("build.md (written for an earlier pass)",)),
+         dict(document=DOCUMENT, prepare=verdict_journal(
+             [("wrote", "plan.md"), ("wrote", "tests.md"), ("gate", "test", reads_now("plan.md", "tests.md")),
+              ("wrote", "build.md"), ("gate", "build", reads_now("plan.md", "tests.md", "build.md", tests="old")),
+              ("wrote", "tidy.md"), ("gate", "tidy", reads_now("plan.md", "tests.md", "build.md", "tidy.md", tests="old")),
+              ("wrote", "judge.md"), ("wrote", "document.md")]))),
+        (Case("story-pass: an amendment written after the build gate reopens no stage — tests.md stays the test gate's",
+              "document", 0, must_pass=("story-pass",), absent=("written for an earlier pass",)),
+         dict(document=DOCUMENT, prepare=verdict_journal(
+             [("wrote", "plan.md"), ("wrote", "tests.md"), ("gate", "test", reads_now("plan.md", "tests.md", "amendments.md", amendments="old")),
+              ("wrote", "build.md"), ("gate", "build", reads_now("plan.md", "tests.md", "build.md", "amendments.md", amendments="old")),
+              ("wrote", "tidy.md"), ("gate", "tidy", reads_now("plan.md", "tests.md", "build.md", "tidy.md", "amendments.md", amendments="old")),
+              ("wrote", "judge.md"), ("wrote", "document.md")],
+             amendments="## Tests\n- `WidgetPageTest#showsTheOldThing` → `WidgetPageTest#showsTheThing` — named after what it shows\n"))),
+        (Case("story-pass: tests.md changed after the gates read it is a real change — the test gate judges it again",
+              "document", 1, must_fail=("story-pass",), text=("tests.md (written for an earlier pass)",)),
+         dict(document=DOCUMENT, prepare=verdict_journal(
+             [("wrote", "plan.md"), ("wrote", "tests.md"), ("gate", "test", reads_now("plan.md", "tests.md", tests="old")),
+              ("wrote", "build.md"), ("gate", "build", reads_now("plan.md", "tests.md", "build.md", tests="old")),
+              ("wrote", "tidy.md"), ("gate", "tidy", reads_now("plan.md", "tests.md", "build.md", "tidy.md", tests="old")),
+              ("wrote", "judge.md"), ("wrote", "document.md")]))),
         (Case("document: tests written before a plan correction hold when the session's own test gate passed after it",
               "document", 0, must_pass=("story-pass",), absent=("written for an earlier pass",)),
          dict(document=DOCUMENT, prepare=plan_corrected_after_tests((("test", 1310),)))),
@@ -7196,12 +7298,53 @@ def run_groups(args):
               "cause: the term was taken from the request, not the glossary\n")))),
         (Case("round-scope: outside a round the check is skipped", "build", 0, must_skip=("round-scope",)),
          dict(green=both_green, ledger=both_green)),
-        # 0.188.1: what the build takes back stands in build.md; plan.md stays as its gate passed it
-        (Case("plan-files: a planned file the build took back with its reason in build.md passes, noted for the judge",
-              "build", 0, text=("gate:note plan-files", "src/main/Thing.java (one class was enough)")),
+        # WP-243 #33: what a later stage takes back stands in the amendments; plan.md stays as its gate passed it
+        (Case("plan-files: a planned file the build took back with its reason in the amendments passes, noted for the judge",
+              "build", 0, text=("gate:note plan-files", "src/main/Thing.java (one class was enough)", "amendments.md")),
+         dict(green=both_green, ledger=both_green, extra_sources=(
+             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Files\n- `src/main/Thing.java` — changes: new, the thing\n"),
+             (".dca-factory/runs/STORY-1/amendments.md", "# Amendments\n\n## Files\n- `src/main/Thing.java` — one class was enough\n")))),
+        (Case("plan-files: build.md's `## Plan changes` is no amendment for a plan of today's contract", "build", 1,
+              must_fail=("plan-files",), text=("`## Files` in amendments.md",)),
          dict(green=both_green, ledger=both_green, extra_sources=(
              (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Files\n- `src/main/Thing.java` — changes: new, the thing\n"),
              (".dca-factory/runs/STORY-1/build.md", "## Files\n\n## Plan changes\n- `src/main/Thing.java` — one class was enough\n")))),
+        (Case("plan-files: a plan stamped under contract 43 keeps build.md's `## Plan changes`", "build", 0,
+              text=("gate:note plan-files", "src/main/Thing.java (one class was enough)")),
+         dict(green=both_green, ledger=both_green, extra_sources=(
+             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Files\n- `src/main/Thing.java` — changes: new, the thing\n"),
+             (".dca-factory/runs/STORY-1/build.md", "## Files\n\n## Plan changes\n- `src/main/Thing.java` — one class was enough\n"),
+             (".dca-factory/evidence/STORY-1/journal.tsv",
+              f"2026-11-01T10:00:00Z\tgate\tplan\texit=0\tby=runner\tplan={plan_digest_of("# Plan\n\n## Files\n- `src/main/Thing.java` — changes: new, the thing\n")}\tcontract=43\tseq=1\n")))),
+        # WP-243 #33, the invariant: the plan stays as the first gate of its plan pass that read it judged it — a later
+        # stage cannot change it, whatever the order of writes; a new plan pass (the gate before the plan stage) can
+        (Case("plan-kept: a plan other than the one its pass's first gate read is refused, though no write was journaled",
+              "build", 1, must_fail=("plan-kept",), text=("plan.md changed after its gate passed it", "amendments.md")),
+         dict(green=both_green, ledger=both_green, extra_sources=(
+             ("src/main/Thing.java", "class Thing {}\n"),
+             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Files\n- `src/main/Thing.java` — changes: new, the thing\n"),
+             (".dca-factory/evidence/STORY-1/journal.tsv",
+              "2026-11-15T10:00:00Z\tgate\tplan\texit=0\tby=runner\tbefore=1\tread=\tseq=1\n"
+              "2026-11-15T10:01:00Z\tgate\tplan\texit=0\tby=builder\tcontract=44\tread=plan.md@0000000000000000\tseq=2\n"
+              "2026-11-15T10:02:00Z\tgate\ttest\texit=0\tby=builder\tcontract=44\tread=plan.md@0000000000000000,tests.md@gone,amendments.md@gone\tseq=3\n")))),
+        (Case("plan-kept: a later gate that read the rewritten plan does not make it the plan", "build", 1,
+              must_fail=("plan-kept",)),
+         dict(green=both_green, ledger=both_green, extra_sources=(
+             ("src/main/Thing.java", "class Thing {}\n"),
+             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Files\n- `src/main/Thing.java` — changes: new, the thing\n"),
+             (".dca-factory/evidence/STORY-1/journal.tsv",
+              "2026-11-15T10:00:00Z\tgate\tplan\texit=0\tby=runner\tbefore=1\tread=\tseq=1\n"
+              "2026-11-15T10:01:00Z\tgate\tplan\texit=0\tby=builder\tcontract=44\tread=plan.md@0000000000000000\tseq=2\n"
+              f"2026-11-15T10:03:00Z\tgate\tplan\texit=0\tby=builder\tcontract=44\tread=plan.md@{plan_digest_of("# Plan\n\n## Files\n- `src/main/Thing.java` — changes: new, the thing\n")}\tseq=3\n")))),
+        (Case("plan-kept: a new plan pass plans again — the plan its first gate read is the plan", "build", 0,
+              must_pass=("plan-kept",)),
+         dict(green=both_green, ledger=both_green, extra_sources=(
+             ("src/main/Thing.java", "class Thing {}\n"),
+             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Files\n- `src/main/Thing.java` — changes: new, the thing\n"),
+             (".dca-factory/evidence/STORY-1/journal.tsv",
+              "2026-11-15T10:01:00Z\tgate\tplan\texit=0\tby=builder\tcontract=44\tread=plan.md@0000000000000000\tseq=1\n"
+              "2026-11-15T10:02:00Z\tgate\tplan\texit=0\tby=runner\tbefore=1\tread=\tseq=2\n"
+              f"2026-11-15T10:03:00Z\tgate\tplan\texit=0\tby=builder\tcontract=44\tread=plan.md@{plan_digest_of("# Plan\n\n## Files\n- `src/main/Thing.java` — changes: new, the thing\n")}\tseq=3\n")))),
         (Case("plan-kept: a plan changed after its stamped gate is refused at once", "build", 1,
               must_fail=("plan-kept",), text=("plan.md changed after its gate passed it",)),
          dict(green=both_green, ledger=both_green, extra_sources=(
@@ -11232,6 +11375,25 @@ def run_groups(args):
                              "document.md not written yet" in outdated and "document.md is written" in passed,
                              outdated + "|" + passed))
     for root in throwaway():
+        # WP-243 #2/#33: the gate before the plan stage judges the stage's inputs — never the plan an earlier pass left,
+        # which stays where it is — and records that it read no hand-over and opened a plan pass
+        old_plan = INVARIANT_PLAN.split("## Invariants")[0]
+        build_project(root, extra_sources=((".dca-factory/runs/STORY-1/plan.md", old_plan),))
+        after = subprocess.run([sys.executable, args.gate, "--story", "STORY-1", "--stage", "plan"], cwd=root,
+                               capture_output=True, text=True, encoding="utf-8")
+        before = subprocess.run([sys.executable, args.gate, "--story", "STORY-1", "--stage", "plan", "--before"],
+                                cwd=root, capture_output=True, text=True, encoding="utf-8")
+        journal = open(live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")),
+                       encoding="utf-8").read()
+        plan_lines = [l for l in journal.splitlines() if "\tgate\tplan\t" in l]
+        kept = open(os.path.join(root, ".dca-factory", "runs", "STORY-1", "plan.md"), encoding="utf-8").read() == old_plan
+        expectations.append(("plan gate: before the plan stage it judges the inputs alone — a plan an earlier pass left, "
+                             "refused after the stage, is neither read nor moved, and the event opens a plan pass",
+                             after.returncode == 1 and before.returncode == 0 and kept and len(plan_lines) == 2
+                             and "\tbefore=1\t" in plan_lines[1] and "\tread=\t" in plan_lines[1]
+                             and "plan.md@" in plan_lines[0],
+                             (after.returncode, before.returncode, kept, plan_lines, before.stdout[-400:])))
+    for root in throwaway():
         # a refusal is journaled with its checks, and a report counts form against substance, the runner's apart
         backlog_project(root, extra_sources=((".dca-factory/runs/STORY-1/plan.md", "# Plan\n"),))
         refused = subprocess.run([sys.executable, args.gate, "--story", "STORY-1", "--stage", "test"], cwd=root,
@@ -11248,8 +11410,9 @@ def run_groups(args):
         runner_counts = report.get("stories", {}).get("STORY-1", {}).get("runner", {})
         expectations.append(("refusals: a gate's refusal is journaled with its checks and who ran it; the report counts "
                              "the runner's form against substance, apart from the stages' own",
-                             refused.returncode == 1 and re.search(r"\texit=1\tfail=[a-z,-]+\tby=session\t(?:inputs=[0-9a-f]{64}\t)?"
-                                                                 r"hand_over=\w+\tseq=\d+$", gate_line) is not None
+                             refused.returncode == 1 and re.search(r"\texit=1\tfail=[a-z,-]+\tby=session\tcontract=\d+\t"
+                                                                 r"(?:inputs=[0-9a-f]{64}\t)?read=plan\.md@\w+,tests\.md@\w+,"
+                                                                 r"amendments\.md@\w+\tseq=\d+$", gate_line) is not None
                              and runner_counts.get("form") == 1 and runner_counts.get("substance") == 2
                              and "stages" in report["stories"]["STORY-1"], (gate_line, report)))
 

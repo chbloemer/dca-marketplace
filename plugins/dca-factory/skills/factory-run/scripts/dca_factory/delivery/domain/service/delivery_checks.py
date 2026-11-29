@@ -50,9 +50,10 @@ class DeliveryChecks(DomainService):
 
     @staticmethod
     def story_pass(story: Story, evidence: StageEvidence, judge: typing.Optional[HandOver]) -> StoryPassChecked:
-        """Every stage of this pass wrote its file after the one before it, the judge passed it, and the story is the
-        one that was planned. A document written for an earlier pass, or over a judge who asked for changes,
-        delivers nothing. <judge> is the file the judge stage writes."""
+        """Every stage's file holds for this pass — a gate that read it let the story on with every file up to it as
+        it stands now —, the judge passed it, and the story is the one that was planned. A document written for an
+        earlier pass, or over a judge who asked for changes, delivers nothing. <judge> is the file the judge stage
+        writes."""
         facts = evidence.story_pass(story)
         if facts.gaps:
             gaps = ", ".join(f"{g.hand_over.value} ("

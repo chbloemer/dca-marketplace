@@ -100,7 +100,7 @@ class RoundTool(unittest.TestCase):
                     return "test"
                 return "" if stage else "build"
             run.run_one, run.back_to = run_one, back_to
-            run.gate = lambda stage, story, gate_path=None: 0
+            run.gate = lambda stage, story, gate_path=None, before=False: 0
             run.between_stages = lambda story, tool: None
             run.verdict_of = lambda story: "pass"
             run.asks_human = lambda path: False

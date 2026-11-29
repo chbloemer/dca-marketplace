@@ -15,7 +15,6 @@ from ....application.delivery.check_stage import Verdict
 from .journal_files import journal_append
 from .run_marks import backlog_digest, checkout_digest, step_open
 from .....sharedkernel.adapter.outgoing.profile.profile_files import factory_home
-from .plan_stamp import plan_stamp_fields
 from .verdicts import verdict_fields
 
 
@@ -30,7 +29,8 @@ def close_record(run: typing.Any) -> None:
     integrate step it runs in, where that step is open. The commit then holds the story's record whole — a delivered
     story leaves no journal line behind in the checkout. A commit that fails after it is journaled as the refusal."""
     journal_append(run.runs, run.story_id, "gate", run.args.stage, *gate_fields(run.result, run.args, 0),
-                   *verdict_fields(run.cwd, run.runs, run.story_id, run.args.stage, run.story_path))
+                   f"contract={run.contract.value}", *verdict_fields(run.cwd, run.runs, run.story_id, run.args.stage, run.story_path,
+                                   before=bool(getattr(run.args, "before", False))))
     run.result.closed = True
     if step_open(run.runs, run.story_id, "integrate"):
         journal_append(run.runs, run.story_id, "step-end", "integrate", "exit=0")
@@ -65,9 +65,9 @@ def journal_gate(result: Verdict, args: typing.Any, story_id: typing.Optional[st
                  story_path: typing.Optional[str], code: int, contract: typing.Optional[int] = None,
                  cwd: typing.Optional[str] = None) -> int:
     """Every gate run over a story is an event (`gate_fields`) with what it judged (`verdict_fields`: the inputs'
-    digest and the stage's hand-over as the gate left it); a delivery journaled its passing verdict before its
-    commit (`close_record`). The plan gate's refusal carries the backlog's digest, so a repair is seen without a
-    clock. A passing plan gate stamps the plan with its digest and the contract it held the plan to (`plan_stamp`)."""
+    digest and each hand-over it read) and the contract it held the story to; a delivery journaled its passing verdict
+    before its commit (`close_record`). The plan gate's refusal carries the backlog's digest, so a repair is seen
+    without a clock. The first passing gate of a plan pass that read the plan is the plan's stamp (`plan_stamp`)."""
     if not story_id or code == 0 and result.closed:
         return code
     fields = gate_fields(result, args, code)
@@ -76,9 +76,10 @@ def journal_gate(result: Verdict, args: typing.Any, story_id: typing.Optional[st
     if code != 0 and "checkout" in fields_failed(fields):
         # what the main checkout refused is a verdict on it and the story as they stood: a change of either asks again
         fields.append(f"checkout={checkout_digest(story_path, factory_home() or os.getcwd())}")
-    if args.stage == stage_of(Role.PLANS) and code == 0 and contract is not None:
-        fields.extend(plan_stamp_fields(args.runs, story_id, contract))
-    fields.extend(verdict_fields(cwd or os.getcwd(), args.runs, story_id, args.stage, story_path))
+    if contract is not None:
+        fields.append(f"contract={contract}")
+    fields.extend(verdict_fields(cwd or os.getcwd(), args.runs, story_id, args.stage, story_path,
+                                 before=bool(getattr(args, "before", False))))
     with contextlib.suppress(OSError):
         journal_append(args.runs, story_id, "gate", args.stage, *fields)
     return code

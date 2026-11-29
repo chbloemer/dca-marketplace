@@ -8,7 +8,7 @@ from ...domain.model.verdict import Said
 from ...domain.model.acceptance import ACCEPTANCE, AcceptanceStep
 from ...domain.service.adopt_checks import AdoptChecks, Adoption
 from ..shared.stage_delivery import Landing
-from .check_stage import on_pass, Run
+from .check_stage import before, on_pass, Run
 from .adopt_on_plan import AdoptOnPlanCommand
 from .ask_acceptance import AskAcceptanceCommand
 from .deliver_story import DeliverStoryCommand
@@ -58,6 +58,8 @@ def _plan_passed(run: Run) -> None:
         run.result.note("story", f"{run.story_id} is delivered — checked, its marks are left as they are")
     else:
         run.delivery.plan_marks(run.story_id, run.story_path)
+        if before(run):
+            return                  # the gate before the plan stage reads no plan: what it adopts is the stage's
         adoption = run.evidence.plan_adoption(run.story.id)
         outcome = AdoptChecks.outcome(run.story, adoption)
         if adoption is not None and outcome is Adoption.WHOLE:

@@ -28,7 +28,7 @@ Writes a test per criterion at the level the plan gives it, plus unit tests for 
 
 Read what every stage is told first (its file: in the prompt).
 
-Input, nothing else: the story, `.dca-factory/runs/<story>/plan.md`, and `## Qualities` / `## Look and feel` of
+Input, nothing else: the story, `.dca-factory/runs/<story>/plan.md` with its `amendments.md`, and `## Qualities` / `## Look and feel` of
 `product/overview.md` (or `product:`) where the plan says a criterion touches them. Open the plan's `## Files` first;
 search only for the rest.
 Output: the test sources and `.dca-factory/runs/<story>/tests.md`. **No** production behaviour.

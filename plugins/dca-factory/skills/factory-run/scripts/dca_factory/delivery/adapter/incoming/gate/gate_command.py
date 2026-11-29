@@ -251,6 +251,9 @@ def main(argv: typing.Sequence[str]) -> int:
         "--stage",
         choices=tuple(s.name.value for s in workflow().having(Trait.GATED)),
     )
+    parser.add_argument("--before", action="store_true",
+                        help="with --story --stage: the gate before the stage — over the stage's inputs alone, never "
+                             "its own hand-over (the runner, before a stage gated before it)")
     parser.add_argument("--change", action="store_true",
                         help="run the profile's checks outside a story and exit")
     parser.add_argument("--staged", action="store_true",

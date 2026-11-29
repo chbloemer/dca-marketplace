@@ -21,8 +21,8 @@ class StageSteps(OutputPort, typing.Protocol):
         ...
 
     def gate_before(self, stage: str, story: str) -> GateOutcome:
-        """The stage's gate before the stage runs: the hand-over an earlier pass left for it is not checked — the
-        stage is about to write it anew."""
+        """The stage's gate before the stage runs, over its inputs alone: the stage's own hand-over is its output, never
+        read here — whatever an earlier pass left of it."""
         ...
 
     def quiet_gate(self, stage: str, story: str) -> GateOutcome:

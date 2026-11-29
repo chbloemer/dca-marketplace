@@ -8,7 +8,7 @@ import re
 import typing
 
 from ....building_blocks import AggregateRoot, DomainException, Id
-from .journal_marks import JournalMarks, MarkKind, MarkName, Seq
+from .journal_marks import GateVerdict, HandOverNow, JournalMarks, MarkKind, MarkName, Seq
 from .jump import AGAIN, Jump, Next, RuleId, STOP, Target
 from .route import Around, Move, REVIEWED_KINDS, RouteStep, SKIP_REASONS
 from .stage import HandOver, Role, Stage, StageName, StageText, StoryKind, Trait, Window
@@ -158,8 +158,8 @@ class Workflow(AggregateRoot[WorkflowName]):
         found = self.stage(name)
         return found.hand_over if found is not None else None
 
-    # --- the current pass: a stage run again makes every later hand-over an earlier pass's, read from the journal's
-    # order, never from file times
+    # --- the current pass: a stage holds while the hand-overs its passing gate read are unchanged (`holding_by_verdicts`);
+    # `written_at` is a window's own account of which files it wrote again, read from the journal's order
 
     def written_at(self, marks: JournalMarks, stage: StageName) -> typing.Optional[Seq]:
         """When the stage's file last held for the pass: its last write, or for a stage gated after its file a later
@@ -175,22 +175,50 @@ class Workflow(AggregateRoot[WorkflowName]):
         outdated = marks.has(MarkKind.OUTDATED, name)
         return None if outdated is not None and outdated.value > at else Seq(at)
 
-    def holding(self, marks: JournalMarks, order: typing.Sequence[StageName],
-                present: typing.AbstractSet[StageName]) -> typing.Tuple[StageName, ...]:
-        """The stages, in run order, whose file on disk holds for the current pass: up to the first that is older
-        than one before it — a stage that ran again ended the pass the later files were written in. A stage whose
-        gate passed after the file before it was written holds, though its own file is older."""
+    def holding_by_verdicts(self, order: typing.Sequence[StageName], present: typing.Mapping[StageName, HandOverNow],
+                            verdicts: typing.Sequence[GateVerdict],
+                            judging: typing.Optional[StageName] = None) -> typing.Tuple[StageName, ...]:
+        """The stages, in run order, whose hand-over holds for the current pass, from what the gates recorded they
+        judged — never from which file was written after which. A stage holds while a gate that read its hand-over let
+        the story on with every hand-over up to it as it stands now: a later change of an earlier stage's file undoes
+        it, a change of a later one or of the plan's amendments does not; a gated stage whose gates read it otherwise
+        does not hold. A stage without a gate of its own that no gate read as it stands — before the one running now
+        (<judging>, which holds by its own verdict) — holds where its content was seen written after the content of the
+        stage before it; the first stage's, where nothing came before it, as it is. A stage without a file is
+        passed over; the list ends before the first stage that does not hold: a pass runs in order."""
         holding: typing.List[StageName] = []
-        newest: typing.Optional[int] = None
+        upto: typing.List[HandOverNow] = []
+        anchor = 0
         for stage in order:
-            if stage not in present:
+            now = present.get(stage)
+            if now is None:
                 continue
-            written = self.written_at(marks, stage)
-            if written is None or (newest is not None and written.value < newest):
+            upto.append(now)
+            if stage == judging:
+                holding.append(stage)
+                continue
+            readers = [v for v in verdicts if v.read(now.name) is not None]
+            standing = [v.seq.value for v in readers if self._judged_as_now(v, upto)]
+            found = self.stage(stage)
+            if standing:
+                anchor = max(anchor, now.seen.value or min(standing))
+            elif readers and found is not None and Trait.GATED in found.traits:
+                break
+            elif anchor == 0 or now.seen.value > anchor:
+                anchor = max(anchor, now.seen.value)
+            else:
                 break
             holding.append(stage)
-            newest = max(written.value, newest or 0)
         return tuple(holding)
+
+    @staticmethod
+    def _judged_as_now(verdict: GateVerdict, hand_overs: typing.Sequence[HandOverNow]) -> bool:
+        """Whether <verdict> read every one of <hand_overs> as it stands now."""
+        for hand_over in hand_overs:
+            read = verdict.read(hand_over.name)
+            if read is None or not read.names(hand_over.digest):
+                return False
+        return True
 
     # --- a story's route: which stage runs how from where it starts, and where it goes once a gate, a stage or the
     # judge sent it back — decided over the stages and what the run says, never over a file

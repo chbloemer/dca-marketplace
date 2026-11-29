@@ -31,7 +31,7 @@ The refactor step the build stage skips, taken with every test green and without
 
 Read what every stage is told first (its file: in the prompt).
 
-Input, nothing else: the story, `plan.md`, `build.md`, the reviewers' `reviews/<perspective>.md`, and the green code the build left — the files
+Input, nothing else: the story, `plan.md` with its `amendments.md`, `build.md`, the reviewers' `reviews/<perspective>.md`, and the green code the build left — the files
 `.dca-factory/evidence/<story>/changed.txt` lists. Every file you change is a row under `## Moves` — the gate writes the rows' first column from what you changed.
 Output: the tidied code and `.dca-factory/runs/<story>/tidy.md`.
 
