@@ -83,10 +83,11 @@ class GateProcess:
             return 0
         return self.call(["--owned", edge, window, *([str(code)] if code is not None else []), "--story", story])
 
-    def fresh_window(self, story: str) -> None:
-        """`--from <stage>`: a person names where the story starts, so a window a killed run left open is closed —
-        its digest of the story is gone, and a story the person changed since reads as changed after its plan,
-        never as changed under a stage."""
+    def fresh_window(self, story: str, by: str = "--from") -> None:
+        """A run takes the story's checkout — `--from <stage>`, or a resume: the claim is one worker's, so a window the
+        journal still shows open is a run that ended without closing it, and it is closed — its digest of the story is
+        gone, and a story the person changed since reads as changed after its plan, never as changed under a stage. A
+        digest belongs to its run, never to the next (WP-243 #25)."""
         self._host.profile()
         folder = evidence_dir(place("runs"), story)
         left = [name for name in (OWNED_DIGEST, WINDOW_DIGEST) if os.path.isfile(os.path.join(folder, name))]
@@ -94,8 +95,8 @@ class GateProcess:
             with contextlib.suppress(OSError):
                 os.remove(os.path.join(folder, name))
         if OWNED_DIGEST in left:
-            self._host.journal_line(story, f"{utc()}\twindow-closed\t-\tby=--from")
-            print(f"factory: --from closes the stage window an earlier run of {story} left open.")
+            self._host.journal_line(story, f"{utc()}\twindow-closed\t-\tby={by}")
+            print(f"factory: {by} closes the stage window an earlier run of {story} left open.")
 
     def record(self, flag: str, story: str, *more: str) -> None:
         """`--record-base` / `--record-changes <stage>`: what the story's diff is taken against, and what it changed."""

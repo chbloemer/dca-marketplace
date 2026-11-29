@@ -59,10 +59,11 @@ from ..files.guarded_files import announced_changes, guarded_set, present_files
 from ..files.round_files import clear_fresh, fresh_stage, ROUNDS_RECORD
 from ..files.pipeline_digest import GATE_FILES, PIPELINE_FILES, STAMP, pipeline_digest
 from ..files.snapshots import Edge
+from ..files.verdicts import hand_over_digest, inputs_digest, standing_pass
 from ..tools.tool_choice import ToolChoice
 from ..tools.tool_processes import err, exit_field, flush, ToolProcesses, utc
 from ....application.shared.run_stop import Stopped
-from ....domain.model.stage import StageText, Window
+from ....domain.model.stage import StageName, StageText, Window
 from ....domain.model.story_words import Place
 from ....domain.model.reach import Reach
 from ....domain.model.story import StorySource
@@ -83,6 +84,7 @@ from ....application.requests.work_request import RequestWorked
 from ....application.shared.requests import RequestFacts
 from ....application.shared.story_integration import Lost
 from ....application.delivery.pipeline_rules import decides
+from ....application.shared.pipeline_workflow import workflow
 from ....application.shared.backlog_worker import Child
 from .....sharedkernel.application.profile_source import ProfileSource
 
@@ -845,7 +847,34 @@ class Run(ProfileSource):
         os.makedirs(self.evidence(story), exist_ok=True)
         if self.guard_pipeline(stage, story):
             raise Stopped(7)
+        if self.verdict_stands(stage, story):
+            return 0
         return self.gates.gate(stage, story, gate_path)
+
+    @decides("RUN-WINDOW-4")
+    def verdict_stands(self, stage: str, story: str) -> bool:
+        """A builder stage's gate whose newest verdict on today's inputs is a pass is not judged again: the pass stands,
+        journaled as standing (`reused=<seq>`) so the order of the passes stays the story's. Only the builder's gates —
+        the verifier's and integrate's deliver, and a delivery is no verdict to reuse."""
+        found = workflow().stage(StageName(stage))
+        if found is None or found.window is not Window.BUILDER:
+            return False
+        self.profile()
+        runs = place("runs")
+        try:
+            story_path: typing.Optional[str] = find_story(place("epics"), story)
+        except GateError:
+            story_path = None
+        inputs = inputs_digest(os.getcwd(), runs, story, stage, story_path, self.checkouts)
+        passed = standing_pass(runs, story, stage, inputs)
+        if passed is None:
+            return False
+        print(f"factory: gate '{stage}' passed on these inputs at journal line {passed} — the verdict stands, it is not "
+              f"judged again.")
+        self.journal_line(story, "\t".join([utc(), "gate", stage, "exit=0", "by=runner",
+                                             f"inputs={inputs}", f"hand_over={hand_over_digest(runs, story, stage)}",
+                                             f"reused={passed}"]))
+        return True
 
 
     # --- the budget before a dispatch ------------------------------------------------------------------------

@@ -187,8 +187,7 @@ def run_start(run: typing.Any, options: argparse.Namespace) -> int:
             code = run.take_checkout() or run.guard_pipeline_start()
             if code:
                 return int(code)
-            if options.start:
-                run.gates.fresh_window(story)
+            run.gates.fresh_window(story, "--from" if options.start else "the resumed run")
         return int(run.run_story(story, tool, start, options.dry_run))
     if not options.dry_run:
         code = run.take_checkout() or run.guard_pipeline_start()

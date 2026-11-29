@@ -174,7 +174,7 @@ def gate_story(result: Verdict, args: typing.Any, cwd: str, profile: Profile, re
         run_checks(run)
     except GateError as error:
         result.fail("gate", str(error))
-        return journal_gate(result, args, story_id, story_path, report(args.story))
+        return journal_gate(result, args, story_id, story_path, report(args.story), cwd=cwd)
     if not result.failed:
         run_passed(run)
-    return journal_gate(result, args, story_id, story_path, report(story_id), run.contract.value)
+    return journal_gate(result, args, story_id, story_path, report(story_id), run.contract.value, cwd)

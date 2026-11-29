@@ -162,6 +162,14 @@ def pass_marks(runs: str, story_id: str) -> typing.Dict[str, int]:
     return marks
 
 
+def round_ran(runs: str, story_id: str, sender: str, receiver: str) -> bool:
+    """Whether the round <sender>'s hand-over asks for already ran: <receiver>'s gate passed after that hand-over, as it
+    says so now, was written — the journal's entries alone, never where a window began or which file is older."""
+    marks = pass_marks(runs, story_id)
+    written = marks.get(f"wrote:{stage_files()[sender]}", 0)
+    return written > 0 and marks.get(f"pass:{receiver}", 0) > written
+
+
 def journal_marks(marks: typing.Mapping[str, int]) -> JournalMarks:
     """The `<kind>:<name>` marks as the domain reads them."""
     seqs = {}

@@ -1878,13 +1878,22 @@ def verify_runner(runner, verbose=False):
                    'if [ "$FACTORY_STAGE" = builder ]; then for s in plan test build; do '
                    'FACTORY_STAGE=$s sh -c "$FIXTURE_STAND_IN"; '
                    'if [ "$s" = test ] && [ -z "${FIXTURE_SKIP_TEST_GATE:-}" ]; then '
-                   '"$FIXTURE_PY" .agents/factory/story-gate.py --story STORY-1 --stage test >/dev/null; fi; done; '
+                   '"$FIXTURE_PY" .agents/factory/story-gate.py --story STORY-1 --stage test >/dev/null; fi; '
+                   'if [ "$s" = build ] && [ -n "${FIXTURE_BUILD_GATE:-}" ]; then '
+                   '"$FIXTURE_PY" .agents/factory/story-gate.py --story STORY-1 --stage build >/dev/null; '
+                   'if [ -n "${FIXTURE_TOUCH:-}" ]; then printf "changed after the gate\\n" > after-the-gate.txt; fi; fi; done; '
                    'else sh -c "$FIXTURE_STAND_IN"; fi')
     for _ in one_shard():
-        def shared_run(skip_test_gate=False, dry=False, resumes=False, **project):
+        def shared_run(skip_test_gate=False, dry=False, resumes=False, build_gate=False, touch=False, repository=False,
+                       **project):
             with tmpdir() as root:
                 build_project(root, **project)
                 copy_scripts(runner, root)
+                if repository:
+                    # a verdict's inputs need a tree with an identity: a repository
+                    for command in (["init", "-q"], ["add", "-A"],
+                                    ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base"]):
+                        subprocess.run(["git", *command], cwd=root, capture_output=True)
                 tests_path = os.path.join(root, "fixture-tests.md")
                 with open(tests_path, "w", encoding="utf-8") as handle:
                     handle.write(TESTS)
@@ -1898,6 +1907,10 @@ def verify_runner(runner, verbose=False):
                     env["FIXTURE_SKIP_TEST_GATE"] = "1"
                 if resumes:
                     env["FACTORY_TOOL_RESUMES"] = "on"
+                if build_gate:
+                    env["FIXTURE_BUILD_GATE"] = "1"
+                if touch:
+                    env["FIXTURE_TOUCH"] = "1"
                 args = ["run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in", "--shared-builder"] \
                     + (["--dry-run"] if dry else [])
                 code, output = run_runner(runner, root, *args, env=env)
@@ -1910,7 +1923,8 @@ def verify_runner(runner, verbose=False):
                           "suites": lines(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "suites.tsv")),
                           "resumed": lines(os.path.join(root, "resumed.txt")),
                           "order": [e[2] for e in events if len(e) > 2 and e[1] == "stage-start"],
-                          "tidy": [l for l in lines(journal) if "\tstage-start\ttidy\t" in l]}
+                          "tidy": [l for l in lines(journal) if "\tstage-start\ttidy\t" in l],
+                          "journal": lines(journal)}
                 return code, output, starts, story_delivered(root), extras
         code, output, starts, delivered, extras = shared_run()
         stage_lines = [l.split("  (")[0][3:] for l in output.splitlines() if l.startswith("── stage ")]
@@ -1948,6 +1962,23 @@ def verify_runner(runner, verbose=False):
               len(extras["calls"]) == 6 and "recorded at" in output and len(extras["suites"]) >= 2,
               f"calls {extras['calls']}; suites {len(extras['suites'])} row(s); "
               f"{[l for l in output.splitlines() if 'recorded at' in l][:2]}")
+        # WP-243 #2: a verdict is kept with the digest of what it judged — the session's own build gate passed on the
+        # tree it left, so the runner's re-check takes that pass and judges nothing twice; a file changed after it is a
+        # changed input, judged again
+        code, output, starts, delivered, extras = shared_run(build_gate=True, repository=True)
+        stood = [l for l in extras["journal"] if "\tgate\tbuild\t" in l and "\treused=" in l]
+        check("verdict: the session's build gate passed on the tree the runner re-checks — the pass stands, journaled "
+              "with the inputs it judged and the line it stands on; the build is not judged again",
+              code == 0 and delivered and "gate 'build' passed on these inputs at journal line" in output
+              and len(stood) == 1 and re.search(r"\tinputs=[0-9a-f]{64}\t", stood[0]) is not None,
+              (code, delivered, [l for l in output.splitlines() if "passed on these inputs" in l], stood))
+        code, output, starts, delivered, extras = shared_run(build_gate=True, touch=True, repository=True)
+        check("verdict: a file changed after the session's build gate is a changed input — the runner judges the "
+              "build again",
+              "gate 'build' passed on these inputs" not in output
+              and not [l for l in extras["journal"] if "\tgate\tbuild\t" in l and "\treused=" in l]
+              and len([l for l in extras["journal"] if "\tgate\tbuild\t" in l and "\tinputs=" in l]) >= 2,
+              [l for l in extras["journal"] if "\tgate\tbuild\t" in l])
         code, output, starts, delivered, _extras = shared_run(skip_test_gate=True)
         check("shared builder: a process that never ran the test gate is caught — no red proof, no judge",
               code == 1 and "no red proof" in output and "judge" not in starts and not delivered,
@@ -2190,24 +2221,28 @@ def verify_runner(runner, verbose=False):
                   and "changed while this stage runs" not in output,
                   f"first exit {process.returncode}, digest left {left}; {first.strip().splitlines()[-2:]}; "
                   f"exit {code}; {output.strip().splitlines()[-3:]}")
-    # a window a killed run left open (no handler ran): `--from` names where the story starts and closes it
-    for root in throwaway():
-        build_project(root)
-        copy_scripts(runner, root)
-        tests_path = os.path.join(root, "fixture-tests.md")
-        with open(tests_path, "w", encoding="utf-8") as handle:
-            handle.write(TESTS)
-        os.remove(os.path.join(root, ".dca-factory", "runs", "STORY-1", "tests.md"))
-        with open(os.path.join(root, "greens.txt"), "w", encoding="utf-8") as handle:
-            handle.write(" ".join(re.sub(r"[./#]", "", s) for s in both_green) + "\n")
-        write_file(root, ".dca-factory/evidence/STORY-1/.owned-digest", "0" * 64 + "  story.md\n")
-        env = {"FACTORY_TOOL_CMD": verifier_cmd, "FIXTURE_STAND_IN": stand_in, "FIXTURE_TESTS": shell_path(tests_path),
-               "FIXTURE_PY": shell_path(sys.executable), "FIXTURE_GREEN": shell_path(os.path.join(root, "greens.txt"))}
-        code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in",
-                                  env=env)
-        check("signal: a window a killed run left open is closed by `--from` — the plan gate passes, the story is delivered",
-              code == 0 and story_delivered(root) and "closes the stage window an earlier run" in output
-              and "changed while this stage runs" not in output, f"exit {code}; {output.strip().splitlines()[-3:]}")
+    # a window a killed run left open (no handler ran): `--from` names where the story starts and closes it; a run
+    # resumed without `--from` holds the checkout's one claim as well, so the window is a run that ended and its digest
+    # belongs to no stage of this run (WP-243 #25)
+    for start in (("--from", "plan"), ()):
+        for root in throwaway():
+            build_project(root)
+            copy_scripts(runner, root)
+            tests_path = os.path.join(root, "fixture-tests.md")
+            with open(tests_path, "w", encoding="utf-8") as handle:
+                handle.write(TESTS)
+            os.remove(os.path.join(root, ".dca-factory", "runs", "STORY-1", "tests.md"))
+            with open(os.path.join(root, "greens.txt"), "w", encoding="utf-8") as handle:
+                handle.write(" ".join(re.sub(r"[./#]", "", s) for s in both_green) + "\n")
+            write_file(root, ".dca-factory/evidence/STORY-1/.owned-digest", "0" * 64 + "  story.md\n")
+            env = {"FACTORY_TOOL_CMD": verifier_cmd, "FIXTURE_STAND_IN": stand_in, "FIXTURE_TESTS": shell_path(tests_path),
+                   "FIXTURE_PY": shell_path(sys.executable), "FIXTURE_GREEN": shell_path(os.path.join(root, "greens.txt"))}
+            code, output = run_runner(runner, root, "run", "--story", "STORY-1", *start, "--tool", "stand-in",
+                                      env=env)
+            check(f"signal: a window a killed run left open is closed by {' '.join(start) or 'the resumed run'} — the plan "
+                  "gate passes, the story is delivered",
+                  code == 0 and story_delivered(root) and "closes the stage window an earlier run" in output
+                  and "changed while this stage runs" not in output, f"exit {code}; {output.strip().splitlines()[-3:]}")
 
     # a story resumed `--from plan` with the plan an earlier pass left, which today's plan gate refuses: the gate
     # before the plan stage does not check the hand-over the stage is about to write anew (WP-235)
@@ -3433,10 +3468,12 @@ exit 0
                                 env=dict(os.environ, FACTORY_WORKER="runner:host:1", FACTORY_STAGE="builder"))
         after = gate_lines()
         check("journal: a gate run is recorded with who ran it — a stage session under a runner (`by=builder`), a "
-              "person or a session without one (`by=session`), each numbered",
+              "person or a session without one (`by=session`), each numbered, with the digest of the inputs it judged "
+              "and of its stage's hand-over",
               plain.returncode == 0 and staged.returncode == 0 and len(before) == 1
-              and re.search(r"\texit=0\tby=session\tseq=\d+$", before[0]) is not None
-              and len(after) == 2 and re.search(r"\texit=0\tby=builder\tseq=\d+$", after[1]) is not None,
+              and re.search(r"\texit=0\tby=session\tinputs=[0-9a-f]{64}\thand_over=\w+\tseq=\d+$", before[0]) is not None
+              and len(after) == 2 and re.search(r"\texit=0\tby=builder\tinputs=[0-9a-f]{64}\thand_over=\w+\tseq=\d+$",
+                                                after[1]) is not None,
               (plain.returncode, staged.returncode, before, after, staged.stdout[-300:]))
         subprocess.run([sys.executable, cli_in(root), "--release"], cwd=root, capture_output=True)
 
@@ -11211,8 +11248,8 @@ def run_groups(args):
         runner_counts = report.get("stories", {}).get("STORY-1", {}).get("runner", {})
         expectations.append(("refusals: a gate's refusal is journaled with its checks and who ran it; the report counts "
                              "the runner's form against substance, apart from the stages' own",
-                             refused.returncode == 1 and re.search(r"\texit=1\tfail=[a-z,-]+\tby=session\tseq=\d+$",
-                                                                 gate_line) is not None
+                             refused.returncode == 1 and re.search(r"\texit=1\tfail=[a-z,-]+\tby=session\t(?:inputs=[0-9a-f]{64}\t)?"
+                                                                 r"hand_over=\w+\tseq=\d+$", gate_line) is not None
                              and runner_counts.get("form") == 1 and runner_counts.get("substance") == 2
                              and "stages" in report["stories"]["STORY-1"], (gate_line, report)))
 

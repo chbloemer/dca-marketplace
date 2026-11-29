@@ -32,8 +32,7 @@ from ....application.shared.backlog_schedule import ScheduleRead
 from ....domain.model.jump import Jumped, Restarted
 from ....domain.model.stage import StageName, StoryKind
 from ....domain.model.story_state import GateReport, Judged, Rounds
-from ..files.run_marks import backlog_digest, judged_of
-from ..files.journal_files import journal_events
+from ..files.run_marks import backlog_digest, judged_of, round_ran
 from ..files.story_layout import find_story
 from ..files.judge_rows_files import judge_rows, keep_judged_diff
 from ..files.judge_record import answered_places, record_judge_round, record_verdict
@@ -288,20 +287,10 @@ class RunnerStages(StoryRunJournal, StageSteps):
         return self._run.back_to(story, stage_of(Role.BUILDS)) == stage_of(Role.TESTS)
 
     def repaired(self, story: str) -> bool:
-        """The shared builder's last window went back to the test stage on its own: its test gate ran after its build
-        gate — the window ends at the build now, so a later stage's file can no longer say so (WP-235)."""
+        """The round `back: test` asks for already ran: the test gate passed after the build stage's file, as it says
+        so now, was written — read from the journal's entries, never from where a window began (WP-243 #25)."""
         self._run.profile()
-        events = journal_events(place("runs"), story)
-        starts = [i for i, e in enumerate(events) if e["kind"] == "stage-start" and e["name"] == "builder"]
-        built = False
-        for event in events[starts[-1] if starts else 0:]:
-            if event["kind"] != "gate":
-                continue
-            if event["name"] == stage_of(Role.BUILDS):
-                built = True
-            elif event["name"] == stage_of(Role.TESTS) and built:
-                return True
-        return False
+        return round_ran(place("runs"), story, stage_of(Role.BUILDS), stage_of(Role.TESTS))
 
     def red_proof(self, story: str) -> bool:
         ledger = self.red_ledger(story)
