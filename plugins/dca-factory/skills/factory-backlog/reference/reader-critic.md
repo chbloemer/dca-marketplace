@@ -22,13 +22,14 @@ For each, one row:
 |---|---|---|---|---|---|
 
 - `line`: the story's line.
-- `source`: `file:line` from the project folder where a source settles it, else `—`.
-- `cites`: the exact word standing on that source line, else `—`.
-- `kind`: `source-decides` only where the cited line settles it beyond doubt; otherwise `open`. A criterion that seems
+- `source`: `<file>#<anchor>` from the project folder where a source settles it, else `—` — the anchor a glossary
+  term, a heading, a criterion key or a code symbol's name, never a line number.
+- `cites`: the exact word standing in the anchor's section, else `—`.
+- `kind`: `source-decides` only where the cited section settles it beyond doubt; otherwise `open`. A criterion that seems
   to hold already is always `open`.
 - `proposed`: the story's new text for `source-decides`, the question for `open`.
 
-Never cite a line you did not read. A source you cannot point at by file and line is `open`.
+Never cite a section you did not read. A source you cannot point at by file and anchor is `open`.
 
 Then place the story, one line: `risk: sweet-spot — <why>` (one right solution, its context in the sources) or
 `risk: danger-zone — <why>` (several right solutions by taste, or knowledge the sources do not hold).

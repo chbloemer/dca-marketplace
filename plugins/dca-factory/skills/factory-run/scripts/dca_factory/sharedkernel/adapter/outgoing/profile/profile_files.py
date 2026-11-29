@@ -270,6 +270,8 @@ PROFILE_KEYS = frozenset((
     "claim_remote", "claim_branch_prefix",
     # what declares a test double, where the built-in list does not cover the stack (WP-100)
     "mockMarkers",
+    # how a code symbol is declared, where the built-in pattern does not read the stack — a review's anchor (WP-243)
+    "symbolDefinition",
     # the tool a run starts its units with where `--tool` names none (WP-95); `tool.<unit>` per unit
     "tool",
     # the commands and how the gate selects and reads a single test

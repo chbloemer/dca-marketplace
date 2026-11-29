@@ -173,6 +173,10 @@
 # mockMarkers  how a test declares a double, comma-separated, where the built-in list (Mockito, Moq, NSubstitute,
 #              FakeItEasy, unittest.mock, Jest, Vitest) does not cover the stack — the test gate refuses a criterion's
 #              integrated or end-to-end test that doubles its input port (`tests-real`)
+# symbolDefinition  how the stack declares a code symbol, as a regular expression with `{name}` for the symbol —
+#              where a review cites `<file>#<Symbol>`, the gate finds the definition by it and the cited word in
+#              the block below it. Absent: the name after a declaring word (class, interface, struct, trait, fn,
+#              def, func, function, type, …); a stack that declares otherwise names its own form here
 # claim_branch_prefix  the claim branches' prefix where the code host's branch rules want another (default story/)
 # stageTimeout how long one stage's tool may run (90, 90s, 30m, 2h; no limit by default) before the runner
 #              stops it; FACTORY_STAGE_TIMEOUT overrides the line for one run
@@ -213,7 +217,7 @@
 # Which gate file contract this profile is written for. The gate refuses a run when the number is
 # higher than the gate it is asked to run against — the project would be relying on keys that copy
 # of the script does not know, and a key ignored in silence is a check that has quietly gone.
-contract: 42
+contract: 43
 
 release: required
 compile: {{COMPILE_COMMAND}}

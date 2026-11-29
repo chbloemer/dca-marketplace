@@ -1,28 +1,31 @@
 """A story's review record, `<story>/review.md` beside its `decisions/`: front matter with the digest it was made on
 and each reader's state, and one table row per finding. A `source-decides` row is checked here, never believed: its
-cited file and line must exist and hold the cited word, or the row counts as open."""
+cited anchor must resolve in its file and its section hold the cited word (`citations.py`), or the row counts as open.
+A review is held to the contract it was made under: the story's release stamp, else the profile's."""
 
 from __future__ import annotations
 
 import os
-import re
 import typing
 
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
 from ....domain.model.profile_facts import ContractNumber
 from ....domain.model.story_review import ReviewFacts, ReviewStanding, StoryReview, StoryRisk
 from ....domain.model.story_words import Detail
+from .citations import source_fails
 from .story_layout import APPROVED_CONTRACT_KEY, review_digest, story_digest
+from .....contract import CONTRACT
 
 REVIEW_FILE = "review.md"
 #: The states a row ends in that leave nothing to ask.
 SETTLED = ("corrected", "answered")
-#: `<file>:<line>` of a cited source.
-CITED = re.compile(r"^`?([^`:\s]+):(\d+)`?$")
 
 
-def review_facts(cwd: str, story_path: str) -> ReviewFacts:
-    """The contract the story at <story_path> was released under and its review record."""
+def review_facts(cwd: str, story_path: str,
+                 profile: typing.Optional[typing.Mapping[str, typing.Any]] = None) -> ReviewFacts:
+    """The contract the story at <story_path> was released under and its review record, read under the contract it
+    was made under — the release stamp, else the <profile>'s, else the gate's — with the profile's
+    `symbolDefinition:` where it names how a code symbol is declared."""
     front = read_front_matter(story_path)[0]
     stamp = str(front.get(APPROVED_CONTRACT_KEY, "")).strip()
     approved = ContractNumber(int(stamp)) if stamp.isdigit() else None
@@ -30,17 +33,22 @@ def review_facts(cwd: str, story_path: str) -> ReviewFacts:
     digest = review_digest(story_path)
     if not os.path.isfile(path):
         return ReviewFacts(approved, None, Detail(digest))
-    return ReviewFacts(approved, read_review(cwd, path, (digest, story_digest(story_path))), Detail(digest))
+    declared = str((profile or {}).get("contract", "")).strip()
+    held_to = approved.value if approved is not None else int(declared) if declared.isdigit() else CONTRACT
+    definition = str((profile or {}).get("symbolDefinition", "") or "").strip()
+    return ReviewFacts(approved, read_review(cwd, path, (digest, story_digest(story_path)), held_to, definition),
+                       Detail(digest))
 
 
-def read_review(cwd: str, path: str, digests: typing.Tuple[str, ...]) -> StoryReview:
+def read_review(cwd: str, path: str, digests: typing.Tuple[str, ...], held_to: int = CONTRACT,
+                definition: str = "") -> StoryReview:
     """The review at <path> against the story now — made on any of <digests>: the review digest, which leaves the
     applied answers out, or the whole story's, which a review written before that names."""
     front, body = read_front_matter(path)
     states = reader_states(front.get("readers"))
     standing = ReviewStanding.STALE if str(front.get("digest", "")).strip() not in digests \
         else ReviewStanding.NOT_RUN if not states or any(state != "ran" for state in states) else ReviewStanding.READ
-    return StoryReview(standing, tuple(Detail(row) for row in open_rows(cwd, body)))
+    return StoryReview(standing, tuple(Detail(row) for row in open_rows(cwd, body, held_to, definition)))
 
 
 def reader_states(readers: typing.Any) -> typing.List[str]:
@@ -78,7 +86,7 @@ READER_NAMES = ("", "comprehension", "critic", "scout")
 VERDICTS = ("same", "differs")
 
 
-def open_rows(cwd: str, body: str) -> typing.List[str]:
+def open_rows(cwd: str, body: str, held_to: int = CONTRACT, definition: str = "") -> typing.List[str]:
     """Each row that leaves something to ask, as `<n>: <why>` — and a row whose round, reader or verdict the thread
     could not read."""
     found = []
@@ -92,7 +100,7 @@ def open_rows(cwd: str, body: str) -> typing.List[str]:
         if became == "answered":
             continue
         if kind == "source-decides":
-            why = source_fails(cwd, row.get("source", ""), row.get("cites", ""))
+            why = source_fails(cwd, row.get("source", ""), row.get("cites", ""), held_to, definition)
             if why:
                 found.append(f"{number}: {why}")
             elif became not in SETTLED:
@@ -100,23 +108,6 @@ def open_rows(cwd: str, body: str) -> typing.List[str]:
         elif became not in SETTLED:
             found.append(f"{number}: open — {row.get('proposed', '') or 'a question for the person'}")
     return found
-
-
-def source_fails(cwd: str, source: str, cites: str) -> str:
-    """Why a cited source does not hold — "" where its file and line exist and the cited word stands on that line."""
-    match = CITED.match(source.strip())
-    if not match:
-        return f"cites no `<file>:<line>` ({source or 'empty'})"
-    path, line = os.path.join(cwd, match.group(1)), int(match.group(2))
-    if not os.path.isfile(path):
-        return f"cites {match.group(1)}, which does not exist"
-    lines = read_text(path).splitlines()
-    if not 1 <= line <= len(lines):
-        return f"cites line {line} of {match.group(1)}, which has {len(lines)}"
-    word = cites.strip().strip("`")
-    if not word or word not in lines[line - 1]:
-        return f"cites `{word}` on {match.group(1)}:{line}, which does not say it"
-    return ""
 
 
 def review_risk(story_path: str) -> StoryRisk:

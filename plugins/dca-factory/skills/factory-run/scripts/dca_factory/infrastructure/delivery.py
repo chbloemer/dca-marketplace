@@ -453,7 +453,7 @@ def release_checked(cwd: str, epics: str, runs: str, profile: typing.Mapping[str
         checked = check_backlog(cwd, epics, profile).execute(CheckBacklogCommand(story))
         found = [f.said.value for v in checked.verdicts for f in v.findings if f.state is FindingState.FAIL]
         if contract.isdigit() and int(contract) >= REVIEW_CONTRACT.value:
-            facts = review_facts(cwd, stories.path_of(story))
+            facts = review_facts(cwd, stories.path_of(story), profile)
             review = facts.review
             if review is None:
                 found.append(f"no review — `/factory-backlog release` runs the fresh readers first and writes "

@@ -57,7 +57,7 @@ risk: sweet-spot | danger-zone — <why, one line>
 
 | # | round | reader | line | source | cites | kind | proposed | became | record |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | 1 | critic | 24 | product/spec/<context>/glossary.md:88 | StoryReleased | source-decides | `StoryReleased` | corrected | — |
+| 1 | 1 | critic | 24 | product/spec/<context>/glossary.md#Story | StoryReleased | source-decides | `StoryReleased` | corrected | — |
 | 2 | 1 | scout | 31 | — | — | open | Is an empty list shown or nothing? | answered | 01 |
 ```
 
@@ -67,7 +67,9 @@ difference became (`—` where none). A second round adds its own row.
 
 `## Findings`: `round` the round that found the row (`1`, or `2` for what the second reading found), `reader` the reader
 that returned it (`critic`, `scout`, or `comprehension` for a difference turned into a row). `line` is the story's,
-`source` a `file:line` from the project folder, `cites` the word that stands on that line. `kind`: `source-decides` — a
+`source` an anchor `<file>#<anchor>` from the project folder — the anchor a name that stays when lines move: a glossary
+term (its heading or its table row's first cell), a markdown heading, a story's criterion key, a code symbol's name —
+never a line number; `cites` the word that stands in the anchor's section. `kind`: `source-decides` — a
 source the project already has settles it — or `open`. `became`: `corrected`, `asked`, `answered`. `record`: the
 number of the decision record an `open` row became (`01` for `decisions/01.md`), `—` otherwise. No findings: the table
 with its header alone. A person's view of the wish reads both tables as they stand — write each row's round, reader
@@ -76,7 +78,7 @@ and record; nothing is inferred from them.
 ## Sorting
 
 1. Run `python3 .agents/factory/story-gate.py --check-backlog --story <id>` after writing the rows: a `source-decides`
-   row whose file, line or cited word does not hold is named open there. Turn it into an `open` row — a question,
+   row whose file, anchor or cited word does not hold is named open there. Turn it into an `open` row — a question,
    never a correction.
 2. `source-decides` that holds: change the story to what the source says, mark the row `corrected` and tell the person
    each change in one line. No question.

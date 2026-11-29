@@ -5523,6 +5523,37 @@ def verify_places(args):
                              " || ".join(r.stdout.strip()[-200:] for r in (missing, held, stale, invented, asked, applied,
                                                                             older))))
 
+    # a story released under contract 43 cites an identity (WP-243 #1): `<file>#<anchor>` holds wherever the lines
+    # around it move, an anchor gone refuses, and a line citation is no longer read
+    for root in throwaway():
+        gloss = ("product/spec/widgets/glossary.md", "# Glossary — Widgets\n\n### Thing (thing)\n\nA thing.\n")
+        build_project(root, extra_sources=(gloss,))
+        story_file = os.path.join(root, "product/epics/sample/STORY-1/story.md")
+        write_file(root, "product/epics/sample/STORY-1/story.md", STORY.replace("status: approved",
+                                                                                "status: approved\napproved_contract: 43"))
+        digest = subprocess.run(
+            [sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); from dca_factory.delivery.adapter."
+             "outgoing.files.story_layout import story_digest; print(story_digest(sys.argv[2]))",
+             os.path.dirname(os.path.abspath(args.gate)), story_file], capture_output=True, text=True).stdout.strip()
+        def anchored(source):
+            write_file(root, "product/epics/sample/STORY-1/review.md",
+                       f"---\nstory: STORY-1\ndigest: {digest}\nreaders:\n  critic: ran\n---\n\n# Review\n\n"
+                       "## Findings\n\n| # | line | source | cites | kind | proposed | became |\n"
+                       f"|---|---|---|---|---|---|---|\n| 1 | 12 | {source} | Thing | source-decides | thing | corrected |\n")
+            return gate_run(root, "--check-backlog")
+        held = anchored("product/spec/widgets/glossary.md#Thing")
+        write_file(root, *gloss[:1], "# Glossary — Widgets\n\n### Gadget\n\nA gadget.\n\n### Thing (thing)\n\nA thing.\n")
+        moved = anchored("product/spec/widgets/glossary.md#Thing")
+        lined = anchored("product/spec/widgets/glossary.md:7")
+        write_file(root, *gloss[:1], "# Glossary — Widgets\n\n### Gadget\n\nA gadget, no longer the other.\n")
+        gone = anchored("product/spec/widgets/glossary.md#Thing")
+        expectations.append(("backlog: under contract 43 a review row cites `<file>#<anchor>` — it holds after the "
+                             "glossary's lines moved, refuses once the term is gone, and a `<file>:<line>` is refused",
+                             held.returncode == 0 and moved.returncode == 0 and "gate:fail" not in moved.stdout
+                             and lined.returncode == 1 and "<file>#<anchor>" in lined.stdout
+                             and gone.returncode == 1 and "names no such heading" in gone.stdout,
+                             " || ".join(r.stdout.strip()[-200:] for r in (held, moved, lined, gone))))
+
     # one configuration of the method below the factory's (WP-99): `dca.profile.yaml` gives the architecture
     # command and the places the factory's profile does not name; the factory's profile wins where it names one
     for root in throwaway():

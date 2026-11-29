@@ -25,8 +25,9 @@ For each, one row:
 |---|---|---|---|---|---|
 
 - `line`: the story's line the finding concerns (its title line where none fits).
-- `source`: the `file:line` in the project that shows it.
-- `cites`: the exact word standing on that source line.
+- `source`: the `<file>#<anchor>` in the project that shows it — a glossary term, a heading, a criterion key or a
+  code symbol's name, never a line number.
+- `cites`: the exact word standing in the anchor's section.
 - `kind`: `source-decides` only where `product/domain.md` or an answered decision settles it beyond doubt; otherwise
   `open`. A criterion that holds already is always `open`.
 - `proposed`: for `source-decides`, the story's new text; for `open`, the question with two or three options and the

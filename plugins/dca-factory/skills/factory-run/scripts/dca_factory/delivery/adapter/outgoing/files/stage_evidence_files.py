@@ -802,7 +802,7 @@ class StageEvidenceFiles(StageEvidence):
 
     def review_facts(self, story: Story) -> ReviewFacts:
         place = self.place_of(story.id).value
-        return review_facts(self._cwd, place) if place else ReviewFacts(None, None, Detail(""))
+        return review_facts(self._cwd, place, self._profile) if place else ReviewFacts(None, None, Detail(""))
 
     def spec_backing(self, story: Story) -> typing.Optional[Detail]:
         body = read_front_matter(self.place_of(story.id).value)[1]
