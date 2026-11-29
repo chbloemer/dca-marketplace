@@ -1,6 +1,6 @@
 """The layout migrations an update runs, one idempotent move each: a file or folder moved through the repository, the
 evidence out of the run folders, the delivered state of a story, the journals read into records, the delivered
-stories merged into the living spec, the glossaries out of the code and out of the designed domain, the method's
+stories merged into the living spec once, the glossaries out of the code and out of the designed domain, the method's
 configuration into one file, and `migrate_layout` that runs them all in order and prints every move."""
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from .....sharedkernel.adapter.outgoing.profile.profile_files import (journals_u
     DEFAULTS, evidence_dir, evidence_rel, METHOD_PROFILE, METHOD_ROOT, place, PROFILE_FILE, read_flat, read_profile,
     resolve_profile, set_places, shown)
 from .....spec.api import (
-    context_folder, derived, merge, read_context, read_delta, read_spec, render_spec, story_entries)
+    context_folder, derived, JOURNEYS_FILE, merge, read_delta, read_spec, render_spec, SCENARIOS_FILE, story_entries)
 from ..git.repository import git
 from ..spec.story_spec_files import spec_target, story_spec
 from .findings_files import FINDINGS_FILE
@@ -155,14 +155,43 @@ def migrate_record(runs: str, say: Say) -> None:
             f"and hand-overs" + (f"; not recorded, its material gone: {', '.join(partial)}" if partial else ""))
 
 
+#: The spec folder's record of the migrations that wrote it, one `<name> <version>` line each: a migration listed there
+#: ran in this project and never runs again — afterwards the spec is its only source and no update writes it.
+MIGRATIONS_FILE = ".migrations"
+#: The migration that derives the living spec from the delivered stories (WP-98), and its version.
+SPEC_FROM_STORIES = "spec-from-delivered-stories 1"
+
+
+def migrations_ran(spec_root: str) -> typing.Set[str]:
+    """The migrations the spec folder records as run."""
+    path = os.path.join(spec_root, MIGRATIONS_FILE)
+    return {line.strip() for line in read_text(path).splitlines() if line.strip()} if os.path.isfile(path) else set()
+
+
+def record_migration(spec_root: str, migration: str) -> None:
+    """Record in the spec folder that <migration> ran."""
+    os.makedirs(spec_root, exist_ok=True)
+    ran = migrations_ran(spec_root) | {migration}
+    with open(os.path.join(spec_root, MIGRATIONS_FILE), "w", encoding="utf-8") as handle:
+        handle.write("".join(line + "\n" for line in sorted(ran)))
+
+
 def migrate_spec(cwd: str, epics: str, runs: str, say: Say) -> None:
-    """The living spec from what is delivered (WP-98): every delivered story merged into its context's spec — or a
-    journey item into `journeys.md` — in the order of its `delivered:` time, its test lines from its `tests.md` where
-    the run folder kept one; a story without a mapping is merged without test lines and named. Only a criterion the
-    spec lacks is merged — and not one a delivered story's plan removed at the same time or later: one the spec holds
-    in other words was changed since, one it lacks so was taken out, and taking either back would undo that. A criterion
-    another context holds word for word was moved there by a task and stays where it is. A story whose criteria the spec
-    holds already is left alone, so a second run changes nothing."""
+    """The living spec from what is delivered (WP-98), once per project: the spec folder records that it ran
+    (`MIGRATIONS_FILE`), and from then on the spec is its only source — the gate writes it as a story is delivered, a
+    task changes or moves it, and no update derives it again. A spec folder that holds criteria (a `scenarios.md` or `journeys.md`) and no record was
+    written by an update before the record existed (each one derived it anew): it is recorded as migrated, unchanged.
+    A project without a spec gets the derivation: every delivered story merged into its context's spec — or a journey
+    item into `journeys.md` — in the order of its `delivered:` time, its test lines from its `tests.md` where the run
+    folder kept one; a story without a mapping is merged without test lines and named. A criterion a delivered story's
+    plan removed at the same time or later is not merged."""
+    spec_root = place("spec")
+    if SPEC_FROM_STORIES in migrations_ran(spec_root):
+        return
+    if any(name in (SCENARIOS_FILE, JOURNEYS_FILE) for _folder, _dirs, files in os.walk(spec_root) for name in files):
+        record_migration(spec_root, SPEC_FROM_STORIES)
+        say(f"{shown(spec_root)}/: the spec stands — recorded as migrated, no update derives it again")
+        return
     delivered = []
     for story_path in story_files(epics):
         try:
@@ -171,6 +200,8 @@ def migrate_spec(cwd: str, epics: str, runs: str, say: Say) -> None:
             continue
         if is_delivered(front) and spec_target(front):
             delivered.append((delivered_on(front), story_id_of(story_path), story_path, front, body))
+    if not delivered:
+        return              # nothing delivered yet: the gate writes the spec from the first delivery on
     place_of = lambda front: ("journeys" if journeys_hold(front)
                               else str(front.get("context", "")).strip().lower())
     removed: typing.Dict[typing.Tuple[str, str], typing.List[str]] = {}
@@ -179,27 +210,16 @@ def migrate_spec(cwd: str, epics: str, runs: str, say: Say) -> None:
         if os.path.isfile(plan):
             for key in read_delta(read_text(plan))["removes"]:
                 removed.setdefault((place_of(front), key), []).append(when)
-    spec_root = place("spec")
-    contexts = [name for name in (sorted(os.listdir(spec_root)) if os.path.isdir(spec_root) else [])
-                if os.path.isdir(os.path.join(spec_root, name))]
-    held_in = {name: {(item["key"], tuple(item["lines"])) for item in read_context(name)} for name in contexts}
-
-    def elsewhere(context: str) -> typing.Set[typing.Tuple[str, typing.Tuple[str, ...]]]:
-        """The criteria other contexts hold — a criterion a task moved into another context, word for word, is not
-        merged back into the context its story named."""
-        return set().union(*(held for name, held in held_in.items() if name != context_folder(context)))
-
     for when, story_id, story_path, front, body in sorted(delivered):
         target, held, _features, _feature = story_spec(front)
         assert target is not None       # the story was listed for its `spec_target`
         preamble, spec = read_spec(target)
         story = story_entries(body)
-        # held anywhere in the context — its own file or a feature's (WP-105): a criterion moved into a feature
-        # folder is not merged back into the file the story names
+        # held anywhere in the context — its own file or a feature's (WP-105): an earlier story's criterion is not
+        # merged twice
         found = derived(story, held)
         story = [item for item in story if found.get(item["key"]) == "adds"
-                 and not any(w >= when for w in removed.get((place_of(front), item["key"]), []))
-                 and (item["key"], tuple(item["lines"])) not in elsewhere(place_of(front))]
+                 and not any(w >= when for w in removed.get((place_of(front), item["key"]), []))]
         if not story:
             continue
         try:
@@ -214,6 +234,7 @@ def migrate_spec(cwd: str, epics: str, runs: str, say: Say) -> None:
         untested = [item["key"] for item in story if not tests.get(item["key"])]
         say(f"{shown(story_path)} → {shown(target)} ({len(story)} criterion(s))"
             + (f" — without a test line: {', '.join(untested)}" if untested else ""))
+    record_migration(spec_root, SPEC_FROM_STORIES)
 
 
 #: Where a context's glossary lay beside its domain code before the spec held it.

@@ -258,25 +258,44 @@ class HandAndMigration(unittest.TestCase):
             self.assertEqual(said, [])
             self.assertFalse(os.path.isfile(root_file))
 
-    def test_the_migration_leaves_a_delivered_story_whose_criteria_a_task_moved_into_another_context(self):
-        """A task moved the criteria from one context to another, word for word: the update does not merge them back
-        into the context the story named."""
+    def spec_tree(self, root):
+        """Every file under the spec folder with its text."""
+        found = {}
+        for folder, _dirs, files in os.walk(os.path.join(root, "product", "spec")):
+            for name in files:
+                path = os.path.join(folder, name)
+                found[os.path.relpath(path, root)] = read(path)
+        return found
+
+    def test_after_the_migration_no_update_writes_the_spec_a_story_changed_and_a_task_moved(self):
+        """WP-243 #14, the dcf case: a delivered story's scenario was changed by a later story and then moved into
+        another context by a task; the next update derived the old scenario back into the context the first story
+        named. The spec has one writer once the migration ran: an update leaves it as it stands."""
         with project() as p:
             profiles.set_places({})
-            p.story("S-1", text=STORY.replace("status: approved", "status: delivered\ndelivered: 2026-10-01T00:00:00Z"))
+            old = STORY.replace("S-1", "DEC-01").replace("Widgets", "Delivery").replace(
+                "status: approved", "status: delivered\ndelivered: 2026-10-01T00:00:00Z").replace(
+                '"Cog" is shown', 'answer: a')
+            p.story("DEC-01", text=old)
             migrations.migrate_spec(p.root, p.epics, p.runs, lambda _: None)
-            root_file = os.path.join(p.root, "product", "spec", "widgets", "scenarios.md")
-            preamble, entries = spec.read_spec(root_file)
-            write(os.path.join(p.root, "product", "spec", "parts", "scenarios.md"), spec.render_spec([], entries, "parts"))
-            os.remove(root_file)
+            delivery = os.path.join(p.root, "product", "spec", "delivery", "scenarios.md")
+            self.assertIn("answer: a", read(delivery))
+            p.story("DEC-07", text=old.replace("DEC-01", "DEC-07").replace("2026-10-01", "2026-10-07").replace(
+                "answer: a", "option: a"))
+            preamble, entries = spec.read_spec(delivery)
+            changed = [dict(e, lines=[line.replace("answer: a", "option: a") for line in e["lines"]]) for e in entries]
+            write(os.path.join(p.root, "product", "spec", "decisions", "decisions", "scenarios.md"),
+                  spec.render_spec([], changed, "decisions — decisions"))
+            os.remove(delivery)
+            before = self.spec_tree(p.root)
             said = []
             migrations.migrate_spec(p.root, p.epics, p.runs, said.append)
             self.assertEqual(said, [])
-            self.assertFalse(os.path.isfile(root_file))
+            self.assertEqual(self.spec_tree(p.root), before)
 
-    def test_the_migration_leaves_a_criterion_a_later_story_changed_and_adds_only_what_the_spec_lacks(self):
-        """A delivered story whose criterion the spec holds in other words — a later story changed it, in a feature
-        folder — is not merged back into its own file; a criterion of it the spec lacks is."""
+    def test_a_spec_that_stands_without_a_record_is_recorded_as_migrated_and_left_as_it_is(self):
+        """A spec an update derived before the record existed: recorded once, never derived again — a criterion of a
+        delivered story the spec holds in other words, or lacks, stays so."""
         with project() as p:
             profiles.set_places({})
             p.story("S-1", text=STORY.replace("status: approved", "status: delivered\ndelivered: 2026-10-01T00:00:00Z"))
@@ -285,13 +304,30 @@ class HandAndMigration(unittest.TestCase):
             feature = os.path.join(p.root, "product", "spec", "widgets", "naming", "scenarios.md")
             write(feature, spec.render_spec([], [item for item in later if item["key"] == "shows-the-name"],
                                             "widgets — naming"))
+            before = self.spec_tree(p.root)
             said = []
             migrations.migrate_spec(p.root, p.epics, p.runs, said.append)
+            self.assertEqual(len(said), 1, said)
+            after = self.spec_tree(p.root)
+            record = os.path.join("product", "spec", migrations.MIGRATIONS_FILE)
+            self.assertEqual(after.pop(record), migrations.SPEC_FROM_STORIES + "\n")
+            self.assertEqual(after, before)
+
+    def test_a_project_never_migrated_is_migrated_once(self):
+        with project() as p:
+            profiles.set_places({})
+            p.story("S-1", text=STORY.replace("status: approved", "status: delivered\ndelivered: 2026-10-01T00:00:00Z"))
+            said = []
+            migrations.migrate_spec(p.root, p.epics, p.runs, said.append)
+            self.assertEqual(len(said), 1, said)
+            self.assertIn(migrations.SPEC_FROM_STORIES,
+                          migrations.migrations_ran(os.path.join(p.root, "product", "spec")))
             root_file = os.path.join(p.root, "product", "spec", "widgets", "scenarios.md")
-            text = read(root_file)
-            self.assertIn("lists-in-order", text)
-            self.assertNotIn("shows-the-name", text)
-            self.assertIn("in bold", read(feature))
+            os.remove(root_file)
+            again = []
+            migrations.migrate_spec(p.root, p.epics, p.runs, again.append)
+            self.assertEqual(again, [])
+            self.assertFalse(os.path.isfile(root_file))
 
     def test_the_migration_leaves_out_a_criterion_a_later_story_removed(self):
         with project() as p:
@@ -301,13 +337,10 @@ class HandAndMigration(unittest.TestCase):
                                                                     "status: delivered\ndelivered: 2026-10-02T00:00:00Z"))
             p.run_file("S-2", "plan.md", "# Plan\n\n## Spec delta\n- holds shows-the-name\n"
                                          "- removes lists-in-order: no longer wanted\n")
-            root_file = os.path.join(p.root, "product", "spec", "widgets", "scenarios.md")
-            write(root_file, spec.render_spec([], [item for item in spec.story_entries(STORY.split("---", 2)[2])
-                                                   if item["key"] == "shows-the-name"], "widgets"))
-            said = []
-            migrations.migrate_spec(p.root, p.epics, p.runs, said.append)
-            self.assertEqual(said, [])
-            self.assertNotIn("lists-in-order", read(root_file))
+            migrations.migrate_spec(p.root, p.epics, p.runs, lambda _: None)
+            text = read(os.path.join(p.root, "product", "spec", "widgets", "scenarios.md"))
+            self.assertIn("shows-the-name", text)
+            self.assertNotIn("lists-in-order", text)
 
     def test_the_spec_check_names_a_delivered_criterion_the_spec_lacks(self):
         with project() as p:

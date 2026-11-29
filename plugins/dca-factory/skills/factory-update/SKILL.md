@@ -34,7 +34,7 @@ a report of what changed. You commit nothing; the human reviews and commits.
    `product/spec/<context>/glossary.md`, each `### <context>` section under `## Glossary` in `product/domain.md`
    into that context's glossary — a row whose code word the glossary names already goes, every other row joins its
    table of words not yet confirmed by a story, moved, not copied; a row whose word the glossary defines under
-   another code stays in `domain.md` for the person to settle, so name it —, every delivered story merged into its context's spec in delivery order
+   another code stays in `domain.md` for the person to settle, so name it —, every delivered story merged into its context's spec in delivery order — once per project, recorded in `product/spec/.migrations`; a spec that stands is only recorded, and from then on no update writes the spec
    (a story without a test mapping named), a delivered story's `delivered_by:` line, and an older conventions file
    into `dca.profile.yaml`. Show the moves; a second run moves nothing. A `backlog/` at the project root is named,
    not moved.
