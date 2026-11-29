@@ -20,7 +20,7 @@ from ..tools.streams import (current_session, log_kind, READER_MARK, session_usa
 from ....application.status.texts import parse_time
 from ....domain.model.usage import USAGE_FIELDS
 from .snapshots import Edge, observe_edge, record_changes
-from .usage_files import resolve_window, window_logs
+from .usage_files import resolve_window, usage_reader, USAGE_READER, window_logs
 from ..claims.checkout_claim import claim, session_owner
 from .story_record import prune_raw
 from .stream_records import freeze_streams
@@ -153,31 +153,41 @@ def freeze_windows(journal: str) -> None:
         return
     settled = datetime.now(timezone.utc).timestamp() - FREEZE_AFTER
     events = read_events(journal)
-    frozen = {(e["name"], e["fields"].get("window")) for e in events if e["kind"] == "usage"
-              and "window" in e["fields"] and "log" not in e["fields"] and "session" not in e["fields"]}
+    # a window is frozen with the reading it was read with: an older reading is read again while the log is here
+    frozen: typing.Dict[typing.Tuple[str, str], int] = {}
+    for e in events:
+        if e["kind"] == "usage" and "window" in e["fields"] and "log" not in e["fields"] \
+                and "session" not in e["fields"]:
+            key = (e["name"], e["fields"]["window"])
+            frozen[key] = max(frozen.get(key, 0), usage_reader(e["fields"]))
     for event in events:
         fields = event["fields"]
         if event["kind"] != "usage" or "window" not in fields or ("log" not in fields and "session" not in fields):
             continue
-        if (event["name"], fields["window"]) in frozen:
+        if frozen.get((event["name"], fields["window"]), 0) >= USAGE_READER:
             continue
         end = parse_time(fields.get("window", "").partition("/")[2])
         if end is None or end.timestamp() > settled:
             continue                            # the log may still lag behind this window
         read = resolve_window(fields)
+        if read is None and (event["name"], fields["window"]) in frozen:
+            continue                            # frozen with an older reading, the log no longer read: it stands
         if read is None:
             if not window_logs(fields):
                 continue                        # the log is not here: another machine may read it
             read = {"model": "", **{k: 0 for k in USAGE_FIELDS}}
+        # a line without `reader=` is version 1: the first reading writes none, so a journal stays as it was
+        version = [f"reader={USAGE_READER}"] if USAGE_READER > 1 else []
         if event["name"] == "backlog":
             review = reader_usage(fields)
             if review is not None:
                 append_event(journal, "usage", "backlog-review", f"tool={fields.get('tool', '')}",
-                             *usage_fields(review).split("\t"), f"window={fields['window']}", at=event["at"])
+                             *usage_fields(review).split("\t"), f"window={fields['window']}", *version,
+                             at=event["at"])
                 read = subtracted(read, review)
         append_event(journal, "usage", event["name"], f"tool={fields.get('tool', '')}", *usage_fields(read).split("\t"),
-                     f"window={fields['window']}", at=event["at"])
-        frozen.add((event["name"], fields["window"]))
+                     f"window={fields['window']}", *version, at=event["at"])
+        frozen[(event["name"], fields["window"])] = USAGE_READER
 
 
 def reader_usage(fields: typing.Dict[str, str]) -> typing.Optional[typing.Dict[str, typing.Any]]:

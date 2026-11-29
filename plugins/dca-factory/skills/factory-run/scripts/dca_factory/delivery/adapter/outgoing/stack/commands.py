@@ -130,6 +130,9 @@ def stop_group(process: "subprocess.Popen[str]") -> None:
 #: The runner's own record of the suite runs its gates made on one tree (WP-79 A3). Set by `main()` when
 #: `--record-suites` is on and the runner's key is in the environment; None in a stage's own gate run.
 SUITES_RECORD: typing.Optional[typing.Dict[str, typing.Any]] = None
+#: The version of what a recorded row says — how a run's reports are read into its executed tests. A row keyed by an
+#: older reading is never answered from: the run is made again and read as it is read today.
+SUITES_READER = 2
 
 
 def suites_tree_key(cwd: str, runs: str, checkouts: typing.Optional[Checkouts] = None) -> str:
@@ -137,8 +140,9 @@ def suites_tree_key(cwd: str, runs: str, checkouts: typing.Optional[Checkouts] =
     the tools' folders and the build outputs left out — plus HEAD where there is one. The gate report the
     runner copies into the evidence folder between two gates must not turn an unchanged tree into a new one, and a
     project before its `git init` has a tree as well. HEAD is read from the checkout's files where they say it — the
-    checkout the run's or the call's (`checkouts`, WP-202) — and asked of git where they do not."""
-    digest = hashlib.sha256()
+    checkout the run's or the call's (`checkouts`, WP-202) — and asked of git where they do not. The reading's version
+    (`SUITES_READER`) is part of the key: the record answers what the inputs and today's reader would say."""
+    digest = hashlib.sha256(f"reader={SUITES_READER}".encode("utf-8"))
     checkout = (checkouts or Checkouts()).at(cwd)
     head = checkout.head() if checkout is not None else None
     if head is None and checkout is not None:
@@ -168,21 +172,19 @@ def suites_signature(key: str, tree: str, invocation: str, code: typing.Any, ran
 
 def open_suites_record(cwd: str, runs: str, story_id: str, key: str,
                        checkouts: typing.Optional[Checkouts] = None) -> typing.Dict[str, typing.Any]:
-    """The rows of `.verify/suites.tsv` for this tree whose signature the runner's key confirms. A row
+    """The rows of `.verify/suites.tsv` whose signature the runner's key confirms, by the tree each was made on. A row
     written by anything else — a stage, a hand — carries no valid signature and is not read."""
     path = os.path.join(evidence_dir(runs, story_id), "suites.tsv")
-    tree = suites_tree_key(cwd, runs, checkouts)
-    rows: typing.Dict[str, typing.Tuple[str, int, typing.Any]] = {}
-    if tree and os.path.isfile(path):
+    rows: typing.Dict[typing.Tuple[str, str], typing.Tuple[str, int, typing.Any]] = {}
+    if os.path.isfile(path):
         for line in read_text(path).splitlines():
             parts = line.split("\t")
             if len(parts) != 6:
                 continue
             when, row_tree, invocation, code, ran_json, signature = parts
-            if row_tree == tree and hmac.compare_digest(
-                    signature, suites_signature(key, row_tree, invocation, code, ran_json)):
-                rows[invocation] = (when, int(code), json.loads(ran_json))
-    return {"path": path, "key": key, "tree": tree, "rows": rows, "cwd": os.path.realpath(cwd)}
+            if hmac.compare_digest(signature, suites_signature(key, row_tree, invocation, code, ran_json)):
+                rows[(row_tree, invocation)] = (when, int(code), json.loads(ran_json))
+    return {"path": path, "key": key, "runs": runs, "rows": rows, "checkouts": checkouts}
 
 
 def recorded_run(
@@ -197,10 +199,11 @@ def recorded_run(
     it. `ran` is what the reports of the run said was executed (empty when `with_reports` is off), and
     `reused` is the suffix that tells the reader the verdict came from the record."""
     record = SUITES_RECORD
-    if record and record.get("cwd") != os.path.realpath(cwd):
-        record = None                         # another tree — a break's scratch copy — has no record of its own
-    if record and record["tree"] and invocation in record["rows"]:
-        when, code, ran_rows = record["rows"][invocation]
+    # the key is the tree the invocation runs on, taken now: a break's scratch copy, or a tree a patch changed, is
+    # another tree with no row of its own
+    tree = suites_tree_key(cwd, record["runs"], record.get("checkouts")) if record else ""
+    if record and tree and (tree, invocation) in record["rows"]:
+        when, code, ran_rows = record["rows"][(tree, invocation)]
         return code, "", {(cls, method): outcome for cls, method, outcome in ran_rows}, \
             f" (recorded at {when} for this tree)"
     if with_reports:
@@ -210,14 +213,14 @@ def recorded_run(
     else:
         code, output = run(invocation, cwd)
         ran = {}
-    if record and record["tree"] and code == 0 and not any(outcome == "failed" for outcome in ran.values()):
+    if record and tree and code == 0 and not any(outcome == "failed" for outcome in ran.values()):
         when = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         ran_json = json.dumps(sorted([cls, method, outcome] for (cls, method), outcome in ran.items()))
-        signature = suites_signature(record["key"], record["tree"], invocation, code, ran_json)
+        signature = suites_signature(record["key"], tree, invocation, code, ran_json)
         os.makedirs(os.path.dirname(record["path"]), exist_ok=True)
         with open(record["path"], "a", encoding="utf-8") as handle:
-            handle.write("\t".join((when, record["tree"], invocation, str(code), ran_json, signature)) + "\n")
-        record["rows"][invocation] = (when, code, json.loads(ran_json))
+            handle.write("\t".join((when, tree, invocation, str(code), ran_json, signature)) + "\n")
+        record["rows"][(tree, invocation)] = (when, code, json.loads(ran_json))
     return code, output, ran, ""
 
 

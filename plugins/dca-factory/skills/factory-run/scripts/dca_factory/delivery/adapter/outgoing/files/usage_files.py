@@ -39,6 +39,20 @@ def resolve_window(fields: typing.Dict[str, str]) -> typing.Optional[typing.Dict
     return session_usage(fields.get("tool", ""), paths, parse_time(start), parse_time(end)) if paths else None
 
 
+#: The version of how a session window is read from its log. A window frozen into the journal carries the version
+#: it was read with (`reader=`, 1 where a line names none); `freeze_windows` reads a window again whose frozen line is
+#: older while its log is here, and the newest reading is the one counted.
+USAGE_READER = 1
+
+
+def usage_reader(line_or_fields: typing.Union[str, typing.Mapping[str, str]]) -> int:
+    """The reading version a frozen usage line carries — 1 for one written before versions."""
+    if isinstance(line_or_fields, str):
+        line_or_fields = dict(p.split("=", 1) for p in line_or_fields.split("\t")[3:] if "=" in p)
+    word = str(line_or_fields.get("reader", "1"))
+    return int(word) if word.isdigit() else 1
+
+
 def journal_usage(runs: str, story_id: str, resolve: bool = True) -> typing.Dict[str, typing.Dict[str, typing.Any]]:
     """{stage: {invocations, measured, input, cache_read, cache_write, output, cost}} from the journal.
 
@@ -48,9 +62,11 @@ def journal_usage(runs: str, story_id: str, resolve: bool = True) -> typing.Dict
     if not os.path.isfile(journal):
         return stages
     # A journal merged with `merge=union` can hold one session window twice — read on one branch,
-    # still pending on the other. A window is one stage run, so it is counted once, the read one first.
+    # still pending on the other. A window is one stage run, so it is counted once: the read one first, the newest
+    # reading of it first (`USAGE_READER`).
     counted_windows = set()
-    lines = sorted(read_text(journal).splitlines(), key=lambda l: ("log=" in l or "session=" in l, l))
+    lines = sorted(read_text(journal).splitlines(),
+                   key=lambda l: ("log=" in l or "session=" in l, -usage_reader(l), l))
     for line in lines:
         parts = line.split("\t")
         if len(parts) < 3:
