@@ -78,8 +78,7 @@ class StoryFactsFiles(StoryFacts):
             found = records_of(self.story_id, self.story_path)
         except GateError:
             return ()
-        return [record_of(os.path.basename(path)[:-3], front, body, state, answer)
-                for path, front, body, state, answer in found]
+        return [record_of(r) for r in found]
 
     def unreadable(self) -> typing.Optional[Detail]:
         try:

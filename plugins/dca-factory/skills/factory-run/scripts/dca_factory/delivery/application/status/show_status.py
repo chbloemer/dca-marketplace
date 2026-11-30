@@ -102,8 +102,9 @@ class StatusOverview:
                 if mark == "stopped" and stage:            # where it stands: the stage it goes on from
                     waiting[-1]["course"] = self._course(story_id, story, stage, "", windows, at="stopped")
         counted = dict(waiting=0, answered=0)
-        for name, front, _body, state, error, path in facts.decision_files():
-            story_id = str(front.get("story", "")).strip() if not error else ""
+        for record in facts.decision_files():
+            name, front, state, error, path = record.id, record.front, record.state, record.error, record.path
+            story_id = record.field("story") if not error else ""
             if story_id in stories:
                 continue                                  # its story's row already says so
             lesson = not error and str(front.get("kind", "")).strip().lower() == "lesson"
@@ -306,13 +307,13 @@ class StatusOverview:
         """(mark, state words, action) for one story — the words a person uses."""
         state, detail = story["state"], story.get("detail", "")
         records = self._facts.story_records(story_id, story.get("path"))
-        open_records = [(path, front) for path, front, _body, st, _a in records if DecisionState(st).waits]
+        open_records = [r for r in records if DecisionState(r.state).waits]
         shown = self._facts.shown
-        record = shown(open_records[0][0]) if open_records else ""
-        rid = str(open_records[0][1].get("id", "")).strip() if open_records else ""
+        record = shown(open_records[0].path) if open_records else ""
+        rid = open_records[0].id if open_records else ""
         by_hand = f"{RUNNER} answer {rid or record} <option> --why \"<your words>\"" if record else ""
-        if state == "waiting" and any(is_acceptance(f) for _p, f in open_records):
-            record = next(shown(p) for p, f in open_records if is_acceptance(f))
+        if state == "waiting" and any(is_acceptance(r.front) for r in open_records):
+            record = next(shown(r.path) for r in open_records if is_acceptance(r.front))
             return "look", "waiting for your acceptance", self._action(
                 skill="/factory-decisions", look=str(profile.get("run", "")).strip() or "start the application",
                 shell=f"{RUNNER} accept {story_id} [--correct \"<code>: <your words>\"]", label="look at it",
@@ -338,10 +339,11 @@ class StatusOverview:
             return "done", f"delivered, {detail}" if detail else "delivered", self._action()
         if state == "published":
             return "look", "published — waits for its merge", self._action(
-                text="open the merge request from its branch; once merged, any factory's next look releases the claim",
-                shell=f"{RUNNER} integrate {story_id}  (only after another merge request landed first)")
+                text="open the merge request from its branch; once merged, any factory's next look releases the claim "
+                     "— integrate it again only after another merge request landed first",
+                shell=f"{RUNNER} integrate {story_id}")
         if state == "claimed":
-            return "none", "claimed elsewhere", self._action(text=detail, shell=f"{RUNNER} release {story_id} --force")
+            return "none", "claimed elsewhere", self._action(text=detail, shell=f"{RUNNER} release-claim {story_id} --force")
         if str(story.get("kind", "")) == "adopt" and state in ("ready", "in-progress", "resumable"):
             return "none", "to adopt", self._action(text=detail)
         if state == "blocked":
@@ -354,8 +356,8 @@ class StatusOverview:
     def _open_record(self, story_id: str, story: Model) -> str:
         """The open record a waiting story waits on, as a path a person reads — '' where none is open."""
         records = self._facts.story_records(story_id, story.get("path"))
-        opened = [(path, front) for path, front, _b, st, _a in records if DecisionState(st).waits]
-        chosen = next((p for p, f in opened if is_acceptance(f)), opened[0][0] if opened else "")
+        opened = [r for r in records if DecisionState(r.state).waits]
+        chosen = next((r.path for r in opened if is_acceptance(r.front)), opened[0].path if opened else "")
         return self._facts.shown(chosen) if chosen else ""
 
     def _next_line(self, data: Model, stories: Model, rows: typing.List[Model], empty: typing.List[str],
@@ -467,18 +469,18 @@ class StatusOverview:
             if not c["here"]:
                 found.append(dict(entry, kind="orphan", action=self._action(
                     text="this checkout has no such story — take the claim away",
-                    shell=f"{RUNNER} release {story} --force")))
+                    shell=f"{RUNNER} release-claim {story} --force")))
                 continue
             if (c["epic"] and c["epic"] != c["own_epic"]) or (c["title"] and c["title"] != c["own_title"]):
                 found.append(dict(entry, kind="collision", action=self._action(
                     text=f"another factory claimed {story} for \"{c['title']}\" — give yours another id",
                     skill="/factory-backlog",
-                    shell=f"python3 .agents/factory/factory-cli.py --free-id {re.sub(r'[-_]?[0-9]+$', '', story)}")))
+                    shell=f"{RUNNER} backlog free-id {re.sub(r'[-_]?[0-9]+$', '', story)}")))
                 continue
             found.append(dict(entry, kind="held", action=self._action(
                 text="not built here" + ("; a stale claim may be forgotten — ask its holder, or take it away" if stale
                                          else ""),
-                shell=f"{RUNNER} release {story} --force" if stale else "")))
+                shell=f"{RUNNER} release-claim {story} --force" if stale else "")))
         return found
 
 

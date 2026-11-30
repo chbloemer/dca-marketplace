@@ -15,7 +15,7 @@ from ...sharedkernel.adapter.outgoing.markdown.sections import section_of
 from ...sharedkernel.adapter.outgoing.profile.profile_files import place, shown
 from ..adapter.outgoing.spec.story_spec_files import glossary_place
 from ..adapter.outgoing.files.decision_record_files import (
-    decision_files, decision_state, is_lesson, project_decision_files, project_decisions_dir, record_of)
+    decision_files, is_lesson, project_decision_files, project_decisions_dir, record_of)
 from ..adapter.outgoing.files.findings_files import findings_path, findings_rows
 from ..adapter.outgoing.files.journal_files import journal_events
 from ..adapter.outgoing.files.status_facts import correction_code
@@ -167,15 +167,16 @@ def records(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Publish
     `seen` whether the person, answering a run's question, said its story's sources showed it (`seen_at_writing:
     yes`, WP-230)."""
     found = []
-    for name, front, body, state, error, _path in decision_files(cwd, epics):
-        story = str(front.get("story", "")).strip() if not error else ""
-        if not story or str(front.get("request", "")).strip():
+    for record in decision_files(cwd, epics):
+        front = record.front
+        story = record.field("story") if not record.error else ""
+        if not story or record.field("request"):
             continue
         acceptance = is_acceptance(front)
-        code = correction_code(decision_state(body)[1].get("answer")) \
-            if acceptance and DecisionState(state).answered else None
+        code = correction_code(record.answer.get("answer")) \
+            if acceptance and DecisionState(record.state).answered else None
         tag = QuestionTag.written(Detail(str(front.get("tag", "") or ""))) if not acceptance else None
-        found.append(dict(id=str(front.get("id", name)).strip(), story=story, acceptance=acceptance,
+        found.append(dict(id=record.id, story=story, acceptance=acceptance,
                           tag=tag.value if tag else "", correction=code if code and code != "uncoded" else "",
                           seen=str(front.get("seen_at_writing", "")).strip().lower() == "yes"))
     return found
@@ -186,11 +187,12 @@ def lessons(cwd: str) -> typing.List[Published]:
     where a person answered it, else None; `at` when they answered ("" while it waits); `lesson`, `key` and `stories`
     as its front matter says them."""
     found = []
-    for name, front, body, state, error, _path in project_decision_files(cwd):
-        if error or not is_lesson(front):
+    for record in project_decision_files(cwd):
+        front, body = record.front, record.body
+        if record.error or not is_lesson(front):
             continue
-        said = record_of(name, front, body, state, decision_state(body)[1]).answer_sentence()
-        found.append(dict(id=str(front.get("id", name)).strip(), lesson=str(front.get("lesson", "")).strip().lower(),
+        said = record_of(record).answer_sentence()
+        found.append(dict(id=record.id, lesson=str(front.get("lesson", "")).strip().lower(),
                           key=str(front.get("key", "")), stories=str(front.get("stories", "0")).strip(),
                           answer=said.value if said is not None else None,
                           at=answered_at(body) if said is not None else ""))
@@ -210,11 +212,11 @@ def lesson_taken(cwd: str, record: str) -> bool:
 
 def withdraw_lesson(cwd: str, record: str) -> None:
     """Remove a lesson record of the project's own that nobody answered; an answered one stays, as history."""
-    for name, front, body, state, error, path in project_decision_files(cwd):
-        if error or not is_lesson(front) or str(front.get("id", name)).strip() != record:
+    for read in project_decision_files(cwd):
+        if read.error or not is_lesson(read.front) or read.id != record:
             continue
-        if record_of(name, front, body, state, decision_state(body)[1]).answer_sentence() is None:
-            os.remove(path)
+        if record_of(read).answer_sentence() is None:
+            os.remove(read.path)
 
 
 def ask_lesson(cwd: str, record: str, text: str) -> str:

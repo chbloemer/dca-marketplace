@@ -16,6 +16,7 @@ from .findings_files import classed_rows, finding_records, findings_path, FINDIN
 from .story_layout import delivered_on, find_story, story_kind
 from .....sharedkernel.adapter.outgoing.profile.profile_files import journal_in, evidence_dir, place, read_profile, resolve_profile, shown
 from .decision_record_files import decision_files, records_of
+from ....application.shared.decision_record_repository import DecisionFile
 from ....application.profile.profile_rules import perspectives_of
 from ..tools.agents import TOOLS
 from ..tools.streams import follow_lines, READERS, session_reader, session_usage_allowed, stream_parts, WINDOWS
@@ -45,7 +46,7 @@ GateError = MarkdownError
 
 Facts = typing.Dict[str, typing.Any]
 #: Records as the contract reads them: one tuple per record.
-Records = typing.List[typing.Tuple[typing.Any, ...]]
+Records = typing.List[DecisionFile]
 
 def duplicate_pipeline_note(cwd: str) -> typing.Optional[str]:
     """A session sees the person's plugins as well as the project's skills. With the dca-factory plugin
@@ -438,7 +439,7 @@ def story_signals(runs: str, story_id: str, records: typing.Sequence[typing.Any]
     code. Counted, never rated. What a gate decided is read from the journal alone (WP-150): a fact no gate recorded
     is None — "not recorded", never 0. `tested`: whether a gate of a stage that runs a story's tests red ever ran —
     a story without one (a task, an adopted story) has no rules to measure (WP-176)."""
-    questions = [(front, state) for _p, front, _b, state, _a in records if not is_acceptance(front)]
+    questions = [(r.front, r.state) for r in records if not is_acceptance(r.front)]
     lines = [l.strip()[1:].strip().lower() for l in section_of(body, "assumptions") or [] if l.strip().startswith(("-", "*"))]
     events = journal_events(runs, story_id)
     plan = latest_signal(events, "plan")
@@ -467,8 +468,9 @@ def story_signals(runs: str, story_id: str, records: typing.Sequence[typing.Any]
             per = outcome_by.setdefault(event["name"], {})
             per[outcome] = per.get(outcome, 0) + 1
     corrections: typing.Dict[str, int] = {}
-    for _p, front, _b, state, answer in records:
-        code = correction_code(answer.get("answer")) if is_acceptance(front) and DecisionState(state).answered else None
+    for record in records:
+        code = correction_code(record.answer.get("answer")) \
+            if is_acceptance(record.front) and DecisionState(record.state).answered else None
         if code:
             corrections[code] = corrections.get(code, 0) + 1
     red = {s.name for s in all_stages() if s.red}
@@ -522,7 +524,7 @@ def acceptance_figures(records: typing.Sequence[typing.Any]) -> typing.Optional[
     """WP-190 D: how a story's acceptances went — the seconds from asking to the answer, summed over its answered
     acceptances (None while none is answered), the last outcome (`accepted`, `correction`, or `open` while one waits)
     and how many were corrections. None for a story nobody was asked to accept."""
-    asked = [(front, state, answer) for _p, front, _b, state, answer in records if is_acceptance(front)]
+    asked = [(r.front, r.state, r.answer) for r in records if is_acceptance(r.front)]
     if not asked:
         return None
     waited, corrections, outcome = None, 0, "open"

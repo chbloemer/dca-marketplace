@@ -10,6 +10,7 @@ from dca_factory.infrastructure import gate  # noqa: F401 — registers the stag
 from dca_factory.delivery.adapter.outgoing.files import journal_files as journal
 from dca_factory.delivery.adapter.outgoing.files import signals as journal_signals
 from dca_factory.delivery.adapter.outgoing.files import status_facts
+from dca_factory.delivery.application.shared.decision_record_repository import DecisionFile
 
 BODY = """# A story
 
@@ -29,7 +30,7 @@ PLAN = """# Plan
 
 def record(kind, state, answer=""):
     front = {"id": f"S-1-{kind}", "kind": kind}
-    return ("path", front, "# question", state, {"answer": answer} if answer else {})
+    return DecisionFile(front["id"], "path", front, "# question", state, {"answer": answer} if answer else {})
 
 
 class Signals(unittest.TestCase):

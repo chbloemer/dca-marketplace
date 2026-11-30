@@ -79,14 +79,6 @@ class DecisionsFacts(Value):
     unreadable: typing.Optional[Detail] = None
 
 
-class DecidedRecord(Value):
-    """An answered decision about tests: the stage that asked it, and its text."""
-
-    record: RecordId
-    stage: typing.Optional[StageName]
-    text: Detail
-
-
 class ProposalFacts(Value):
     """The terms the plan proposed, whether the project keeps a glossary, the terms neither in one nor named
     open, and the lines under `## Glossary proposals` that are no proposal of the form the plan's contract prescribes."""

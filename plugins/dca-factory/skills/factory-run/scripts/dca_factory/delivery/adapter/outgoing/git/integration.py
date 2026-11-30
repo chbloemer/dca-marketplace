@@ -12,17 +12,15 @@ import os
 import re
 import typing
 
-from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, factory_home, runs_top
 from .repository import git, git_blob
-from ..files.decision_record_files import records_of
+from ..files.decision_record_files import reaching
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from ..claims.remote_claims import claim_config_here, remote_main
 from ..files.run_marks import write_mark
 from ..files.design_files import ASSERTION_STATEMENT
 from ..files.kept_files import assertions_kept, meaningful_lines, TESTS_BASELINE
 from ..files.delivery_files import SKIP_DIRS, TEST_FILE
-from ....domain.model.decision_record import DecisionState
 
 
 def tree_tests(cwd: str, tree: typing.Optional[str]) -> typing.Optional[typing.Dict[str, str]]:
@@ -106,17 +104,10 @@ def main_tests_adapted(cwd: str, runs: str, story_id: str) -> typing.List[typing
 
 
 def main_tests_waiver(cwd: str, story_id: str, rel: str) -> typing.List[str]:
-    """The ids of the story's answered integrate decisions that name this test file — by its path or its file name, as
-    a record names it — a person answered how its
-    main-line lines are resolved, so the check holds the resolution to that answer, not to the lines (#163). Read in
-    the main checkout, where the records are: the integrate step has taken the worktree's links down."""
-    try:
-        records = records_of(story_id, cwd=factory_home() or cwd)
-    except (GateError, OSError):
-        return []
-    return [str(front.get("id", "")).strip() for _p, front, body, state, _a in records
-            if DecisionState(state).answered and str(front.get("stage", "")).strip() == stage_of(Role.INTEGRATES)
-            and (rel in body or re.search(rf"(?<![\w./-]){re.escape(os.path.basename(rel))}(?![\w.-])", body))]
+    """The ids of the story's answered records that reach the integrate step and name this test file — a person
+    answered how its main-line lines are resolved (#163); `DecisionRecord.reaches` decides. Read in the main checkout, where the
+    records are: the integrate step has taken the worktree's links down."""
+    return reaching(story_id, stage_of(Role.INTEGRATES), rel, cwd=factory_home() or cwd)
 
 
 #: A name called or declared on a line: `Name(`, `obj.Name(`, `new Name(` — the words before a parenthesis that are no

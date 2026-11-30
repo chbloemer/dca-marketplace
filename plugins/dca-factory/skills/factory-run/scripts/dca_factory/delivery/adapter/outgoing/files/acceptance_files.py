@@ -32,7 +32,7 @@ class AcceptanceFiles(Acceptances):
         # Whatever the story says since: the correction is what the person answered last.
         if not records or latest_verdict(records) is not AcceptanceVerdict.CORRECTION:
             return None
-        return RecordId(records[-1][0])
+        return RecordId(records[-1].id)
 
     def cited(self, story: StoryId, record: RecordId) -> bool:
         return record.value in read_text(find_story(self._epics, story.value))
@@ -41,9 +41,9 @@ class AcceptanceFiles(Acceptances):
         # After an acceptance, the criteria as accepted are the record's list: a correction that changes one of
         # them is a new wish.
         path, records = self._records(story)
-        earlier = [record for record in records[:-1] if accepted(record[3])]
+        earlier = [record for record in records[:-1] if accepted(record.answer)]
         if not earlier:
             return ()
-        before = dict(accepted_criteria(earlier[-1][4]))
+        before = dict(accepted_criteria(earlier[-1].body))
         now = dict(criteria_of(path, read_front_matter(path)[1]))
         return sorted(key for key, value in before.items() if now.get(key) != value)

@@ -13,14 +13,14 @@ from .story_layout import DECISIONS_DIR, find_story, story_digest, story_files, 
 from .....sharedkernel.adapter.outgoing.profile.profile_files import DEFAULTS, place, PLACES_REL, shown
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import Front, MarkdownError, read_front_matter, read_text
 from .....sharedkernel.adapter.outgoing.markdown.sections import fields_of, section_of, sections_of
-from ....application.shared.decision_record_repository import RecordNotFound
+from ....application.shared.decision_record_repository import DecisionFile, RecordNotFound
 from ....application.shared.front import is_acceptance
 from ....application.shared.story_repository import StoryNotFound
 from ....domain.model.decision_record import (
     ANSWER_FIELDS as DOMAIN_ANSWER_FIELDS, AnswerField, Asker, DecisionRecord, DecisionState, OptionKey,
     Given, OptionLine, RecordContent, RecordId, RecordKind, Section)
 from ....domain.model.stage import StageName, StoryKind
-from ....domain.model.story_words import Detail
+from ....domain.model.story_words import Detail, Place
 from ....domain.model.story_state import AcceptanceVerdict
 from ....domain.model.story import StoryId
 from ....domain.model.acceptance import AcceptanceMode, acceptance_verdict, changed_story_verdict
@@ -33,8 +33,8 @@ from ....domain.model.decision_record import DecisionState
 GateError = MarkdownError
 
 
-#: Records as they are read: one tuple each.
-Records = typing.List[typing.Tuple[typing.Any, ...]]
+#: Records as they are read: one `DecisionFile` each, read by name.
+Records = typing.List[DecisionFile]
 
 #: (path, id, state) of one record.
 Located = typing.Tuple[str, str, str]
@@ -44,9 +44,9 @@ def request_records(cwd: str, request_id: str) -> typing.List[Located]:
     """Every decision record a request's skill wrote to ask a person — `request: <id>` in its front matter, beside a
     story or the project's own: [(path, id, state)]."""
     found = []
-    for name, front, _body, state, error, path in decision_files(cwd):
-        if not error and str(front.get("request", "")).strip() == request_id:
-            found.append((path, str(front.get("id", name)).strip(), state))
+    for record in decision_files(cwd):
+        if not record.error and record.field("request") == request_id:
+            found.append((record.path, record.id, record.state))
     return found
 
 
@@ -72,19 +72,18 @@ class DecisionRecordFiles(DecisionRecordRepository):
 
     def path_of(self, record_id: RecordId) -> str:
         """The record's file; RecordNotFound with the reason where none has the id, or it cannot be read."""
-        for name, front, _body, _state, error, path in decision_files(self._cwd, self._epics):
-            rid = str(front.get("id", name)).strip() if not error else name
-            if rid.lower() == record_id.value.lower():
-                if error:
-                    raise RecordNotFound(f"{shown(path)} cannot be read — {error}")
-                return str(path)
+        for record in decision_files(self._cwd, self._epics):
+            if record.id.lower() == record_id.value.lower():
+                if record.error:
+                    raise RecordNotFound(f"{shown(record.path)} cannot be read — {record.error}")
+                return record.path
         raise RecordNotFound(f"no decision record {record_id.value} — `factory.sh decisions` lists them")
 
     def get(self, record_id: RecordId) -> DecisionRecord:
         path = self.path_of(record_id)
-        for name, front, body, state, _error, at in decision_files(self._cwd, self._epics):
-            if at == path:
-                return self.record(name, front, body, state)
+        for record in decision_files(self._cwd, self._epics):
+            if record.path == path:
+                return record_of(record)
         raise RecordNotFound(f"no decision record {record_id.value} — `factory.sh decisions` lists them")
 
     def find_by_id(self, aggregate_id: RecordId) -> typing.Optional[DecisionRecord]:
@@ -115,14 +114,13 @@ class DecisionRecordFiles(DecisionRecordRepository):
             path = find_story(self._epics, story.value)
         except GateError as error:
             raise StoryNotFound(f"no story {story.value} under {place('epics')}/ — {error}") from None
-        found = [rid for rid, _front, state, _a, _b in acceptance_records(self._cwd, story.value, path)
-                 if DecisionState(state).waits]
+        found = [record.id for record in acceptance_records(self._cwd, story.value, path)
+                 if DecisionState(record.state).waits]
         return self.get(RecordId(found[-1])) if found else None
 
     def open_records_of(self, story: StoryId) -> typing.Sequence[DecisionRecord]:
-        return [self.record(name, front, body, state) for name, front, body, state, error, _path
-                in decision_files(self._cwd)
-                if not error and str(front.get("story", "")).strip() == story.value and DecisionState(state).waits]
+        return [record_of(record) for record in decision_files(self._cwd)
+                if not record.error and record.field("story") == story.value and DecisionState(record.state).waits]
 
     def next_acceptance_id(self, story: StoryId) -> RecordId:
         try:
@@ -130,10 +128,6 @@ class DecisionRecordFiles(DecisionRecordRepository):
             return RecordId(f"{story.value}-accept-{len(acceptance_records(self._cwd, story.value, path)) + 1}")
         except GateError as error:
             raise RecordNotFound(str(error)) from None
-
-    @staticmethod
-    def record(name: str, front: Front, body: str, state: str) -> DecisionRecord:
-        return record_of(name, front, body, state, decision_state(body)[1])
 
 
 # --- the records as the gate, the runner and the views read them -------------------------------------------------
@@ -240,7 +234,7 @@ def recommended_option(text: str, options: typing.Optional[typing.List[typing.Di
 
 
 def read_decisions(store: str, story_id: str) -> Records:
-    """[(path, front, body, state, answer)] for every record that names this story, in id order.
+    """Every record that names this story, in id order.
 
     A record the gate cannot read is a refusal, not a skip: a broken record hides a question."""
     if not os.path.isdir(store):
@@ -260,7 +254,7 @@ def read_decisions(store: str, story_id: str) -> Records:
                 f"{shown(path)}: `id:` is {front.get('id')!r}, the file is named {name[:-3]!r} — a "
                 f"record is found by its file name: `<story>/{DECISIONS_DIR}/<nn>.md` carries `id: <story>-<nn>`")
         state, answer = decision_state(body)
-        records.append((path, front, body, state, answer))
+        records.append(DecisionFile(f"{story_id}-{name[:-3]}", path, front, body, state, answer))
     return records
 
 
@@ -293,16 +287,6 @@ def resume_stage(front: Front, answer: typing.Mapping[str, str]) -> typing.Optio
                                  kind_of_story(front)).value
 
 
-def answered_decisions(cwd: str, story_id: str, stage: str) -> typing.List[str]:
-    """Ids of this story's answered or applied records the given stage applies."""
-    try:
-        records = records_of(story_id, cwd=cwd)
-    except GateError:
-        return []
-    return [str(front["id"]).strip() for _p, front, _b, state, answer in records
-            if DecisionState(state).answered and applying_stage(front, answer) == stage]
-
-
 def nothing_line(line: str) -> bool:
     """`(none)`, `- None.`, `_None._`, `—` and the like: a line that says there is nothing."""
     text = line.strip().lstrip("-*").strip().strip("_*()").strip().rstrip(".").strip()
@@ -332,9 +316,9 @@ def stamp_applied(path: str, stage: str, at: str) -> None:
         handle.write(f"\n## Applied\nat: {at}\nstage: {stage}\n")
 
 
-def decision_files(cwd: str, epics: typing.Optional[str] = None) -> typing.Iterator[typing.Tuple[typing.Any, ...]]:
-    """(id from the file name, front, body, state, error, path) for every record of every story, story by
-    story in the order of the files — under <epics> where given."""
+def decision_files(cwd: str, epics: typing.Optional[str] = None) -> typing.Iterator[DecisionFile]:
+    """Every record of every story, story by story in the order of the files — under <epics> where given — then
+    the project's own; one that cannot be read carries its `error`."""
     for story_path in story_files(epics or os.path.join(cwd, place("epics"))):
         store = decisions_store(story_path)
         if not os.path.isdir(store):
@@ -344,17 +328,19 @@ def decision_files(cwd: str, epics: typing.Optional[str] = None) -> typing.Itera
             if not name.endswith(".md"):
                 continue
             path = os.path.join(store, name)
+            rid = f"{story_id}-{name[:-3]}"
             try:
                 front, body = read_front_matter(path)
             except GateError as error:
-                yield f"{story_id}-{name[:-3]}", {}, "", "unreadable", error, path
+                yield DecisionFile(rid, path, {}, "", "unreadable", {}, error)
                 continue
-            yield f"{story_id}-{name[:-3]}", front, body, decision_state(body)[0], None, path
+            state, answer = decision_state(body)
+            yield DecisionFile(str(front.get("id", rid)).strip() or rid, path, front, body, state, answer)
     yield from project_decision_files(cwd)
 
 
-def project_decision_files(cwd: str) -> typing.Iterator[typing.Tuple[typing.Any, ...]]:
-    """The same six fields for every record of the project's own (`<product>/decisions/<name>.md`): its id is its
+def project_decision_files(cwd: str) -> typing.Iterator[DecisionFile]:
+    """The same record for every record of the project's own (`<product>/decisions/<name>.md`): its id is its
     file's name, and a record that names a story belongs beside that story instead — read as unreadable here."""
     epics = place("epics")
     store = os.path.join(os.path.dirname(os.path.join(cwd, epics).rstrip("/")) or ".", PROJECT_DECISIONS)
@@ -373,9 +359,10 @@ def project_decision_files(cwd: str) -> typing.Iterator[typing.Tuple[typing.Any,
                 raise GateError(f"{shown(path)}: `id:` is {front.get('id')!r}, the file is named {name[:-3]!r} — a "
                                 f"project record is found by its file name")
         except GateError as error:
-            yield name[:-3], {}, "", "unreadable", error, path
+            yield DecisionFile(name[:-3], path, {}, "", "unreadable", {}, error)
             continue
-        yield name[:-3], front, body, decision_state(body)[0], None, path
+        state, answer = decision_state(body)
+        yield DecisionFile(name[:-3], path, front, body, state, answer)
 
 
 def answer_section(text: str) -> typing.Optional[str]:
@@ -406,13 +393,11 @@ def acceptance_mode(profile: typing.Mapping[str, typing.Any]) -> str:
 
 
 def acceptance_records(cwd: str, story_id: str, story_path: typing.Optional[str] = None) -> Records:
-    """This story's acceptance records, oldest first: [(id, front, state, answer, body)]."""
-    records = records_of(story_id, story_path)
-    found = [(str(f["id"]).strip(), f, state, answer, body) for _p, f, body, state, answer in records if is_acceptance(f)]
-    def number(rid: str) -> int:
-        trailing = re.search(r"(\d+)$", rid)
+    """This story's acceptance records, oldest first."""
+    def number(record: DecisionFile) -> int:
+        trailing = re.search(r"(\d+)$", record.id)
         return int(trailing.group(1)) if trailing else 0
-    return sorted(found, key=lambda r: number(r[0]))
+    return sorted((r for r in records_of(story_id, story_path) if is_acceptance(r.front)), key=number)
 
 
 
@@ -425,16 +410,15 @@ def acceptance_state(cwd: str, story_id: str,
     records = acceptance_records(cwd, story_id, story_path)
     if not records:
         return acceptance_verdict(None).value, None
-    rid, front, state, answer, body = records[-1]
-    record = record_of(rid, front, body, state, answer)
-    same = str(front.get("digest", "")).strip() == story_digest(story_path or "")
-    return (acceptance_verdict(record) if same else changed_story_verdict(record)).value, rid
+    latest = records[-1]
+    record = record_of(latest)
+    same = latest.field("digest") == story_digest(story_path or "")
+    return (acceptance_verdict(record) if same else changed_story_verdict(record)).value, latest.id
 
 
 def latest_verdict(records: Records) -> AcceptanceVerdict:
     """What the latest of a story's acceptance records says, the story's digest left aside."""
-    rid, front, state, answer, body = records[-1]
-    return acceptance_verdict(record_of(rid, front, body, state, answer))
+    return acceptance_verdict(record_of(records[-1]))
 
 
 def record_sections(body: str) -> typing.List[typing.Dict[str, str]]:
@@ -453,9 +437,10 @@ class DecisionInboxFiles(DecisionInbox):
 
     def records(self) -> typing.List[typing.Dict[str, typing.Any]]:
         found: typing.List[typing.Dict[str, typing.Any]] = []
-        for name, front, body, state, error, path in decision_files(self._cwd):
-            if error:
-                found.append(dict(name=name, error=str(error), path=shown(path)))
+        for record in decision_files(self._cwd):
+            name, front, body, state, path = record.id, record.front, record.body, record.state, record.path
+            if record.error:
+                found.append(dict(name=name, error=str(record.error), path=shown(path)))
                 continue
             acceptance = is_acceptance(front)
             options = [] if acceptance else decision_options(body)
@@ -465,7 +450,7 @@ class DecisionInboxFiles(DecisionInbox):
                               story=str(front.get("story", "")).strip(), stage=str(front.get("stage", "?")).strip(),
                               asked=str(front.get("asked", "")), request=str(front.get("request", "")).strip(),
                               title=(body.strip().splitlines() or ["(no title)"])[0].lstrip("# ").strip(),
-                              answer=decision_state(body)[1],
+                              answer=dict(record.answer),
                               options=[dict(key=o["key"], text=o["text"]) for o in options],
                               recommended=recommended_option(body, options), sections=record_sections(body)))
         return found
@@ -499,12 +484,13 @@ def is_lesson(front: Front) -> bool:
     return str(front.get("kind", "")).strip().lower() == LESSON_KIND
 
 
-def record_of(name: str, front: Front, body: str, state: str, answer: typing.Mapping[str, typing.Any]) -> DecisionRecord:
-    """The record in a file named <name>, read off its front matter, its body, its state and its `## Answer`."""
-    story = str(front.get("story", "")).strip()
+def record_of(read: DecisionFile) -> DecisionRecord:
+    """The record a file holds, read off its front matter, its body, its state and its `## Answer`."""
+    front, body, state, answer = read.front, read.body, read.state, read.answer
+    story = read.field("story")
     stage = str(front.get("stage", "")).strip() if DecisionState(state).waits else resume_stage(front, answer)
     return DecisionRecord.restore(
-        RecordId(str(front.get("id", name)).strip()),
+        RecordId(read.id),
         RecordKind.ACCEPTANCE if is_acceptance(front) else RecordKind.LESSON if is_lesson(front) else RecordKind.QUESTION,
         Asker.REQUEST if str(front.get("request", "")).strip() else Asker.STAGE,
         DecisionState(state),
@@ -516,4 +502,33 @@ def record_of(name: str, front: Front, body: str, state: str, answer: typing.Map
             Detail(str(answer.get("answer"))), Detail(str(answer.get("by"))),
             tuple(AnswerField(f) for f in ANSWER_FIELDS if not answer.get(f)),
             tuple(OptionLine(OptionKey(option["key"]), Detail(option["line"])) for option in decision_options(body)),
-            Detail(str(front.get("tag", "") or "").strip())))
+            Detail(str(front.get("tag", "") or "").strip()),
+            asked_by=StageName(read.field("stage")) if read.field("stage") else None,
+            applies_at=applies_at(read), text=Detail(body)))
+
+
+def applies_at(read: DecisionFile) -> typing.Optional[StageName]:
+    """The stage an answered record's answer reaches (`applying_stage`); None while it waits or names no stage."""
+    if not DecisionState(read.state).answered or not (read.field("stage") or read.answer.get("applies")):
+        return None
+    try:
+        return StageName(applying_stage(read.front, read.answer))
+    except ValueError:
+        return None
+
+
+def story_records(story_id: str, story_path: typing.Optional[str] = None,
+                  cwd: typing.Optional[str] = None) -> typing.List[DecisionRecord]:
+    """The story's records as aggregates — none where they cannot be read (the decisions check says why)."""
+    try:
+        return [record_of(read) for read in records_of(story_id, story_path, cwd)]
+    except (GateError, OSError):
+        return []
+
+
+def reaching(story_id: str, stage: str, place: typing.Optional[str] = None,
+             cwd: typing.Optional[str] = None) -> typing.List[str]:
+    """The ids of the story's records whose answer reaches this stage (and names this file, where one is given) —
+    `DecisionRecord.reaches` decides."""
+    at, where = StageName(stage), Place(place) if place else None
+    return [r.id.value for r in story_records(story_id, cwd=cwd) if r.reaches(at, where)]

@@ -10,12 +10,14 @@ from support import write
 from dca_factory.sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
 from dca_factory.delivery.adapter.incoming.cli.cli_command import acceptance_rows
 from dca_factory.delivery.adapter.outgoing.files import status_facts
+from dca_factory.delivery.application.shared.decision_record_repository import DecisionFile
 from dca_factory.delivery.application.status.texts import signal_totals, took_text, with_rework
 
 
 def acceptance(asked, at=None, answer="accepted"):
     front = {"id": "S-1-accept-1", "kind": "acceptance", "asked": asked}
-    return ("path", front, "# Accept", "answered" if at else "open", {"answer": answer, "at": at} if at else {})
+    return DecisionFile(front["id"], "path", front, "# Accept", "answered" if at else "open",
+                        {"answer": answer, "at": at} if at else {})
 
 
 def moment(day):

@@ -25,6 +25,7 @@ from ...domain.model.test_verdicts import BreakProof, TestsJudged
 from ..shared.stage_runs import Located, Mapping, StageRuns, WholeRuns
 from .check_stage import check, Run, Verdict
 from .stage_checks import read_table, table_tests
+from ..shared.pipeline_workflow import workflow
 
 COMPILES = CheckName("compiles")
 #: The contract that holds an adoption's rules' tests to green beside its scenarios, and the one that proves every
@@ -90,7 +91,7 @@ def test_state(result: Verdict, runs: StageRuns, profile: typing.Mapping[str, ty
     elif ledger.present and red_proof is not None:
         tests = tuple(MappedTest(ScenarioKey(""), Selector(selector), Place(path), None, None)
                       for selector, path in located.items() if path)
-        result.take(KeptChecks.red_proof(red_proof[0], StageName(""), tests, red_proof[1]))
+        result.take(KeptChecks(workflow()).red_proof(red_proof[0], StageName(""), tests, red_proof[1]))
     return whole_runs
 
 

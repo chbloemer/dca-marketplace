@@ -7,6 +7,7 @@ import datetime
 import typing
 
 from ....building_blocks import OutputPort
+from .decision_record_repository import DecisionFile
 
 Facts = typing.Dict[str, typing.Any]
 
@@ -33,12 +34,12 @@ class StatusFacts(OutputPort, typing.Protocol):
         """What the story's journal says: started, delivered, stages, passes, tokens, seconds, cost."""
         ...
 
-    def story_records(self, story_id: str, path: typing.Optional[str]) -> typing.List[typing.Tuple[typing.Any, ...]]:
-        """The story's decision records: (path, front, body, state, answer)."""
+    def story_records(self, story_id: str, path: typing.Optional[str]) -> typing.List[DecisionFile]:
+        """The story's decision records, by name."""
         ...
 
-    def decision_files(self) -> typing.List[typing.Tuple[typing.Any, ...]]:
-        """Every record, beside the stories and the project's own: (name, front, body, state, error, path)."""
+    def decision_files(self) -> typing.List[DecisionFile]:
+        """Every record, beside the stories and the project's own, by name."""
         ...
 
     def has_journal(self, story_id: str) -> bool:
@@ -47,7 +48,7 @@ class StatusFacts(OutputPort, typing.Protocol):
     def flaky_tests(self, story_id: str) -> typing.List[str]:
         ...
 
-    def story_signals(self, story_id: str, records: typing.List[typing.Tuple[typing.Any, ...]], body: str) -> Facts:
+    def story_signals(self, story_id: str, records: typing.List[DecisionFile], body: str) -> Facts:
         ...
 
     def running_stages(self) -> typing.List[typing.Tuple[str, str, str]]:

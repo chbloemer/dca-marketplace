@@ -26,6 +26,7 @@ from ....application.shared.pipeline_install import InstallStopped, ProfileOutco
 from .run_checks import (GATE, check_carriers, check_contract_first, check_local_context, check_tool, err,
                          refuse_nested)
 from .shell_root import ShellRoot
+from ....application.shared.verb_table import shell_verbs, verb_of
 
 #: the composition root, given by `wire` before the command line runs
 wiring: ShellRoot
@@ -38,6 +39,12 @@ def wire(root: ShellRoot) -> None:
     """The composition root this command line builds its use cases from."""
     global wiring
     wiring = root
+
+
+def table_flags(command: str) -> typing.FrozenSet[str]:
+    """The flags the verb table gives this verb — the parser takes no other."""
+    verb = verb_of([command])
+    return verb.flags if verb else frozenset()
 
 
 class Usage(Exception):
@@ -84,6 +91,8 @@ def command_line(argv: typing.List[str]) -> int:
     if not argv:
         raise Usage()
     command, args = argv[0], argv[1:]
+    if command not in shell_verbs():               # the one verb table: what the offers name is what is parsed
+        raise Usage()
     passed = PASSED_ON.get(command)
     if passed is not None:
         return passed(args)
@@ -111,6 +120,8 @@ def status(args: typing.List[str]) -> int:
     usage = refusals = brief = session_start = live = False
     while args:
         word = args.pop(0)
+        if word.startswith("--") and word not in table_flags("status"):
+            raise Usage()
         if word == "--story":
             needs(args, 1)
             story = args.pop(0)
@@ -330,6 +341,8 @@ def flags(command: str, args: typing.List[str]) -> Options:
     args = list(args)
     while args:
         word = args.pop(0)
+        if word.startswith("--") and word not in table_flags(command):
+            raise Usage()
         if word == "--story":
             options.story = value(args, word)
         elif word == "--tool":

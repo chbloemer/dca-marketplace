@@ -16,6 +16,7 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import (
 from ....domain.model.claim import Claim, ClaimedFor, ClaimTitle, ClaimTrace, Fate, IdPrefix, Meeting, Worker
 from ....domain.model.epic import EpicId
 from ....domain.model.story import StoryId, StoryStatus
+from ....application.shared.verb_table import said
 
 
 CLAIMS_FILE = "claims.tsv"
@@ -162,7 +163,7 @@ def refresh_claims(cwd: str, runs: str, config: typing.Mapping[str, str], target
     for story, c in sorted(claims.items()):
         if c.get("orphan"):
             say(f"claims: {story} is claimed by {c['who']} ({c['host']}) since {c['since']}, and {remote}/{target} has "
-                f"no such story — an orphan; `factory.sh release {story} --force` takes it away")
+                f"no such story — an orphan; `{said(f'release-claim {story} --force')}` takes it away")
     return 0
 
 

@@ -151,7 +151,8 @@ stage: plan
 def sentence(body, given):
     """The sentence the record answered <given> leaves in its story — the record decides it."""
     answer = {"answer": given, "by": "jane", "at": "2026-11-08T10:00:00Z"}
-    return records.record_of("S-1-01", {"id": "S-1-01", "story": "S-1"}, body, "answered", answer).answer_sentence().value
+    return records.record_of(records.DecisionFile("S-1-01", "01.md", {"id": "S-1-01", "story": "S-1"}, body, "answered",
+                                                  answer)).answer_sentence().value
 
 
 def take_answer(path, runs, rid, said):

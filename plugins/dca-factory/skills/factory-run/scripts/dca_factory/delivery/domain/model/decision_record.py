@@ -12,7 +12,7 @@ from .person import Person
 from .question_tag import QuestionTag
 from .stage import StageName
 from .story import StoryId
-from .story_words import Detail
+from .story_words import Detail, Place
 
 
 class RecordId(Id):
@@ -288,6 +288,12 @@ class RecordContent(Value):
     option_lines: typing.Tuple[OptionLine, ...] = ()
     #: the kind of question as the asking stage wrote it (`tag:`), "" where it wrote none
     tag: Detail = Detail("")
+    #: the stage that asked it (`stage:`), None for a record no stage asked
+    asked_by: typing.Optional[StageName] = None
+    #: the stage whose run the answer reaches — the one it names (`applies:`), else the one that asked
+    applies_at: typing.Optional[StageName] = None
+    #: the record as written, front matter aside — what names the files an answer is about
+    text: Detail = Detail("")
 
     def known_tag(self) -> typing.Optional[QuestionTag]:
         """The tag the record names, when it is one of the factory's list; None otherwise."""
@@ -421,6 +427,15 @@ class DecisionRecord(AggregateRoot[RecordId]):
             return self.corrects()
         return self._kind is RecordKind.QUESTION and self._state.answered
 
+    def reaches(self, stage: StageName, place: typing.Optional[Place] = None) -> bool:
+        """The one point that decides whether this record's answer changes or waives a check (WP-243 #26): an answered
+        record (or one applied) reaches the stage it applies at — the one its answer names (`applies:`), else the one
+        that asked —, and a file only where it names it, by its path or by its file name standing as a word of its
+        own. Every gate and every step asks here; none reads a record itself."""
+        if not self._state.answered or self._content.applies_at != stage:
+            return False
+        return place is None or names_file(self._content.text, place)
+
     def answer(self, answer: Answer) -> None:
         """The person's answer, once: a record answered or applied takes no second one."""
         if self._state in ANSWERED_STATES:
@@ -511,3 +526,10 @@ class JudgedDefect(Value):
 
     where: Detail
     severity: Detail
+
+
+def names_file(text: Detail, place: Place) -> bool:
+    """The text names the file: its path anywhere, or its file name standing as a word of its own."""
+    rel = place.value.replace("\\", "/")
+    base = rel.rsplit("/", 1)[-1]
+    return rel in text.value or re.search(rf"(?<![\w./-]){re.escape(base)}(?![\w.-])", text.value) is not None

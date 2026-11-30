@@ -95,8 +95,7 @@ def spec_backing(cwd: str, story_id: str, body: str, story_path: typing.Optional
            for l in section_of(body, "changed expectations") or []):
         return "the story's `## Changed expectations`"
     try:
-        answered = [str(f["id"]).strip() for p, f, b, state, a in records_of(story_id, story_path)
-                    if record_of(os.path.splitext(os.path.basename(p))[0], f, b, state, a).backs_change()]
+        answered = [r.id for r in records_of(story_id, story_path) if record_of(r).backs_change()]
     except GateError:
         answered = []
     return f"decision {', '.join(answered)}" if answered else ""

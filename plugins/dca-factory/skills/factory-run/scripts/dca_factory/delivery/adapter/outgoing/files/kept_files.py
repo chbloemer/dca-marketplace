@@ -26,7 +26,7 @@ from .owned_files import run_owned
 from .delivery_files import TEST_DIR, TEST_FILE
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from ..pipeline.stage_rows import all_stages
-from .decision_record_files import answered_decisions
+from .decision_record_files import reaching
 from .run_marks import last_ended
 from .test_files import read_mapping
 from .test_files import locate_tests
@@ -621,7 +621,7 @@ def stale_red_proof(cwd: str, runs: str, story: str, start: typing.Optional[str]
     except GateError:
         return []
     moved = unproven_tests(cwd, locate_tests(cwd, mapping)[0] if mapping else {}, digests)
-    if moved and answered_decisions(cwd, story, "test"):
+    if moved and reaching(story, stage_of(Role.TESTS), cwd=cwd):
         excuse = ProofExcuse.DECIDED
     # A tidy that runs again moved the tests itself: its gate re-proves them on the red tree (WP-151 A).
     elif start == stage_of(Role.TIDIES) and red_tree(runs, story) and last_ended(

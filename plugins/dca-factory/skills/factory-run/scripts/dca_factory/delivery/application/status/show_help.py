@@ -9,6 +9,7 @@ from ....building_blocks import UseCase
 from ..shared.project_facts import ProjectFacts
 from ..shared.status_facts import StatusFacts
 from ..shared.actions import make_action, RUNNER
+from ..shared.verb_table import forms
 from .show_status import StatusOverview
 from ...domain.model.story_state import ENDED_WORDS
 
@@ -167,7 +168,10 @@ class ShowHelpUseCase(ShowHelpInputPort):
                                                       "epic without a journey test shows as unguarded",
                  skill="/factory-status", shell="status"),
         ]
+        for c in HELP_COMMANDS:
+            forms(c[2], c[3])                       # the help lists only what the verb table has (WP-243 #19)
         for f in flow:
+            forms(f["skill"], f["shell"])
             if f["step"] == here:
                 f["mark"] = waiting_mark if here == "decide" else \
                     "running" if here == "run" and status_view["running"] else "next"

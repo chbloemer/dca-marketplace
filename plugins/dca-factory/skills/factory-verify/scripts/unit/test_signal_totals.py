@@ -45,7 +45,7 @@ class CreatingActionTest(unittest.TestCase):
         self.assertTrue(make_action(names, skill="/factory-backlog stories account", label="suggest stories")["creates"])
         self.assertTrue(make_action(names, skill="/factory-run show the newest first", label="wish")["creates"])
         self.assertFalse(make_action(names, skill="/factory-run s-1", label="run now")["creates"])
-        self.assertNotIn("creates", make_action(names, shell="bash factory.sh setup", label="set up"))
+        self.assertNotIn("creates", make_action(names, shell="bash .agents/factory/factory.sh setup", label="set up"))
 
 
 class LaneTest(unittest.TestCase):

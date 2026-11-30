@@ -8,7 +8,7 @@ import typing
 
 from ....building_blocks import DomainService
 from ..gateway.stage_evidence import StageEvidence
-from ..model.stage import StageName, Trait
+from ..model.stage import Role, StageName, Trait
 from ..model.story import Story
 from ..model.delivery_facts import Unobserved
 from ..model.judge_rows import BLOCKING
@@ -181,23 +181,25 @@ class KeptChecks(DomainService):
         entries = [(test.place.value, test.place.value + SUFFIX[test.how]) for test in changed]
         # A decision changes the tests it is about, not any test: one the test or the build stage asked about a
         # test, one whose record names the file, or — for a plan's question — the tests the re-plan lists.
-        decided = evidence.decided_tests(story.id)
+        records = evidence.decision_records(story)
+        tests = self._workflow.role(Role.TESTS)
+        decided = [record for record in records if record.reaches(tests)]
         listing = frozenset(s.name for s in self._workflow.having(Trait.LISTS))
         planned = {change.place.value: change.cites.value for change in evidence.planned_test_changes(story.id)}
 
         def covers(rel: str) -> bool:
-            return rel in planned or any((record.stage in listing) or rel.rsplit("/", 1)[-1] in record.text.value
-                                         for record in decided)
+            return rel in planned or any(record.content.asked_by in listing
+                                         or rel.rsplit("/", 1)[-1] in record.content.text.value for record in decided)
 
         named = [entry for _rel, entry in entries]
         if decided and all(covers(rel) for rel, _entry in entries):
             found.append(TESTS_KEPT.ok(Said(f"{', '.join(named)} changed on decision "
-                                            f"{', '.join(r.record.value for r in decided)}")))
+                                            f"{', '.join(r.id.value for r in decided)}")))
             return tuple(found)
         # The story may say itself that behaviour changes (`## Changed expectations`); the plan names the tests that
         # change with it (`## Changed tests`), each backed by that section or by a decision a human answered.
         story_says = story.content.changed_expectations.value > 0
-        answered = {record.value for record in evidence.answered_records(story.id)}
+        answered = {record.id.value for record in records if record.state.answered}
         backed, unbacked, unlisted = [], [], []
         for rel, entry in entries:
             if rel not in planned:
@@ -223,8 +225,7 @@ class KeptChecks(DomainService):
                 f"stage asks (one record listing the tests), and the row cites its id.")))
         return tuple(found)
 
-    @staticmethod
-    def red_proof(story: Story, stage: StageName, tests: typing.Tuple[MappedTest, ...],
+    def red_proof(self, story: Story, stage: StageName, tests: typing.Tuple[MappedTest, ...],
                   evidence: StageEvidence) -> Findings:
         """At build and tidy: every test's red proof was taken against the test as it is now."""
         proof = evidence.red_proof(story.id, stage, tests)
@@ -240,10 +241,11 @@ class KeptChecks(DomainService):
         if not proof.moved:
             return (RED_PROOF.ok(Said(f"{entries - unbound} test(s) are the version that was seen failing")),)
         moved = ", ".join(m.value for m in proof.moved)
-        decided = evidence.decided_tests(story.id)
+        tester = self._workflow.role(Role.TESTS)
+        decided = [record for record in evidence.decision_records(story) if record.reaches(tester)]
         if not stale(proof.moved, ProofExcuse.DECIDED if decided else ProofExcuse.NONE):
             return (RED_PROOF.ok(Said(f"{moved} changed after it was seen failing, on decision "
-                                      f"{', '.join(r.record.value for r in decided)}")),)
+                                      f"{', '.join(r.id.value for r in decided)}")),)
         return (RED_PROOF.fail(Said(
             f"{moved} changed after the test stage saw it fail — the red proof is about the earlier version, so its "
             f"green now proves nothing. The test stage runs again and records it red as it is; a change of what it "

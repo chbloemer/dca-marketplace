@@ -217,6 +217,21 @@ class RowsByNameTest(unittest.TestCase):
             with self.assertRaises(TypeError):
                 record[0]
 
+    def test_a_decision_record_unpacked_by_place_is_found(self):
+        with tempfile.TemporaryDirectory() as root:
+            plant(root, {"a.py": "def f(c, s):\n    for name, front, *_ in decision_files(c):\n        pass\n"
+                                 "    return [p for p, f, b, st, a in records_of(s)], [r.id for r in records_of(s)]\n"})
+            found = architecture.row_findings(root)
+        self.assertEqual(2, len(found), found)
+
+    def test_a_decision_record_is_a_record_without_places(self):
+        from dca_factory.delivery.application.shared.decision_record_repository import DecisionFile
+        record = DecisionFile("S-1-01", "01.md", {"id": "S-1-01"}, "", "open", {})
+        with self.assertRaises(TypeError):
+            iter(record)
+        with self.assertRaises(TypeError):
+            record[0]
+
 
 if __name__ == "__main__":
     unittest.main()

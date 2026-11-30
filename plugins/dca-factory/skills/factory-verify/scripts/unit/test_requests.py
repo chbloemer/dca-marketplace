@@ -237,7 +237,7 @@ class ProjectRecords(unittest.TestCase):
             write(os.path.join(folder, "20261024T100000Z-wish.md"),
                   record(rid="20261024T100000Z-wish", stage="request", extra="request: R-1\n"))
             write(os.path.join(folder, "misplaced.md"), record("US-1", "misplaced"))
-            found = {name: (state, error is None) for name, _f, _b, state, error, _p in records.decision_files(p.root)}
+            found = {r.id: (r.state, r.error is None) for r in records.decision_files(p.root)}
             self.assertEqual(found, {"US-1-01": ("open", True), "20261024T100000Z-wish": ("open", True),
                                      "misplaced": ("unreadable", False)})
             self.assertEqual([rid for _p, rid, _s in request_records(p.root, "R-1")],

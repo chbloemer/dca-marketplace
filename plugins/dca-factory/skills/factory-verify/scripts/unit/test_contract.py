@@ -190,7 +190,7 @@ class Decisions(unittest.TestCase):
             store = records.decisions_store(path)
             write(os.path.join(store, "01.md"), "---\nid: S-1-01\nstory: S-1\nstage: plan\n---\n## Question\n")
             found = records.read_decisions(store, "S-1")
-            self.assertEqual([(r[1]["id"], r[3]) for r in found], [("S-1-01", "open")])
+            self.assertEqual([(r.id, r.state) for r in found], [("S-1-01", "open")])
             write(os.path.join(store, "02.md"), "---\nid: S-1-03\nstory: S-1\n---\n")
             with self.assertRaisesRegex(markdown.GateError, "is named '02'"):
                 records.read_decisions(store, "S-1")

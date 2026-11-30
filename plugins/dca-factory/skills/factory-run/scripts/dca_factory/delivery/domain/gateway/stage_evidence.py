@@ -12,7 +12,7 @@ from ..model.decision_record import RecordId
 from ..model.stage import StageName
 from ..model.decision_record import DecisionRecord, JudgedDefect, RoundQuestion
 from ..model.story import Story
-from ..model.backlog_facts import DecidedRecord, DecisionsFacts, EpicFacts, OutcomeFacts, ProposalFacts, RowState
+from ..model.backlog_facts import DecisionsFacts, EpicFacts, OutcomeFacts, ProposalFacts, RowState
 from ..model.brief_facts import BriefFacts, OwnedFacts, RoundsRecord
 from ..model.delivery_facts import (
     ClassedFinding, DocumentFacts, Integration, MainTests, PerspectiveReports, PipelineFacts, StageChanges, StoryCommit,
@@ -176,15 +176,7 @@ class StageEvidence(DomainGateway, typing.Protocol):
         """The tests that existed before the story against their baseline — None where no baseline was taken."""
         ...
 
-    def decided_tests(self, story: StoryId) -> typing.Tuple[DecidedRecord, ...]:
-        """The answered decisions a test stage or a build stage asked."""
-        ...
-
     def planned_test_changes(self, story: StoryId) -> typing.Tuple[PlannedTestChange, ...]:
-        ...
-
-    def answered_records(self, story: StoryId) -> typing.FrozenSet[RecordId]:
-        """The story's records that are answered or applied — none where its records cannot be read."""
         ...
 
     def red_proof(self, story: StoryId, stage: StageName,

@@ -6,19 +6,17 @@ from __future__ import annotations
 from ....domain.model.stage import Role
 from ..pipeline.stage_rows import stage_of
 
-import contextlib
 import os
 import re
 import typing
 
-from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from ..files.hand_over_patterns import SELECTOR
 from ..pipeline.stage_rows import stage_files
 from ....domain.model.decision_record import RecordId
 from ....domain.model.story_words import Count, Place, ScenarioKey, Selector
 from ....domain.model.suite_run import CommandKey, Evidence, RedLedger, RunEnd, RunState, TestOutcome, TestRun
 from ....domain.model.story_state import Detail
-from ..files.decision_record_files import acceptance_records, answered_decisions, record_of
+from ..files.decision_record_files import reaching, story_records
 from ..files.kept_files import read_red_digests, red_ledger_path
 from ..files.story_layout import file_digest
 from .commands import command_for, discriminates, joined_filter, recorded_run, red_on_timeout, run, tail
@@ -163,10 +161,8 @@ def red_ledger(cwd: str, runs: typing.Optional[str], story: typing.Optional[str]
     digests = read_red_digests(runs or "", story or "")
     changed_on: typing.List[str] = []
     if red:
-        changed_on = answered_decisions(cwd, story or "", "test")
-        with contextlib.suppress(GateError):
-            changed_on += [rid for rid, front, state, answer, body in acceptance_records(cwd, story or "")
-                           if record_of(rid, front, body, state, answer).corrects()]
+        changed_on = reaching(story or "", stage_of(Role.TESTS), cwd=cwd) \
+            + [r.id.value for r in story_records(story or "", cwd=cwd) if r.corrects()]
     built = bool(runs and story) and os.path.isfile(os.path.join(runs or "", story or "", stage_files()[stage_of(Role.BUILDS)]))
     moved = frozenset(Selector(selector) for selector, recorded in digests.items()
                       if recorded and located.get(selector) and os.path.isfile(os.path.join(cwd, located[selector]))

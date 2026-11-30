@@ -8,6 +8,7 @@ import re
 import typing
 
 from ....building_blocks import UseCase, UseCaseException
+from ..shared.decision_record_repository import DecisionFile
 from ...domain.model.usage import USAGE_FIELDS
 from ..shared.pending import mark_pending
 from ..shared.detail_facts import DetailFacts
@@ -62,8 +63,8 @@ class ShowStoryUseCase(ShowStoryInputPort):
         records = facts.story_records(story_id, data.get("path"))
         front, body = data.get("front") or {}, data.get("body") or ""
         text = self._detail.story_text(data.get("path") or "", body, front)
-        accepted_by = next((str(f["id"]).strip() for _p, f, _b, st, a in reversed(records)
-                            if is_acceptance(f) and DecisionState(st).answered and accepted(a)), None)
+        accepted_by = next((r.id for r in reversed(records)
+                            if is_acceptance(r.front) and DecisionState(r.state).answered and accepted(r.answer)), None)
         passes = []
         for i, p in enumerate(told["passes"]):
             before = told["passes"][i - 1]["end"] if i else None
@@ -73,9 +74,9 @@ class ShowStoryUseCase(ShowStoryInputPort):
         shared = facts.shared_windows()
         # why a stage ran more than once per pass: the questions it asked, else a repeat (a gate refused it)
         questions: typing.Dict[str, typing.List[str]] = {}
-        for _p, record, _b, _st, _a in records:
-            if not is_acceptance(record):
-                questions.setdefault(str(record.get("stage", "")).strip(), []).append(str(record["id"]).strip())
+        for read in records:
+            if not is_acceptance(read.front):
+                questions.setdefault(read.field("stage"), []).append(read.id)
         for stage, entry in stages.items():
             if stage in WINDOW_WORK:
                 entry["why"] = WINDOW_WORK[stage] + (f" · {entry['runs']} sessions" if entry["runs"] > 1 else "")
@@ -90,13 +91,13 @@ class ShowStoryUseCase(ShowStoryInputPort):
                 why.append(f"{repeats} repeat" + ("s" if repeats > 1 else "") + " (a gate refused)")
             entry["why"] = " · ".join(why)
         decisions = []
-        for _p, record, said, state, answer in records:
-            question = (said.strip().splitlines() or ["(no title)"])[0].lstrip("# ").strip()
-            given = str(answer.get("answer", "")).strip() if DecisionState(state).answered else ""
-            line = (f"{given}" if is_acceptance(record) and given else
+        for read in records:
+            question = (read.body.strip().splitlines() or ["(no title)"])[0].lstrip("# ").strip()
+            given = str(read.answer.get("answer", "")).strip() if DecisionState(read.state).answered else ""
+            line = (f"{given}" if is_acceptance(read.front) and given else
                     f"{given} — {question}" if given else f"open — {question}")
-            decisions.append(dict(id=str(record["id"]).strip(), state=state,
-                                  kind="acceptance" if is_acceptance(record) else "question", text=line))
+            decisions.append(dict(id=read.id, state=read.state,
+                                  kind="acceptance" if is_acceptance(read.front) else "question", text=line))
         journal = self._detail.story_journal(story_id, stages, stages)
         for window in journal["parts"]:
             stages[window]["parts"] = journal["parts"][window]
@@ -135,13 +136,13 @@ class ShowStoryUseCase(ShowStoryInputPort):
                     next=overview["next"], actions=actions)
 
 
-def pass_label(index: int, pass_: Model, records: typing.List[typing.Tuple[typing.Any, ...]]) -> str:
+def pass_label(index: int, pass_: Model, records: typing.Sequence[DecisionFile]) -> str:
     """First delivery, then what started each later pass: a human's correction, or a re-plan."""
     if index == 0:
         return "first delivery"
-    corrections = [str(f["id"]).strip() for _p, f, _b, st, a in records
-                   if is_acceptance(f) and DecisionState(st).answered and not accepted(a)
-                   and parse_time(str(a.get("at", ""))) and parse_time(str(a.get("at", ""))) <= pass_["start"]]
+    corrections = [r.id for r in records
+                   if is_acceptance(r.front) and DecisionState(r.state).answered and not accepted(r.answer)
+                   and parse_time(str(r.answer.get("at", ""))) and parse_time(str(r.answer.get("at", ""))) <= pass_["start"]]
     return "correction" if corrections else "again from plan"
 
 

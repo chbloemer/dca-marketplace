@@ -20,8 +20,7 @@ Action = typing.Dict[str, typing.Any]
 #: Whether one word is a story's id.
 NamesStory = typing.Callable[[str], bool]
 
-#: The runner as a terminal starts it in a project.
-RUNNER = "bash .agents/factory/factory.sh"
+from .verb_table import checked, RUNNER as RUNNER  # the views build their offers from the one verb table
 
 
 def make_action(names_story: NamesStory, text: str = "", skill: str = "", shell: str = "", look: str = "",
@@ -30,6 +29,7 @@ def make_action(names_story: NamesStory, text: str = "", skill: str = "", shell:
     terminal cannot do it (writing a story needs an agent) —, and `request` from a page. `label` is the
     word on its button and `primary` marks the one to press: a view draws them, it never chooses them. `creates`: a
     press has an agent write something new — a draft, an epic, a report —, and the person sees it before pressing."""
+    checked(skill, shell)                           # an offer names only what the verb table has (WP-243 #19)
     action: Action = dict(text=text, skill=skill, shell=shell, look=look, label=label, primary=primary)
     request = request_of(skill, names_story)        # the same press from a page: the request it writes (WP-91)
     if request:

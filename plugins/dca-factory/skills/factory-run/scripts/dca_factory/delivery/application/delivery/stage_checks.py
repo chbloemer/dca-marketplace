@@ -319,7 +319,7 @@ def _tests_assert_then(run: Run) -> None:
 def _red_proof(run: Run) -> None:
     # the red proof compares digests, so it belongs here, before any process
     if run.expected == "green":
-        run.result.take(KeptChecks.red_proof(run.story, StageName(run.stage.name), mapped(run), run.evidence))
+        run.result.take(KeptChecks(workflow()).red_proof(run.story, StageName(run.stage.name), mapped(run), run.evidence))
 
 
 @check("suites", rule="GATE-SUITES")

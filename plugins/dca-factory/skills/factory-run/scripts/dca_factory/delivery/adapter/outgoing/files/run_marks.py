@@ -130,7 +130,7 @@ def gate_passed_on_record(cwd: str, runs: str, story_id: str, story_path: typing
     except GateError:
         records = []
     if records and latest_verdict(records) is AcceptanceVerdict.ACCEPTED:
-        return f"{records[-1][0]} accepted"
+        return f"{records[-1].id} accepted"
     return ""
 
 

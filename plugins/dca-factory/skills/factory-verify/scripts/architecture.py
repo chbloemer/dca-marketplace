@@ -423,7 +423,10 @@ def cycle_findings(package):
 
 #: The readers of a table whose rows are named records: a caller reads a cell by its field's name, never by where it
 #: stands — a row unpacked by place breaks the day the table gains a column (WP-243 #34).
-ROW_READERS = frozenset(("findings_rows", "confirmed_defects", "tidied_rows"))
+ROW_READERS = frozenset(("findings_rows", "confirmed_defects", "tidied_rows",
+                         # the decision records: one `DecisionFile` each, from one parser
+                         "records_of", "read_decisions", "decision_files", "project_decision_files",
+                         "acceptance_records", "story_records"))
 
 
 def _reads_rows(node):

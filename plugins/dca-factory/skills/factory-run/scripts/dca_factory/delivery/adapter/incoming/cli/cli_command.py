@@ -111,6 +111,7 @@ from .delivery_commands import owned_confirm, reopen, deliver_by_hand, claim_com
 from .backlog_commands import backfill_created
 from .lifecycle_commands import up_command, down_command, serve_command
 from .requests_commands import request_command, requests_command
+from ....application.shared.verb_table import said
 
 
 Model = typing.Dict[str, typing.Any]
@@ -312,11 +313,11 @@ def foreign_claim_lines(claims: typing.Sequence[Model]) -> typing.List[str]:
     lines = []
     if held:
         lines.append(f"claimed by other factories: {', '.join(held)} — not built here; "
-                     f"`factory.sh release <story> --force` takes a stale one away")
+                     f"`{said('release-claim <story> --force')}` takes a stale one away")
     for c in claims:
         if c["kind"] == "orphan":
             lines.append(f"orphan claim {c['story']} — this checkout has no such story; "
-                         f"`factory.sh release {c['story']} --force`")
+                         f"`{said('release-claim ' + c['story'] + ' --force')}`")
     collisions = [f"{c['story']} — another factory claimed it for \"{c['title']}\"" for c in claims
                   if c["kind"] == "collision"]
     if collisions:

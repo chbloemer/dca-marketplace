@@ -33,7 +33,7 @@ from ....domain.model.story_review import ReviewFacts
 from .review_files import review_facts
 from ....domain.model.story import Story
 from ....domain.model.backlog_facts import (
-    DecidedRecord, DecisionsFacts, EpicFacts, EpicField, HandOverAsk, Metric, OutcomeEventPlaces, OutcomeFacts,
+    DecisionsFacts, EpicFacts, EpicField, HandOverAsk, Metric, OutcomeEventPlaces, OutcomeFacts,
     ProposalFacts, RowState)
 from ....domain.model.brief_facts import BriefFacts, OwnedFacts, OwnedPart, RoundsRecord
 from ....domain.model.delivery_facts import (
@@ -90,7 +90,6 @@ from .....spec.api import (
 from ..spec.story_spec_files import adopt_rows, moved_tests, spec_backing, story_spec
 from ....domain.model.verdict import FindingState
 from ..git.repository import git, git_blob, head_blobs
-from .decision_record_files import answered_decisions, records_of
 from .kept_files import (
     assertions_kept, marker_form, glossary_names, moved_to, renames_in, story_test_files, changed_tests_in_plan, committed_by_a_stage, human_line, meaningful_lines, read_red_digests,
     red_tree, still_made, switched_off, TESTS_BASELINE, tidy_moves, tree_test_files, unproven_tests)
@@ -106,7 +105,6 @@ from .design_files import (
 from .run_marks import OWNED_CHANGED
 from .story_layout import EPIC_FILE, epic_folder, find_story
 from ....application.shared.decision_stamps import DecisionStamps
-from ....domain.model.decision_record import DecisionState
 
 Front = typing.Mapping[str, typing.Any]
 
@@ -369,9 +367,8 @@ class StageEvidenceFiles(StageEvidence):
             read = read_decisions(store, story.id.value)
         except GateError:
             return ()
-        return tuple(RoundQuestion(RecordId(os.path.basename(path)[:-3]), tuple(Detail(c) for c in cited_places(body)))
-                     for path, front, body, state, _answer in read
-                     if state == "open" and str(front.get("stage", "")).strip())
+        return tuple(RoundQuestion(RecordId(os.path.basename(r.path)[:-3]), tuple(Detail(c) for c in cited_places(r.body)))
+                     for r in read if r.state == "open" and r.field("stage"))
 
     def judged_defects(self, story: Story) -> typing.Tuple[JudgedDefect, ...]:
         return tuple(JudgedDefect(Detail(where), Detail(severity))
@@ -392,8 +389,7 @@ class StageEvidenceFiles(StageEvidence):
             read = read_decisions(store, story.id.value)
         except GateError:
             return ()
-        return [record_of(os.path.basename(path)[:-3], front, body, state, answer)
-                for path, front, body, state, answer in read]
+        return [record_of(r) for r in read]
 
     def record_place(self, story: Story, record: RecordId) -> Place:
         return Place(shown(record_path(story.id.value, record.value, self.place_of(story.id).value)))
@@ -669,30 +665,9 @@ class StageEvidenceFiles(StageEvidence):
         return KeptTests(tuple(changed), tuple(lost), tuple(arranged), tuple(renamed), tuple(relocated),
                          tuple(moved), tuple(deduplicated))
 
-    def decided_tests(self, story: StoryId) -> typing.Tuple[DecidedRecord, ...]:
-        ids = answered_decisions(self._cwd, story.value, "test")
-        try:
-            records = {str(front["id"]).strip(): (front, body) for _p, front, body, _s, _a
-                       in records_of(story.value, cwd=self._cwd)}
-        except GateError:
-            records = {}
-        found = []
-        for rid in ids:
-            front, body = records.get(rid, ({}, ""))
-            stage = str(front.get("stage", "")).strip()
-            found.append(DecidedRecord(RecordId(rid), StageName(stage) if stage else None, Detail(body)))
-        return tuple(found)
-
     def planned_test_changes(self, story: StoryId) -> typing.Tuple[PlannedTestChange, ...]:
         return tuple(PlannedTestChange(Place(rel), Detail(str(cites)))
                      for rel, cites in changed_tests_in_plan(self._runs, story.value).items())
-
-    def answered_records(self, story: StoryId) -> typing.FrozenSet[RecordId]:
-        try:
-            return frozenset(RecordId(str(front["id"]).strip()) for _p, front, _b, state, _a in records_of(story.value)
-                             if DecisionState(state).answered)
-        except GateError:
-            return frozenset()
 
     def red_proof(self, story: StoryId, stage: StageName,
                   tests: typing.Tuple[MappedTest, ...]) -> typing.Optional[RedProof]:

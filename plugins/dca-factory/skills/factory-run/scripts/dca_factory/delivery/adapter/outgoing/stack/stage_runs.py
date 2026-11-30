@@ -13,7 +13,9 @@ import typing
 from ....domain.model.story_words import Count, Place
 from ....domain.model.story_state import Detail
 from ....domain.model.suite_run import CommandRun, FormatFix, RedLedger, SuiteCommands, SuiteRun, TestRun
-from ..files.decision_record_files import answered_decisions
+from ..files.decision_record_files import reaching
+from ..pipeline.stage_rows import stage_of
+from ....domain.model.stage import Role
 from ..files.design_files import read_invariant_rows
 from ..files.journal_files import journal_append
 from ..files.kept_files import read_red_digests, red_tree, red_tree_copy, tidy_moves, write_red_ledger
@@ -129,7 +131,7 @@ class StageRunFiles(StageRuns):
         return frozenset(seen)
 
     def answered_tests(self, story: str) -> typing.List[str]:
-        return answered_decisions(self._cwd, story, "test")
+        return reaching(story, stage_of(Role.TESTS), cwd=self._cwd)
 
     def tidy_moves(self, story: str, located: Located) -> typing.List[str]:
         return tidy_moves(self._cwd, self._runs, story, dict(located))

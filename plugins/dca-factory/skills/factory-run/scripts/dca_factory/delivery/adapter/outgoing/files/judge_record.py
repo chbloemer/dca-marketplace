@@ -116,9 +116,9 @@ def answered_places(story_id: str) -> typing.FrozenSet[str]:
     except Exception:  # noqa: BLE001 — a story or a record the gate cannot read cites nothing here
         return frozenset()
     found = set()
-    for _path, _front, body, state, _answer in records:
-        if state in ("answered", "applied"):
-            for cited in cited_places(body):
+    for record in records:
+        if record.state in ("answered", "applied"):
+            for cited in cited_places(record.body):
                 found.add(cited)
     return frozenset(found)
 

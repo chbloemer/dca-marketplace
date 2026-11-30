@@ -3430,7 +3430,7 @@ exit 0
               "marked; an orphan named with its release; an own claim not; the session is told not to build them",
               code == 0 and "claimed by other factories: STORY-1 (anna@example.org on laptop-a," in output
               and "stale?" in output and "orphan claim STORY-9" in output
-              and "release STORY-9 --force" in output and "STORY-5" not in output
+              and "release-claim STORY-9 --force" in output and "STORY-5" not in output
               and "A story another factory claimed is not built here" in output,
               [l for l in output.splitlines() if "claim" in l][:4])
         # WP-104: the cockpit reads the same from the status JSON — the claims with their kind and action, and the
@@ -3459,7 +3459,7 @@ exit 0
               "perspectives the profile asks for",
               kinds == {"STORY-1": "held", "STORY-9": "orphan"}
               and next(c for c in view["claims"] if c["story"] == "STORY-9")["action"]["shell"].endswith(
-                  "release STORY-9 --force")
+                  "release-claim STORY-9 --force")
               and len(found) == 2 and new["severity"] == "minor"
               and new.get("perspective") == "ddd" and new.get("fix") == "name it"
               and new.get("plain") == "the step is checked where nobody looks"
