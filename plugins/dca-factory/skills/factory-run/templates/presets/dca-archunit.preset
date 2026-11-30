@@ -3,3 +3,5 @@ kind: governance
 order: 10
 detect.contains: **/*.gradle **/*.gradle.kts **/pom.xml :: dca-archunit
 experimentalRules: **/dca-archunit.properties :: ^\s*dca\.rules\.experimental\s*=\s*(\S+)
+refusedTypes.DCA-TAC-025: experimental :: a bare primitive, text or point in time in a domain type — each such field gets a value type
+refusedTypes.DCA-USE-022: experimental :: a bare primitive or text as a use case's result

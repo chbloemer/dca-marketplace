@@ -321,6 +321,8 @@ def switch(key: str) -> str:
         return f"says which tests `{key[len('covers.'):]}:` runs"
     if key.startswith("title."):
         return f"the test gate reads an end-user test's title the way `{key[len('title.'):]}:` reports it"
+    if key.startswith("refusedTypes."):
+        return f"the plan skeleton names the bare type `{key[len('refusedTypes.'):]}` refuses, and the plan gate holds it"
     if key.startswith("carrier."):
         return f"the {key[len('carrier.'):]} role is carried by that skill"
     if key.startswith("review."):

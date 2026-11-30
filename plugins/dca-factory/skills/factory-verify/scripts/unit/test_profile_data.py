@@ -62,10 +62,14 @@ class PlanFacts(unittest.TestCase):
             root = self.project({"dca.profile.yaml": "use_case_suffix: UseCase\nrepository_suffix: Repository\n",
                                  "product/tech.md": "Refusals: thrown\nRefusals (billing): returned\n",
                                  selection: spec[0]})
-            facts = plan_fact_files.rendered_facts(root, {"experimentalRules": spec[1]}, "billing")
+            refusing = {"refusedTypes.DCA-TAC-025": "experimental :: a bare type in a domain type"}
+            facts = plan_fact_files.rendered_facts(root, {"experimentalRules": spec[1], **refusing}, "billing")
             self.assertIn("suffixes: repository `Repository`, use case `UseCase` — dca.profile.yaml", facts)
             self.assertTrue(any(f.startswith("refusals: returned") for f in facts), facts)
             self.assertTrue(any("(DCA-TAC-025)" in f for f in facts), facts)
+            unnamed = plan_fact_files.rendered_facts(root, {"experimentalRules": spec[1]}, "billing")
+            self.assertFalse(any(f.startswith("refused by the rule suite") for f in unnamed),
+                             "a profile without `refusedTypes.` names no refused type")
             other = plan_fact_files.rendered_facts(root, {}, "orders")
             self.assertTrue(any(f.startswith("refusals: thrown") for f in other), other)
             self.assertFalse(any("DCA-TAC-025" in f for f in other), "no selection read, nothing refused")
@@ -91,3 +95,29 @@ class PlanFacts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NoArchitectureRuleInTheFactory(unittest.TestCase):
+    """The factory carries no architecture knowledge (WP-243 #39): a rule of a rule suite reaches it as profile data a
+    governance preset writes, never as an id in its code. Comments and docstrings may cite one as an example."""
+
+    def test_no_rule_suite_id_is_a_value_of_the_factorys_code(self):
+        import ast
+        import re
+        package = os.path.dirname(os.path.abspath(plan_fact_files.__file__.split("dca_factory")[0] + "dca_factory/"))
+        rule_id = re.compile(r"\bDCA-[A-Z]{2,}-\d{3}\b")
+        found = []
+        for folder, _dirs, files in os.walk(os.path.join(package, "dca_factory")):
+            for name in (f for f in files if f.endswith(".py")):
+                path = os.path.join(folder, name)
+                with open(path, encoding="utf-8") as handle:
+                    tree = ast.parse(handle.read())
+                documented = {id(node.body[0].value) for node in ast.walk(tree)
+                              if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+                              and node.body and isinstance(node.body[0], ast.Expr)
+                              and isinstance(node.body[0].value, ast.Constant)}
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in documented \
+                            and rule_id.search(node.value):
+                        found.append(f"{os.path.relpath(path, package)}:{node.lineno} {rule_id.search(node.value).group(0)}")
+        self.assertEqual([], found, "a rule suite's id in the factory's code — it belongs in a preset's profile lines")

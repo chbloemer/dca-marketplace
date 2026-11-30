@@ -183,6 +183,9 @@
 # experimentalRules  where the project's rule selection opts in to the experimental rules, as `<glob> :: <pattern>`
 #              whose first group is the opt-in (`all`, `true`, or the rule ids) — a governance preset writes it.
 #              The plan skeleton names the bare types the rule suite then refuses, and the plan gate holds them
+# refusedTypes.<rule id>  a rule of the suite that refuses a bare type, as `<maturity> :: <what the plan names
+#              instead>` (maturity `released` or `experimental`) — a governance preset writes it; without these lines
+#              the plan names no refused type
 # symbolDefinition  how the stack declares a code symbol, as a regular expression with `{name}` for the symbol —
 #              where a review cites `<file>#<Symbol>`, the gate finds the definition by it and the cited word in
 #              the block below it. Absent: the name after a declaring word (class, interface, struct, trait, fn,

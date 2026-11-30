@@ -3,9 +3,11 @@ the plan gate — never told to the stage in prose:
 
 - the suffix the method's configuration (`dca.profile.yaml`, `<kind>_suffix:`) declares for a kind of element;
 - the refusal style `product/tech.md` states for the story's context (`Refusals (<context>): …`, else `Refusals: …`);
-- the bare types the rule suite refuses, where the project's rule selection switches the refusing rule on. Where the
-  selection sits and how it reads is the profile's `experimentalRules: <glob> :: <pattern>` — data a preset carries
-  per rule library, its first group the opt-in (`all`, `true`, or the rule ids).
+- the bare types the rule suite refuses, where the project's rule selection switches the refusing rule on. Which rules
+  refuse a bare type is the profile's family `refusedTypes.<rule id>: <maturity> :: <what the plan names instead>`,
+  written by the rule library's governance preset — the factory knows no rule of it; where the selection sits and how
+  it reads is the profile's `experimentalRules: <glob> :: <pattern>`, its first group the opt-in (`all`, `true`, or
+  the rule ids). A project without the family renders no refused type.
 """
 
 from __future__ import annotations
@@ -20,13 +22,8 @@ from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     factory_home, METHOD_PROFILE, place, read_flat, shown)
 
-#: The rules that refuse a bare type, the same id in every library, with their maturity there and what the plan
-#: names instead. An experimental one runs only where the project's selection opts in; a released one always.
-REFUSING_RULES = (
-    ("DCA-TAC-025", "experimental",
-     "a bare primitive, text or point in time in a domain type — each such field gets a value type"),
-    ("DCA-USE-022", "experimental", "a bare primitive or text as a use case's result"),
-)
+#: The profile family that names the rules refusing a bare type: `refusedTypes.<rule id>: <maturity> :: <what>`.
+REFUSED_TYPES = "refusedTypes."
 RULE_ID = re.compile(r"\b[A-Z]{2,}(?:-[A-Z]{2,})*-\d{3}\b")
 SUFFIX_KEY = re.compile(r"^([a-z][a-z_]*)_suffix$")
 STYLE = re.compile(r"^\s*(?:[-*]\s*)?Refusals(?:\s*\(([^)]*)\))?\s*:\s*\**\s*(thrown|returned)\b", re.I | re.M)
@@ -76,6 +73,18 @@ def opted_in(cwd: str, profile: typing.Mapping[str, typing.Any]) -> typing.Tuple
     return every, ids
 
 
+def refusing_rules(profile: typing.Mapping[str, typing.Any]) -> typing.List[typing.Tuple[str, str, str]]:
+    """(rule, maturity, what) for every `refusedTypes.<rule>:` line of the profile, in the order of the rule ids. An
+    experimental rule refuses only where the project's selection opts in; a released one always."""
+    found = []
+    for key, value in sorted(profile.items()):
+        if not key.startswith(REFUSED_TYPES) or not str(value or "").strip():
+            continue
+        maturity, _, what = str(value).partition("::")
+        found.append((key[len(REFUSED_TYPES):].strip(), maturity.strip().lower() or "experimental", what.strip()))
+    return found
+
+
 def rendered_facts(cwd: str, profile: typing.Mapping[str, typing.Any], context: str) -> typing.List[str]:
     """The fact lines of a plan's `## Context`, in the words the plan gate looks for."""
     lines = []
@@ -87,7 +96,7 @@ def rendered_facts(cwd: str, profile: typing.Mapping[str, typing.Any], context: 
     if style:
         lines.append(f"refusals: {style} — {shown(place('tech'))}")
     every, ids = opted_in(cwd, profile)
-    for rule, maturity, what in REFUSING_RULES:
+    for rule, maturity, what in refusing_rules(profile):
         if maturity == "released" or every or rule in ids:
             lines.append(f"refused by the rule suite: {what} ({rule})")
     return lines
