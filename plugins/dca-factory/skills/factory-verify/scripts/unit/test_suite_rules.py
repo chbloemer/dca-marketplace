@@ -47,6 +47,14 @@ def write(root, rel, text):
     return path
 
 
+def verdict(entries):
+    """A gate's verdict holding <entries> as its checks reported them."""
+    from dca_factory.delivery.application.delivery.check_stage import Verdict
+    found = Verdict()
+    found.entries.extend(entries)
+    return found
+
+
 class SuiteRuleTest(unittest.TestCase):
 
     def test_one_pattern_reads_every_stack_s_form(self):
@@ -71,8 +79,7 @@ class SuiteRuleTest(unittest.TestCase):
         finding = run.finding(CheckName("architecture"))
         self.assertIn("[DCA-TAC-025] [DCA-ADV-001]", run.failed().value)
         self.assertEqual(("fail", "architecture"), (finding.state.value, finding.check.value))
-        result = types.SimpleNamespace(entries=[("fail", "architecture", run.failed().value)], flaky=[],
-                                       failing_tests=[])
+        result = verdict([("fail", "architecture", run.failed().value)])
         fields = gate_fields(result, types.SimpleNamespace(record_suites=False), 1)
         self.assertIn("rules=architecture/DCA-TAC-025,architecture/DCA-ADV-001", fields)
 

@@ -108,12 +108,12 @@ class DecisionChecks(DomainService):
             where = evidence.record_place(story, record.id).value
             named = stage.value if stage else ""
             if record.state is DecisionState.OPEN:
-                items.append(DECISIONS.fail(Said(
+                items.append(DECISIONS.asks(Said(
                     f"{rid} is open — {record.content.question.value!r} (asked by stage {named or '?'}). Answer it in {where} "
                     f"under `## Answer` with `answer:`, `by:` and `at:`; the story waits until then.")))
             elif record.state is DecisionState.DRAFT:
                 missing = ", ".join(f"`{f.value}:`" for f in record.content.missing)
-                items.append(DECISIONS.fail(Said(
+                items.append(DECISIONS.asks(Said(
                     f"{rid} has an `## Answer` that is not confirmed — {missing} missing in {where}. A draft unblocks "
                     f"nothing; the person deciding signs it with a name and a time.")))
             elif record.state is DecisionState.ANSWERED and stage == integrate:

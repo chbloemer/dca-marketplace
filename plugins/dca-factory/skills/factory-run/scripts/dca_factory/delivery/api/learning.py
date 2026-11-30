@@ -45,7 +45,8 @@ def stories(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Publish
     {n, perspective, where, severity, defect, fix, status, plain, outcome, open, target, type, qualifier}, the class only
     where all three are of delivery's lists, `open` whether nobody closed the row yet (`status` open, `outcome` empty or
     `dropped`, as a task's `closes:` may name it);
-    `refusals` each check a gate refused it on, from its journal — {stage, check}; a check whose refusal named its
+    `refusals` each check a gate refused it on, from its journal — {stage, check}; a stop the journal kept as a
+    person's question (`stop=question`, a check in `asked=`) is no refusal; a check whose refusal named its
     rules is one refusal per rule, `<check>/<rule id>`; `began` when its latest run began the plan stage (UTC ISO
     8601, from its journal; "" where the journal does not say)."""
     folder = epics or os.path.join(cwd, place("epics"))
@@ -78,20 +79,29 @@ def stories(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Publish
                              open=row[6] == OPEN_ROW.value and row[9] in ("", "dropped"),
                              target=kind.target.value if kind else "", type=kind.type.value if kind else "",
                              qualifier=kind.qualifier.value if kind else ""))
-        refusals = []
         events = journal_events(runs, story)
-        for event in events:
-            fields = event.get("fields", {})
-            if event.get("kind") == "gate" and fields.get("exit") == "1":
-                ruled = [r.strip() for r in str(fields.get("rules", "")).split(",") if "/" in r]
-                for c in (c.strip() for c in str(fields.get("fail", "")).split(",") if c.strip()):
-                    by_rule = [r for r in ruled if r.split("/", 1)[0] == c]
-                    refusals += [dict(stage=event.get("name", ""), check=r) for r in by_rule] \
-                        or [dict(stage=event.get("name", ""), check=c)]
+        refusals = refusals_of(events)
         found.append(dict(id=story, epic=str(front.get("epic", "")).strip(), context=str(front.get("context", "")).strip() or "-", glossary=glossary_place(front),
                           answered=answered, findings=rows, refusals=refusals, began=began_plan(events),
                           cleans=str(front.get(CLEANS_KEY, "") or "").strip()))
     return found
+
+
+def refusals_of(events: typing.Sequence[typing.Mapping[str, typing.Any]]) -> typing.List[Published]:
+    """Each check a refused gate refused the work on, {stage, check} — by the stop's kind the gate journaled: a stop
+    that is a person's question (`stop=question`) and a check that only waited for an answer (`asked=`) are none."""
+    refusals: typing.List[Published] = []
+    for event in events:
+        fields = event.get("fields", {})
+        if event.get("kind") != "gate" or fields.get("exit") != "1" or fields.get("stop") == "question":
+            continue
+        ruled = [r.strip() for r in str(fields.get("rules", "")).split(",") if "/" in r]
+        asked = {c.strip() for c in str(fields.get("asked", "")).split(",") if c.strip()}
+        for c in (c.strip() for c in str(fields.get("fail", "")).split(",") if c.strip() and c.strip() not in asked):
+            by_rule = [r for r in ruled if r.split("/", 1)[0] == c]
+            refusals += [dict(stage=event.get("name", ""), check=r) for r in by_rule] \
+                or [dict(stage=event.get("name", ""), check=c)]
+    return refusals
 
 
 def began_plan(events: typing.Sequence[typing.Mapping[str, typing.Any]]) -> str:

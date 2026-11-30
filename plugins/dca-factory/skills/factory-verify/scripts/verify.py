@@ -11410,7 +11410,7 @@ def run_groups(args):
         runner_counts = report.get("stories", {}).get("STORY-1", {}).get("runner", {})
         expectations.append(("refusals: a gate's refusal is journaled with its checks and who ran it; the report counts "
                              "the runner's form against substance, apart from the stages' own",
-                             refused.returncode == 1 and re.search(r"\texit=1\tfail=[a-z,-]+\tby=session\tcontract=\d+\t"
+                             refused.returncode == 1 and re.search(r"\texit=1\tfail=[a-z,-]+\tby=session\tstop=refusal\tcontract=\d+\t"
                                                                  r"(?:inputs=[0-9a-f]{64}\t)?read=plan\.md@\w+,tests\.md@\w+,"
                                                                  r"amendments\.md@\w+\tseq=\d+$", gate_line) is not None
                              and runner_counts.get("form") == 1 and runner_counts.get("substance") == 2

@@ -37,13 +37,22 @@ def close_record(run: typing.Any) -> None:
 
 
 def gate_fields(result: Verdict, args: typing.Any, code: int) -> typing.List[str]:
-    """A gate run's event fields: `exit=<code> fail=<checks> by=<who>`, a refusal's failing tests (`tests=`, at most
+    """A gate run's event fields: `exit=<code> fail=<checks> by=<who>`, a refusal's kind (`stop=question|refusal`,
+    and `asked=` the checks that only wait for a person's answer), a refusal's failing tests (`tests=`, at most
     twenty) — the runner's (`by=runner`, the one that
     signs suites), a stage's own under a runner (`by=<stage>`), a session's (`by=session`)."""
     failed = sorted({check for state, check, _ in result.entries if state == "fail"})
     by = "runner" if args.record_suites else (os.environ.get("FACTORY_STAGE") or "stage") \
         if os.environ.get("FACTORY_WORKER") else "session"
     fields = [f"exit={code}"] + ([f"fail={','.join(failed)}"] if failed else []) + [f"by={by}"]
+    stop = result.stop
+    if code != 0 and stop is not None:
+        # the stop's kind where it is known: a person's question is no refusal of the work, and a reader counts
+        # refusals by this kind, never by a check's name
+        fields.append(f"stop={stop.value}")
+        asked = sorted(set(failed) - set(result.refused_checks()))
+        if asked:
+            fields.append(f"asked={','.join(asked)}")
     if result.flaky:
         fields.append(f"flaky={','.join(dict.fromkeys(result.flaky))}")
     refused_rules = list(dict.fromkeys(f"{check}/{rule}" for state, check, said in result.entries if state == "fail"

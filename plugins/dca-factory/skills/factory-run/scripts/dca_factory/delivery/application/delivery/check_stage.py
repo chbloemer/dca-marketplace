@@ -8,7 +8,7 @@ import typing
 from ...domain.model.jump import Jump
 from ...domain.model.profile_facts import ContractNumber
 from ...domain.model.stage import ALL_KINDS, Stage, StoryKind, Trait
-from ...domain.model.verdict import FindingState, Findings
+from ...domain.model.verdict import FindingState, Findings, StopKind
 from ...domain.model.workflow import Workflow
 from ...domain.model.workflow_rule import OutcomeState, RulePart
 from .pipeline_rules import bind, Bound, DECIDED, restage, rule_of
@@ -32,6 +32,8 @@ class Verdict:
         #: the mapped tests a refused test check names, each once — what the journal keeps of a refusal beside its
         #: checks, so a repeated refusal is told from another after the reports are pruned
         self.failing_tests: typing.List[str] = []
+        #: the refusals that are a person's question, (check, said) — the stop's kind is read from them (`stop`)
+        self.asking: typing.List[typing.Tuple[str, str]] = []
         self.closed = False
 
     def ok(self, check: str, message: str) -> None:
@@ -55,6 +57,8 @@ class Verdict:
         """A domain check's findings, as the gate reports them."""
         for finding in findings:
             self.entries.append((finding.state.value, finding.check.value, finding.said.value))
+            if finding.stop is StopKind.QUESTION and finding.state is FindingState.FAIL:
+                self.asking.append((finding.check.value, finding.said.value))
 
     @property
     def waiting(self) -> bool:
@@ -63,6 +67,19 @@ class Verdict:
     @property
     def failed(self) -> bool:
         return any(state == FindingState.FAIL.value for state, _, _ in self.entries)
+
+    def refused_checks(self) -> typing.List[str]:
+        """The checks that refused the work — a refusal that is only a person's question left out."""
+        return sorted({check for state, check, said in self.entries
+                       if state == FindingState.FAIL.value and (check, said) not in self.asking})
+
+    @property
+    def stop(self) -> typing.Optional[StopKind]:
+        """Why this verdict stops the story: a question when every refusal is a person's question, else a refusal;
+        None when nothing failed."""
+        if not self.failed:
+            return None
+        return StopKind.REFUSAL if self.refused_checks() else StopKind.QUESTION
 
 
 class StageRun:

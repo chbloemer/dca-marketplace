@@ -198,8 +198,35 @@ class LessonSignalReadingTest(unittest.TestCase):
     def test_a_check_the_gate_refused_counts_once_per_story(self):
         from dca_factory.learning.adapter.outgoing.delivery.delivery_signals import refusal_signals
         refused = [dict(stage="test", check="tests-kept"), dict(stage="test", check="clauses"),
-                   dict(stage="build", check="tests-kept"), dict(stage="plan", check="decisions")]   # a question
-        self.assertEqual(["tests-kept", "clauses"], [s.key.value for s in refusal_signals(StoryId("s-1"), refused)])
+                   dict(stage="build", check="tests-kept"), dict(stage="plan", check="decisions")]
+        self.assertEqual(["tests-kept", "clauses", "decisions"],
+                         [s.key.value for s in refusal_signals(StoryId("s-1"), refused)])
+
+    def test_the_journal_keeps_a_question_apart_from_a_refusal_and_learning_counts_by_that_kind(self):
+        """WP-243 #20: the gate journals the stop's kind where it stops the story; learning reads the kind, never a
+        check's name — a person's question is no refusal, a refusal by the same check about the work is one."""
+        from types import SimpleNamespace
+        from dca_factory.delivery.adapter.outgoing.files.gate_journal import gate_fields
+        from dca_factory.delivery.api.learning import refusals_of
+        from dca_factory.delivery.application.delivery.check_stage import Verdict
+        from dca_factory.delivery.domain.model.verdict import CheckName, Said
+        args = SimpleNamespace(record_suites=True)
+        decisions = CheckName("decisions")
+
+        def journaled(*findings):
+            verdict = Verdict()
+            verdict.take(findings)
+            fields = dict(f.split("=", 1) for f in gate_fields(verdict, args, 1))
+            return fields, refusals_of([dict(kind="gate", name="build", fields=fields)])
+
+        asked, counted = journaled(decisions.asks(Said("S-1-01 is open")))
+        self.assertEqual(("question", "decisions", []), (asked["stop"], asked["asked"], counted))
+        refused, counted = journaled(decisions.fail(Said("`## needs-human` names no `decision: <id>`")))
+        self.assertEqual("refusal", refused["stop"])
+        self.assertEqual([dict(stage="build", check="decisions")], counted)
+        both, counted = journaled(decisions.asks(Said("S-1-01 is open")), CheckName("format").fail(Said("unformatted")))
+        self.assertEqual(("refusal", "decisions"), (both["stop"], both["asked"]))
+        self.assertEqual([dict(stage="build", check="format")], counted)
 
     def test_a_release_and_the_plans_adoption_are_no_answered_assumption(self):
         from dca_factory.learning.adapter.outgoing.delivery.delivery_signals import assumption_signals

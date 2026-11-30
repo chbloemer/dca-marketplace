@@ -25,6 +25,14 @@ FORM_CHECKS = ("files-listed", "story-pass", "tests-mapped", "test-titles", "pla
                "decisions", "reviews", "layout")
 
 
+class StopKind(enum.Enum):
+    """Why a refused gate stopped the story: a person's question waits (`question`), or the work was refused
+    (`refusal`). The gate journals it with the refusal, so whoever counts stops reads the kind, never a check's name."""
+
+    QUESTION = "question"
+    REFUSAL = "refusal"
+
+
 class CheckName(Value):
     """The name a check reports under — `story`, `contract`, `happy-path`."""
 
@@ -45,6 +53,11 @@ class CheckName(Value):
     def wait(self, said: Said) -> Finding:
         return Finding(FindingState.WAIT, self, said)
 
+    def asks(self, said: Said) -> Finding:
+        """A refusal that is a person's question: the story stops until they answer — a stop of its own kind, never
+        counted as a refusal of the work."""
+        return Finding(FindingState.FAIL, self, said, StopKind.QUESTION)
+
 
 class Said(Value):
     """What a check says: for a refusal, the stage's next instruction."""
@@ -62,6 +75,8 @@ class Finding(Value):
     state: FindingState
     check: CheckName
     said: Said
+    #: what a failing finding stops the story for: a repair of the work, or a person's answer (a question)
+    stop: StopKind = StopKind.REFUSAL
 
     def lets_through_green(self) -> bool:
         """Whether a finding of the test gate says a test went through green — then the tree is past the red state,
