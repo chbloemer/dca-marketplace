@@ -29,6 +29,7 @@ import time
 import traceback
 import typing
 from .factory_process import scripts_dir
+from .desired_state import StopAsked, stop_record
 from ..git.worktree_steps import integrate_finish, link_places, worktree_prepare, worktree_remove
 from ..git.worktrees import has_worktree, worktree_of
 from ..pipeline.stage_rows import stage_windows, stage_named, stage_files, stage_order
@@ -62,7 +63,7 @@ from ..files.snapshots import Edge
 from ..files.verdicts import hand_over_reads, inputs_digest, reads_field, standing_pass
 from ..tools.tool_choice import ToolChoice
 from ..tools.tool_processes import err, exit_field, flush, ToolProcesses, utc
-from ....application.shared.run_stop import Stopped
+from ....application.shared.run_stop import DOWN_EXIT, Stopped
 from ....domain.model.stage import StageName, StageText, Window
 from ....domain.model.story_words import Place
 from ....domain.model.reach import Reach
@@ -230,7 +231,11 @@ class Run(ProfileSource):
         return process.wait(timeout=timeout)
 
     def checkpoint(self) -> None:
-        """A TERM or HUP that arrived ends the run here — between stages, never inside one."""
+        """A TERM or HUP that arrived, or the stop record `down` wrote, ends the run here — between stages, never
+        inside one; the record is the channel on every OS."""
+        if self.pending is None and stop_record(self.stop_file, self.worker) is StopAsked.STAGE:
+            err("factory: down was asked — after the running stage, nothing more starts")
+            self.pending = DOWN_EXIT
         if self.pending is not None:
             code, self.pending = self.pending, None
             raise Stopped(code)
@@ -1401,15 +1406,11 @@ class Run(ProfileSource):
             self.queue().ended(request, code)
 
     def between_stages(self, story: str, tool: str) -> None:
-        """Before a stage of a story the runner runs alone: a `stop` — the run ends here, as after a TERM, the story
-        resumable —, then the requests that are not about it."""
+        """Before a stage of a story: `down` asked — the run ends here, as after a TERM, the story resumable —; then,
+        where the runner runs the story alone, the requests that are not about it."""
+        self.checkpoint()
         if self.options.child:
             return
-        if self.queue().take_stop():
-            with contextlib.suppress(OSError):         # a stop ends the factory: no later start runs the backlog
-                os.remove(self.backlog_file)
-            self.pending = 0
-            self.checkpoint()
         self.work_requests(tool, busy=(story,))
         self.profile()
 
@@ -1418,7 +1419,7 @@ class Run(ProfileSource):
         end = time.time() + interval
         while time.time() < end:
             self.sleep(min(2, max(0.1, end - time.time())))
-            if os.path.isfile(self.stop_file) or (self.lane and os.path.isfile(self.backlog_file) != self.backlog_seen):
+            if stop_record(self.stop_file, self.worker) is not None or (self.lane and os.path.isfile(self.backlog_file) != self.backlog_seen):
                 return
             with contextlib.suppress(OSError):
                 if self.queue().any_queued():

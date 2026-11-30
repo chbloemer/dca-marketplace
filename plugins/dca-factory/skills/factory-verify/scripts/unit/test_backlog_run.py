@@ -8,6 +8,7 @@ from dca_factory.delivery.application.backlog.run_backlog import RunBacklogComma
 from dca_factory.delivery.application.requests.request_queue import RequestQueue
 from dca_factory.delivery.application.shared.backlog_schedule import ScheduleRead
 from dca_factory.delivery.application.shared.requests import RequestRefused
+from dca_factory.delivery.application.shared.run_stop import DOWN_EXIT
 from dca_factory.delivery.adapter.outgoing.files.request_files import aggregate_of, life_of
 from dca_factory.delivery.domain.model.request import RequestState
 
@@ -149,9 +150,6 @@ class Worker:
     def stop_place(self):
         return "stop"
 
-    def backlog_off(self):
-        self.switched_off = True
-
     def claims(self):
         return ""
 
@@ -242,14 +240,13 @@ class OneAtATime(unittest.TestCase):
         self.assertEqual(store.requests, [])
         self.assertEqual(store.journaled[-1], ("request-end", "run", "r1", "exit=0"))
 
-    def test_a_stop_request_ends_the_run_before_the_next_story_and_turns_the_backlog_off(self):
+    def test_a_stop_record_ends_the_run_before_the_next_story(self):
         schedule = Schedule("A-1")
         worker = Worker(schedule)
-        store = Store({"id": "r1", "kind": "stop", "state": "queued"})
-        use_case, _lines = backlog(schedule, worker, store)
+        worker.stop_asked = lambda: ".dca-factory/stop"
+        use_case, _lines = backlog(schedule, worker)
         self.assertEqual(use_case.execute(RunBacklogCommand(1)), 0)
         self.assertEqual(worker.ran, [])
-        self.assertTrue(worker.switched_off)
 
 
 class Child:
@@ -266,21 +263,25 @@ class Child:
 class LaneWorker(Worker):
     """The factory's worker: stories and requests as processes; the backlog on or off, the page open or closed."""
 
-    def __init__(self, schedule, store, backlog=False, page=False):
+    def __init__(self, schedule, store, backlog=False, page=False, for_page=True, after=4):
         super().__init__(schedule)
         self.store, self.backlog, self.page, self.started, self.reads = store, backlog, page, [], 0
+        self.for_page, self.after, self.stop, self.exit = for_page, after, None, 0
 
     def backlog_on(self):
         return self.backlog
 
-    def page_open(self):
-        return self.page
+    def page_left(self):
+        return self.for_page and not self.page
+
+    def stop_asked(self):
+        return self.stop
 
     def start(self, story, start):
         self.started.append(("story", story))
         if story in self.schedule.stories:
             self.schedule.stories.remove(story)
-        return Child(0, after=4)
+        return Child(self.exit, after=self.after)
 
     def start_request(self, request):
         self.started.append(("request", request["id"]))
@@ -305,7 +306,7 @@ class Lane(unittest.TestCase):
         self.assertEqual(0, code)
         self.assertEqual([("request", "r2"), ("story", "B-1")], worker.started)     # A-1: the backlog is off
         self.assertEqual(0, worker.reads)
-        self.assertIn("the backlog is off and no page is open — the worker ends", lines.text())
+        self.assertIn("the page it worked for is gone — the worker ends", lines.text())
 
     def test_with_the_backlog_on_its_story_takes_the_place_a_run_request_left(self):
         store = Store({"id": "r1", "kind": "run", "state": "queued", "story": "B-1", "from": "plan", "by": "ann"})
@@ -314,6 +315,67 @@ class Lane(unittest.TestCase):
         code, _lines = self.run_lane(worker, store)
         self.assertEqual(0, code)
         self.assertEqual([("story", "B-1"), ("story", "A-1")], worker.started)
+
+
+class DesiredState(unittest.TestCase):
+    """WP-243 #30: drain keeps the worker up and takes nothing new; `drain --down` ends after the last running story;
+    `down` ends after the running stage; `up` takes stories again — one record, read the same on every OS."""
+
+    def lane(self, worker, store, slots=1):
+        use_case, lines = backlog(worker.schedule, worker, store)
+        return use_case.execute(RunBacklogCommand(slots, watch=True, stay=True, lane=True, keep_going=True)), lines
+
+    def test_drained_the_worker_stays_up_takes_no_story_and_up_resumes(self):
+        store = Store()
+        worker = LaneWorker(Schedule("A-1"), store, backlog=False, for_page=False)
+        waits = []
+
+        def wait(interval):
+            waits.append(len(worker.started))
+            if len(waits) == 3:
+                worker.backlog = True                               # `up`
+            if len(waits) == 5:
+                worker.stop = ".dca-factory/stop"                   # then down, to end the test
+        worker.wait = wait
+        code, _lines = self.lane(worker, store)
+        self.assertEqual(0, code)
+        self.assertEqual([0, 0, 0], waits[:3], "drained: it waits and starts nothing")
+        self.assertEqual([("story", "A-1")], worker.started, "`up` took the story again")
+
+    def test_drain_down_ends_after_the_last_of_two_running_stories_and_starts_no_third(self):
+        store = Store()
+        worker = LaneWorker(Schedule("A-1", "B-1", "C-1"), store, backlog=True, for_page=False, after=6)
+        original = worker.start
+
+        def start(story, begin):
+            child = original(story, begin)
+            if len(worker.started) == 2:
+                worker.backlog, worker.stop = False, ".dca-factory/stop"     # `drain --down` while both run
+            return child
+        worker.start = start
+        children = []
+        worker_start = worker.start
+        worker.start = lambda s, b: children.append(worker_start(s, b)) or children[-1]
+        code, lines = self.lane(worker, store, slots=2)
+        self.assertEqual(0, code)
+        self.assertEqual([("story", "A-1"), ("story", "B-1")], worker.started)
+        self.assertTrue(all(c.left <= 0 for c in children), "the run ended only after the last of them")
+
+    def test_down_ends_after_the_running_stage_and_the_story_is_not_set_aside(self):
+        store = Store()
+        worker = LaneWorker(Schedule("A-1", "B-1"), store, backlog=True, for_page=False)
+        worker.exit = DOWN_EXIT                                       # the child read the record between stages
+        original = worker.start
+
+        def start(story, begin):
+            worker.stop = ".dca-factory/stop"
+            return original(story, begin)
+        worker.start = start
+        code, lines = self.lane(worker, store)
+        self.assertEqual(0, code)
+        self.assertEqual([("story", "A-1")], worker.started)
+        self.assertNotIn("--keep-going skips it", lines.text())
+        self.assertIn("ended after its stage, as asked", lines.text())
 
 
 class Queue(unittest.TestCase):

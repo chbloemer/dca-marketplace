@@ -131,7 +131,7 @@ class Written(unittest.TestCase):
             p.story("US-1", status="draft")
             refused = (("wish", {}, ""), ("wish", {"story": "US-1"}, "x"), ("stories", {}, ""),
                        ("stories", {"epic": "nope"}, ""), ("release", {"story": "US-1", "epic": "sample"}, ""),
-                       ("run", {"story": "US-1", "from": "nowhere"}, ""), ("stop", {}, "words"),
+                       ("run", {"story": "US-1", "from": "nowhere"}, ""), ("stop", {}, ""),
                        ("run", {"story": "../x"}, ""), ("answer", {"record": "US-1-01"}, "b"), ("nope", {}, ""))
             for kind, fields, words in refused:
                 with self.subTest(kind=kind, fields=fields):
@@ -165,7 +165,7 @@ class Written(unittest.TestCase):
             p.story("US-1", status="draft")
             first, _ = write_request(p.root, "wish", {}, "zz first", "a")
             second, _ = write_request(p.root, "release", {"story": "US-1"}, "", "a")
-            third, _ = write_request(p.root, "stop", {}, "", "a")
+            third, _ = write_request(p.root, "wish", {}, "aa third", "a")
             self.assertEqual([r["id"] for r in request_files.list_requests()], [first, second, third])
 
     def test_the_same_request_twice_is_one(self):

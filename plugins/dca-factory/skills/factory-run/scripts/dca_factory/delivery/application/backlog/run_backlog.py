@@ -17,6 +17,7 @@ ProposeLessons = typing.Callable[[str], typing.List[typing.Tuple[str, str, str]]
 from ...domain.model.moment import Moment
 from ..shared.requests import RequestFacts, stories_of
 from ..shared.run_lines import RunLines
+from ..shared.run_stop import DOWN_EXIT
 from ..delivery.pipeline_rules import decides
 
 
@@ -80,11 +81,8 @@ class RunBacklogUseCase(RunBacklogInputPort):
             if stop:
                 self._lines.out(f"factory: {stop} exists — the backlog run stops here. Remove it to run again.")
                 return 0
-            # a person's requests go before the next story: a stop, what a skill works, a story to run now
+            # a person's requests go before the next story: what a skill works, a story to run now
             if not command.dry:
-                if self._queue.take_stop():
-                    self._checkout.backlog_off()          # a stop ends the factory: no later start runs the backlog
-                    return 0
                 self._worker.work(())
                 asked = self._take_run(())
                 if asked:
@@ -162,11 +160,9 @@ class RunBacklogUseCase(RunBacklogInputPort):
             if stopping is None:
                 stop = self._checkout.stop_asked()
                 if stop:
-                    self._lines.out(f"factory: {stop} exists — no further story starts; the running ones finish.")
+                    self._lines.out(f"factory: {stop} asks it down — no further story starts; the running ones "
+                                    "finish.")
                     stopping = "stop"
-            if stopping is None and self._queue.take_stop():
-                self._checkout.backlog_off()
-                stopping = "stop"
             for request_id, (child, request) in list(asked.items()):
                 code = child.ended()
                 if code is None:
@@ -183,6 +179,8 @@ class RunBacklogUseCase(RunBacklogInputPort):
                 if code == 0:
                     seen.add((story, start))
                     self._skipped.pop(story, None)          # it ran again on its change and went on
+                elif code == DOWN_EXIT and stopping == "stop":
+                    self._lines.out(f"factory: story {story} ended after its stage, as asked — it resumes there.")
                 elif code != 3 and not self._skip(command, story, code):
                     self._lines.err(f"factory: story {story} stopped (exit {code}) — no further story starts; the "
                                     "running ones finish.")
@@ -237,8 +235,8 @@ class RunBacklogUseCase(RunBacklogInputPort):
             if not children and not asked and not launched:
                 if stopping is not None:
                     return failed if isinstance(stopping, int) or failed else 0
-                if lane and not self._checkout.backlog_on() and not self._checkout.page_open():
-                    self._lines.out("factory: the backlog is off and no page is open — the worker ends.")
+                if lane and not self._checkout.backlog_on() and self._checkout.page_left():
+                    self._lines.out("factory: the page it worked for is gone — the worker ends.")
                     return 0
                 if not command.watch or not (command.stay or schedule.waits):
                     self._nothing_more(schedule, command.watch)

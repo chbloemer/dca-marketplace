@@ -97,17 +97,6 @@ class RequestQueue:
     def any_queued(self) -> bool:
         return any(request["state"] == "queued" for request in self._store.all())
 
-    def take_stop(self) -> bool:
-        """A `stop` request ends this factory after the running stage: taken, journaled, gone. True when there was one."""
-        request = self.next(kinds=("stop",))
-        if not request:
-            return False
-        self._settle(request)
-        self._store.journal("request", "stop", request["id"], "-", f"by={request.get('by', '')}", "exit=0")
-        self._lines.out(f"factory: request {request['id']} — {request.get('by') or 'a person'} stops the factory; "
-                        "nothing more starts.")
-        return True
-
     def take_run(self, busy: typing.Iterable[str] = ()) -> typing.Optional[RunAsked]:
         """The oldest `run` request whose story is not running — its story starts next — or a failed request said and
         set aside. None when there is none."""

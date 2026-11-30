@@ -22,6 +22,9 @@ class FactoryProcessFiles(FactoryProcess):
     def end_page(self) -> int:
         return factory_process.end_page()
 
+    def drain(self, down: bool, by: str) -> int:
+        return factory_process.drain(self._cwd, down, by)
+
     def down(self, now: bool, wait: bool, by: str) -> int:
         return factory_process.down(self._cwd, now, wait, by)
 

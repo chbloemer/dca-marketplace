@@ -109,7 +109,7 @@ from .common import placed
 from .question_command import stages_shell
 from .delivery_commands import owned_confirm, reopen, deliver_by_hand, claim_command, undeliver_branch, prove
 from .backlog_commands import backfill_created
-from .lifecycle_commands import up_command, down_command, serve_command
+from .lifecycle_commands import up_command, drain_command, down_command, serve_command
 from .requests_commands import request_command, requests_command
 from ....application.shared.verb_table import said
 
@@ -574,7 +574,7 @@ def worker_command(argv: typing.Sequence[str]) -> int:
 
 
 LIFECYCLE = {"--request": request_command, "--requests": requests_command, "--work-request": request_main,
-             "--up": up_command, "--down": down_command, "--serve": serve_command, "--worker": worker_command}
+             "--up": up_command, "--drain": drain_command, "--down": down_command, "--serve": serve_command, "--worker": worker_command}
 
 
 def main(argv: typing.Sequence[str]) -> int:

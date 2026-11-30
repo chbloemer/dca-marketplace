@@ -7,6 +7,8 @@ from ....building_blocks import OutputPortException
 
 #: The exits of the signals that end a run: a TERM, a hang-up, an interrupt.
 SIGNAL_EXITS = {"SIGTERM": 143, "SIGHUP": 129, "SIGINT": 130}
+#: The exit of a run that `down` ended after its stage — the same as a TERM's, on every OS.
+DOWN_EXIT = SIGNAL_EXITS["SIGTERM"]
 
 
 class Stopped(OutputPortException):

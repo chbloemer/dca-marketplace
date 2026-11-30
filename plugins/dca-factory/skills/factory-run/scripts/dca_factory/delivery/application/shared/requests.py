@@ -72,7 +72,6 @@ KINDS = (
          about="give every findings row from before contract 39 its class once — target, type, qualifier from the "
                "judge's lists; nothing else of the rows changes"),
     Kind("run", keys=("story",), about="run a story now — from where its files say, or `from:` a stage"),
-    Kind("stop", about="the factory ends after the running stage"),
 )
 
 

@@ -36,7 +36,7 @@ class Offers(unittest.TestCase):
             commands.forms(skill, line)
 
     def test_the_parser_dispatches_on_the_table_s_verbs_alone(self):
-        parsed = set(shell_command.PASSED_ON) | {"up", "down", "serve", "request", "requests", "setup", "update", "run"}
+        parsed = set(shell_command.PASSED_ON) | {"up", "drain", "down", "serve", "request", "requests", "setup", "update", "run"}
         self.assertEqual(parsed, set(commands.shell_verbs()))
 
     def test_the_parser_refuses_a_flag_the_table_does_not_give_its_verb(self):

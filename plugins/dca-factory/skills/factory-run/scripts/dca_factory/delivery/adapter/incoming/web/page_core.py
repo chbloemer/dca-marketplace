@@ -287,6 +287,7 @@ document.addEventListener("change", event => {
 // what the page itself calls: the backlog started and stopped, a request taken back or queued again, an output followed
 const CALLS = {
   async up() { const d = await api("/api/up", {by: by()}); toast(d.output || "up"); },
+  async drain() { const d = await api("/api/drain", {by: by()}); toast(d.output || "draining"); },
   async down(node) {
     const now = node.dataset.now === "1";
     if (now && !confirm("Interrupt the running stage too? Its work so far stays; the stage runs again later.")) return;
@@ -444,7 +445,7 @@ function renderFrame() {
   $("main").setAttribute("aria-labelledby", S.tab === "now" || S.tab === "components" ? "home" : "tab-" + S.tab);
 }
 // the run from every page: what it does in a word and the one action; its panel the stories in flight, what comes next
-// and what waits. With the page open the backlog off lets the running stories finish — "stop" is after the story (WP-177)
+// and what waits. "stop" drains: no new story starts, the running ones finish, the factory stays up (`factory.sh drain`)
 function runControl(st, backlog) {
   const w = st.worker, running = st.running || [], ready = (st.queue || {}).ready || [], waits = (st.waiting || []).length;
   const titles = Object.fromEntries((st.rows || []).map(r => [r.story, r.title]));
@@ -453,7 +454,7 @@ function runControl(st, backlog) {
   const say = first ? `${backlog ? "" : "finishing "}${ui.em(first.story)}${more} · ${esc(first.part || first.stage)}`
     : backlog ? esc(st.worker_text || "the backlog is on") : `stopped${ready.length ? ` · ${ready.length} ready` : ""}`;
   const start = ui.btn("start the backlog", {icon: "play", primary: true, plain: true, bar: true, size: "s", title: "work the released stories off, one after the other — factory.sh up", attrs: {"data-call": "up"}});
-  const stop = ui.btn("stop", {icon: "stop", bar: true, size: "s", title: "no further story starts; the running one finishes — factory.sh down", attrs: {"data-call": "down"}});
+  const stop = ui.btn("stop", {icon: "stop", bar: true, size: "s", title: "no further story starts; the running ones finish, the factory stays up — factory.sh drain", attrs: {"data-call": "drain"}});
   const queued = (S.requests || {}).counts_text;
   const lines = [
     ready.length ? `next: ${ui.em(titles[ready[0]] || ready[0])}${ready.length > 1 ? `, then ${ready.length - 1} more` : ""}` : "",
@@ -461,7 +462,7 @@ function runControl(st, backlog) {
     queued ? esc(queued) : "",
     w ? esc(`${w.owner} since ${w.since_text}`) : ""].filter(Boolean);
   const acts = (backlog && !stopping
-      ? ui.btn("stop after the running story", {icon: "stop", attrs: {"data-call": "down"}}) + ui.btn("stop now", {icon: "stop", danger: true, attrs: {"data-call": "down", "data-now": "1"}})
+      ? ui.btn("stop after the running story", {icon: "stop", attrs: {"data-call": "drain"}}) + ui.btn("stop now", {icon: "stop", danger: true, attrs: {"data-call": "down", "data-now": "1"}})
       : !backlog ? ui.btn("start the backlog", {icon: "play", primary: true, plain: true, attrs: {"data-call": "up"}}) : "")
     + ui.link("open the run →", {quiet: true, compact: true, attrs: {"data-tab": "run"}});
   const runs = running.map(r => ({id: r.story, title: titles[r.story], steps: r.course, doing: r.activity,

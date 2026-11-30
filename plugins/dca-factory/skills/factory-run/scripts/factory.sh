@@ -24,15 +24,16 @@
 #                    every gate passed; --parallel runs up to <n> stories at once; shared stages are the
 #                    default, --shared-builder/--shared-verifier share one half over `stages: separate`;
 #                    --keep-going: a stopped story does not end the backlog run — it and what depends on it
-#                    are skipped, and the run ends when nothing more can start (a stop file still ends it)
+#                    are skipped, and the run ends when nothing more can start (a stop record still ends it)
 #   factory.sh up [--serve] [--port <n>] [--by <who>] [--tool <tool>] [--parallel <n>] [--interval <s>] [--keep-going] …
 #                    the backlog on, and the factory's worker started where none runs: `run --watch --stay --lane` in
 #                    the background, its pid and log beside the run folder; it works a person's requests at once and
-#                    the backlog off until `down`. --serve: the page too. --requests: the worker alone, the backlog as
-#                    it is (the page starts it so)
-#   factory.sh down [--now] [--no-wait]      the backlog off — no further story of it starts; with a page open its
-#                                            requests go on, without one the worker ends after its running stage;
-#                                            --now interrupts the running stage and ends the worker too
+#                    the backlog until `drain` or `down`; a stop asked before is taken back — one verb for "on".
+#                    --serve: the page too. --requests: the worker alone, the backlog as it is (the page starts it so)
+#   factory.sh drain [--down]                the backlog off — the worker stays up and waits, takes no new story, the
+#                                            running ones finish; --down: then it goes down after the last of them
+#   factory.sh down [--now] [--no-wait]      the backlog off and the worker ended after its running stage, on every OS
+#                                            (a stop record it reads between stages); --now interrupts that stage too
 #   factory.sh serve [--port <n>] [--open] [--background] [--stop] [--fixture <name>]   the factory's page on
 #                    127.0.0.1 — a URL with a token of this start; every press writes a request, worked while the page
 #                    is open. Each checkout takes a port of its own (8700–8899); --stop ends a page that runs in the

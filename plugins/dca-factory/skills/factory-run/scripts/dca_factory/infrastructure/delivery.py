@@ -75,6 +75,7 @@ from ..delivery.application.lifecycle.start_factory import StartFactoryUseCase
 from ..delivery.application.lifecycle.end_page import EndPageUseCase
 from ..delivery.application.lifecycle.start_page import StartPageUseCase
 from ..delivery.application.lifecycle.stop_factory import StopFactoryUseCase
+from ..delivery.application.lifecycle.drain_factory import DrainFactoryUseCase
 from ..delivery.application.upkeep.let_journals_into_git import LetJournalsIntoGitUseCase
 from ..delivery.application.upkeep.migrate_layout import MigrateLayoutUseCase
 from ..delivery.application.delivery.next_free_story_id import NextFreeStoryIdUseCase
@@ -401,6 +402,10 @@ def start_factory() -> StartFactoryUseCase:
 
 def stop_factory() -> StopFactoryUseCase:
     return StopFactoryUseCase(FactoryProcessFiles())
+
+
+def drain_factory() -> DrainFactoryUseCase:
+    return DrainFactoryUseCase(FactoryProcessFiles())
 
 
 def start_page() -> StartPageUseCase:

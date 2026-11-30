@@ -39,7 +39,9 @@ HELP_COMMANDS = (
      "follow"),
     ("start the factory", "a process of its own in the background: your requests and the backlog, until it is "
                           "ended — --serve the page too", "", "up [--serve]"),
-    ("end the factory", "after its running stage; --now interrupts that stage too", "", "down"),
+    ("drain the factory", "no new story starts, the running ones finish, it stays up — --down: then it ends",
+     "", "drain [--down]"),
+    ("end the factory", "after its running stage, on every OS; --now interrupts that stage too", "", "down"),
     ("the page", "the factory in the browser, on this machine alone — every press a request", "", "serve"),
     ("ask the factory", "one request it works before its next story: a wish, a release, an answer, an acceptance, …",
      "", "request <kind> …"),

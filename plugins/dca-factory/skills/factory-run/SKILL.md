@@ -246,5 +246,5 @@ checkout, the stale claim, listening under a scheduler (`/loop /factory-run`, `f
 
 `serve` shows the factory in a browser, and every press there — or `factory.sh request <kind> …` —
 writes a request the factory's worker runs at once, beside any running story, while the page is open;
-`factory.sh up` turns the backlog on, so the worker works it off too, and `down` turns it off. A prompt that says *request `<id>` … you run headless* is such a request: read
+`factory.sh up` turns the backlog on, so the worker works it off too, `drain` turns it off (the worker stays up), and `down` ends the factory after its stage. A prompt that says *request `<id>` … you run headless* is such a request: read
 `reference/requests.md` first.

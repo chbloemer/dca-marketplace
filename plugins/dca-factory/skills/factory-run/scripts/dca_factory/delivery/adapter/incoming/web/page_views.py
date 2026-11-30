@@ -333,7 +333,7 @@ function run(st) {
   const w = st.worker, reqs = (S.requests || {}).requests || [];
   // the backlog is the one thing switched here: a person's requests are worked while this page is open (WP-177)
   const factory = (backlogOn(st) ? (w.stopping ? ui.intro("Stopping after the running stage.")
-      : ui.actions(ui.btn("stop after the running story", {icon: "stop", attrs: {"data-call": "down"}})
+      : ui.actions(ui.btn("stop after the running story", {icon: "stop", attrs: {"data-call": "drain"}})
         + ui.btn("stop now", {icon: "stop", danger: true, attrs: {"data-call": "down", "data-now": "1"}})))
     : ui.actions(ui.btn("start the backlog", {icon: "play", primary: true, plain: true, attrs: {"data-call": "up"}})))
     + (w ? ui.accordion({key: "worker", variant: "quiet", open: opened("worker"), head: "the worker",

@@ -29,7 +29,7 @@ class BacklogCheckout(OutputPort, typing.Protocol):
         ...
 
     def stop_asked(self) -> typing.Optional[str]:
-        """The stop file, as a person reads its place, when it exists; None otherwise."""
+        """The stop record, as a person reads its place, when it asks this worker to go down; None otherwise."""
         ...
 
     def stop_place(self) -> str:
@@ -40,12 +40,8 @@ class BacklogCheckout(OutputPort, typing.Protocol):
         """Whether `up` has the backlog on: the worker then takes the backlog's stories, not only what is asked."""
         ...
 
-    def backlog_off(self) -> None:
-        """The backlog off, as `down` leaves it: a later start — the page's included — works only what is asked."""
-        ...
-
-    def page_open(self) -> bool:
-        """Whether the factory's page runs: a person's requests are worked while it does."""
+    def page_left(self) -> bool:
+        """Whether this worker was started for the page's requests alone and the page is gone — it is not wanted."""
         ...
 
     def claims(self) -> str:

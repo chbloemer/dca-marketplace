@@ -8,6 +8,7 @@ import sys
 import typing
 from ....application.lifecycle.start_factory import StartFactoryCommand
 from ....application.lifecycle.stop_factory import StopFactoryCommand
+from ....application.lifecycle.drain_factory import DrainFactoryCommand
 from ....application.lifecycle.end_page import EndPageCommand
 from ....application.lifecycle.start_page import StartPageCommand
 from ....application.lifecycle.show_running_page import ShowRunningPageQuery
@@ -36,8 +37,18 @@ def up_command(argv: typing.Sequence[str]) -> int:
                                                               backlog=not args.requests))
 
 
+def drain_command(argv: typing.Sequence[str]) -> int:
+    parser = argparse.ArgumentParser(prog="factory.sh drain",
+                                     description="take no new story; the running ones finish, the factory stays up")
+    parser.add_argument("--down", action="store_true", help="then go down after the last running story")
+    parser.add_argument("--by")
+    args = parser.parse_args(argv)
+    placed()
+    return root.wiring.drain_factory().execute(DrainFactoryCommand(args.down, args.by or ""))
+
+
 def down_command(argv: typing.Sequence[str]) -> int:
-    parser = argparse.ArgumentParser(prog="factory.sh down", description="end the factory after its running stage")
+    parser = argparse.ArgumentParser(prog="factory.sh down", description="end the factory after its running stage, on every OS")
     parser.add_argument("--now", action="store_true", help="interrupt the running stage too")
     parser.add_argument("--no-wait", action="store_true", help="say stop and return at once")
     parser.add_argument("--by")

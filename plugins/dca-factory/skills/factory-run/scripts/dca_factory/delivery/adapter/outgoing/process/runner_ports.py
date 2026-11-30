@@ -25,7 +25,8 @@ from ..tools.agents import TOOL
 from ..tools.tool_processes import TIMED_OUT, utc
 from ..files.request_files import out_path, prune_outputs, stamp_utc
 from ....domain.model.reach import Reach
-from .factory_process import running_page
+from .factory_process import FACTORY_FILE, ROLE_REQUESTS, own_file, read_json, running_page
+from .desired_state import stop_record
 from ..files.decision_record_files import project_record_path
 from ....application.shared.request_skill import HandedFileRead, SkillRun
 from ....application.shared.backlog_schedule import ScheduleRead
@@ -450,7 +451,7 @@ class RunnerBacklog(BacklogSchedule, BacklogCheckout, BacklogWorker):
         return self._run.renew()
 
     def stop_asked(self) -> typing.Optional[str]:
-        return self._run.stop_file if os.path.isfile(self._run.stop_file) else None
+        return self._run.stop_file if stop_record(self._run.stop_file, self._run.worker) is not None else None
 
     def stop_place(self) -> str:
         return self._run.stop_file
@@ -459,13 +460,10 @@ class RunnerBacklog(BacklogSchedule, BacklogCheckout, BacklogWorker):
         self._run.backlog_seen = os.path.isfile(self._run.backlog_file)
         return self._run.backlog_seen
 
-    def backlog_off(self) -> None:
-        with contextlib.suppress(OSError):
-            os.remove(self._run.backlog_file)
-        self._run.backlog_seen = False
-
-    def page_open(self) -> bool:
-        return running_page(self._run.home) is not None
+    def page_left(self) -> bool:
+        started = read_json(own_file(FACTORY_FILE)) or {}
+        return started.get("role") == ROLE_REQUESTS and str(started.get("pid")) == self._run.worker.rsplit(":", 1)[-1] \
+            and running_page(self._run.home) is None
 
     def claims(self) -> str:
         if not claim_config_here(self._run.home):

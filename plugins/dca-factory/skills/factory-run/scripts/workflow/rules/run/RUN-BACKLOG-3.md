@@ -7,6 +7,6 @@ pass: the running stage finishes — nothing new starts and the run ends 0
 
 # RUN-BACKLOG-3
 
-**When:** a stop file exists or a `stop` request comes
+**When:** the stop record (`.dca-factory/stop`) asks this worker down — `down`, `drain --down`, or a hand `touch`
 
 **Why:** a stop ends the run after the running stage

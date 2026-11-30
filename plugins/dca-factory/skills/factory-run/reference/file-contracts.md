@@ -573,6 +573,17 @@ What a person asks the factory to do from a page, a terminal or a view: front ma
 journal (`journal.tsv`) and each process's output (`out/<id>.out`) beside it. The kinds, the states, when the
 factory works a request, what it commits and what a skill does when it runs headless: `reference/requests.md`.
 
+## What the factory is asked to be — `.dca-factory/backlog`, `.dca-factory/stop`, `.dca-factory/factory.json`
+
+One desired-state record, written by the verbs and read by the runner between stages, between stories and within
+two seconds of a wait — the same channel on every OS; a signal carries no meaning (only `down --now` interrupts).
+
+| File | Written by | Means |
+|---|---|---|
+| `backlog` | `up` (lays it: `on by <who> at <time>`), `drain`, `down` (take it away) | the worker takes the backlog's stories while it is there; without it the worker waits and works only what is asked |
+| `stop` | `down` (`down by <who> at <time> for <worker>`), `drain --down` (`drain … for <worker>`), a person's `touch` (empty) | `down`: the worker ends after its running stage; `drain` or empty: after its running stories, the last of them in a parallel run. A record `for` another worker asks nothing of this one; `up` takes a verb's record back, never a hand `touch` |
+| `factory.json` | the process owner (`up`, the page's `up --requests`) | the worker it started: `pid`, `started`, `log`, `by`, `args`, `role` — `up`, or `requests` for the page's worker alone, which ends once the page is gone; `up` makes a running `requests` worker its own |
+
 ## Tests that existed before the story — `.dca-factory/evidence/<story>/.tests-baseline`
 
 The plan gate runs before any stage of a story touches a test. In a git repository it records every

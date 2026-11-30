@@ -4143,7 +4143,7 @@ PRESET_GOLDEN = {
     "pytest-dca-ruff": _PYTEST[:3] + ["architecture: {py} -m dca_rules && {py} -m mypy",
                                       "format: {py} -m ruff format --check .", "formatFix: {py} -m ruff format .",
                                       "covers.test: **",
-                                      "experimentalRules: pyproject.toml :: ^\\s*experimental\\s*=\\s*(.+)$"],
+                                      "experimentalRules: pyproject.toml :: ^\\s*experimental\\s*=\\s*(.+)$", "refusedTypes.DCA-TAC-025: experimental :: a bare primitive, text or point in time in a domain type — each such field gets a value type", "refusedTypes.DCA-USE-022: experimental :: a bare primitive or text as a use case's result"],
     "npm-playwright": ["browser: playwright"],
     "cargo-nextest": ["compile: cargo build --workspace --all-targets",
                       'test: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(lib) | kind(bin)"',
@@ -4160,7 +4160,7 @@ PRESET_GOLDEN = {
                   "architecture: cargo test --workspace dca_",
                   "lint: cargo clippy --workspace --all-targets -- -D clippy::disallowed_types -D clippy::disallowed_methods",
                   "format: cargo fmt --all --check", "formatFix: cargo fmt --all", "testEvidence: exit-code",
-                  "covers.test: **", "title.e2eTest: name", "integration: none", "experimentalRules: Cargo.toml :: ^\\s*experimental\\s*=\\s*(.+)$"],
+                  "covers.test: **", "title.e2eTest: name", "integration: none", "experimentalRules: Cargo.toml :: ^\\s*experimental\\s*=\\s*(.+)$", "refusedTypes.DCA-TAC-025: experimental :: a bare primitive, text or point in time in a domain type — each such field gets a value type", "refusedTypes.DCA-USE-022: experimental :: a bare primitive or text as a use case's result"],
     "cargo-nextest-dca": ["compile: cargo build --workspace --all-targets",
                           'test: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(lib) | kind(bin)"',
                           'e2eTest: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(test)"', "filterFlag: -E",
@@ -4170,7 +4170,7 @@ PRESET_GOLDEN = {
                           "format: cargo fmt --all --check", "formatFix: cargo fmt --all",
                           'test.integration: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(test)"',
                           "testReport: target/nextest/ci/junit.xml", "covers.test: **", "title.e2eTest: name",
-                          "experimentalRules: Cargo.toml :: ^\\s*experimental\\s*=\\s*(.+)$"],
+                          "experimentalRules: Cargo.toml :: ^\\s*experimental\\s*=\\s*(.+)$", "refusedTypes.DCA-TAC-025: experimental :: a bare primitive, text or point in time in a domain type — each such field gets a value type", "refusedTypes.DCA-USE-022: experimental :: a bare primitive or text as a use case's result"],
     "cargo-nextest-e2e": ["compile: cargo build --workspace --all-targets",
                           'test: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(lib) | kind(bin)"',
                           'e2eTest: cargo nextest run --workspace --profile ci --no-tests=pass -E "package(e2e)"', "filterFlag: -E",
@@ -11651,9 +11651,10 @@ def run_groups(args):
     expectations.append(("vocabulary: no skill, reference or template names a sample's domain",
                          not hits, ", ".join(hits[:5])))
     # the skills call only the runner's verbs, which mirror them (WP-62 item 11)
-    verbs = {"setup", "backlog", "run", "status", "decisions", "discover", "follow", "help", "update", "verify", "check",
-             "up", "down", "serve", "request", "requests", "rules", "brief", "lessons", "answer", "accept", "reopen",
-             "confirm-owned", "release-claim"}
+    # the verbs are the one verb table's — a list kept here beside it would drift from it
+    sys.path.insert(0, os.path.join(skills_root, "factory-run", "scripts"))
+    from dca_factory.delivery.application.shared.verb_table import shell_verbs
+    verbs = set(shell_verbs())
     called = []
     for folder, _, names in os.walk(skills_root):
         for name in names:
@@ -12602,7 +12603,7 @@ case "$FACTORY_STAGE" in
     exit 0 ;;
 esac
 if [ "$FACTORY_STAGE" = plan ] && [ "$FACTORY_STORY" = "${FIXTURE_REQ_STOP_DURING:-}" ]; then
-  ( cd "$FACTORY_HOME" && "$FIXTURE_PY" "$FIXTURE_CLI" --request stop ) >/dev/null
+  ( cd "$FACTORY_HOME" && "$FIXTURE_PY" "$FIXTURE_CLI" --down --no-wait ) >/dev/null
 fi
 if [ "$FACTORY_STAGE" = plan ] && [ "$FACTORY_STORY" = "${FIXTURE_REQ_DURING:-}" ]; then
   ( cd "$FACTORY_HOME" && "$FIXTURE_PY" "$FIXTURE_CLI" --request wish "written while $FACTORY_STORY runs" \\
@@ -12870,14 +12871,14 @@ def verify_requests(runner, verbose=False):
               len(failed) == 1 and failed[0]["state"] == "failed" and "wrote: product/half.md" in text
               and "product/half.md" in committed and not requests_of(root), f"{failed} {text} {committed}")
 
-    # a stop written while a story runs ends the run before that story's next stage
+    # `down` while a story runs ends the run before that story's next stage — the record, no signal, on every OS
     for root in throwaway():
         log, env = fixture(root, FIXTURE_REQ_STOP_DURING="STORY-1")
         code, out = run_runner(runner, root, "run", "--tool", "stand-in", env=env)
         steps = [l.split()[1] for l in lines(log) if not l.startswith("REQ")]
-        check("requests: a stop written while a story runs ends the run before the story's next stage — the story "
-              "stays where its files say",
-              code == 0 and steps == ["plan"] and not requests_of(root) and "stops the factory" in out,
+        check("lifecycle: `down` while a story runs ends the run after the running stage, through the stop record "
+              "alone — no signal — so every OS stops alike; the story stays where its files say",
+              code == 143 and steps == ["plan"] and not requests_of(root) and "down was asked" in out,
               f"exit {code}; {steps}; {out.strip()[-300:]}")
 
     # written while a story runs: worked between its stages — one about that story only after it
@@ -13023,18 +13024,20 @@ def verify_requests(runner, verbose=False):
               first == ["STORY-2"] and not requests_of(root), f"{first} {out.strip()[-200:]}")
     for root in throwaway():
         log, env = fixture(root, status="draft")
-        run_runner(runner, root, "request", "stop", env=env)
+        refused = run_runner(runner, root, "request", "stop", env=env)
         switch = os.path.join(root, ".dca-factory", "backlog")
         os.makedirs(os.path.dirname(switch), exist_ok=True)
         with open(switch, "w", encoding="utf-8") as handle:
             handle.write("on by a person\n")
+        with open(os.path.join(root, ".dca-factory", "stop"), "w", encoding="utf-8") as handle:
+            handle.write("drain by a person at 2026-11-30T10:00:00Z\n")
         started = time.time()
         code, out = run_runner(runner, root, "run", "--watch", "--stay", "--lane", "--interval", "30", "--tool", "stand-in",
                                env=env)
-        check("requests: a stop request ends a watching factory at once, is gone, and turns the backlog off — a later "
-              "start, the page's included, works only what is asked",
-              code == 0 and time.time() - started < 20 and "stops the factory" in out and not requests_of(root)
-              and not os.path.isfile(switch), f"exit {code}; backlog {os.path.isfile(switch)}; {out.strip()[-200:]}")
+        check("lifecycle: stopping is a verb, never a request — `request stop` is refused; the stop record ends a "
+              "watching factory at once",
+              refused[0] != 0 and not requests_of(root) and code == 0 and time.time() - started < 20
+              and "asks it down" in out, f"{refused}; exit {code}; {out.strip()[-200:]}")
 
     # several stories at once: a request takes a slot of its own, before any story
     for root in throwaway():
@@ -13075,6 +13078,15 @@ def verify_requests(runner, verbose=False):
         check("lifecycle: the status names the worker — who, since when, and that `up` started it",
               (model.get("worker") or {}).get("how") == "up" and (model.get("worker") or {}).get("owner") == owner
               and "requests" in model, str(model.get("worker"))[:200])
+        drained = run_runner(runner, root, "drain", env=env)
+        time.sleep(3)                                     # longer than the watch's look at the switch
+        held = (json.load(open(claim, encoding="utf-8")) if os.path.isfile(claim) else {}).get("owner", "")
+        check("lifecycle: `drain` takes the backlog away and the worker stays up, holding the checkout",
+              drained[0] == 0 and not os.path.isfile(backlog) and held == owner
+              and not os.path.isfile(os.path.join(root, ".dca-factory", "stop")), f"{drained} {held}")
+        resumed = run_runner(runner, root, "up", env=env)
+        check("lifecycle: `up` after `drain` turns the backlog on again for the same worker — one verb for on",
+              resumed[0] == 0 and os.path.isfile(backlog) and owner in resumed[1], resumed[1])
         code, out = run_runner(runner, root, "down", env=env)
         check("lifecycle: `down` without a page ends it, gives the checkout back and removes its stop file, pid file "
               "and the backlog's",
@@ -13247,17 +13259,28 @@ def verify_requests(runner, verbose=False):
                 check("requests: the page starts the factory's worker for a person's requests, the backlog left off",
                       code == 0 and until(lambda: bool(owner())) and not os.path.isfile(backlog), f"{code} {out} {owner()}")
                 worker = owner()
-                up = run_runner(runner, root, "up", env=env)
-                check("requests: `up` with the page's worker running turns the backlog on and starts no second worker",
-                      up[0] == 0 and os.path.isfile(backlog) and owner() == worker, f"{up} {owner()}")
-                down = run_runner(runner, root, "down", env=env)
-                check("requests: `down` with the page open turns the backlog off and leaves the worker to its requests",
-                      down[0] == 0 and "the backlog is off" in down[1] and not os.path.isfile(backlog) and owner() == worker,
-                      f"{down} {owner()}")
+                drained = run_runner(runner, root, "drain", env=env)
+                check("requests: `drain` with the page open leaves the worker up — it takes no story, works the requests",
+                      drained[0] == 0 and not os.path.isfile(backlog) and owner() == worker, f"{drained} {owner()}")
             finally:
                 stop = run_runner(runner, root, "serve", "--stop", env=env)
-            check("requests: `serve --stop` ends the page, and its worker ends once idle with the backlog off",
+            check("requests: `serve --stop` ends the page, and the worker it started for its requests ends with it — "
+                  "no process outlives its owner",
                   stop[0] == 0 and "ended" in stop[1] and until(lambda: not owner()), f"{stop} {owner()}")
+            code, out = run_runner(runner, root, "serve", "--background", env=env)
+            try:
+                until(lambda: bool(owner()))
+                worker = owner()
+                up = run_runner(runner, root, "up", env=env)
+                check("requests: `up` with the page's worker running turns the backlog on and takes that worker over",
+                      up[0] == 0 and os.path.isfile(backlog) and owner() == worker, f"{up} {owner()}")
+            finally:
+                run_runner(runner, root, "serve", "--stop", env=env)
+            time.sleep(3)
+            kept = owner()
+            down = run_runner(runner, root, "down", env=env)
+            check("requests: the worker `up` took over outlives the page; `down` ends it after its stage, page or not",
+                  kept == worker and down[0] == 0 and not owner(), f"{kept} {down} {owner()}")
     failures = [name for name, ok, _ in results if not ok]
     print(f"\nverify: {len(results) - len(failures)}/{len(results)} request cases behaved as specified")
     return failures

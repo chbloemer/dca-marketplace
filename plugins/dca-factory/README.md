@@ -266,7 +266,8 @@ because it needs nothing but its files and the runner:
 bash .agents/factory/factory.sh up --serve      # the factory in the background, and its page
 bash .agents/factory/factory.sh request wish "show the newest books first"
 bash .agents/factory/factory.sh requests        # what was asked and where each stands
-bash .agents/factory/factory.sh down            # ends after the running stage
+bash .agents/factory/factory.sh drain           # no new story; the running ones finish, it stays up
+bash .agents/factory/factory.sh down            # ends after the running stage, on every OS
 ```
 
 A first session in the browser, from a project with the factory set up:
@@ -275,8 +276,9 @@ A first session in the browser, from a project with the factory set up:
    open it.
 2. Write a wish: the factory writes it as a draft story. Release it, or any other draft, and the backlog runs it.
 3. When a story waits — a question, an acceptance, a lesson — the decide tab shows it; answer it there.
-4. `factory.sh down` turns the backlog off: running stories finish, no new one starts. `down --now` interrupts
-   the running stage too.
+4. `factory.sh drain` — the page's stop button — turns the backlog off: running stories finish, no new one starts,
+   the factory stays up until `up` takes stories again; `drain --down` brings it down after the last of them.
+   `factory.sh down` ends it after the running stage; `down --now` interrupts that stage too.
 
 `serve` alone opens the page with the backlog off: your presses are worked — a wish written, an answer recorded,
 a story run now on request — but the backlog starts no story by itself until `up`. `--port <n>` names the port,
@@ -328,7 +330,7 @@ in a project goes through one script. Its verbs mirror the skills — `/factory-
 | `factory.sh lessons [--write] [--issue <lesson>]` | `factory-decisions` | what keeps coming back across the stories · write it as records · an issue text for the maintainers |
 | `factory.sh follow [--story <id>] [--once]` | *(the page, the cockpit)* | what the running stage reads, edits and runs, as it happens — whoever started it |
 | `factory.sh rules [--stage <s>] [--kind <k>] [--story <id>] [--format md\|json] [--check]` | *(the page, the cockpit)* | every rule the gate checks, the runner decides and a stage is told, by id, in each kind's flow and track — where an outcome sends the story, how often each rule refused in the project's journals, and with `--story` which rules its last gate runs reported and how the story ran along its track; generated from where each rule is written, `--check` holds the rulebook itself. The page's rules tab reads it three ways — a stage, the checks against the stages, a story's run — and opens every rule in a drawer |
-| `factory.sh up [--serve] [--port <n>]` · `down [--now]` | *(the page, the cockpit)* | the factory as a process of its own, until `down` · `--serve` the page too |
+| `factory.sh up [--serve] [--port <n>]` · `drain [--down]` · `down [--now]` | *(the page, the cockpit)* | the factory as a process of its own, until `down` · `--serve` the page too · `drain`: no new story, the running ones finish, it stays up |
 | `factory.sh serve [--port <n>] [--open] [--fixture <name>]` | *(the page)* | the factory in a browser on this machine alone, every press a request · `--fixture all-states\|empty` against canned views, writing nothing |
 | `factory.sh request <kind> …` · `requests [--retry\|--drop <id>]` | every skill a request runs | one request the factory works before its next story · what was asked and where it stands |
 | `factory.sh help [--format md\|json]` | `factory-help` | the flow and where this project stands in it, every command in its agent and its shell form, the marks, the files — before the pipeline is installed too |

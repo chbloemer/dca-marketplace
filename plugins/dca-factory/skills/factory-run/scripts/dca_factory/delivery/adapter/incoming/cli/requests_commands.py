@@ -78,7 +78,8 @@ def request_command(argv: typing.Sequence[str]) -> int:
             WriteRequestCommand(kind.name, fields, words, args.by or "", tuple(files)))
         request_id, path = written.id, written.path
     except DuplicateRequest as same:
-        print(f"factory: {same}")
+        print(json.dumps(dict(id=same.existing, duplicate=True, message=str(same))) if args.format == "json"
+              else f"factory: {same}")
         return 0
     except (UseCaseException, GateError) as error:
         print(f"factory: request refused — {error}", file=sys.stderr)

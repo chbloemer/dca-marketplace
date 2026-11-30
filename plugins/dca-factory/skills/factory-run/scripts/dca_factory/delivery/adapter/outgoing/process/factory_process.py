@@ -2,11 +2,18 @@
 the page `serve` shows is started beside it — what a person sees of it is the worker: who holds the checkout, since
 when, whether it lives, whether it ended on its own.
 
-    up      `factory.sh run --watch --stay` detached, its pid and log beside the run folder (`factory.json`,
-            `factory.log`); a factory that is up already — started here, in a terminal or from a session — is named,
-            and nothing starts
-    down    the stop file and a TERM: the factory ends after its running stage (`--now`: an interrupt, which stops
-            the running stage too); it waits until the claim is given back
+    up      the backlog on and a verb's stop record taken back; `factory.sh run --watch --stay` detached where none
+            runs, its pid, log and role beside the run folder (`factory.json`, `factory.log`); a factory that is up
+            already — started here, in a terminal or from a session — is named, and nothing starts
+    drain   the backlog off: the worker stays up and waits, takes no new story, the running ones finish; `--down`:
+            then it goes down after the last of them
+    down    the backlog off and the stop record: the factory ends after its running stage, on every OS — the runner
+            reads the record between stages and between stories (`desired_state.py`); `--now` interrupts the running
+            stage too, the one way that differs per OS; it waits until the claim is given back
+
+This module is the factory's process owner: it starts the runner and the page, keeps their records (`factory.json`
+with the worker's role, `serve.json`) and stops them; the worker it started for the page's requests alone reads the
+records and ends once the page is gone, and the page ends the follows it started.
 """
 
 from __future__ import annotations
@@ -28,6 +35,8 @@ from ....application.status.texts import parse_time
 from ..claims.checkout_claim import claim_path, read_claim
 from ..files.run_marks import holder_alive, running_stages, stale_after
 from ..files.request_files import default_by, factory_dir, stamp_utc
+from . import desired_state
+from .desired_state import StopAsked
 
 #: What the worker, the page or an ended factory is, as its file and the claim say it.
 Info = typing.Dict[str, typing.Any]
@@ -37,7 +46,7 @@ FACTORY_FILE = "factory.json"       # the factory `up` started: pid, start, log,
 SERVE_FILE = "serve.json"           # the page `serve` runs: pid, port, url with its token
 LOG_FILE = "factory.log"
 LOG_LIMIT = 5 * 1024 * 1024         # past it, `up` keeps the log as `factory.log.1` and begins a new one
-STOP_MARK = "down"                  # the first word of a stop file `down` wrote — `down` removes its own alone
+ROLE_UP, ROLE_REQUESTS = "up", "requests"   # what the worker in `factory.json` was started for
 SESSION_VARIABLES = ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_ENTRYPOINT", "CODEX_SESSION_ID",
                      "CODEX_THREAD_ID")
 
@@ -114,7 +123,7 @@ def backlog_file() -> str:
 
 
 def backlog_on() -> bool:
-    return os.path.isfile(backlog_file())
+    return desired_state.backlog_on(backlog_file())
 
 
 # --- the worker -------------------------------------------------------------------------------------------------------
@@ -137,7 +146,7 @@ def worker(cwd: str) -> typing.Optional[Info]:
     how = "up" if pid and started.get("pid") == pid else "runner" if owner.startswith("runner:") else "session"
     return dict(owner=owner, since=held.get("since"), beat=held.get("beat"), how=how, pid=pid, alive=living,
                 log=started.get("log", "") if how == "up" else "", by=started.get("by", "") if how == "up" else "",
-                stopping=os.path.isfile(stop_file()), backlog=backlog_on())
+                stopping=desired_state.stop_record(stop_file(), owner) is not None, backlog=backlog_on())
 
 
 def stopped_story(why: str) -> str:
@@ -163,8 +172,6 @@ def ended(cwd: str) -> typing.Optional[Info]:
         elif text:
             said.append(text)
     why = said[-1] if said else "no word in its log"
-    if "no page is open" in why:                      # the requests' worker ended as it should: nothing to say
-        return None
     return dict(at=started.get("started", ""), why=why, log=started.get("log", ""), story=stopped_story(why))
 
 
@@ -213,12 +220,15 @@ def up(cwd: str, run_args: typing.Sequence[str] = (), serve_too: bool = False, p
         say("no pipeline here (.agents/factory/story-gate.py) — `factory.sh setup` installs it; nothing started")
         return 2
     if backlog:
-        os.makedirs(factory_dir(), exist_ok=True)
-        with open(backlog_file(), "w", encoding="utf-8") as handle:
-            handle.write(f"on by {by or default_by(cwd)} at {stamp_utc()}\n")
+        desired_state.switch_backlog(backlog_file(), True, by or default_by(cwd), stamp_utc())
+        if desired_state.take_back_stop(stop_file()):
+            say("the stop asked before is taken back — the factory stays up")
     info = worker(cwd)
     if info and info["alive"]:
         if backlog:
+            started = read_json(own_file(FACTORY_FILE)) or {}
+            if started.get("pid") == info["pid"] and started.get("role") != ROLE_UP:
+                write_json(own_file(FACTORY_FILE), dict(started, role=ROLE_UP))     # the page's worker is up's now
             print(worker_line(info))
             say("the backlog is on — the running worker takes its stories")
         return (start_page(cwd, port) if serve_too else 0)
@@ -239,7 +249,8 @@ def up(cwd: str, run_args: typing.Sequence[str] = (), serve_too: bool = False, p
         process = detached([posix_shell() or os.environ.get("FACTORY_BASH") or "bash", runner_path(), "run", "--watch",
                             "--stay", "--lane", "--keep-going", *run_args], cwd, log, session_free_env())
     started = stamp_utc()
-    record = dict(pid=process.pid, started=started, log=log_path.replace(os.sep, "/"), by=by, args=list(run_args))
+    record = dict(pid=process.pid, started=started, log=log_path.replace(os.sep, "/"), by=by, args=list(run_args),
+                  role=ROLE_UP if backlog else ROLE_REQUESTS)
     write_json(own_file(FACTORY_FILE), record)
     deadline = time.time() + wait
     claimed_at = claim_path(cwd)                 # the checkout asked once for the wait, not at every look
@@ -277,18 +288,17 @@ def is_runner(pid: int) -> bool:
     return found.returncode == 0 and ("factory-cli.py" in found.stdout or "factory.sh" in found.stdout)
 
 
-def signal_runner(pid: int, now: bool) -> None:
-    """TERM ends a runner between stages (and a wait at once); with --now an interrupt to its process group stops the
-    running stage too — its tools first, as an interrupt in its terminal would. On Windows a signal ends a process at
-    once, so there the stop file alone ends the runner — before its next story, or at once where it waits — and
-    `--now` ends it outright."""
-    if (os.name == "nt" and not now) or not is_runner(pid):
+def interrupt_runner(pid: int) -> None:
+    """`down --now`: an interrupt to the runner's process group stops the running stage too — its tools first, as an
+    interrupt in its terminal would; on Windows the interrupt ends the process outright. The one OS-dependent stop:
+    every other one is the stop record, read between stages."""
+    if not is_runner(pid):
         return
     with contextlib.suppress(OSError):
-        if now and os.name != "nt" and os.getpgid(pid) == pid:
+        if os.name != "nt" and os.getpgid(pid) == pid:
             os.killpg(pid, signal.SIGINT)
         else:
-            os.kill(pid, signal.SIGINT if now else signal.SIGTERM)
+            os.kill(pid, signal.SIGINT)
 
 
 def stop_page() -> None:
@@ -299,17 +309,29 @@ def stop_page() -> None:
         say(f"the page on port {served.get('port')} ended with the factory")
 
 
-def down(cwd: str, now: bool = False, wait: bool = True, by: str = "") -> int:
-    """The backlog off. Where no page is open — or --now — the worker ends after its running stage too; with a page
-    open it goes on with a person's requests (WP-177). 0 when it did what was asked."""
-    with contextlib.suppress(OSError):
-        os.remove(backlog_file())
+def drain(cwd: str, down_after: bool = False, by: str = "") -> int:
+    """The backlog off: the worker stays up and waits, takes no new story; the running ones finish. <down_after>: the
+    factory goes down after the last of them (the stop record `drain`). 0 always — it asks, it does not wait."""
+    desired_state.switch_backlog(backlog_file(), False)
     info = worker(cwd)
-    page = running_page(None)
-    if page and not now and info and info["alive"]:
-        say("the backlog is off — the running stories finish, no further one starts; the page's requests go on "
-            f"(port {page.get('port')}; `factory.sh serve --stop` ends it)")
+    if down_after and info and info["alive"]:
+        desired_state.write_stop(stop_file(), StopAsked.STORIES, by or default_by(cwd), stamp_utc(), info["owner"])
+        say(f"draining {info['owner']} — no new story starts; it goes down after the last running one")
         return 0
+    if not info or not info["alive"]:
+        say("the backlog is off — nobody holds the checkout" + ("; nothing to bring down" if down_after else ""))
+        return 0
+    say(f"the backlog is off — {info['owner']} stays up and takes no new story; the running ones finish "
+        "(`factory.sh up` takes stories again)")
+    return 0
+
+
+def down(cwd: str, now: bool = False, wait: bool = True, by: str = "") -> int:
+    """The backlog off and the factory down after its running stage — on every OS through the stop record, which the
+    runner reads between stages and between stories; with <now> an interrupt stops the running stage too. 0 when it
+    did what was asked."""
+    desired_state.switch_backlog(backlog_file(), False)
+    info = worker(cwd)
     started = read_json(own_file(FACTORY_FILE)) or {}
     if not info or not info["alive"]:
         if started and not alive(started.get("pid")):
@@ -322,13 +344,9 @@ def down(cwd: str, now: bool = False, wait: bool = True, by: str = "") -> int:
         return 0
     if now and not info["pid"]:
         say(f"{info['owner']} is no runner of this host — `--now` cannot stop it; it ends after its stage")
-    os.makedirs(factory_dir(), exist_ok=True)
-    ours = not os.path.isfile(stop_file())
-    if ours:
-        with open(stop_file(), "w", encoding="utf-8") as handle:
-            handle.write(f"{STOP_MARK} by {by or default_by(cwd)} at {stamp_utc()}\n")
-    if info["pid"]:
-        signal_runner(info["pid"], now)
+    desired_state.write_stop(stop_file(), StopAsked.STAGE, by or default_by(cwd), stamp_utc(), info["owner"])
+    if now and info["pid"]:
+        interrupt_runner(info["pid"])
     say(f"stopping {info['owner']} — " + ("its running stage is interrupted" if now and info["pid"] else
                                             "after its running stage, nothing more starts"))
     if not wait:
@@ -349,9 +367,7 @@ def down(cwd: str, now: bool = False, wait: bool = True, by: str = "") -> int:
         say(f"no longer waiting — the factory still ends after its stage ({stop_file()} stays until it did)")
         return 130
     release_dead(cwd, info)
-    if ours and os.path.isfile(stop_file()):
-        with contextlib.suppress(OSError):
-            os.remove(stop_file())
+    desired_state.take_back_stop(stop_file())
     with contextlib.suppress(OSError):
         if (read_json(own_file(FACTORY_FILE)) or {}).get("pid") in (info["pid"], None) or not alive(started.get("pid")):
             os.remove(own_file(FACTORY_FILE))

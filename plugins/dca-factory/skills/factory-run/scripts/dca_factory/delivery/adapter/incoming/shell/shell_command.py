@@ -96,7 +96,7 @@ def command_line(argv: typing.List[str]) -> int:
     passed = PASSED_ON.get(command)
     if passed is not None:
         return passed(args)
-    if command in ("up", "down", "serve", "request", "requests"):
+    if command in ("up", "drain", "down", "serve", "request", "requests"):
         # the factory as a process of its own and what a person asks of it (WP-91): the cli's, like every view
         return read_command([f"--{command}", *args])
     if command not in ("setup", "update", "run"):

@@ -35,16 +35,24 @@ neither composes a command of its own.
   while the backlog is on. It ends once the backlog is off, no page is open and nothing it started still works.
 - **The page starts the worker** for a person's requests where none runs (`up --requests`): the page open is the
   requests worked. `factory.sh serve --stop` ends a page that runs in the background (Ctrl-C one in the
-  foreground); the worker then ends once idle, unless the backlog is on.
+  foreground); the worker it started for the requests alone ends once idle — the factory's process owner keeps
+  `factory.json` with the worker's role, and no process outlives the one that started it. A worker `up` started or
+  took over stays.
 - `factory.sh up [--serve] [--port <n>]` turns **the backlog on** (`.dca-factory/backlog`) and starts the worker
   where none runs. The flags `run` takes for the backlog (`--tool`, `--parallel`, `--interval`, `--keep-going`, …)
-  pass on. A worker that runs already — the page's — takes the backlog's stories from its next look.
-- `factory.sh down` turns the backlog off: no further story of the backlog starts, the running ones finish. With
-  a page open that is all — its requests go on. Without one, or with `--now`, the worker ends too: `down` writes the
-  stop file and sends a TERM; it ends after its running stage (at once where it only waits), gives the claim back,
-  and `down` waits for that. On Windows a signal would end the process at once, so there the stop file alone ends
-  it. `--now` interrupts the running stage too; its work so far stays, and the stage runs again later. `--no-wait`
-  returns at once. `up --serve` starts the page with the worker, and a `down` without another page ends both.
+  pass on. A worker that runs already — the page's — takes the backlog's stories from its next look, and is `up`'s
+  from then on. `up` takes back a stop a verb asked before (never a hand `touch`): one verb for "on", the same whether
+  the factory was down or drained.
+- `factory.sh drain` turns the backlog off: the worker stays up and waits, no story of the backlog starts, the
+  running ones finish — with several in parallel, all of them. The page's stop button runs it. `drain --down`: the
+  same, then the factory goes down after the last running story.
+- `factory.sh down` turns the backlog off and ends the factory after its running stage, page open or not, the same
+  on every OS: it writes the stop record (`.dca-factory/stop`, `down by <who> at <time> for <worker>`), which the
+  runner reads between stages and between stories and within two seconds of a wait — no signal carries it. The
+  runner gives the claim back, and `down` waits for that (`--no-wait` returns at once). `--now` interrupts the
+  running stage too — the one OS-dependent way; its work so far stays, and the stage runs again later. A stop record
+  addressed to another worker asks nothing of this one. `up --serve` starts the page with the worker, and `down`
+  ends both.
 - `status --live` names the worker — `worker: {owner, since, beat, how, alive, stopping}`, `how` one of `up`,
   `runner`, `session` — and every status counts the requests. A factory `up` started that is gone without a `down`
   or a stop request is `ended: {at, why, log, text}` — `why` the last thing its log says since its start (a refused
@@ -87,7 +95,10 @@ archived is history, not inventory
   | `accept`, `correct` | a story (correct: the words, `option:` the code) | `factory-decisions` on its acceptance |
   | `classify-findings` | — | `factory-decisions findings classify` — the findings rows from before contract 39 get their class once; what it wrote is held to the empty class cells and the `classes:` mark, else put back and failed |
   | `run` | a story, `from:` a stage | the runner: the story starts next |
-  | `stop` | — | the runner: nothing more starts |
+
+  A request is the factory's asynchronous work order for what needs a skill; what is deterministic is a verb,
+  called directly — `drain`, `up`, `down`, `requests --drop|--retry`, and an answer or an acceptance the factory can
+  settle (`request … --settle`). No surface queues a request for it.
 
 - **One record takes one answer**: while an answer, an acceptance or a correction of a record is queued, another
   one is refused with the id to take back first.
@@ -109,9 +120,9 @@ archived is history, not inventory
 ## When the factory works a request
 
 - **Before the next story**, every request in order; then `run` requests, whose story starts next; then the
-  schedule. A `stop` request ends the factory there.
+  schedule. A stop record ends the factory there.
 - **Between the stages of a running story** — before its next unit (the builder, the reviews, the verifier) — a
-  `stop` ends the run there, as `down` does, the story resumable; then every request not about that story. One about
+  `down`'s stop record ends the run there, the story resumable; then every request not about that story. One about
   it waits until its run ended.
 - **In a parallel run** a request takes the next free slot before any story — one at a time, since requests work in
   the main checkout; one about a running story waits.
@@ -200,8 +211,10 @@ One HTML file with its script inline, shipped in the package, served by Python's
 (0 Describe, 1–5 Discover, Backlog, Run, Decide, Delivered, and the rules — each kind's flow, a stage a column, its
 gates as barriers, a rule a chip that opens what it says; `#rules:<story>[:<rule>]` marks what a story's last gate
 runs reported), drawn from the factory's JSON views, a running stage's
-or request's output as server-sent events. Every press writes a request (or calls `up` / `down`, takes a request
-back, queues a failed one again — as its `operations` say). It wears the project's look — the mark, its colours, the
+or request's output as server-sent events. Every press runs the verb `factory.sh` runs for it: `request … --settle`, which
+settles an answer or an acceptance at once and writes a request only where a skill must work it; `up`, `drain`
+(the stop button), `down --now`; `requests --drop` / `--retry` — as its `operations` say. The page calls no use case
+in its own process. It wears the project's look — the mark, its colours, the
 website's three faces (Space Grotesk, Newsreader, JetBrains Mono, shipped in the package under the SIL Open Font
 License and served by the page itself, so no address leaves the machine) — in a light and a dark theme: the
 system's, or the one the person picks.

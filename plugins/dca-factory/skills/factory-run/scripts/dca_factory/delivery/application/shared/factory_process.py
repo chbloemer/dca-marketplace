@@ -21,9 +21,14 @@ class FactoryProcess(OutputPort, typing.Protocol):
         runs any more."""
         ...
 
+    def drain(self, down: bool, by: str) -> int:
+        """The backlog off: the worker stays up and takes no new story, the running ones finish; with <down> it goes
+        down after the last of them."""
+        ...
+
     def down(self, now: bool, wait: bool, by: str) -> int:
-        """The backlog off; the worker ended after its running stage where no page is open — or at once with <now>;
-        <wait> until it is gone."""
+        """The backlog off and the worker ended after its running stage, on every OS — or at once with <now>; <wait>
+        until it is gone."""
         ...
 
     def running_page(self) -> typing.Optional[Info]:
