@@ -34,6 +34,15 @@ def skipped_on(skip: typing.Iterable[str]) -> typing.Dict[StoryId, Detail]:
     return found
 
 
+def liveness(alive: typing.Optional[bool], since: typing.Optional[datetime.datetime], now: datetime.datetime,
+             stale_after: int) -> Liveness:
+    """An open stage's liveness: its holder's process where it can be observed (<alive>); only where it cannot, the
+    age of its start against <stale_after> seconds."""
+    if alive is not None:
+        return Liveness.ALIVE if alive else Liveness.ENDED
+    return Liveness.RECENT if since and (now - since).total_seconds() <= stale_after else Liveness.SILENT
+
+
 @decides(
     "RUN-SCHEDULE-1",
     "RUN-SCHEDULE-2",
@@ -65,7 +74,8 @@ def schedule_backlog(backlog: BacklogFacts, now: datetime.datetime, slots: typin
         entries[row.story.id] = Entry(
             standing, frozenset(holds),
             Running(StageName(open_stage.stage), Detail(open_stage.since),
-                    Liveness.ALIVE if since and (now - since).total_seconds() <= stale_after else Liveness.SILENT)
+                    liveness(backlog.holder_alive(open_stage.holder) if open_stage.holder else None, since, now,
+                             stale_after))
             if open_stage else None, Detail(row.digest))
     schedule = Scheduling.schedule([row.story for row in rows], entries, backlog.epics(), backlog.main_line(rows),
                                    Slots(slots) if slots else None, tuple(StoryId(s) for s in busy),

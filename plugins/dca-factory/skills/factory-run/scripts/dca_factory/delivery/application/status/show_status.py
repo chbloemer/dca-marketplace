@@ -328,7 +328,7 @@ class StatusOverview:
         if state == "stopped":
             return "stopped", "stopped", self._action(text=detail, skill=f"/factory-status {story_id}",
                                                       shell=f"{RUNNER} status --story {story_id}")
-        if "possibly interrupted" in detail:
+        if "interrupted" in detail:
             return "stopped", "interrupted?", self._action(text=detail, skill=f"/factory-run {story_id}",
                                                            shell=f"{RUNNER} run --story {story_id}",
                                                            label="run it again")

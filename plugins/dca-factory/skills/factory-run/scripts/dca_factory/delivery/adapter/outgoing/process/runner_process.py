@@ -213,6 +213,12 @@ class Run(ProfileSource):
         self.own_digest: typing.Optional[str] = None
 
     @property
+    def holder(self) -> str:
+        """The process that holds a stage it starts, as the journal names it (`holder=`): this host and this process —
+        whether the stage still runs is whether this process does (`run_marks.holder_alive`)."""
+        return f"runner:{socket.gethostname() or 'host'}:{os.getpid()}"
+
+    @property
     def cases(self) -> RunCases:
         """The composition root's use cases; a run built without them reads, and starts no step."""
         if self._cases is None:
@@ -309,7 +315,7 @@ class Run(ProfileSource):
         """A step the runner works itself — integrate, merge, format — journaled as running (`step-start`/
         `step-end`), so the status shows it with its clock; no stage's reader counts it as a stage run. A delivery
         ends its integrate step itself, before its commit; the runner ends a step the journal still shows open."""
-        self.journal_line(story, f"{utc()}\tstep-start\t{name}\tby=runner")
+        self.journal_line(story, f"{utc()}\tstep-start\t{name}\tby=runner\tholder={self.holder}")
         code: typing.Optional[int] = None
         try:
             yield
@@ -912,7 +918,7 @@ class Run(ProfileSource):
         self.gates.owned("start", window, story)
         tool = self.tools.tool_for(window, tool)
         self.journal_line(story, f"{utc()}\tstage-start\t{window}\ttool={tool}{self.tools.effort_field(tool, window)}"
-                                 f"\tstages={','.join(stages)}")
+                                 f"\tstages={','.join(stages)}\tholder={self.holder}")
         began = time.time()
         invoked = self.owned_invoke(story, window, lambda: self.invoke(tool, prompt, raw, window, story))
         self.processes.record_usage(story, window, tool, raw, int(time.time() - began))
@@ -1031,7 +1037,7 @@ class Run(ProfileSource):
         used = {name: self.tools.tool_for(f"review:{name}", tool) for name in names}
         for name in names:
             self.journal_line(story, f"{utc()}\tstage-start\treview:{name}\ttool={used[name]}"
-                                     f"{self.tools.effort_field(used[name], f'review:{name}')}")
+                                     f"{self.tools.effort_field(used[name], f'review:{name}')}\tholder={self.holder}")
             raws[name] = f"{self.evidence(story)}/review-{name}.{utc('%H%M%S')}.out"
         codes: typing.Dict[str, int] = {}
         threads = [threading.Thread(target=lambda n=name, p=prompt: codes.__setitem__(
@@ -1183,7 +1189,8 @@ class Run(ProfileSource):
             print(f"factory: model.{tool}.{stage}: {requested} — {note}")
         self.gates.owned("start", stage, story)
         self.journal_line(story, f"{stage_started}\tstage-start\t{stage}\ttool={tool}{model_fields}"
-                                 f"{self.tools.effort_field(tool, stage)}" + (f"\tresumed={session}" if session else ""))
+                                 f"{self.tools.effort_field(tool, stage)}" + (f"\tresumed={session}" if session else "")
+                                 + f"\tholder={self.holder}")
         raw = f"{evidence}/{stage}.{utc('%H%M%S')}.out"
         began = time.time()
         invoked = self.owned_invoke(story, stage, lambda: self.invoke(tool, self.prompt_for(stage, story), raw, stage,
@@ -1258,7 +1265,7 @@ class Run(ProfileSource):
         began = time.time()
         self.gates.owned("start", "integrate", story)
         tool = self.tools.tool_for("integrate", tool)
-        self.journal_line(story, f"{utc()}\tstage-start\tintegrate\ttool={tool}")
+        self.journal_line(story, f"{utc()}\tstage-start\tintegrate\ttool={tool}\tholder={self.holder}")
         code = self.owned_invoke(story, "integrate", lambda: self.invoke(
             tool, self.integrate_prompt(story, conflicts, lost), raw, "integrate", story))
         self.processes.record_usage(story, "integrate", tool, raw, int(time.time() - began))

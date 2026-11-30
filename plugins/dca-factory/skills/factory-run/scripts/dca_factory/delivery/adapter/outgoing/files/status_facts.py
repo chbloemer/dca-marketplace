@@ -330,7 +330,7 @@ class StatusFactFiles(StatusFacts):
         return story_signals(self._runs, story_id, records, body)
 
     def running_stages(self) -> typing.List[typing.Tuple[str, str, str]]:
-        return running_stages(self._runs)
+        return [(mark.story, mark.stage, mark.since) for mark in running_stages(self._runs)]
 
     def shared_windows(self) -> typing.Mapping[str, typing.Tuple[str, ...]]:
         return stage_windows()

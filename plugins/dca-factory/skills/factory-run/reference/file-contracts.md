@@ -132,7 +132,7 @@ nothing rewrites it. A line without `seq=` takes its position in the file.
 
 | Kind | Name | Fields | Written by |
 |---|---|---|---|
-| `stage-start` | the stage, `builder`, `verifier`, `review:<perspective>` or `integrate` | `tool=`; `model_requested=` and `model_applied=no (<why>)` where the profile names a model; `stages=` for a shared window | the runner, `--stage-start` |
+| `stage-start` | the stage, `builder`, `verifier`, `review:<perspective>` or `integrate` | `tool=`; `holder=runner:<host>:<pid>` the runner process that holds it — the stage runs while that process does (a session's own start names none, and is judged by its age); `model_requested=` and `model_applied=no (<why>)` where the profile names a model; `stages=` for a shared window | the runner, `--stage-start` |
 | `stage-end` | as at its start | `exit=0`, `nonzero` or `owned` | the runner, `--stage-end` |
 | `step-start` · `step-end` | the runner's own step: `integrate` (merge, gate, fast-forward), `merge` (a resumed story brought onto the main line), `format` (`formatFix:` over a resolution) | `by=runner` at the start, `exit=0` or `stopped` at the end | the runner — read as running where no stage runs; no stage's figures count it. A delivery ends the integrate step itself, with its `gate` line, before its commit: the delivery commit holds the story's whole record |
 | `window-start` · `window-end` | the work outside a stage (`backlog`, `decisions`) | `tool=` at the start; `request=<id>` where a request's process opened it | `--window-start`, `--window-end` |

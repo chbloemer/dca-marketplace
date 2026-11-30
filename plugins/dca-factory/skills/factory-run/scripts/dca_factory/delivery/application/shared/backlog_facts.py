@@ -47,6 +47,8 @@ class OpenStage:
     story: str
     stage: str
     since: str
+    #: the process that holds it, as its start names it (`runner:<host>:<pid>`); "" where none was recorded
+    holder: str = ""
 
 
 class BacklogFacts(OutputPort, typing.Protocol):
@@ -68,6 +70,10 @@ class BacklogFacts(OutputPort, typing.Protocol):
 
     def hint(self) -> typing.Optional[str]:
         """What an older layout of the project needs, None where it has none."""
+        ...
+
+    def holder_alive(self, holder: str) -> typing.Optional[bool]:
+        """Whether the process holding an open stage still runs — None where it cannot be observed from here."""
         ...
 
     def stale_after(self) -> int:

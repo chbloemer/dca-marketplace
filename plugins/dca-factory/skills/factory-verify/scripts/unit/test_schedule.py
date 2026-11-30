@@ -1,6 +1,12 @@
 """The schedule: every story's state, the order and the next one to run, over a few synthetic stories."""
 
+import json
+import os
+import socket
+import subprocess
+import sys
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 
 from support import project, schedule
@@ -140,18 +146,18 @@ class RunnerSteps(unittest.TestCase):
         with project() as p:
             p.story("A-1")
             self.journal(p, "A-1", ("stage-start", "document"), ("stage-end", "document"), ("step-start", "integrate"))
-            self.assertEqual([(s, st) for s, st, _t in run_marks.running_stages(p.runs)], [("A-1", "integrate")])
+            self.assertEqual([(s, st) for s, st, _t, _h in run_marks.running_stages(p.runs)], [("A-1", "integrate")])
             self.assertEqual(scheduled(p)["stories"]["A-1"]["state"], "running")
             self.journal(p, "A-1", ("step-start", "integrate"), ("stage-start", "integrate"))
-            self.assertEqual([st for _s, st, _t in run_marks.running_stages(p.runs)], ["integrate"])
+            self.assertEqual([st for _s, st, _t, _h in run_marks.running_stages(p.runs)], ["integrate"])
             self.journal(p, "A-1", ("step-start", "integrate"), ("step-start", "format"), ("step-end", "format"))
-            self.assertEqual([st for _s, st, _t in run_marks.running_stages(p.runs)], ["integrate"])
+            self.assertEqual([st for _s, st, _t, _h in run_marks.running_stages(p.runs)], ["integrate"])
 
     def test_the_runner_checking_a_gate_between_two_stages_runs(self):
         with project() as p:
             p.story("A-1")
             self.journal(p, "A-1", ("stage-start", "builder"), ("stage-end", "builder"), ("step-start", "gate-build"))
-            self.assertEqual([(s, st) for s, st, _t in run_marks.running_stages(p.runs)], [("A-1", "gate-build")])
+            self.assertEqual([(s, st) for s, st, _t, _h in run_marks.running_stages(p.runs)], [("A-1", "gate-build")])
             self.assertEqual(scheduled(p)["stories"]["A-1"]["state"], "running")
 
     def test_an_ended_step_runs_no_more_and_counts_as_no_stage_run(self):
@@ -181,6 +187,58 @@ class WaitingForTheLimit(unittest.TestCase):
                                              f"{at(timedelta(hours=-8))}\tlimit\tbuilder\ttool=claude\t"
                                              f"until={at(timedelta(hours=-7))}\n")
             self.assertNotEqual(scheduled(p)["stories"]["A-1"]["state"], "running")
+
+
+class HolderLiveness(unittest.TestCase):
+    """WP-243 #10: a running stage is alive while its holder's process is; the start's age never calls a live process
+    dead, and stands in only where the process cannot be seen from here — and then says so."""
+
+    def started(self, p, holder, ago):
+        at = (datetime.now(timezone.utc) - ago).strftime("%Y-%m-%dT%H:%M:%SZ")
+        p.evidence("A-1", "journal.tsv", f"{at}\tstage-start\tbuilder\ttool=claude\tholder={holder}\n")
+        return scheduled(p)["stories"]["A-1"]
+
+    def test_a_stage_held_by_a_live_process_runs_however_old_its_start(self):
+        with project() as p, mock.patch.dict(os.environ, FACTORY_STALE_AFTER="0"):
+            p.story("A-1")
+            entry = self.started(p, f"runner:{socket.gethostname() or 'host'}:{os.getpid()}", timedelta(days=3))
+            self.assertEqual("running", entry["state"])
+            self.assertNotIn("by its age", entry["detail"])
+
+    def test_a_stage_whose_holder_ended_is_interrupted_however_young_its_start(self):
+        ended = subprocess.Popen([sys.executable, "-c", "pass"])
+        ended.wait()
+        with project() as p:
+            p.story("A-1")
+            entry = self.started(p, f"runner:{socket.gethostname() or 'host'}:{ended.pid}", timedelta(seconds=5))
+            self.assertNotEqual("running", entry["state"])
+            self.assertIn("its process ended", entry["detail"])
+
+    def test_a_stage_held_on_another_host_is_judged_by_its_age_and_says_so(self):
+        with project() as p:
+            p.story("A-1")
+            young = self.started(p, "runner:another-host.invalid:42", timedelta(seconds=5))
+            self.assertEqual("running", young["state"])
+            self.assertIn("by its age", young["detail"])
+            old = self.started(p, "runner:another-host.invalid:42", timedelta(days=3))
+            self.assertNotEqual("running", old["state"])
+            self.assertIn("judged by its age", old["detail"])
+
+    def test_a_claim_held_by_a_live_process_is_never_taken_over_for_its_age(self):
+        from dca_factory.delivery.adapter.outgoing.claims.checkout_claim import claim, claim_path, write_claim
+        with project() as p, mock.patch.dict(os.environ, FACTORY_STALE_AFTER="0"):
+            live = f"runner:{socket.gethostname() or 'host'}:{os.getppid()}"
+            path = claim_path(p.root)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            write_claim(path, live, "2020-01-01T00:00:00Z")
+            with open(path, encoding="utf-8") as handle:
+                held = json.load(handle)
+            held["beat"] = "2020-01-01T00:00:00Z"
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump(held, handle)
+            said = []
+            self.assertEqual(3, claim(p.root, "worker-b", said.append))
+            self.assertIn("its process runs on this host", said[-1])
 
 
 if __name__ == "__main__":

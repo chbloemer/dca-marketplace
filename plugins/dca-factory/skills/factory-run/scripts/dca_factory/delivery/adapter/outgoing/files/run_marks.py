@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import socket
+import subprocess
 import typing
 from datetime import datetime, timezone
 from .hand_over_patterns import CRITERION
@@ -316,40 +318,77 @@ def step_open(runs: str, story_id: str, name: str) -> bool:
     return bool(marks) and marks[-1] == "step-start"
 
 
-def running_stages(runs: str) -> typing.List[typing.Tuple[str, str, str]]:
-    """[(story, stage, started)] for every stage whose journal shows a start and no end yet — or, where no stage
-    runs, the runner's own step (`step-start`/`step-end`: integrate, merge, format), which no stage's reader counts.
+def holder_alive(holder: typing.Optional[str]) -> typing.Optional[bool]:
+    """Whether the process that holds a stage — a runner, `runner:<host>:<pid>` — still runs: True or False where it
+    can be observed, on this host; None where it cannot (another host, a holder that is no process, none recorded) —
+    only then may the age of a mark stand in for it, and whoever does says so."""
+    parts = str(holder or "").split(":")
+    if len(parts) != 3 or parts[0] != "runner" or not parts[2].isdigit():
+        return None
+    if parts[1] != (socket.gethostname() or "host"):
+        return None
+    pid = int(parts[2])
+    if pid <= 0:
+        return False
+    if pid == os.getpid():
+        return True
+    if os.name == "nt":                          # a signal 0 would end the process there
+        found = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True)
+        return str(pid) in found.stdout
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True                              # it runs, as another user's
+    return True
 
-    The journal knows that a stage began, not whether its process is still alive: a stage whose
-    runner was killed reads the same, which is why the start time is shown with it. A stage that waits for the tool's
-    usage limit (`limit` line, #161) reads as started at the reset it waits for: alive until then."""
-    found: typing.List[typing.Tuple[str, str, str]] = []
+
+class OpenMark(typing.NamedTuple):
+    """A stage — or the runner's own step — the journal shows begun and not ended: the story, the stage, since when,
+    and the process that holds it (`holder=` of its start, "" where none was recorded)."""
+
+    story: str
+    stage: str
+    since: str
+    holder: str
+
+
+def running_stages(runs: str) -> typing.List[OpenMark]:
+    """Every stage whose journal shows a start and no end yet — or, where no stage runs, the runner's own step
+    (`step-start`/`step-end`: integrate, merge, format), which no stage's reader counts.
+
+    The journal knows that a stage began and which process holds it (`holder=`): whether it is still alive is that
+    process's fact (`holder_alive`), never the start's age. A stage that waits for the tool's usage limit (`limit`
+    line, #161) reads as started at the reset it waits for."""
+    found: typing.List[OpenMark] = []
     for story in run_stories(runs):
         journal = journal_in(evidence_dir(runs, story))
         if not os.path.isfile(journal):
             continue
-        open_stage: typing.Optional[typing.Tuple[str, str]] = None
-        steps: typing.List[typing.Tuple[str, str]] = []
+        open_stage: typing.Optional[typing.Tuple[str, str, str]] = None
+        steps: typing.List[typing.Tuple[str, str, str]] = []
         # By time, not by position: a union merge interleaves two branches' lines.
         for line in sorted(read_text(journal).splitlines(), key=lambda l: parse_time(l.split("\t")[0])
                            or datetime.min.replace(tzinfo=timezone.utc)):
             parts = line.split("\t")
             if len(parts) < 3:
                 continue
+            holder = next((f[len("holder="):] for f in parts[3:] if f.startswith("holder=")), "")
             if parts[1] == "stage-start":
-                open_stage = (parts[2], parts[0])
+                open_stage = (parts[2], parts[0], holder)
             elif parts[1] == "stage-end" and open_stage and parts[2] == open_stage[0]:
                 open_stage = None
             elif parts[1] == "limit" and open_stage and parts[2] == open_stage[0]:
                 until = next((f[len("until="):] for f in parts[3:] if f.startswith("until=")), "")
                 until_at = parse_time(until)
                 if until_at and until_at > (parse_time(open_stage[1]) or until_at):
-                    open_stage = (open_stage[0], until)
+                    open_stage = (open_stage[0], until, open_stage[2])
             elif parts[1] == "step-start":
-                steps.append((parts[2], parts[0]))
+                steps.append((parts[2], parts[0], holder))
             elif parts[1] == "step-end":
                 steps = [step for step in steps if step[0] != parts[2]]
         running = open_stage or (steps[-1] if steps else None)
         if running:
-            found.append((story, running[0], running[1]))
+            found.append(OpenMark(story, *running))
     return found

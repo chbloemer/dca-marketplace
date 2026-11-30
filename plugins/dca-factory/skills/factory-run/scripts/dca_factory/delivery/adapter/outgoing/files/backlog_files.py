@@ -26,7 +26,7 @@ from ..git.repository import git
 from ..git.worktrees import has_worktree, uncommitted_story
 from .epic_files import epic_graph, graph_of
 from .owned_files import run_owned
-from .run_marks import backlog_digest, running_stages, stale_after, story_title
+from .run_marks import backlog_digest, holder_alive, running_stages, stale_after, story_title
 from .snapshots import DELETED, tree_snapshot
 from .story_facts_files import StoryFactsFiles
 from .story_layout import (
@@ -83,7 +83,10 @@ class BacklogFiles(BacklogFacts):
         return graph_of(epic_graph(self.folder))
 
     def open_stages(self) -> typing.Sequence[OpenStage]:
-        return [OpenStage(story, stage, started) for story, stage, started in running_stages(self.runs)]
+        return [OpenStage(mark.story, mark.stage, mark.since, mark.holder) for mark in running_stages(self.runs)]
+
+    def holder_alive(self, holder: str) -> typing.Optional[bool]:
+        return holder_alive(holder)
 
     def main_line(self, stories: typing.Sequence[BacklogStory]) -> MainLineGit:
         return MainLineGit(self.cwd, self.home, self.runs, stories)

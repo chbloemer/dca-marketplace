@@ -25,8 +25,8 @@ import typing
 from .....sharedkernel.adapter.outgoing.profile.profile_files import place
 from ..stack.commands import posix_shell
 from ....application.status.texts import parse_time
-from ..claims.checkout_claim import claim_path, dead_runner, read_claim
-from ..files.run_marks import running_stages, stale_after
+from ..claims.checkout_claim import claim_path, read_claim
+from ..files.run_marks import holder_alive, running_stages, stale_after
 from ..files.request_files import default_by, factory_dir, stamp_utc
 
 #: What the worker, the page or an ended factory is, as its file and the claim say it.
@@ -131,7 +131,9 @@ def worker(cwd: str) -> typing.Optional[Info]:
     started = read_json(own_file(FACTORY_FILE)) or {}
     beat = parse_time(held.get("beat"))
     age = (time.time() - beat.timestamp()) if beat else None
-    living = not dead_runner(owner) and (age is None or age <= stale_after())
+    # the holder's process where this host can see it; its claim's age only where it cannot
+    seen = holder_alive(owner)
+    living = seen if seen is not None else (age is None or age <= stale_after())
     how = "up" if pid and started.get("pid") == pid else "runner" if owner.startswith("runner:") else "session"
     return dict(owner=owner, since=held.get("since"), beat=held.get("beat"), how=how, pid=pid, alive=living,
                 log=started.get("log", "") if how == "up" else "", by=started.get("by", "") if how == "up" else "",
@@ -340,7 +342,7 @@ def down(cwd: str, now: bool = False, wait: bool = True, by: str = "") -> int:
                 break
             if time.time() - last >= 30:
                 last = time.time()
-                stages = ", ".join(f"{story} {stage}" for story, stage, _t in running_stages(place("runs")))
+                stages = ", ".join(f"{story} {stage}" for story, stage, _t, _h in running_stages(place("runs")))
                 say("still waiting for the running stage" + (f" — {stages}" if stages else ""))
             time.sleep(1)
     except KeyboardInterrupt:

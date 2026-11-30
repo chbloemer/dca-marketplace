@@ -13,7 +13,7 @@ from ..git.checkout import Checkouts
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from ..tools.streams import current_session
 from ....application.status.texts import parse_time
-from ..files.run_marks import stale_after
+from ..files.run_marks import holder_alive, stale_after
 
 
 def claim_path(cwd: str, checkouts: typing.Optional[Checkouts] = None) -> str:
@@ -116,10 +116,17 @@ def claim(cwd: str, owner: str, say: typing.Callable[..., typing.Any] = print,
         say(f"claim: took over from {held.get('owner')} — its process {gone} no longer runs on this host, so it was "
             f"stopped or crashed")
         return 0
+    if holder_alive(held.get("owner")) is True:
+        say(f"claim: the checkout is held by {held.get('owner')} since {held.get('since')} — its process runs on this "
+            f"host, so it holds the checkout however long ago its last sign of life was; one worker per checkout, this "
+            f"one does not start")
+        return 3
     if age is None or age > stale_after():
+        # the holder's process cannot be observed from here (another host, a session): its age stands in
         write_claim(path, owner, None)
         say(f"claim: took over from {held.get('owner', 'an unreadable claim')} — no sign of life for "
-              f"{int(age // 60) if age is not None else '?'} min, so it was stopped or crashed")
+              f"{int(age // 60) if age is not None else '?'} min and its process cannot be seen from this host, so "
+              f"judged by age: stopped or crashed")
         return 0
     say(f"claim: the checkout is held by {held.get('owner')} since {held.get('since')} (last sign of life "
           f"{int(age // 60)} min ago) — one worker per checkout; this one does not start")

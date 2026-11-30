@@ -14,10 +14,23 @@ from .story_state import Detail, Standing
 
 
 class Liveness(enum.Enum):
-    """A stage begun and not ended: still within the time a stage may take, or silent past it."""
+    """A stage begun and not ended, by the fact that decides it: its holder's process seen running (`alive`) or seen
+    gone (`ended`); where no process can be observed — held on another host, or no holder recorded — its age stands
+    in, and says so: within the time a stage may take (`recent`) or silent past it (`silent`). Age never calls a
+    process dead that is seen running."""
 
     ALIVE = "alive"
+    ENDED = "ended"
+    RECENT = "recent"
     SILENT = "silent"
+
+    @property
+    def running(self) -> bool:
+        return self in (Liveness.ALIVE, Liveness.RECENT)
+
+    @property
+    def by_age(self) -> bool:
+        return self in (Liveness.RECENT, Liveness.SILENT)
 
 
 class Running(Value):

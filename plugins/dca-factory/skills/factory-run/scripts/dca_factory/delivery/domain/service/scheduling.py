@@ -91,17 +91,27 @@ class Scheduling(DomainService):
             elif why:
                 standings[story] = noted(standings[story], Detail(f"{why.value} — the runner takes it once it is "
                                                                   f"committed"))
-        # A stage that started and has not ended is running — unless it has shown no sign of life for longer
-        # than a stage may take, then it was interrupted and the story may be picked up again.
+        # A stage that started and has not ended is running while its holder's process runs; it was interrupted when
+        # that process is gone. Only where the process cannot be observed does its age stand in — and the detail says
+        # so.
         for name, entry in entries.items():
             if entry.running is None or standings[name].state in DONE:
                 continue                              # done is done: a killed runner's open stage changes nothing
             stage, since = entry.running.stage.value, entry.running.since.value
-            if entry.running.liveness == Liveness.ALIVE:
+            liveness = entry.running.liveness
+            if liveness is Liveness.ALIVE:
                 standings[name] = Standing(StateName.RUNNING, None, Detail(f"stage {stage} since {since}"))
+            elif liveness is Liveness.RECENT:
+                standings[name] = Standing(StateName.RUNNING, None, Detail(
+                    f"stage {stage} since {since} — its process cannot be seen from here, so it counts as running by "
+                    f"its age"))
+            elif liveness is Liveness.ENDED:
+                standings[name] = noted(standings[name], Detail(
+                    f"stage {stage} started {since} and its process ended without ending it — interrupted"))
             else:
                 standings[name] = noted(standings[name], Detail(
-                    f"stage {stage} started {since} and never ended — possibly interrupted"))
+                    f"stage {stage} started {since} and never ended — possibly interrupted (its process cannot be "
+                    f"seen from here, so judged by its age)"))
         holders = [s for s in order if Holding.CHECKOUT in stories[s].holds]
         found = Scheduling._slotted(order, stories, standings, holders, slots, busy) if slots \
             else Scheduling._alone(order, stories, standings, holders, main_line)
