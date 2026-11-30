@@ -45,7 +45,7 @@ from .....infrastructure.schedule import start_of
 from ..claims.remote_claims import claim_config_here
 from ..claims.checkout_claim import claim
 from ..git.checkout import Checkouts
-from ..files.windows import freeze_all
+from ..files.story_record import keep_streams
 from ..files.usage_files import journal_usage
 from ..files.run_marks import back_in, run_stories, step_open
 from ..files.journal_files import journal_events, journal_writer
@@ -454,10 +454,9 @@ class Run(ProfileSource):
 
     def take_claim(self, say: typing.Callable[..., typing.Any]) -> int:
         """Take or renew the checkout's claim — one per main checkout, so a worktree renews its home's — after the
-        stories' journals are frozen, as every command that writes does. 3 when another worker holds it; 1 when the
-        claim cannot be written."""
+        ended processes' streams are kept. 3 when another worker holds it; 1 when the claim cannot be written."""
         self.profile()
-        freeze_all(place("runs"))
+        keep_streams(place("runs"))
         try:
             return claim(os.getcwd(), self.worker, say, self.checkouts)
         except (OSError, ValueError):

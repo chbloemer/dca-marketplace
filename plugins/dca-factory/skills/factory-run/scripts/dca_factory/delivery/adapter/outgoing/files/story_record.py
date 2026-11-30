@@ -6,18 +6,20 @@ from ....domain.model.stage import Role
 from ..pipeline.stage_rows import stage_of
 
 
+import contextlib
 import glob
 import os
 import time
 import typing
 from .story_layout import delivered_on, is_delivered, story_files, story_folder, story_id_of
-from .....sharedkernel.adapter.outgoing.profile.profile_files import journals_under, evidence_dir, JOURNAL, read_profile, resolve_profile
+from .....sharedkernel.adapter.outgoing.profile.profile_files import journals_under, evidence_dir, JOURNAL, place, read_profile, resolve_profile
 from .journal_files import append_event, fold_journal, Event, journal_path, read_events
-from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
+from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError, read_front_matter, read_text
 from ....application.status.texts import parse_time
 from .run_marks import verdict_in
 from .signals import journal_signal, latest_signal, plan_left_open, record_judge_signal
 from .stream_records import freeze_streams, frozen_streams, STREAM_VERSION
+from .windows import freeze_windows
 
 
 #: Every named rule's unit test at the test gate (WP-148 A): `<element>\t<rules>\t<selector>\t<verdict>` — `red`
@@ -57,6 +59,7 @@ def record_story(runs: str, story_id: str) -> typing.Optional[typing.Dict[str, s
         return None
     os.makedirs(os.path.dirname(journal), exist_ok=True)        # hand-overs from before the journal: it begins here
     freeze_streams(journal)
+    freeze_windows(journal)                     # the story's ender: a window its own ender did not record, now
     events = read_events(journal)
     folder = evidence_dir(runs, story_id)
     if not streams_current(events, folder):
@@ -195,3 +198,14 @@ def ignore_journals_in(cwd: str, evidence: str) -> bool:
     with open(path, "w", encoding="utf-8", newline="") as handle:
         handle.write("\n".join(lines) + "\n")
     return True
+
+
+def keep_streams(runs: str) -> None:
+    """The ended processes' streams frozen into their journals and the old raw streams pruned — the runner's upkeep
+    before it takes the checkout; never a window's usage, which its ender records. Never fails the command it rides
+    on."""
+    for journal in journals_under(evidence_dir(runs)):
+        with contextlib.suppress(OSError, GateError, ValueError):
+            freeze_streams(journal)
+    with contextlib.suppress(OSError, GateError, ValueError):
+        prune_raw(runs, place("epics"))

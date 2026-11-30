@@ -23,5 +23,4 @@ class GiveCheckoutBackUseCase(GiveCheckoutBackInputPort):
         self._port = port
 
     def execute(self, command: GiveCheckoutBackCommand) -> int:
-        self._port.freeze_windows()
         return self._port.release(command.owner)

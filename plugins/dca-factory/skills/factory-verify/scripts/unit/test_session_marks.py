@@ -31,9 +31,6 @@ class Checkout:
     def __init__(self):
         self.calls = []
 
-    def freeze_windows(self):
-        self.calls.append("freeze")
-
     def claim(self, owner):
         self.calls.append(f"claim {owner}")
         return 3
@@ -66,12 +63,12 @@ class SessionStageTest(unittest.TestCase):
 
 class CheckoutTest(unittest.TestCase):
 
-    def test_every_worker_command_freezes_the_open_windows_first(self):
+    def test_a_worker_command_does_its_own_work_and_settles_no_other_window(self):
         checkout = Checkout()
         self.assertEqual(3, TakeCheckoutUseCase(checkout).execute(TakeCheckoutCommand("me")))
         self.assertEqual(0, GiveCheckoutBackUseCase(checkout).execute(GiveCheckoutBackCommand()))
         self.assertEqual(0, MarkListeningUseCase(checkout).execute(MarkListeningCommand()))
-        self.assertEqual(["freeze", "claim me", "freeze", "release None", "freeze", "listening"], checkout.calls)
+        self.assertEqual(["claim me", "release None", "listening"], checkout.calls)
 
 
 if __name__ == "__main__":

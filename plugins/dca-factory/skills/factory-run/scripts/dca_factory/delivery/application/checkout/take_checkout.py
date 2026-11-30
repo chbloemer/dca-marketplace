@@ -23,5 +23,4 @@ class TakeCheckoutUseCase(TakeCheckoutInputPort):
         self._port = port
 
     def execute(self, command: TakeCheckoutCommand) -> int:
-        self._port.freeze_windows()
         return self._port.claim(command.owner)

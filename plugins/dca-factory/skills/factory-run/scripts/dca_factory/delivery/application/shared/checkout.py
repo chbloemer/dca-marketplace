@@ -9,10 +9,6 @@ from ....building_blocks import Store
 
 
 class Checkout(Store, typing.Protocol):
-    def freeze_windows(self) -> None:
-        """Every story's open windows a finished run left, closed — before anything else writes."""
-        ...
-
     def claim(self, owner: str) -> int:
         """0 where <owner> holds the checkout now, 3 where another does."""
         ...

@@ -9339,12 +9339,10 @@ def run_groups(args):
         journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "S-1", "journal.tsv"))
         os.makedirs(os.path.dirname(journal))
         with open(journal, "w", encoding="utf-8") as handle:
-            handle.write("2026-09-23T10:00:00.000Z\twindow-start\tbacklog\ttool=claude-session\n"
-                         "2026-09-23T10:05:00.000Z\twindow-end\tbacklog\n"
-                         "2026-09-23T10:05:00.000Z\tusage\tbacklog\ttool=claude-session\t"
-                         f"window=2026-09-23T10:00:00.000Z/2026-09-23T10:05:00.000Z\tsession=claude:{session}\n")
+            handle.write("2026-09-23T10:00:00.000Z\twindow-start\tbacklog\ttool=claude-session\n")
         environment = dict(os.environ, CLAUDE_CODE_SESSION_ID=session, CLAUDE_CONFIG_DIR=home)
-        subprocess.run([sys.executable, args.cli, "--window-start", "decisions", "--story", "S-1"], cwd=root,
+        # the mark that ends the window records it — the readers' share booked apart at that moment
+        subprocess.run([sys.executable, args.cli, "--window-end", "backlog", "--story", "S-1"], cwd=root,
                        env=environment, capture_output=True, text=True, encoding="utf-8", errors="replace")
         booked = usage_json(args.gate, root, "S-1", environment)
         expectations = [("usage: the readers' subagent logs inside a backlog window are booked as backlog-review and "
@@ -9390,7 +9388,9 @@ def run_groups(args):
                        env=environment, capture_output=True, text=True, encoding="utf-8", errors="replace")
         journal = live_journal(journal)             # the story runs: its journal is the running one now
         lines = open(journal, encoding="utf-8").read().splitlines()
-        recorded = [l for l in lines if "\tusage\t" in l]
+        recorded = [l for l in lines if "\tusage\t" in l and "session=" in l]
+        # the mark that ends the window records its numbers at once, with no path: nothing later settles it
+        ended_frozen = [l for l in lines if "\tusage\t" in l and "output=" in l and "session=" not in l]
         if recorded:
             fixed = recorded[0].split("\t")
             fixed = [("window=2026-09-23T10:00:30.000Z/2026-09-23T10:05:00.000Z" if f.startswith("window=") else f)
@@ -9419,9 +9419,11 @@ def run_groups(args):
                          f"2026-09-23T10:03:00.000Z\tusage\ttest\ttool=codex-session\t"
                          f"window=2026-09-23T10:01:00.000Z/2026-09-23T10:03:00.000Z\tlog={rollout}\n")
         test_stage = usage_json(args.gate, root, "S-1").get("test", {})
-        # the next stage mark writes what can be read into the journal; `--usage` itself only reads
+        # the next stage mark settles no earlier window: the window's ender recorded it, or it stays as written
+        before_mark = [l for l in open(journal, encoding="utf-8").read().splitlines() if "\tusage\t" in l]
         subprocess.run([sys.executable, args.cli, "--stage-start", "document", "--story", "S-1"], cwd=root,
                        env=environment, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        after_mark = [l for l in open(journal, encoding="utf-8").read().splitlines() if "\tusage\t" in l]
         expectations = [
             ("usage in a session: the mark records the window and the session's id — no path, which would name "
              "the machine and the person in a committed file",
@@ -9433,10 +9435,12 @@ def run_groups(args):
              == [1, 1, 2, 200, 20, 57], plan),
             ("usage in a session: a session log has no cost, and the report says so rather than 0.00",
              plan.get("priced") == 0, plan),
-            ("usage in a session: at the next stage mark the numbers are written into the journal and the "
-             "machine-local log path leaves it",
-             any("output=57" in l and "log=" not in l for l in open(journal, encoding="utf-8").read().splitlines()),
-             [l for l in open(journal, encoding="utf-8").read().splitlines() if "usage" in l][:1]),
+            ("usage in a session: the mark that ends the window writes its numbers into the journal at that "
+             "moment, without the session's id or a path",
+             len(ended_frozen) == 1 and "window=" in ended_frozen[0] and home not in ended_frozen[0], ended_frozen),
+            ("usage in a session: a later writing command settles no window another mark ended — it writes no usage "
+             "line",
+             before_mark == after_mark, after_mark),
             ("usage in a session: Codex's running totals are differenced over the window",
              [test_stage.get(k) for k in ("input", "cache_read", "cache_write", "output")] == [800, 1200, 0, 30],
              test_stage),
@@ -10426,8 +10430,8 @@ def run_groups(args):
                              and "the story changed after it was planned" in output,
                              f"before the edit {unchanged}, after {rows.get('STORY-1')}"))
     for root, home in throwaway(2):
-        # a story's last stages end its run, so no later stage of its own freezes their windows — the
-        # next writing command does, for every story, once a window has settled
+        # a window is recorded by whoever ends it; a later command that writes — a release — settles none of
+        # another story's windows, however long they have waited (the story's own record does, unit/test_window_ender)
         backlog_project(root)
         subprocess.run(["git", "init", "-q"], cwd=root, capture_output=True)
         session = "0e0e0e0e-aaaa-bbbb-cccc-343434343434"
@@ -10448,21 +10452,12 @@ def run_groups(args):
                 "input_tokens": 7, "cache_read_input_tokens": 100, "cache_creation_input_tokens": 10,
                 "output_tokens": 5}}}) + "\n" for ago in (1000, 90)))
         env = dict(os.environ, CLAUDE_CONFIG_DIR=home)
+        path = os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")
+        before = open(live_journal(path), encoding="utf-8").read()
         subprocess.run([sys.executable, args.cli, "--release", "nobody"], cwd=root, env=env, capture_output=True)
-        journal = open(live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv")), encoding="utf-8").read()
-        document_lines = [l for l in journal.splitlines() if "\tdocument\t" in l]
-        judge_lines = [l for l in journal.splitlines() if "\tjudge\t" in l]
-        expectations.append(("usage: a release freezes a story's settled last window into its journal by appending "
-                             "the read numbers — the line pointing at the log stays — and leaves a young one open",
-                             len(document_lines) == 2 and "session=" in document_lines[0]
-                             and "input=7" in document_lines[1] and "session=" not in document_lines[1]
-                             and len(judge_lines) == 1 and "input=" not in judge_lines[0], journal))
-        decision_lines = [l for l in journal.splitlines() if "\tdecisions\t" in l]
-        backlog_lines = [l for l in journal.splitlines() if "\tbacklog\t" in l]
-        expectations.append(("usage: a settled window whose log is here but holds no answer inside it is frozen with "
-                             "zero tokens, so no status reads the log for it again; one whose log is not here stays open",
-                             len(decision_lines) == 2 and "input=0\t" in decision_lines[1] and "output=0" in decision_lines[1]
-                             and "session=" not in decision_lines[1] and len(backlog_lines) == 1, journal))
+        journal = open(live_journal(path), encoding="utf-8").read()
+        expectations.append(("usage: a release settles no story's window — it writes no usage line into another "
+                             "story's journal, settled or young", journal == before, journal))
     for root, home in throwaway(2):
         # inside a stage the journal is silent; the stage's session log is where its sign of life is
         backlog_project(root)

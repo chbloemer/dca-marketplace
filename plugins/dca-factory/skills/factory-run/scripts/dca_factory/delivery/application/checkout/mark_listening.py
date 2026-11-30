@@ -23,5 +23,4 @@ class MarkListeningUseCase(MarkListeningInputPort):
         self._port = port
 
     def execute(self, command: MarkListeningCommand) -> int:
-        self._port.freeze_windows()
         return self._port.listening()
