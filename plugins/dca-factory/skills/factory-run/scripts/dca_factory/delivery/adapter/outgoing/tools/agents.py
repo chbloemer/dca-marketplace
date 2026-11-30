@@ -223,9 +223,45 @@ def unprobed_flags(tool: Tool) -> typing.Optional[typing.Tuple[typing.List[str],
     return missing(flags), missing(group[0] for group in tool.isolation)
 
 
+def checkout_walls(home: str, cwd: str, linked: typing.Iterable[str]) -> typing.List[str]:
+    """What a stage working in its own checkout <cwd> may not edit of the main checkout <home>: every path of it but
+    the stage's checkout, the folders linked to the stage (<linked>, where it writes its hand-overs and records) and
+    the git folder git itself writes to — the fewest paths that cover the rest, a folder as `<folder>/**`, a file as
+    itself, absolute. None when the stage works in the main checkout."""
+    home, cwd = os.path.abspath(home), os.path.abspath(cwd)
+    if os.path.normcase(home) == os.path.normcase(cwd):
+        return []
+    open_paths = [cwd, *(os.path.abspath(p) for p in linked), os.path.join(home, ".git")]
+
+    def inside(path: str, folder: str) -> bool:
+        return os.path.normcase(path) == os.path.normcase(folder) or \
+            os.path.normcase(path).startswith(os.path.normcase(folder.rstrip(os.sep)) + os.sep)
+
+    walls: typing.List[str] = []
+    def walk(folder: str) -> None:
+        try:
+            names = sorted(os.listdir(folder))
+        except OSError:
+            return
+        for name in names:
+            path = os.path.join(folder, name)
+            if any(inside(path, p) for p in open_paths):
+                continue
+            if any(inside(p, path) for p in open_paths) and os.path.isdir(path) and not os.path.islink(path):
+                walk(path)
+                continue
+            shown = path.replace(os.sep, "/")
+            walls.append(f"{shown}/**" if os.path.isdir(path) else shown)
+    if inside(cwd, home) or any(inside(os.path.abspath(p), home) for p in linked):
+        walk(home)
+    else:
+        walls.append(home.replace(os.sep, "/") + "/**")
+    return walls
+
+
 def permission_block(allowed: str, protected: typing.Iterable[str], linked: typing.Iterable[str],
                      cwd: typing.Optional[str] = None, home: typing.Optional[str] = None, web: bool = False,
-                     guarded: typing.Iterable[str] = ()) -> str:
+                     guarded: typing.Iterable[str] = (), walled: typing.Iterable[str] = ()) -> str:
     """OpenCode's permission block: the same shell as Claude's allow-list; every edit allowed but under the protected
     folders, which its edit rules match relative to the project (an absolute pattern matches nothing there — probed
     2.0.20); the linked folders as external ones it may use, and the protected ones among them refused there."""
@@ -251,6 +287,9 @@ def permission_block(allowed: str, protected: typing.Iterable[str], linked: typi
         inside = os.path.relpath(path, home) if os.path.isabs(path) else path
         if not inside.startswith(".."):
             edit[inside.replace(os.sep, "/")] = "deny"
+    # the main checkout outside the stage's own (`checkout_walls`): outside its project, refused by its path
+    for path in (w for w in walled if w):
+        external[path] = "deny"
     web_tools = "allow" if web else "deny"
     return json.dumps({"permission": {"bash": bash, "edit": edit, "external_directory": external,
                                       "webfetch": web_tools, "websearch": web_tools}})
@@ -260,19 +299,21 @@ def tool_command(tool: Tool, model: str = "", writable: typing.Sequence[str] = (
                  protected: typing.Sequence[str] = (), allowed: str = "",
                  effort: str = "", offline: bool = False,
                  web: bool = False, guarded: typing.Sequence[str] = (),
-                 session: str = "") -> typing.Tuple[typing.Dict[str, str], typing.List[str]]:
+                 session: str = "", walled: typing.Sequence[str] = ()) -> typing.Tuple[typing.Dict[str, str], typing.List[str]]:
     """What starts one stage with this tool: the variables it is started with and its arguments, the prompt not
     among them — the caller appends it. `offline`: a request's run, which gets no network; `web`: one that researches
     the web, a discovery's, which gets the tools for it (WP-184); `guarded`: the files and globs that judge a stage,
     absolute, refused to every editing tool as the protected folders are; `session`: the session it continues, where
-    the tool can (`Tool.resume`)."""
+    the tool can (`Tool.resume`); `walled`: the main checkout outside the stage's own (`checkout_walls`), refused to
+    every editing tool — a tool whose sandbox already confines writes to its working folders (codex) needs none."""
     # a variable the person set is theirs and wins — a config folder that carries their local providers, say
     env = {name: value.replace("{empty}", empty_folder()) for name, value in tool.isolation_env
            if os.environ.get("FACTORY_ISOLATION", "on") != "off" and not os.environ.get(name)}
     if tool.permission_env:
         block = os.environ.get(tool.permission_env, "")
         if not block and os.environ.get("FACTORY_OPENCODE_PERMISSIONS", "on") != "off":
-            block = permission_block(allowed, protected, [*writable, *readable], web=web, guarded=guarded)
+            block = permission_block(allowed, protected, [*writable, *readable], web=web, guarded=guarded,
+                                     walled=walled)
         env[tool.permission_env] = block
     argv = list(tool.command) + list(tool.offline if offline else tool.online)
     if session and tool.resume:
@@ -283,9 +324,9 @@ def tool_command(tool: Tool, model: str = "", writable: typing.Sequence[str] = (
     if tool.add_dirs in ("all", "writable"):
         for folder in [*writable, *(readable if tool.add_dirs == "all" else ())]:
             argv += ["--add-dir", folder]
-    if tool.deny and (protected or guarded):
+    if tool.deny and (protected or guarded or walled):
         argv += ["--disallowedTools", ",".join([*(f"Edit(//{d.lstrip('/')}/**)" for d in protected),
-                                                *(f"Edit(//{g.lstrip('/')})" for g in guarded)])]
+                                                *(f"Edit(//{g.lstrip('/')})" for g in (*guarded, *walled))])]
     argv += isolation_args(tool, web)
     if model:
         argv += [tool.model_flag, model]

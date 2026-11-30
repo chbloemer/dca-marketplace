@@ -90,6 +90,8 @@ class ToolHost(typing.Protocol):
 
     def guarded_walls(self, story: typing.Optional[str]) -> typing.List[str]: ...
 
+    def checkout_walls(self) -> typing.List[str]: ...
+
     def stage_reach(self, story: typing.Optional[str]) -> Reach: ...
 
     def skill_reach(self) -> typing.List[str]: ...
@@ -202,7 +204,8 @@ class ToolProcesses:
                                        effort=level,
                                        offline=allowed.offline, web=allowed.researches,
                                        guarded=host.guarded_walls(story) if hasattr(host, "guarded_walls") else [],
-                                       session=session)
+                                       session=session,
+                                       walled=host.checkout_walls() if hasattr(host, "checkout_walls") else [])
         env.update(variables)
         return self.tool_process(spawnable(argv + [prompt]), env, raw, stdin=subprocess.DEVNULL, stage=stage)
 

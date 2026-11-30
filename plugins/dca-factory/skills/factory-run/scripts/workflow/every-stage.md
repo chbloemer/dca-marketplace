@@ -14,7 +14,6 @@ an earlier round's reports.
 <!-- rule: STAGE-COMMON-3 -->
 <!-- rule: STAGE-COMMON-4 -->
 <!-- rule: STAGE-COMMON-5 -->
-<!-- rule: STAGE-COMMON-6 -->
 <!-- rule: STAGE-COMMON-7 -->
 
 ## A stage on its own

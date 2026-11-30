@@ -53,7 +53,7 @@ from ..files.kept_files import stale_red_proof
 from ..stack.commands import run as run_command
 from ..git.integration import integration_target, lost_text
 from ....application.profile.profile_rules import first_word, perspectives_of
-from ..tools.agents import TOOL, TOOLS
+from ..tools.agents import TOOL, TOOLS, checkout_walls
 from .gate_process import GateProcess, hashing
 from ..files.guarded_files import announced_changes, guarded_set, present_files
 from ..files.round_files import clear_fresh, fresh_stage, ROUNDS_RECORD
@@ -518,6 +518,11 @@ class Run(ProfileSource):
             else:
                 walls.append(f"{here}/{wall.value}")
         return list(dict.fromkeys(w.replace(os.sep, "/") for w in walls))
+
+    def checkout_walls(self) -> typing.List[str]:
+        """The main checkout outside the story's worktree and the folders linked to it — refused to every editing tool
+        of a stage that works in the worktree, so the stage cannot change the main checkout at all."""
+        return checkout_walls(self.home, self.pwd, self.add_dirs)
 
     def skill_reach(self) -> typing.List[str]:
         """Where the skills a run reads really are (WP-184): a linked skill folder's target and the plugins the tool
