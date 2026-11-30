@@ -758,6 +758,11 @@ class StageEvidenceFiles(StageEvidence):
         place = self.place_of(story.id).value
         return strange_words(self._cwd, place) if place else ()
 
+    def dependency_graph(self) -> typing.Mapping[StoryId, typing.Tuple[StoryId, ...]]:
+        from .backlog_entry_files import BacklogEntryFiles
+        return {e.story.id: e.story.content.depends_on for e in BacklogEntryFiles(self._epics).entries()
+                if e.story is not None}
+
     def review_facts(self, story: Story) -> ReviewFacts:
         place = self.place_of(story.id).value
         return review_facts(self._cwd, place, self._profile) if place else ReviewFacts(None, None, Detail(""))

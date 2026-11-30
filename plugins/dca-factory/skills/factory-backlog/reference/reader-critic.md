@@ -14,7 +14,10 @@ Look for:
 - a criterion **two readings could build differently** — an order, a format, a default, a limit, a failure left open;
 - a criterion that **seems to hold in the code already**;
 - a criterion the **rule suite would refuse** to build as written;
-- a **dependency** the story needs and does not name (`depends_on:`).
+- a **dependency** the story needs and does not name (`depends_on:`), or one that would close a cycle — a story it
+  names that depends, directly or through others, on this one;
+- a criterion **only one platform can prove** (a test that runs only on Windows, only in a browser on macOS): name the
+  platform in the row; the profile's `gate.platforms:` says which the gate hosts run (default the host's own).
 
 For each, one row:
 

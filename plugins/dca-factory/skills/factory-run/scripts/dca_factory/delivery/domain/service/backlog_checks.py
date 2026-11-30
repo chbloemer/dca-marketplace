@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import re
+import typing
 
 from ....building_blocks import DomainService
 from ..gateway.stage_evidence import StageEvidence
 from ..model.schedule import ContextName
 from ..model.stage import StoryKind
-from ..model.story import Story
+from ..model.story import Story, StoryId
 from ..model.profile_facts import ContractNumber
 from ..model.story_review import ReviewStanding
 from ..model.verdict import CheckName, Findings, Said
@@ -21,6 +22,8 @@ OUTCOME = CheckName("outcome")
 WORDS = CheckName("story-words")
 #: A released story's review by fresh readers (GATE-STORY-REVIEW).
 REVIEW = CheckName("story-review")
+#: The backlog read as one graph: a story's `depends_on:` on a cycle back to itself.
+DEPENDS_ON = CheckName("depends-on")
 
 #: The fields an epic states: why it exists, what changes for the user, which outcome event measures it, and who
 #: answers domain questions.
@@ -76,6 +79,32 @@ class BacklogChecks(DomainService):
         if epic.dependency_problem is not None:
             found.append(EPIC.fail(Said(f"{where}: {epic.dependency_problem.value}")))
         return tuple(found)
+
+    @staticmethod
+    def cycle(story: Story, graph: typing.Mapping[StoryId, typing.Sequence[StoryId]]) -> Findings:
+        """A story whose `depends_on:` leads back to itself can never start: the backlog is one graph, and a cycle
+        is refused when it is written — never found by the plan stage after an answer closed it."""
+        path = BacklogChecks._path_back(story.id, graph)
+        if not path:
+            return ()
+        return (DEPENDS_ON.fail(Said(
+            f"`depends_on:` closes a cycle: {' → '.join(s.value for s in (story.id, *path))} — one of them builds "
+            f"what the other uses; split the shared part into a story both depend on")),)
+
+    @staticmethod
+    def _path_back(start: StoryId, graph: typing.Mapping[StoryId, typing.Sequence[StoryId]]) -> typing.List[StoryId]:
+        """The dependencies from <start> that lead back to it, or none."""
+        seen: typing.Set[StoryId] = set()
+        stack: typing.List[typing.Tuple[StoryId, typing.List[StoryId]]] = [(d, [d]) for d in graph.get(start, ())]
+        while stack:
+            node, path = stack.pop()
+            if node == start:
+                return path
+            if node in seen:
+                continue
+            seen.add(node)
+            stack.extend((d, path + [d]) for d in graph.get(node, ()))
+        return []
 
     @staticmethod
     def words(story: Story, evidence: StageEvidence) -> Findings:

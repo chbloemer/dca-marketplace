@@ -34,4 +34,25 @@ For each, one row:
   one that fits the designed domain — for a criterion that holds already: drop it (delivered already), make it show what
   is new (a hand-over an actor can see), or turn the item into a task.
 
-Never cite a line you did not read. Return the table (header alone where you found nothing), nothing else.
+Then two tables of code evidence; the gate checks each cell, so write only what you found:
+
+| key | holds-today | proven-on | pinned-by | record |
+|---|---|---|---|---|
+
+- one row per criterion key of the story;
+- `holds-today`: `red: <why>` where today's code does not show it, or `<file>#<symbol>` — the code that shows it
+  already (a holding criterion also gets an `open` row above);
+- `proven-on`: `any`, or the platform the criterion's only possible test needs (`windows`, `macos`, `linux`);
+- `pinned-by`: the existing tests that assert an output the story changes, as `<file>#<test>`, comma-separated, `—`
+  for none. Find them by **searching** the test sources for the story's verbs, outputs and the words its criteria
+  change (a message, a status, a field, a count) — not by reading a few files;
+- `record`: `—` (the question pass fills it).
+
+| criterion | uses | built-by | record |
+|---|---|---|---|
+
+- one row per thing a criterion uses that the code lacks (a type, an operation, a page, a port); `built-by` the
+  backlog story that builds it — search the other stories under the epics — or `—` where none does; `record` `—`.
+  The header alone where the code has everything.
+
+Never cite a line you did not read. Return the three tables (header alone where you found nothing), nothing else.

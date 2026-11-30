@@ -118,6 +118,11 @@ def _story_words(run: Run) -> None:
     run.result.take(BacklogChecks.words(run.story, run.evidence))
 
 
+@check("depends-on", stages=("plan",), rule="GATE-DEPENDS-ON")
+def _depends_on(run: Run) -> None:
+    run.result.take(BacklogChecks.cycle(run.story, run.evidence.dependency_graph()))
+
+
 @check("story-review", stages=("plan",), kinds=TESTED_KINDS, rule="GATE-STORY-REVIEW")
 def _story_review(run: Run) -> None:
     run.result.take(BacklogChecks.review(run.story, run.evidence))

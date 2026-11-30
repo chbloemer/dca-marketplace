@@ -11,7 +11,7 @@ update to offer, never a reason to refuse, and only the installer can see it —
 files.
 """
 
-CONTRACT = 45
+CONTRACT = 46
 
 
-VERSION = "0.241.0"
+VERSION = "0.242.0"

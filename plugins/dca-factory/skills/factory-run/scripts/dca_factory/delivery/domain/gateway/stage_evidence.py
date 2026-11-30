@@ -11,7 +11,7 @@ from ....building_blocks import DomainGateway
 from ..model.decision_record import RecordId
 from ..model.stage import StageName
 from ..model.decision_record import DecisionRecord, JudgedDefect, RoundQuestion
-from ..model.story import Story
+from ..model.story import Story, StoryId
 from ..model.backlog_facts import DecisionsFacts, EpicFacts, OutcomeFacts, ProposalFacts, RowState
 from ..model.brief_facts import BriefFacts, OwnedFacts, RoundsRecord
 from ..model.delivery_facts import (
@@ -196,6 +196,10 @@ class StageEvidence(DomainGateway, typing.Protocol):
     def strange_words(self, story: Story) -> typing.Tuple[StrangeWord, ...]:
         """The words of the story's `publishes:` and of its criteria's backticked code words that its source does not
         know — an event the context's glossary lacks, a profile key the schema lacks."""
+        ...
+
+    def dependency_graph(self) -> typing.Mapping[StoryId, typing.Tuple[StoryId, ...]]:
+        """Every story of the backlog with its `depends_on:` — the backlog read as one graph."""
         ...
 
     def review_facts(self, story: Story) -> ReviewFacts:

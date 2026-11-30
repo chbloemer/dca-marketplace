@@ -6,6 +6,8 @@ A review is held to the contract it was made under: the story's release stamp, e
 from __future__ import annotations
 
 import os
+import re
+import sys
 import typing
 
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
@@ -17,6 +19,13 @@ from .story_layout import APPROVED_CONTRACT_KEY, review_digest, story_digest
 from .....contract import CONTRACT
 
 REVIEW_FILE = "review.md"
+#: The contract from which a review carries what the code says, not only what the readers read (WP-243 #6 #11 #42):
+#: per criterion whether it holds today, which gate host proves it and which existing tests pin what it changes
+#: (`## Criteria`), and what a criterion uses that the code lacks with the story that builds it (`## Uses`). A review
+#: made under an older contract is read as before.
+EVIDENCE_CONTRACT = 46
+#: What a `proven-on` cell may say for a criterion every gate host proves.
+ANY_HOST = "any"
 #: The states a row ends in that leave nothing to ask.
 SETTLED = ("corrected", "answered")
 
@@ -36,8 +45,108 @@ def review_facts(cwd: str, story_path: str,
     declared = str((profile or {}).get("contract", "")).strip()
     held_to = approved.value if approved is not None else int(declared) if declared.isdigit() else CONTRACT
     definition = str((profile or {}).get("symbolDefinition", "") or "").strip()
-    return ReviewFacts(approved, read_review(cwd, path, (digest, story_digest(story_path)), held_to, definition),
-                       Detail(digest))
+    review = read_review(cwd, path, (digest, story_digest(story_path)), held_to, definition)
+    if held_to >= EVIDENCE_CONTRACT:
+        review = StoryReview(review.standing, review.open_rows + tuple(
+            Detail(row) for row in evidence_rows(cwd, story_path, path, gate_platforms(profile or {}), definition)))
+    return ReviewFacts(approved, review, Detail(digest))
+
+
+def gate_platforms(profile: typing.Mapping[str, typing.Any]) -> typing.Tuple[str, ...]:
+    """The platforms the factory's gate hosts run on: the profile's `gate.platforms:` (comma-separated), else the
+    platform of the host reading it."""
+    named = [word.strip().lower() for word in str(profile.get("gate.platforms", "") or "").split(",") if word.strip()]
+    return tuple(named) or (host_platform(),)
+
+
+def host_platform() -> str:
+    """This host's platform under the word a profile names it by."""
+    return "windows" if sys.platform.startswith(("win", "cygwin", "msys")) else \
+        "macos" if sys.platform == "darwin" else "linux"
+
+
+def section_text(body: str, title: str) -> str:
+    """The text under `## <title>` up to the next `## ` heading — empty where the story has none."""
+    found = re.search(rf"^##\s+{re.escape(title)}\s*$(.*?)(?=^##\s|\Z)", body, re.M | re.S | re.I)
+    return found.group(1) if found else ""
+
+
+def criterion_keys(body: str) -> typing.List[str]:
+    """The story's criterion keys — each `#### <key>` heading's first word."""
+    return [m.group(1) for m in re.finditer(r"^####\s+`?([\w.-]+)", body, re.M)]
+
+
+def listed(value: typing.Any) -> typing.List[str]:
+    """A front-matter list, or a comma-separated line, as its words."""
+    items = value if isinstance(value, (list, tuple)) else str(value or "").strip("[]").split(",")
+    return [str(item).strip().strip("'\"") for item in items if str(item).strip()]
+
+
+def cells(cell: str) -> typing.List[str]:
+    """A cell's comma-separated entries, `—`/`-`/empty for none."""
+    return [part.strip().strip("`") for part in cell.split(",") if part.strip().strip("`") not in ("", "—", "-")]
+
+
+def evidence_rows(cwd: str, story_path: str, review_path: str, platforms: typing.Sequence[str],
+                  definition: str = "") -> typing.List[str]:
+    """What the review's code evidence leaves to ask, as `<where>: <why>` — the scout's `## Criteria` table must name
+    every criterion; a criterion holding today, a criterion no gate host proves and a use the code lacks each need a
+    decision record the person answered (`record`) — a dependency named under `depends_on:` settles a use too —; a
+    test that pins a changed output must stand under the story's `## Changed expectations`; and each code anchor must
+    resolve. Read only where the scout ran: a review whose scout did not run says so already."""
+    front, body = read_front_matter(review_path)
+    readers = front.get("readers")
+    if not isinstance(readers, dict) or str(readers.get("scout", "")).strip().lower() != "ran":
+        return []
+    story_front, story_body = read_front_matter(story_path)
+    records = os.path.join(os.path.dirname(story_path), "decisions")
+
+    def answered(row: typing.Dict[str, str]) -> bool:
+        number = row.get("record", "").strip().strip("`")
+        return number not in ("", "—", "-") and os.path.isfile(os.path.join(records, f"{number}.md"))
+
+    found: typing.List[str] = []
+    if "## criteria" not in body.lower():
+        return ["criteria: the scout's `## Criteria` table is missing — per criterion holds-today, proven-on, "
+                "pinned-by"]
+    rows = rows_of(body, "criteria")
+    named = {row.get("key", "").strip("` ") for row in rows}
+    found += [f"criteria: {key} has no row — the scout says whether it holds today, which host proves it and which "
+              f"tests pin it" for key in criterion_keys(story_body) if key not in named]
+    changed = section_text(story_body, "Changed expectations")
+    for row in rows:
+        key, holds = row.get("key", "?").strip("` "), row.get("holds-today", "").strip()
+        if not holds.lower().startswith("red"):
+            why = source_fails(cwd, holds.strip("`"), holds.strip("`").rpartition("#")[2], EVIDENCE_CONTRACT,
+                               definition) if "#" in holds else "names neither `red: <why>` nor a code anchor"
+            if why:
+                found.append(f"criteria {key}: holds-today {why}")
+            elif not answered(row):
+                found.append(f"criteria {key}: holds today ({holds}) — a question for the person: drop it, make it "
+                             f"show what is new, or turn the item into a task; its answered record under `record`")
+        host = row.get("proven-on", "").strip().strip("`").lower()
+        if host not in (ANY_HOST, *platforms) and not answered(row):
+            found.append(f"criteria {key}: proven on {host or 'no host named'}, which no gate host runs "
+                         f"({', '.join(platforms)}) — ask how it is proven (by hand, in CI) and name the answered "
+                         f"record under `record`")
+        for test in cells(row.get("pinned-by", "")):
+            symbol = test.rpartition("#")[2]
+            why = source_fails(cwd, test, symbol, EVIDENCE_CONTRACT, definition) if "#" in test \
+                else "is no code anchor `<file>#<test>`"
+            if why:
+                found.append(f"criteria {key}: pinned-by {test} {why}")
+            elif not re.search(rf"(?<![\w-]){re.escape(symbol)}(?![\w-])", changed):
+                found.append(f"criteria {key}: {test} asserts an output the story changes and is not named under "
+                             f"`## Changed expectations`")
+    depends = {d.lower() for d in listed(story_front.get("depends_on"))}
+    for row in rows_of(body, "uses"):
+        uses, builder = row.get("uses", "?"), row.get("built-by", "").strip().strip("`")
+        if builder.lower() in depends or answered(row):
+            continue
+        found.append(f"uses {uses}: the code lacks it and "
+                     + (f"{builder} builds it, which `depends_on:` does not name" if builder not in ("", "—", "-")
+                        else "no story is named to build it") + " — name the dependency or answer the question")
+    return found
 
 
 def read_review(cwd: str, path: str, digests: typing.Tuple[str, ...], held_to: int = CONTRACT,

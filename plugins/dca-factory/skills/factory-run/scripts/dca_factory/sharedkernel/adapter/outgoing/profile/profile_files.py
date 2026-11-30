@@ -284,6 +284,8 @@ PROFILE_KEYS = frozenset((
     "mockMarkers",
     # how a code symbol is declared, where the built-in pattern does not read the stack — a review's anchor (WP-243)
     "symbolDefinition",
+    # the platforms the gate hosts run on — a criterion only another platform can prove is a release question (WP-243)
+    "gate.platforms",
     # the tool a run starts its units with where `--tool` names none (WP-95); `tool.<unit>` per unit
     "tool",
     # the commands and how the gate selects and reads a single test

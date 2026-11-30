@@ -73,6 +73,7 @@ class CheckBacklogUseCase(CheckBacklogInputPort):
                 twice.items(), key=lambda item: item[0].value)]
         checked = 0
         contract = self._evidence.gate().reads(self._evidence.declared_contract())
+        graph = self._evidence.dependency_graph()
         for entry in self._entries.entries():
             if command.only is not None and command.only not in (entry.label, entry.folder):
                 continue
@@ -90,6 +91,7 @@ class CheckBacklogUseCase(CheckBacklogInputPort):
                 if story.content.context.value:
                     found.extend(BacklogChecks.context_map(story, self._evidence))
                 found.extend(BacklogChecks.epic(story, self._evidence))
+                found.extend(BacklogChecks.cycle(story, graph))
                 found.extend(BacklogChecks.outcome(story, contract, self._evidence))
                 found.extend(StoryChecks.happy_path(story, contract, self._evidence))
                 found.extend(self._held_keys(story))

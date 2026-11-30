@@ -58,6 +58,15 @@ later, when nobody is there to answer.
   it only when today's system does show what the scenario forbids;
 - **repeated or abusive use:** a rule a user can probe or exhaust;
 - **coverage:** a rule without a scenario, a scenario with two causes, a `Then` no test can observe;
+- **which host proves it:** for every criterion, the platform whose gate host runs its test — the review's
+  `proven-on`. One no gate host runs (`gate.platforms:` in the profile, default the host's) is asked now: proven
+  by hand, in CI, or rewritten to what a gate host can prove. The answer is the record the row names; the release
+  refuses the row without it;
+- **built by another story:** what a criterion uses that the code lacks (the review's `## Uses`) is built by a
+  story this one depends on — add it to `depends_on:`, never one that depends back on this story (the release refuses
+  a cycle) — or the question how it is built is answered;
+- **pinned by a test:** every test the review's `pinned-by` names is under `## Changed expectations` with what it
+  expects afterwards;
 - **out of scope:** what this story leaves to another → `## Out of scope`.
 - **operations:** is every scenario's `When` an operation the context's glossary names,
   with the word the code uses? Ask a missing one as its effect — what exists before the step and

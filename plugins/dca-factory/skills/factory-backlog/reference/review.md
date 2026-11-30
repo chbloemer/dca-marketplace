@@ -59,6 +59,19 @@ risk: sweet-spot | danger-zone — <why, one line>
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | 1 | critic | 24 | product/spec/<context>/glossary.md#Story | StoryReleased | source-decides | `StoryReleased` | corrected | — |
 | 2 | 1 | scout | 31 | — | — | open | Is an empty list shown or nothing? | answered | 01 |
+
+## Criteria
+
+| key | holds-today | proven-on | pinned-by | record |
+|---|---|---|---|---|
+| order-placed | red: no `OrderPlaced` is raised today | any | src/OrderTest.java#placesAnOrder | — |
+| order-listed | src/OrderList.java#list | any | — | 03 |
+
+## Uses
+
+| criterion | uses | built-by | record |
+|---|---|---|---|
+| order-placed | the lesson path | LRN-04 | — |
 ```
 
 `## Readings`: one row per round for the comprehension reader — its paraphrase as it returned it, `verdict` `same` or
@@ -75,6 +88,19 @@ number of the decision record an `open` row became (`01` for `decisions/01.md`),
 with its header alone. A person's view of the wish reads both tables as they stand — write each row's round, reader
 and record; nothing is inferred from them.
 
+`## Criteria` (the scout's, contract 46 on): one row per criterion key of the story — facts of the code, checked by
+the gate, never believed. `holds-today`: `red: <why>` where today's code does not show it, or the code anchor
+`<file>#<symbol>` that shows it already. `proven-on`: the platform whose gate host proves it — `any`, or a word
+`gate.platforms:` in the profile names (default the host's own); the critic names it where a criterion's only test is
+a platform's. `pinned-by`: the existing tests that assert an output the story changes, `<file>#<test>` comma-separated,
+`—` for none — found by searching the test sources for the story's verbs and outputs, never by reading alone.
+`record`: the answered decision record that settles a holding criterion or a platform no gate host runs (`by hand`,
+`in CI`), `—` otherwise.
+
+`## Uses` (the scout's): one row per thing a criterion uses that the code lacks — `built-by` the story that builds
+it, `record` an answered record where no story does. A builder the story's `depends_on:` does not name is a question
+now — add the dependency, or answer how it is built.
+
 ## Sorting
 
 1. Run `python3 .agents/factory/story-gate.py --check-backlog --story <id>` after writing the rows: a `source-decides`
@@ -87,7 +113,11 @@ and record; nothing is inferred from them.
 4. "A criterion already holds in the code" is always `open`: a reader can only suspect it; only an adoption proves it.
    Ask it with its three answers: drop it (delivered already), make it show what is new (a hand-over an actor can see),
    or turn the item into a task.
-5. A scout's boundary row is asked now, all of them together, with the option that fits the designed domain — the
+5. Contract 46 on, release refuses — and `backlog --check` names — a criterion whose `holds-today` is an anchor
+   without an answered `record`; a `proven-on` no gate host runs without one; a `pinned-by` test not named under
+   the story's `## Changed expectations`; a `## Uses` row whose builder `depends_on:` does not name and no record
+   answers; and any `depends_on:` that closes a cycle in the backlog. Ask them in the question pass.
+6. A scout's boundary row is asked now, all of them together, with the option that fits the designed domain — the
    plan stage then meets none of them.
 
 The digest in the record is the one the story has when the last round ends — write it last. It leaves the

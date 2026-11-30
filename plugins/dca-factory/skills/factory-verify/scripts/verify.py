@@ -10850,6 +10850,23 @@ def run_groups(args):
                              f"{released.stdout}{released.stderr}"))
 
     for root in throwaway():
+        verb_project(root, ("product/epics/sample/STORY-3/story.md", story("STORY-3", ("STORY-1",), "draft")))
+        set_story(root, "- open: Does an archived thing count?", "- answered: it does not (STORY-1-01)")
+        subprocess.run(["git", "rm", "-q", record_file("STORY-1-01")], cwd=root, capture_output=True)
+        subprocess.run(["git", "commit", "-qm", "no record", "--no-verify"], cwd=root, capture_output=True)
+        set_story(root, "status: approved", "status: draft")
+        free = verb(root, "release", "STORY-1")
+        set_story(root, "status: approved", "status: draft")
+        set_story(root, "depends_on: []", "depends_on: [STORY-3]")
+        cyclic = verb(root, "release", "STORY-1")
+        kept = "status: draft" in open(story_file(root), encoding="utf-8").read()
+        expectations.append(("backlog release reads the backlog as one graph: a story whose `depends_on:` closes a "
+                             "cycle through another story is refused at release and stays a draft",
+                             free.returncode == 0 and cyclic.returncode == 1 and kept
+                             and "closes a cycle: STORY-1 → STORY-3 → STORY-1" in cyclic.stderr,
+                             f"{free.returncode}/{cyclic.returncode}; {free.stderr}{cyclic.stderr}"))
+
+    for root in throwaway():
         verb_project(root, ("product/epics/sample/STORY-3/story.md", story("STORY-3", ("STORY-1",))))
         unknown = verb(root, "supersede", "STORY-1", "--for", "STORY-9")
         kept = "status: approved" in open(story_file(root), encoding="utf-8").read()

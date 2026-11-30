@@ -178,6 +178,9 @@
 #              where a review cites `<file>#<Symbol>`, the gate finds the definition by it and the cited word in
 #              the block below it. Absent: the name after a declaring word (class, interface, struct, trait, fn,
 #              def, func, function, type, …); a stack that declares otherwise names its own form here
+# gate.platforms  the platforms the factory's gate hosts run on, comma-separated (macos, linux, windows; default the
+#              host's own). The story's review names per criterion the platform that proves it; one no gate host
+#              runs is asked before release — by hand, in CI — never found after the build
 # claim_branch_prefix  the claim branches' prefix where the code host's branch rules want another (default story/)
 # stageTimeout how long one stage's tool may run (90, 90s, 30m, 2h; no limit by default) before the runner
 #              stops it; FACTORY_STAGE_TIMEOUT overrides the line for one run
@@ -218,7 +221,7 @@
 # Which gate file contract this profile is written for. The gate refuses a run when the number is
 # higher than the gate it is asked to run against — the project would be relying on keys that copy
 # of the script does not know, and a key ignored in silence is a check that has quietly gone.
-contract: 45
+contract: 46
 
 release: required
 compile: {{COMPILE_COMMAND}}
