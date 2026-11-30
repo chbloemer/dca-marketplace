@@ -195,6 +195,29 @@ class CyclesTest(unittest.TestCase):
         self.assertEqual(["a → b → c → a"], found)
 
 
+class RowsByNameTest(unittest.TestCase):
+
+    def test_the_factory_reads_every_row_by_name(self):
+        self.assertEqual([], architecture.row_findings(PACKAGE))
+
+    def test_a_row_unpacked_or_indexed_by_place_is_found(self):
+        with tempfile.TemporaryDirectory() as root:
+            plant(root, {"a.py": "def f(p):\n    for n, who, *_ in findings_rows(p):\n        pass\n"
+                                 "    return [r.where for r in findings_rows(p)], findings_rows(p)[0][6]\n"})
+            found = architecture.row_findings(root)
+        self.assertEqual(2, len(found), found)
+
+    def test_a_row_is_a_record_without_places(self):
+        from dca_factory.delivery.adapter.outgoing.files.findings_files import ConfirmedDefect, FindingsRow
+        row = FindingsRow.of_line("| 1 | ddd | a:1 | minor | d | f | open |")
+        defect = ConfirmedDefect("ddd", "a:1", "minor", "d", "f")
+        for record in (row, defect):
+            with self.assertRaises(TypeError):
+                iter(record)
+            with self.assertRaises(TypeError):
+                record[0]
+
+
 if __name__ == "__main__":
     unittest.main()
 

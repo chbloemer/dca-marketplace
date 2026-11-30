@@ -1,6 +1,7 @@
 """Signals become candidates — counted, never guessed (WP-185): below a kind's threshold nothing, at it one candidate
 with its evidence; `never` stops it, `not now` lets it come back on more evidence."""
 
+import dataclasses
 import unittest
 
 import support  # noqa: F401 — puts the package on the path
@@ -14,10 +15,8 @@ SIGNALS = "dca_factory.learning.adapter.outgoing.delivery.delivery_signals"
 
 def published(row):
     """A findings row as delivery's api publishes it."""
-    n, perspective, _where, _severity, defect, _fix, _status, _plain, _origin, outcome, *kind = row
-    target, kind_, qualifier = kind if kind else ("", "", "")
-    return dict(n=n, perspective=perspective, defect=defect, outcome=outcome, target=target, type=kind_,
-                qualifier=qualifier)
+    return dict(n=row.n, perspective=row.perspective, defect=row.defect, outcome=row.outcome, target=row.target,
+                type=row.kind, qualifier=row.qualifier)
 
 KEYS = {LessonKind.QUESTION: "accounts/test-level", LessonKind.FINDING: "ddd/domain-concept",
         LessonKind.CORRECTION: "missing-case", LessonKind.ASSUMPTION: "prices are gross → yes",
@@ -149,8 +148,10 @@ class LessonSignalReadingTest(unittest.TestCase):
         from dca_factory.learning.adapter.outgoing.delivery.delivery_signals import finding_signals
         story = StoryId("s-1")
 
+        from dca_factory.delivery.adapter.outgoing.files.findings_files import FindingsRow
+
         def row(defect):
-            return ("2", "hexagonal", "src/A.java:3", "minor", defect, "fix", "open", "", "introduced", "")
+            return FindingsRow("2", "hexagonal", "src/A.java:3", "minor", defect, "fix", "open", "", "introduced", "")
         self.assertEqual(["hexagonal/dca-hex-014"],
                          [s.key.value for s in finding_signals(story, published(row("breaks DCA-HEX-014 as US-3 asked")))])
         self.assertEqual([], finding_signals(story, published(row("stale comment, see US-3"))))
@@ -169,13 +170,14 @@ class LessonSignalReadingTest(unittest.TestCase):
                 out.write("| 1 | ddd | src/A.java:3 | minor | introduced | | plain words "
                           "| breaks DCA-HEX-014 | fix it | open |\n")
             rows = findings_rows(path)
-        self.assertEqual(13, len(rows[0]))
+        self.assertEqual("introduced", rows[0].origin)
         self.assertEqual(["ddd/dca-hex-014"], [s.key.value for s in finding_signals(StoryId("s-1"), published(rows[0]))])
 
     def test_a_findings_class_counts_on_two_levels_and_a_rule_within_it(self):
         from dca_factory.learning.adapter.outgoing.delivery.delivery_signals import finding_signals
-        row = ("2", "clean-code", "src/A.java:3", "minor", "duplicate fixture, breaks DCA-HEX-014", "fix", "open", "",
-               "introduced", "fixed", "test", "duplication", "extraneous")
+        from dca_factory.delivery.adapter.outgoing.files.findings_files import FindingsRow
+        row = FindingsRow("2", "clean-code", "src/A.java:3", "minor", "duplicate fixture, breaks DCA-HEX-014", "fix",
+                          "open", "", "introduced", "fixed", "test", "duplication", "extraneous")
         found = finding_signals(StoryId("s-1"), published(row))
         self.assertEqual([("test/duplication", None),
                           ("clean-code/test/duplication/extraneous", "test/duplication"),
@@ -185,13 +187,14 @@ class LessonSignalReadingTest(unittest.TestCase):
 
     def test_a_cleanup_tasks_findings_feed_no_lesson_of_the_class_it_cleans(self):
         from dca_factory.learning.adapter.outgoing.delivery.delivery_signals import cleaned_class, finding_signals
-        row = ("2", "clean-code", "src/A.java:3", "minor", "duplicate fixture, breaks DCA-HEX-014", "fix", "open", "",
-               "introduced", "fixed", "test", "duplication", "extraneous")
+        from dca_factory.delivery.adapter.outgoing.files.findings_files import FindingsRow
+        row = FindingsRow("2", "clean-code", "src/A.java:3", "minor", "duplicate fixture, breaks DCA-HEX-014", "fix",
+                          "open", "", "introduced", "fixed", "test", "duplication", "extraneous")
         found = finding_signals(StoryId("s-1"), published(row))
         kept = [s.key.value for s in found if not cleaned_class(s, "clean-code/test/duplication/extraneous")]
         self.assertEqual(["test/duplication"], kept)
         self.assertEqual(3, len([s for s in found if not cleaned_class(s, "")]))
-        unlisted = finding_signals(StoryId("s-1"), published(row[:10] + ("", "", "")))   # the api publishes no class
+        unlisted = finding_signals(StoryId("s-1"), published(dataclasses.replace(row, target="", kind="", qualifier="")))   # the api publishes no class
         self.assertEqual([("clean-code/dca-hex-014", None)],                 # outside delivery's lists
                          [(s.key.value, s.within.value if s.within else None) for s in unlisted])
 

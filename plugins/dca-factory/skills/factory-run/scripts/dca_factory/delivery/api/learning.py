@@ -16,7 +16,7 @@ from ...sharedkernel.adapter.outgoing.profile.profile_files import place, shown
 from ..adapter.outgoing.spec.story_spec_files import glossary_place
 from ..adapter.outgoing.files.decision_record_files import (
     decision_files, decision_state, is_lesson, project_decision_files, project_decisions_dir, record_of)
-from ..adapter.outgoing.files.findings_files import findings_path, findings_rows, row_class
+from ..adapter.outgoing.files.findings_files import findings_path, findings_rows
 from ..adapter.outgoing.files.journal_files import journal_events
 from ..adapter.outgoing.files.status_facts import correction_code
 from ..adapter.outgoing.files.stage_evidence_files import closes_of
@@ -73,10 +73,10 @@ def stories(cwd: str, epics: typing.Optional[str] = None) -> typing.List[Publish
                 answered.append(said)
         rows = []
         for row in findings_rows(findings_path(path)):
-            kind = row_class(row)
-            rows.append(dict(n=row[0], perspective=row[1], where=row[2], severity=row[3], defect=row[4], fix=row[5],
-                             status=row[6], plain=row[7], outcome=row[9],
-                             open=row[6] == OPEN_ROW.value and row[9] in ("", "dropped"),
+            kind = row.finding_class()
+            rows.append(dict(n=row.n, perspective=row.perspective, where=row.where, severity=row.severity,
+                             defect=row.defect, fix=row.fix, status=row.status, plain=row.plain, outcome=row.outcome,
+                             open=row.is_open(),
                              target=kind.target.value if kind else "", type=kind.type.value if kind else "",
                              qualifier=kind.qualifier.value if kind else ""))
         events = journal_events(runs, story)

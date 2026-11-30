@@ -95,12 +95,14 @@ class ClassFillTest(unittest.TestCase):
                 os.chdir(cwd)
 
     def test_every_reader_takes_a_rows_class_one_way(self):
-        from dca_factory.delivery.adapter.outgoing.files.findings_files import row_class
-        row = ("1", "ddd", "a:1", "minor", "d", "f", "open", "", "introduced", "", "test", "Duplication", "`extraneous`")
-        self.assertEqual("test/duplication/extraneous",
-                         "/".join(v.value for v in (row_class(row).target, row_class(row).type, row_class(row).qualifier)))
-        self.assertIsNone(row_class(row[:10] + ("—", "—", "—")))
-        self.assertIsNone(row_class(row[:10]))
+        import dataclasses
+        from dca_factory.delivery.adapter.outgoing.files.findings_files import FindingsRow
+        row = FindingsRow.of_line("| 1 | ddd | a:1 | minor | introduced |  |  | d | f | open | test | Duplication "
+                                  "| `extraneous` |")
+        kind = row.finding_class()
+        self.assertEqual("test/duplication/extraneous", "/".join(v.value for v in (kind.target, kind.type, kind.qualifier)))
+        self.assertIsNone(dataclasses.replace(row, target="—", kind="—", qualifier="—").finding_class())
+        self.assertIsNone(FindingsRow.of_line("| 1 | ddd | a:1 | minor | introduced |  |  | d | f | open |").finding_class())
 
     def test_the_request_kind_runs_the_decisions_skill_and_names_nothing(self):
         kind = KIND["classify-findings"]

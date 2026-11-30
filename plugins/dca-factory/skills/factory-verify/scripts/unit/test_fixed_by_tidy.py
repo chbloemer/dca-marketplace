@@ -48,8 +48,8 @@ class FixedByTidyTest(unittest.TestCase):
             rows = findings_rows(os.path.join(os.path.dirname(story), "findings.md"))
             records = finding_records(os.path.join(root, "product", "epics"))
         self.assertEqual((added, still_open), (2, 1))
-        self.assertEqual([r[6] for r in rows], ["open", "fixed-by-tidy"])
-        self.assertEqual(("test", "duplication", "extraneous"), tuple(rows[1][10:13]))
+        self.assertEqual([r.status for r in rows], ["open", "fixed-by-tidy"])
+        self.assertEqual(("test", "duplication", "extraneous"), (rows[1].target, rows[1].kind, rows[1].qualifier))
         self.assertEqual(["S-1#1"], [r["row"] for r in records])
 
 

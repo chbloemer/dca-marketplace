@@ -29,7 +29,7 @@ def judge_rows_of(judge_text: str, diff: typing.Optional[str], previous_text: ty
     now = added_texts(diff) if usable and diff is not None else {}
     second = previous_text is not None and previous_diff is not None and usable
     before = added_texts(previous_diff) if second and previous_diff is not None else {}
-    named = {place_of(row[1]) for row in confirmed_defects(previous_text)} if second and previous_text else set()
+    named = {place_of(row.where) for row in confirmed_defects(previous_text)} if second and previous_text else set()
 
     def since(where: str) -> RoundPlace:
         if not second:
@@ -37,9 +37,9 @@ def judge_rows_of(judge_text: str, diff: typing.Optional[str], previous_text: ty
         if place_of(where) in named:
             return RoundPlace.REPEATED
         return RoundPlace.CHANGED_SINCE if changed_since(where, now, before) else RoundPlace.UNTOUCHED
-    return tuple(JudgeRow(Detail(perspective), Detail(where), Detail(severity),
-                          origin_of(where, added) if added is not None else Origin.UNRESOLVED, since(where))
-                 for perspective, where, severity, _defect, _fix, _plain in confirmed_defects(judge_text))
+    return tuple(JudgeRow(Detail(row.perspective), Detail(row.where), Detail(row.severity),
+                          origin_of(row.where, added) if added is not None else Origin.UNRESOLVED, since(row.where))
+                 for row in confirmed_defects(judge_text))
 
 
 def judge_rows(runs: str, story_id: str) -> typing.Tuple[JudgeRow, ...]:

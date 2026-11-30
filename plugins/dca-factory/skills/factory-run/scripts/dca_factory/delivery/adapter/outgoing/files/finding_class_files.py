@@ -3,6 +3,7 @@ may change in them — the three empty class cells, each from the lists or `—`
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import re
 import subprocess
@@ -11,9 +12,8 @@ import typing
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .....sharedkernel.adapter.outgoing.profile.profile_files import findings_dir, place
 from ....application.shared.finding_classes import ClassFill, UnclassedFindings
-from ....domain.model.finding_class import FindingClass
 from ....domain.model.story_words import Count, Detail
-from .findings_files import FINDINGS_FILE, findings_cells, findings_path, findings_rows, row_class, widen_findings
+from .findings_files import FINDINGS_FILE, FINDINGS_HEADER, findings_cells, findings_path, findings_rows, FindingsRow, widen_findings
 from .story_layout import story_files
 
 #: What a classifier writes where no value of a list fits.
@@ -34,9 +34,9 @@ def findings_files(cwd: str) -> typing.List[str]:
     return [path for path in found if os.path.isfile(path)]
 
 
-def classed(row: typing.Sequence[str]) -> bool:
-    """A findings row (as `findings_rows` reads it) with a listed class."""
-    return row_class(row) is not None
+def classed(row: FindingsRow) -> bool:
+    """A findings row with a listed class."""
+    return row.finding_class() is not None
 
 
 def none_fits(word: str) -> bool:
@@ -49,25 +49,25 @@ def class_problems(before: str, after: str) -> typing.List[str]:
     the `classes:` line of its front matter."""
     problems: typing.List[str] = []
     old_lines, new_lines = widen_findings(before).splitlines(), after.splitlines()   # an older row in today's shape
-    old_rows = [cells for cells in (findings_cells(line) for line in old_lines) if cells is not None]
-    new_rows = [cells for cells in (findings_cells(line) for line in new_lines) if cells is not None]
+    old_rows = [row for row in (FindingsRow.of_line(line) for line in old_lines) if row is not None]
+    new_rows = [row for row in (FindingsRow.of_line(line) for line in new_lines) if row is not None]
     if len(old_rows) != len(new_rows):
         return [f"{len(old_rows)} rows before, {len(new_rows)} after — no row is added or removed"]
-    for old, new in zip(old_rows, new_rows):
-        wide_old = old
-        if len(new) != 13 or len(wide_old) != 13:
-            problems.append(f"row {old[0]}: a findings row of today's shape has 13 cells")
+    widths = [len(findings_cells(line) or ()) for line in new_lines if findings_cells(line) is not None]
+    for old, new, width in zip(old_rows, new_rows, widths):
+        if width != len(FINDINGS_HEADER.strip("|").split("|")):
+            problems.append(f"row {old.n}: a findings row of today's shape has 13 cells")
             continue
-        if new[:10] != wide_old[:10]:
-            problems.append(f"row {old[0]}: a cell other than the class changed")
+        if dataclasses.replace(new, target=old.target, kind=old.kind, qualifier=old.qualifier) != old:
+            problems.append(f"row {old.n}: a cell other than the class changed")
             continue
-        if any(wide_old[10:13]) and new[10:13] != wide_old[10:13]:
-            problems.append(f"row {old[0]}: its class was there and changed")
+        classes = (old.target, old.kind, old.qualifier)
+        words = (new.target, new.kind, new.qualifier)
+        if any(classes) and words != classes:
+            problems.append(f"row {old.n}: its class was there and changed")
             continue
-        words = new[10:13]
-        if not (FindingClass.written(Detail(words[0]), Detail(words[1]), Detail(words[2])) is not None
-                or all(none_fits(w) for w in words)):
-            problems.append(f"row {old[0]}: {' · '.join(words)} — each from its list, or `—` in all three where none fits")
+        if not (new.finding_class() is not None or all(none_fits(w) for w in words)):
+            problems.append(f"row {old.n}: {' · '.join(words)} — each from its list, or `—` in all three where none fits")
     rest = lambda lines: [line for line in lines if findings_cells(line) is None and not MARK.match(line)
                           and not set(line.strip()) <= set("|-: ") and not line.startswith("| # |")]
     if rest(old_lines) != rest(new_lines):

@@ -61,8 +61,8 @@ def record_judge_signal(runs: str, story_id: str, judge_text: str) -> None:
         return
     rows = confirmed_defects(judge_text)
     items: typing.List[SignalItem] = []
-    for perspective, where, severity, defect, _fix, _plain in rows:
-        code = DOMAIN_CODE.match(defect or "")
-        items.append(("finding", perspective.lower(), dict(severity=severity.lower(), file=where,
+    for row in rows:
+        code = DOMAIN_CODE.match(row.defect or "")
+        items.append(("finding", row.perspective.lower(), dict(severity=row.severity.lower(), file=row.where,
                                                              code=code.group(1).lower() if code else "")))
     journal_signal(runs, story_id, "judge", items, sha=sha, findings=len(rows))

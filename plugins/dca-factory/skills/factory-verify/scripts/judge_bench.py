@@ -38,6 +38,11 @@ import subprocess
 import sys
 import typing
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                                "factory-run", "scripts"))
+from dca_factory.delivery.adapter.outgoing.files.findings_files import (  # noqa: E402
+    FIXED_BY_TIDY, findings_rows)
+
 #: The ranks a finding must have to count — what would send a story back.
 COUNTED = ("major", "blocker")
 
@@ -111,20 +116,6 @@ def review_findings(review_text: str) -> int:
     return count
 
 
-def findings_rows(text: str) -> typing.List[typing.Dict[str, str]]:
-    """The rows of a story's `findings.md` table, by the header's lowercased names."""
-    rows, names = [], []
-    for line in text.splitlines():
-        if not line.lstrip().startswith("|"):
-            continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if not names:
-            names = [c.lower() for c in cells]
-        elif not set("".join(cells)) <= set("-: "):
-            rows.append(dict(zip(names, cells)))
-    return rows
-
-
 def story_folder_file(project: str, story: str, name: str) -> str:
     """<name> beside the story's `story.md` under `product/epics/`, "" where there is none."""
     for base, _dirs, files in os.walk(os.path.join(project, "product", "epics")):
@@ -145,11 +136,8 @@ def precision_of(project: str, story: str, judged: typing.Sequence[typing.Mappin
                         raised += review_findings(handle.read())
             break
     path = story_folder_file(project, story, "findings.md")
-    rows = []
-    if path:
-        with open(path, encoding="utf-8") as handle:
-            rows = findings_rows(handle.read())
-    tidied = sum(1 for row in rows if row.get("status", "").lower() == "fixed-by-tidy")
+    rows = findings_rows(path) if path else []
+    tidied = sum(1 for row in rows if row.status.lower() == FIXED_BY_TIDY)
     raised = max(raised, len(rows))
     return raised, min(raised, len(judged) + tidied)
 

@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import typing
 
@@ -51,35 +52,29 @@ def findings_path(story_path: str) -> str:
     return os.path.join(story_folder(story_path), FINDINGS_FILE)
 
 
-def confirmed_defects(judge_text: str) -> typing.List[typing.Tuple[str, ...]]:
-    """The rows of judge.md's `## Confirmed defects` table: (perspective, file:line, severity, defect, fix, plain).
-    The cells are read by the header's names, so a table from before contract 23 — no `In plain words` — reads with
-    `plain` empty; a table without a header is read in the old order."""
-    rows: typing.List[typing.Tuple[str, ...]] = []
-    inside = False
-    names = [c.lower() for c in JUDGE_COLUMNS if c != PLAIN_COLUMN]
-    for line in judge_text.splitlines():
-        if line.startswith("## "):
-            inside = line[3:].strip().lower() == "confirmed defects"
-            continue
-        if not inside or not line.lstrip().startswith("|"):
-            continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if cells[0].lower() == "perspective":
-            names = [c.lower() for c in cells]
-            continue
-        if len(cells) < 5 or set(cells[0]) <= set("-: "):
-            continue
-        cell = dict(zip(names, cells))
-        rows.append((cell.get("perspective", ""), cell.get("file:line", ""), cell.get("severity", ""),
-                     cell.get("defect", ""), cell.get("fix", ""), cell.get(PLAIN_COLUMN.lower(), "")))
-    return rows
+@dataclasses.dataclass(frozen=True)
+class ConfirmedDefect:
+    """One row of judge.md's `## Confirmed defects`, its cells read by the header's names — `plain` empty in a table
+    from before contract 23, the class empty before 39; a table without a header is read in the old order."""
+    perspective: str
+    where: str
+    severity: str
+    defect: str
+    fix: str
+    plain: str = ""
+    target: str = ""
+    kind: str = ""
+    qualifier: str = ""
+
+    def as_row(self, origin: str = "", outcome: str = "", status: str = "") -> "FindingsRow":
+        """The defect as a findings row to append, numbered when it is written."""
+        return FindingsRow("", self.perspective, self.where, self.severity, self.defect, self.fix, status, self.plain,
+                           origin, outcome, self.target, self.kind, self.qualifier)
 
 
-def confirmed_classes(judge_text: str) -> typing.List[typing.Tuple[str, str, str]]:
-    """The class cells of each confirmed defect, in `confirmed_defects`' order: (target, type, qualifier) as written,
-    empty where the table has no such column (before contract 39)."""
-    found: typing.List[typing.Tuple[str, str, str]] = []
+def confirmed_defects(judge_text: str) -> typing.List[ConfirmedDefect]:
+    """The rows of judge.md's `## Confirmed defects` table — the one reader of it."""
+    rows: typing.List[ConfirmedDefect] = []
     inside = False
     names = [c.lower() for c in JUDGE_COLUMNS if c != PLAIN_COLUMN and c not in CLASS_COLUMNS]
     for line in judge_text.splitlines():
@@ -95,8 +90,10 @@ def confirmed_classes(judge_text: str) -> typing.List[typing.Tuple[str, str, str
         if len(cells) < 5 or set(cells[0]) <= set("-: "):
             continue
         cell = dict(zip(names, cells))
-        found.append((cell.get("target", ""), cell.get("type", ""), cell.get("qualifier", "")))
-    return found
+        rows.append(ConfirmedDefect(cell.get("perspective", ""), cell.get("file:line", ""), cell.get("severity", ""),
+                                    cell.get("defect", ""), cell.get("fix", ""), cell.get(PLAIN_COLUMN.lower(), ""),
+                                    cell.get("target", ""), cell.get("type", ""), cell.get("qualifier", "")))
+    return rows
 
 
 def findings_cells(line: str) -> typing.Optional[typing.List[str]]:
@@ -109,44 +106,73 @@ def findings_cells(line: str) -> typing.Optional[typing.List[str]]:
     return cells if len(cells) in (7, 8, 10, 13) and cells[0].isdigit() else None
 
 
-def row_class(row: typing.Sequence[str]) -> typing.Optional[FindingClass]:
-    """A findings row's class — the one way every reader takes it (the status, learning, the classify request): the three
-    cells at its end, each of its list; None for a row without one, or `—` where no value fitted."""
-    return FindingClass.written(Detail(row[10]), Detail(row[11]), Detail(row[12])) if len(row) > 12 else None
+@dataclasses.dataclass(frozen=True)
+class FindingsRow:
+    """One row of a findings file, by name — the one type every reader of a findings file takes (`findings_rows`).
+    `plain` empty in a file from before contract 23, `origin` `introduced` and `outcome` empty before 37, the class
+    empty before 39. `n` is empty for a row not yet written."""
+    n: str
+    perspective: str
+    where: str
+    severity: str
+    defect: str
+    fix: str
+    status: str
+    plain: str = ""
+    origin: str = OLD_ORIGIN
+    outcome: str = ""
+    target: str = ""
+    kind: str = ""
+    qualifier: str = ""
+
+    @staticmethod
+    def of_line(line: str) -> typing.Optional["FindingsRow"]:
+        """The row a line holds in any of the shapes a contract wrote, or None for a line that is no row."""
+        cells = findings_cells(line)
+        if cells is None:
+            return None
+        if len(cells) == 7:
+            n, perspective, where, severity, defect, fix, status = cells
+            return FindingsRow(n, perspective, where, severity, defect, fix, status)
+        if len(cells) == 8:
+            n, perspective, where, severity, plain, defect, fix, status = cells
+            return FindingsRow(n, perspective, where, severity, defect, fix, status, plain)
+        n, perspective, where, severity, origin, outcome, plain, defect, fix, status = cells[:10]
+        target, kind, qualifier = cells[10:13] if len(cells) == 13 else ("", "", "")
+        return FindingsRow(n, perspective, where, severity, defect, fix, status, plain, origin, outcome, target, kind,
+                           qualifier)
+
+    def line(self) -> str:
+        """The row in today's shape (`FINDINGS_HEADER`)."""
+        return (f"| {self.n} | {self.perspective} | {self.where} | {self.severity} | {self.origin} | {self.outcome} "
+                f"| {self.plain} | {self.defect} | {self.fix} | {self.status} | {self.target} | {self.kind} "
+                f"| {self.qualifier} |")
+
+    def finding_class(self) -> typing.Optional[FindingClass]:
+        """The row's class — the one way every reader takes it (the status, learning, the classify request): each
+        of its list; None for a row without one, or `—` where no value fitted."""
+        return FindingClass.written(Detail(self.target), Detail(self.kind), Detail(self.qualifier))
+
+    def is_open(self) -> bool:
+        """Open for a person or a task: `open`, and not resolved by a later round."""
+        return self.status == OPEN_ROW.value and self.outcome in ("", "dropped")
 
 
-def classed_rows(path: str) -> typing.List[typing.Tuple[typing.Tuple[str, ...], FindingClass]]:
+def classed_rows(path: str) -> typing.List[typing.Tuple[FindingsRow, FindingClass]]:
     """The rows of a findings file that carry a class, with it."""
     found = []
     for row in findings_rows(path):
-        kind = row_class(row)
+        kind = row.finding_class()
         if kind is not None:
             found.append((row, kind))
     return found
 
 
-def findings_rows(path: str) -> typing.List[typing.Tuple[str, ...]]:
-    """The rows of a findings file: (n, perspective, file:line, severity, defect, fix, status, plain, origin, outcome,
-    target, type, qualifier) — `plain` empty in a file from before contract 23, `origin` `introduced` and `outcome`
-    empty before 37, the class empty before 39."""
-    rows: typing.List[typing.Tuple[str, ...]] = []
+def findings_rows(path: str) -> typing.List[FindingsRow]:
+    """The rows of a findings file — the one parser of it."""
     if not os.path.isfile(path):
-        return rows
-    for line in read_text(path).splitlines():
-        cells = findings_cells(line)
-        if cells is None:
-            continue
-        if len(cells) == 7:
-            rows.append(tuple(cells) + ("", OLD_ORIGIN, "", "", "", ""))
-        elif len(cells) == 8:
-            n, perspective, where, severity, plain, defect, fix, status = cells
-            rows.append((n, perspective, where, severity, defect, fix, status, plain, OLD_ORIGIN, "", "", "", ""))
-        else:
-            n, perspective, where, severity, origin, outcome, plain, defect, fix, status = cells[:10]
-            target, kind, qualifier = cells[10:13] if len(cells) == 13 else ("", "", "")
-            rows.append((n, perspective, where, severity, defect, fix, status, plain, origin, outcome, target, kind,
-                         qualifier))
-    return rows
+        return []
+    return [row for row in (FindingsRow.of_line(line) for line in read_text(path).splitlines()) if row is not None]
 
 
 def widen_findings(text: str) -> str:
@@ -161,13 +187,9 @@ def widen_findings(text: str) -> str:
             if index + 1 < len(lines) and set(lines[index + 1].strip()) <= set("|-: ") and lines[index + 1].strip():
                 lines[index + 1] = FINDINGS_RULE
             continue
-        cells = findings_cells(line)
-        if cells is not None and len(cells) == 7:
-            lines[index] = "| " + " | ".join(cells[:4] + [OLD_ORIGIN, "", ""] + cells[4:] + ["", "", ""]) + " |"
-        elif cells is not None and len(cells) == 8:
-            lines[index] = "| " + " | ".join(cells[:4] + [OLD_ORIGIN, ""] + cells[4:] + ["", "", ""]) + " |"
-        elif cells is not None and len(cells) == 10:
-            lines[index] = "| " + " | ".join(cells + ["", "", ""]) + " |"
+        row = FindingsRow.of_line(line)
+        if row is not None:
+            lines[index] = row.line()
     return "\n".join(lines)
 
 
@@ -184,19 +206,19 @@ def record_findings(story_path: str, story_id: str, front: typing.Mapping[str, t
     diff = read_text(diff_path) if os.path.isfile(diff_path) else None
     added_by = added_lines(diff) if diff is not None and not diff.startswith("# no diff") else None
     text = read_text(judge)
-    new = [row + (origin_of(row[1], added_by).value if added_by is not None else "", "") + kind
-           for row, kind in zip(confirmed_defects(text), confirmed_classes(text))]
+    new = [defect.as_row(origin_of(defect.where, added_by).value if added_by is not None else "")
+           for defect in confirmed_defects(text)]
     path = findings_path(story_path)
     have = findings_rows(path)
-    known = {FindingKey(Place(r[2]), Detail(r[4])) for r in have}
-    key = lambda row: FindingKey(Place(row[1]), Detail(row[3]))
+    key = lambda row: FindingKey(Place(row.where), Detail(row.defect))
+    known = {key(r) for r in have}
     added = [r for r in new if key(r) not in known]
     taken = {key(r) for r in added} | known
     added += [r for r in tidied_rows(os.path.join(runs, story_id, "tidy.md"), added_by) if key(r) not in taken]
     if not have and not added:
         return 0, 0
     append_findings(story_path, story_id, front, added)
-    return len(added), sum(1 for r in findings_rows(path) if r[6] == OPEN_ROW.value)
+    return len(added), sum(1 for r in findings_rows(path) if r.status == OPEN_ROW.value)
 
 
 #: A review finding tidy fixed in its own change: counted for the lessons — the agent made the mistake —, never open.
@@ -204,13 +226,13 @@ FIXED_BY_TIDY = "fixed-by-tidy"
 REVIEW_FINDINGS = "review findings"
 
 
-def tidied_rows(tidy_path: str, added_by: typing.Any) -> typing.List[typing.Tuple[str, ...]]:
+def tidied_rows(tidy_path: str, added_by: typing.Any) -> typing.List[FindingsRow]:
     """The rows of `tidy.md` `## Review findings` tidy marked `fixed-by-tidy`, as findings rows with that status —
     `| Perspective | File:line | Severity | Defect | Status | Reason |`. The open ones reach the file through the
     judge's confirmed defects."""
     if not os.path.isfile(tidy_path):
         return []
-    rows: typing.List[typing.Tuple[str, ...]] = []
+    rows: typing.List[FindingsRow] = []
     inside, names = False, typing.cast(typing.List[str], [])
     for line in read_text(tidy_path).splitlines():
         if line.startswith("## "):
@@ -229,15 +251,15 @@ def tidied_rows(tidy_path: str, added_by: typing.Any) -> typing.List[typing.Tupl
             continue
         where = row.get("file:line", "")
         origin = origin_of(where, added_by).value if added_by is not None else ""
-        rows.append((row.get("perspective", ""), where, row.get("severity", "") or "minor", row.get("defect", ""),
-                     row.get("reason", ""), "", origin, "", row.get("target", ""), row.get("type", ""),
-                     row.get("qualifier", ""), FIXED_BY_TIDY))
+        rows.append(FindingsRow("", row.get("perspective", ""), where, row.get("severity", "") or "minor",
+                                row.get("defect", ""), row.get("reason", ""), FIXED_BY_TIDY, "", origin, "",
+                                row.get("target", ""), row.get("type", ""), row.get("qualifier", "")))
     return rows
 
 
 def append_findings(story_path: str, story_id: str, front: typing.Mapping[str, typing.Any],
-                    added: typing.Sequence[typing.Tuple[str, ...]]) -> None:
-    """Append rows — (perspective, file:line, severity, defect, fix, plain) — to the story's findings.md, `open`,
+                    added: typing.Sequence[FindingsRow]) -> None:
+    """Append rows to the story's findings.md, `open` where they name no status,
     numbered after the rows there; the file is made with its header when it is not there yet."""
     head = (f"---\nstory: {story_id}\nepic: {front.get('epic', '')}\n---\n\n# Findings — {story_id}\n\n"
             "The judge's confirmed defects that did not block the story, kept for a later story or a person's look. "
@@ -245,10 +267,9 @@ def append_findings(story_path: str, story_id: str, front: typing.Mapping[str, t
     append_finding_rows(findings_path(story_path), head, added)
 
 
-def append_finding_rows(path: str, head: str, added: typing.Sequence[typing.Tuple[str, ...]]) -> None:
-    """Append rows — (perspective, file:line, severity, defect, fix, plain) — to a findings file, `open`, numbered
-    after the rows there; the file is made with `head` (its front matter, title and sentence) and the table's header
-    when it is not there yet."""
+def append_finding_rows(path: str, head: str, added: typing.Sequence[FindingsRow]) -> None:
+    """Append rows to a findings file, `open` where they name no status, numbered after the rows there; the file is
+    made with `head` (its front matter, title and sentence) and the table's header when it is not there yet."""
     if not added:
         return
     have = findings_rows(path)
@@ -257,16 +278,8 @@ def append_finding_rows(path: str, head: str, added: typing.Sequence[typing.Tupl
         text = head + f"{FINDINGS_HEADER}\n{FINDINGS_RULE}\n"
     else:
         text = widen_findings(read_text(path).rstrip("\n")) + "\n"
-    n = len(have)
-    for row in added:
-        perspective, where, severity, defect, fix, plain = row[:6]
-        origin = row[6] if len(row) > 6 else ""
-        outcome = row[7] if len(row) > 7 else ""
-        target, kind, qualifier = row[8:11] if len(row) > 10 else ("", "", "")
-        status = row[11] if len(row) > 11 and row[11] else OPEN_ROW.value
-        n += 1
-        text += (f"| {n} | {perspective} | {where} | {severity} | {origin} | {outcome} | {plain} | {defect} | {fix} "
-                 f"| {status} | {target} | {kind} | {qualifier} |\n")
+    for n, row in enumerate(added, start=len(have) + 1):
+        text += dataclasses.replace(row, n=str(n), status=row.status or OPEN_ROW.value).line() + "\n"
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(text)
 
@@ -290,11 +303,11 @@ def finding_records(epics: str) -> typing.List[typing.Dict[str, typing.Any]]:
     found: typing.List[typing.Dict[str, typing.Any]] = []
 
     def add(owner: str, path: str, project: bool) -> None:
-        for n, perspective, where, severity, defect, fix, status, plain, origin, outcome, *_kind in findings_rows(path):
-            if status == OPEN_ROW.value and outcome in ("", "dropped"):
-                found.append(dict(owner=owner, row=f"{owner}#{n}", path=path, project=project, where=where,
-                                  severity=severity, defect=defect, perspective=perspective, fix=fix, plain=plain,
-                                  origin=origin, outcome=outcome))
+        for row in findings_rows(path):
+            if row.is_open():
+                found.append(dict(owner=owner, row=f"{owner}#{row.n}", path=path, project=project, where=row.where,
+                                  severity=row.severity, defect=row.defect, perspective=row.perspective, fix=row.fix,
+                                  plain=row.plain, origin=row.origin, outcome=row.outcome))
     for story_path in story_files(epics):
         add(story_id_of(story_path), findings_path(story_path), False)
     folder = os.path.join(os.path.dirname(epics.rstrip("/")) or ".", PROJECT_FINDINGS)
@@ -303,10 +316,3 @@ def finding_records(epics: str) -> typing.List[typing.Dict[str, typing.Any]]:
             if name.endswith(".md"):
                 add(name[:-3], os.path.join(folder, name), True)
     return found
-
-
-def open_findings(epics: str) -> typing.List[typing.Tuple[str, ...]]:
-    """Every open finding under the epics and in the project's findings: (owner, file:line, severity, defect,
-    perspective, fix, plain) — `plain` empty for a row from before contract 23."""
-    return [(r["owner"], r["where"], r["severity"], r["defect"], r["perspective"], r["fix"], r["plain"])
-            for r in finding_records(epics)]

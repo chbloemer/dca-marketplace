@@ -4,6 +4,7 @@ into the story, the spec merged, the findings kept, the story's commit on the ma
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import glob
 import os
 import re
@@ -35,7 +36,7 @@ from ..spec.story_spec_files import moved_tests, story_spec
 from .decision_record_files import ACCEPTANCE_KIND, acceptance_mode, acceptance_records, decisions_store
 from .judge_record import record_outcomes
 from .findings_files import (
-    PLAIN_COLUMN, append_finding_rows, confirmed_defects, findings_cells, findings_path, open_findings,
+    PLAIN_COLUMN, append_finding_rows, confirmed_defects, finding_records, findings_path, FindingsRow, widen_findings,
     project_findings_head, project_findings_path, record_findings)
 from .journal_files import delivered_by_journal, flaky_tests, fold_journal, parse_events
 from .kept_files import RED_TREE, TESTS_BASELINE
@@ -82,14 +83,13 @@ def close_findings(result: typing.Any, front: Front, left_open: typing.FrozenSet
         if row_id in left_open:
             continue
         path, row = closed_rows(row_id)
-        if not path or row is None or row[6] != OPEN_ROW.value:
+        if not path or row is None or row.status != OPEN_ROW.value:
             continue
-        lines = read_text(path).splitlines()
+        lines = widen_findings(read_text(path)).splitlines()   # one table in today's shape
         for index, line in enumerate(lines):
-            cells = findings_cells(line)
-            if cells and cells[0] == row[0]:
-                cells[9 if len(cells) == 13 else -1] = DONE_ROW.value
-                lines[index] = "| " + " | ".join(cells) + " |"
+            found = FindingsRow.of_line(line)
+            if found is not None and found.n == row.n:
+                lines[index] = dataclasses.replace(found, status=DONE_ROW.value).line()
         with open(path, "w", encoding="utf-8") as handle:
             handle.write("\n".join(lines) + "\n")
         result.written.append(path)
@@ -157,9 +157,8 @@ def record_flaky_findings(result: typing.Any, story_path: str, story_id: str, fr
                 others.setdefault(Detail(test), []).append(StoryId(other))
     open_rows: typing.Set[str] = set()
     with contextlib.suppress(GateError, OSError):
-        open_rows = {where for _s, where, _sev, _d, perspective, _f, _p in open_findings(place("epics"))
-                     if perspective == "flaky"}
-    added = [("flaky", f.test.value, "minor", f.defect.value, f.fix.value, f.plain.value)
+        open_rows = {r["where"] for r in finding_records(place("epics")) if r["perspective"] == "flaky"}
+    added = [FindingsRow("", "flaky", f.test.value, "minor", f.defect.value, f.fix.value, "", f.plain.value, "")
              for f in FlakyFinding.of(StoryId(story_id), frozenset(Detail(t) for t in mine),
                                      {t: tuple(s) for t, s in others.items()},
                                      frozenset(Detail(w) for w in open_rows))]
@@ -168,7 +167,7 @@ def record_flaky_findings(result: typing.Any, story_path: str, story_id: str, fr
         append_finding_rows(path, project_findings_head(FLAKY_FINDINGS), added)
         result.written.append(path)
         result.ok("findings", f"{len(added)} flaky test(s) noted in two stories kept as a finding in "
-                              f"{shown(path)}: {', '.join(r[1] for r in added)}")
+                              f"{shown(path)}: {', '.join(r.where for r in added)}")
 
 
 def take_into_home(result: typing.Any, cwd: str, story_id: str, runs: str) -> bool:
@@ -435,7 +434,7 @@ def keep_beside_delivery(result: typing.Any, story_path: str, story_id: str, fro
                               f"{shown(findings_path(story_path))} with what became of them")
     record_flaky_findings(result, story_path, story_id, front, runs)
     judge = os.path.join(runs, story_id, "judge.md")
-    unworded = [r[1] for r in confirmed_defects(read_text(judge)) if not r[5]] if os.path.isfile(judge) else []
+    unworded = [r.where for r in confirmed_defects(read_text(judge)) if not r.plain] if os.path.isfile(judge) else []
     if unworded:
         result.note("findings", f"{len(unworded)} confirmed defect(s) in judge.md without `{PLAIN_COLUMN}` "
                                 f"({', '.join(unworded[:3])}{' …' if len(unworded) > 3 else ''}) — the one sentence a "

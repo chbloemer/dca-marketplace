@@ -13,6 +13,7 @@ package sits the version stamp `contract.py` alone, read by name by every instal
     marker_findings(package)  a dataclass decorator on a value, an identifier or a domain event — their base makes them
     port_findings(package)    an output port unmarked, in the domain, unimplemented, or implemented inside the core
     cycle_findings(package)   an import cycle between two modules of the package
+    row_findings(package)     a row of a table reader unpacked by its place instead of read by its field's name
 
 Each returns its findings as lines `<module>:<line> <what>`; none means the package holds. Exempt: the page's
 `fonts.py`, generated data.
@@ -417,4 +418,28 @@ def cycle_findings(package):
                         found.append(" → ".join(path + [start]))
                 elif nxt not in path and nxt > start:
                     stack.append((nxt, path + [nxt]))
+    return found
+
+
+#: The readers of a table whose rows are named records: a caller reads a cell by its field's name, never by where it
+#: stands — a row unpacked by place breaks the day the table gains a column (WP-243 #34).
+ROW_READERS = frozenset(("findings_rows", "confirmed_defects", "tidied_rows"))
+
+
+def _reads_rows(node):
+    return isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) in ROW_READERS
+
+
+def row_findings(package):
+    """Every place a row of a `ROW_READERS` reader is unpacked by its place: a tuple target over the reader's rows, or
+    an index into a row taken straight from it."""
+    found = []
+    for _dotted, (rel, tree) in sorted(parsed(package).items()):
+        for node in ast.walk(tree):
+            target = node.target if isinstance(node, (ast.For, ast.comprehension)) else None
+            source = node.iter if target is not None else None
+            if target is not None and isinstance(target, ast.Tuple) and _reads_rows(source):
+                found.append(f"{rel}:{target.lineno} a row of {ast.unparse(source.func)} unpacked by place")
+            if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Subscript) and _reads_rows(node.value.value):
+                found.append(f"{rel}:{node.lineno} a row of {ast.unparse(node.value.value.func)} indexed by place")
     return found
