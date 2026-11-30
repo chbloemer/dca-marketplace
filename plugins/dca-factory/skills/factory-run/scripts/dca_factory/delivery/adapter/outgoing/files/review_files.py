@@ -52,13 +52,8 @@ def read_review(cwd: str, path: str, digests: typing.Tuple[str, ...], held_to: i
 
 
 def reader_states(readers: typing.Any) -> typing.List[str]:
-    """Each reader's state as written under `readers:` — a map, or the `name: state` lines the front-matter reader
-    hands back as a list."""
-    if isinstance(readers, dict):
-        return [str(v).strip().lower() for v in readers.values()]
-    if isinstance(readers, list):
-        return [str(item).partition(":")[2].strip().lower() for item in readers if ":" in str(item)]
-    return []
+    """Each reader's state as written under `readers:` — the map of indented `name: state` lines."""
+    return [str(v).strip().lower() for v in readers.values()] if isinstance(readers, dict) else []
 
 
 def rows_of(body: str, section: str = "findings") -> typing.List[typing.Dict[str, str]]:

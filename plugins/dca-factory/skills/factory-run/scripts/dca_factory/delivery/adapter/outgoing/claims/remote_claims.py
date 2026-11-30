@@ -11,7 +11,8 @@ from ..files.story_layout import STORY_FILE, story_files, story_folder
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, factory_home, place, read_profile, resolve_profile, STORY_BRANCH
 from ..git.repository import git, git_blob
 from ..files.journal_files import journal_append
-from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text, split_front
+from .....sharedkernel.adapter.outgoing.markdown.front_matter import (
+    MarkdownError, parse_front, read_front_matter, read_text)
 from ....domain.model.claim import Claim, ClaimedFor, ClaimTitle, ClaimTrace, Fate, IdPrefix, Meeting, Worker
 from ....domain.model.epic import EpicId
 from ....domain.model.story import StoryId, StoryStatus
@@ -122,14 +123,11 @@ def story_on_ref(cwd: str, ref: str, epics_rel: str, story_id: str) -> typing.Op
         if name.endswith(f"/{story_id}/{STORY_FILE}"):
             code, text = git_blob(cwd, f"{ref}:{name}")
             if code == 0:
-                split = split_front(text + "\n")
-                if split:
-                    front: typing.Dict[str, str] = {}
-                    for line in split[0]:
-                        if ":" in line and not line.startswith((" ", "\t", "-")):
-                            key, value = line.split(":", 1)
-                            front[key.strip()] = value.strip()
-                    return front
+                try:
+                    front, _body = parse_front(text + "\n", f"{ref}:{name}")
+                except MarkdownError:
+                    return None
+                return {key: value for key, value in front.items() if isinstance(value, str)}
     return None
 
 
