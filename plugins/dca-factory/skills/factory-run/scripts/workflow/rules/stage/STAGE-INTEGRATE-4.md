@@ -2,6 +2,7 @@
 id: STAGE-INTEGRATE-4
 part: told
 why: a conflict marker left in a file would reach the merged commit
+origin: c6b5a764
 stages:
 - integrate
 section: Do

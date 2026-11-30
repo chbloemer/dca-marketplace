@@ -5,7 +5,7 @@ from __future__ import annotations
 import typing
 
 from ....building_blocks import OutputPort
-from ...domain.model.rule import Fired, Refused
+from ...domain.model.rule import Fired, Judged, Refused
 
 
 class GateFindings(OutputPort, typing.Protocol):
@@ -17,4 +17,8 @@ class GateFindings(OutputPort, typing.Protocol):
 
     def refused(self, story: str) -> typing.Tuple[Refused, ...]:
         """How often the gate refused the story, per name at each stage."""
+        ...
+
+    def judged(self) -> typing.Tuple[Judged, ...]:
+        """Every finding the judge confirmed with a class, over every story of the project — none where it has none."""
         ...

@@ -2,6 +2,7 @@
 id: STAGE-COMMON-18
 part: told
 why: a repeat round could not see why the gate refused and reworked more than the refusal named
+origin: fbfbcc3f
 section: A repeat round
 order: 18
 ---

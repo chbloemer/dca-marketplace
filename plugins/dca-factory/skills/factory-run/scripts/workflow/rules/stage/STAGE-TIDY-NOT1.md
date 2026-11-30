@@ -2,6 +2,7 @@
 id: STAGE-TIDY-NOT1
 part: told
 why: a tidy-up could weaken or delete a test while every gate stayed green
+origin: f097f177
 stages:
 - tidy
 section: Do not

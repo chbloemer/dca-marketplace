@@ -2,6 +2,7 @@
 id: STAGE-PLAN-11
 part: told
 why: plan decisions stood without the file or symbol they rested on, guesses that read like facts
+origin: 1b6e0ade
 stages:
 - plan
 section: Do

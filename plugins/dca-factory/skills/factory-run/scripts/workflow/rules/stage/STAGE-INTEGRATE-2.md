@@ -2,6 +2,7 @@
 id: STAGE-INTEGRATE-2
 part: told
 why: a resolution that took one side dropped what another delivered and accepted story had built
+origin: c6b5a764
 stages:
 - integrate
 section: Do

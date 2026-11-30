@@ -2,6 +2,7 @@
 id: STAGE-PLAN-6A
 part: told
 why: plans read every recipe and every template's code in full to name a handful of elements, and carried it through every later turn
+origin: decb0f18
 stages:
 - plan
 section: Do

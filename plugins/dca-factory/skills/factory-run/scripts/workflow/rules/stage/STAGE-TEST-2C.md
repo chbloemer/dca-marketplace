@@ -2,6 +2,7 @@
 id: STAGE-TEST-2C
 part: told
 why: two implementations of one story named the same end-user test differently, each stage inventing a title; a test's comment that repeated its name was a judge's finding story after story
+origin: 5c45b766
 stages:
 - test
 section: Do

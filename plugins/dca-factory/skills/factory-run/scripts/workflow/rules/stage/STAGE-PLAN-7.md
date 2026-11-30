@@ -2,6 +2,7 @@
 id: STAGE-PLAN-7
 part: told
 why: a detail the story specified but no criterion carried was covered by no test and built by no stage
+origin: 5d929191
 stages:
 - plan
 section: Do

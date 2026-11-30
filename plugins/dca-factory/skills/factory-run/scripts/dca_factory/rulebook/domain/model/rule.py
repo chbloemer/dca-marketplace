@@ -114,6 +114,12 @@ class Restart(Value):
     when: Words
 
 
+class Moment(Value):
+    """When a journal line was written, as the journal writes it (ISO 8601, UTC)."""
+
+    value: str
+
+
 class Rule(Value):
     """One rule. A gate's or the runner's says its outcomes; an instructed one says what the stage is told (`text`).
     No stages — it is placed in no stage of the flow; no kinds — it holds for every kind."""
@@ -137,6 +143,14 @@ class Rule(Value):
     restart: typing.Optional[Restart] = None
     #: a disabled rule's `disabled:` — since when (its first ten characters, YYYY-MM-DD) and why
     disabled: Words = Words("")
+    #: a told rule's `origin:` — the commit or work package that wrote it, `unknown`; empty where the file names none
+    origin: Words = Words("")
+    #: a told rule's `finding:` — the judge's finding class (`<target>/<type>`) it was written against; empty for none
+    finding: Words = Words("")
+    #: with `finding:` — the gate rule (`GATE-…`) or `lesson` that holds the class beside the sentence
+    held_by: Words = Words("")
+    #: with `finding:` — since when the stages are told it, YYYY-MM-DD
+    since: Moment = Moment("")
 
     @property
     def disabled_since(self) -> Moment:
@@ -154,6 +168,15 @@ class Rule(Value):
         return not self.kinds or kind in self.kinds
 
 
+class Judged(Value):
+    """A finding the judge confirmed with a class: the story, its class `<target>/<type>`, when the story's latest run
+    began its plan (ISO 8601; empty where its journal does not say)."""
+
+    story: Words
+    finding: Words
+    began: Moment
+
+
 class Citation(Value):
     """A rule id a skill names in its text, and where."""
 
@@ -163,12 +186,6 @@ class Citation(Value):
 
 class Count(Value):
     value: int
-
-
-class Moment(Value):
-    """When a journal line was written, as the journal writes it (ISO 8601, UTC)."""
-
-    value: str
 
 
 class Fired(Value):

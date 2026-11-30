@@ -99,6 +99,16 @@ class RuleGroup(Value):
         return self.stage in rule.stages if self.stage is not None else not rule.stages
 
 
+class RuleAnswers(Value):
+    """A told rule written against a judge's finding class (`finding: <target>/<type>`): the gate check or the lesson
+    that holds the class (`held_by:`), and since when the stages are told it (`since: YYYY-MM-DD`) — a class the
+    judge confirms again after that day was not held by the sentence."""
+
+    finding: RuleText
+    held_by: RuleText
+    since: RuleText
+
+
 class ProcessName(Value):
     """A process the runner starts beside the stages, which a told rule reaches by name — `review`, the reviewers."""
 
@@ -121,7 +131,8 @@ class WorkflowRule(AggregateRoot[RuleId]):
                  see: typing.Optional[Written] = None, order: typing.Optional[RuleOrder] = None,
                  title: typing.Optional[RuleText] = None, restart: typing.Optional[Restart] = None,
                  processes: typing.Sequence[ProcessName] = (),
-                 disabled: typing.Optional[RuleText] = None) -> None:
+                 disabled: typing.Optional[RuleText] = None, origin: typing.Optional[RuleText] = None,
+                 answers: typing.Optional[RuleAnswers] = None) -> None:
         super().__init__()
         if disabled is not None and not DISABLED_SINCE.match(disabled.value):
             raise ValueError(f"rule {rule_id.value}: `disabled:` begins with the date it was disabled (YYYY-MM-DD)")
@@ -153,6 +164,8 @@ class WorkflowRule(AggregateRoot[RuleId]):
         self._restart = restart
         self._processes = tuple(processes)
         self._disabled = disabled
+        self._origin = origin
+        self._answers = answers
 
     @classmethod
     def restore(cls, rule_id: RuleId, part: RulePart, when: RuleText, why: RuleText,
@@ -163,10 +176,23 @@ class WorkflowRule(AggregateRoot[RuleId]):
                 see: typing.Optional[Written] = None, order: typing.Optional[RuleOrder] = None,
                 title: typing.Optional[RuleText] = None, restart: typing.Optional[Restart] = None,
                 processes: typing.Sequence[ProcessName] = (),
-                disabled: typing.Optional[RuleText] = None) -> WorkflowRule:
+                disabled: typing.Optional[RuleText] = None, origin: typing.Optional[RuleText] = None,
+                answers: typing.Optional[RuleAnswers] = None) -> WorkflowRule:
         """The workflow rule as it was kept — the one way a repository builds it."""
         return cls(rule_id, part, when, why, outcomes, reports, stages, kinds, retired, written, told, section, see, order, title,
-                   restart, processes, disabled)
+                   restart, processes, disabled, origin, answers)
+
+    @property
+    def origin(self) -> typing.Optional[RuleText]:
+        """Where a told rule came from: the commit or the work package that wrote it, `unknown` where nobody could
+        find it — none where the file names none."""
+        return self._origin
+
+    @property
+    def answers(self) -> typing.Optional[RuleAnswers]:
+        """The judge's finding class a told rule answers, and what holds it beside the sentence — none for a rule
+        that answers no finding class."""
+        return self._answers
 
     @property
     def disabled(self) -> typing.Optional[RuleText]:

@@ -5,9 +5,9 @@ from __future__ import annotations
 import typing
 
 from .....delivery.api.rules import (
-    delete_after, kind_orders, pipeline_rules, project_runs, round_limit, stage_rows, story_gate_findings)
+    delete_after, judged_classes, kind_orders, pipeline_rules, project_runs, round_limit, stage_rows, story_gate_findings)
 from ....domain.model.rule import (
-    Count, Fired, KindName, Outcome, OutcomeState, Part, Refused, Restart, Rule, RuleId, RuleState, Source, StageName,
+    Count, Fired, Judged, KindName, Outcome, OutcomeState, Part, Refused, Restart, Rule, RuleId, RuleState, Source, StageName,
     Words)
 from ....domain.model.rule import Moment
 from ....domain.model.rulebook import GateTime, KindOrder, OrderPlace, StageRow
@@ -30,7 +30,9 @@ def told(published: typing.Mapping[str, typing.Any]) -> Rule:
         tuple(KindName(k) for k in published["kinds"]), Words(where), (), Words(published.get("why", "")),
         Words(plain(published["told"])),
         (), Source(published["source"]), state_of(published),
-        Source(published["placed"]), restart=restart_of(published), disabled=Words(published.get("disabled", "")))
+        Source(published["placed"]), restart=restart_of(published), disabled=Words(published.get("disabled", "")),
+        origin=Words(published.get("origin", "")), finding=Words(published.get("finding", "")),
+        held_by=Words(published.get("held_by", "")), since=Moment(published.get("since", "")))
 
 
 def translated(published: typing.Mapping[str, typing.Any]) -> Rule:
@@ -95,6 +97,10 @@ class DeliveryFindings(GateFindings):
         found = story_gate_findings(self._cwd, story)
         return tuple(Refused(Words(check), Count(times), StageName(stage))
                      for stage, checks in found.get("refused_at", {}).items() for check, times in checks.items())
+
+    def judged(self) -> typing.Tuple[Judged, ...]:
+        return tuple(Judged(Words(item["story"]), Words(item["finding"]), Moment(item["began"]))
+                     for item in judged_classes(self._cwd))
 
 
 #: A journal line's kind, in the rulebook's terms — a domain event only where it took a delivered story back.

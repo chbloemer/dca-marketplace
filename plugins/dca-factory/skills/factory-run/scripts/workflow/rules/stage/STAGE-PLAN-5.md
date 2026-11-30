@@ -2,6 +2,7 @@
 id: STAGE-PLAN-5
 part: told
 why: a plan named elements without the declared suffix, so the build had to rename what the suite refused
+origin: cb147a90
 stages:
 - plan
 section: Do

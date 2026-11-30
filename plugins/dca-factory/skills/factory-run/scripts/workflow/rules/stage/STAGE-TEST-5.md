@@ -2,6 +2,7 @@
 id: STAGE-TEST-5
 part: told
 why: a criterion key in a test name is a second link that drifts when the story is renumbered
+origin: cb147a90
 stages:
 - test
 section: Do

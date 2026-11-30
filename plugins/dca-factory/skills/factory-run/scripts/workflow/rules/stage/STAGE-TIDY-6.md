@@ -2,6 +2,7 @@
 id: STAGE-TIDY-6
 part: told
 why: a tidy stage turned into a rewrite nobody planned or approved
+origin: 0053a53b
 stages:
 - tidy
 section: Do

@@ -2,6 +2,7 @@
 id: STAGE-COMMON-29
 part: told
 why: unknown
+origin: f3a39296
 section: Who carries a stage
 order: 29
 ---

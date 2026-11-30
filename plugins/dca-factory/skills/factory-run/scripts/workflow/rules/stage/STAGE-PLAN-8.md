@@ -2,6 +2,7 @@
 id: STAGE-PLAN-8
 part: told
 why: without a level per scenario the test stage guessed where each criterion is tested
+origin: 192cda9f
 stages:
 - plan
 section: Do

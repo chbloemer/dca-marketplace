@@ -2,6 +2,7 @@
 id: STAGE-TEST-8
 part: told
 why: a passing spike or scratch test trips no gate, so nothing else removes it
+origin: cb147a90
 stages:
 - test
 section: Do

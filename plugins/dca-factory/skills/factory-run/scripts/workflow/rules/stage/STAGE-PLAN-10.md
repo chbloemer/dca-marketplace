@@ -2,6 +2,7 @@
 id: STAGE-PLAN-10
 part: told
 why: stages silently invented domain words, and one word could name two different operations
+origin: d9f3aa1e
 stages:
 - plan
 section: Do

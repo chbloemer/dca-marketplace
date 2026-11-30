@@ -2,6 +2,7 @@
 id: STAGE-TIDY-4
 part: told
 why: synonyms the glossary says to avoid and stale doc comments survived in the story's own code
+origin: 0053a53b
 stages:
 - tidy
 section: Do

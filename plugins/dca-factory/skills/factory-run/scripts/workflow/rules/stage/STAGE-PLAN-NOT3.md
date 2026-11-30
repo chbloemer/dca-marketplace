@@ -2,6 +2,7 @@
 id: STAGE-PLAN-NOT3
 part: told
 why: a plan added an incoming adapter by precedent that no criterion named
+origin: 3318f554
 stages:
 - plan
 section: Do not

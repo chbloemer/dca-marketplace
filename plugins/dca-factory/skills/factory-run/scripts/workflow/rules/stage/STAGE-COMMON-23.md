@@ -2,6 +2,7 @@
 id: STAGE-COMMON-23
 part: told
 why: a judge judged anew and lost track of whether the defects it had confirmed before were fixed
+origin: fbfbcc3f
 section: A repeat round
 order: 23
 ---

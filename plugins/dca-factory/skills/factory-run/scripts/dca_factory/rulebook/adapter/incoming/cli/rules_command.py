@@ -52,6 +52,9 @@ def main(argv: typing.Sequence[str]) -> int:
         if view.get("unexplained"):
             print(f"rules: information — {len(view['unexplained'])} told rule(s) say `why: unknown`, a bet nobody can "
                   f"name the failure of: {', '.join(view['unexplained'])}")
+        if view.get("unoriginated"):
+            print(f"rules: information — {len(view['unoriginated'])} told rule(s) say `origin: unknown`, nobody found "
+                  f"what wrote them: {', '.join(view['unoriginated'])}")
         disabled = view.get("disabled") or []
         if disabled:
             print(f"rules: information — {len(disabled)} rule(s) disabled: "

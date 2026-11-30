@@ -2,6 +2,7 @@
 id: STAGE-COMMON-28
 part: told
 why: a stage skipped its work because the carrier it was told to use did not exist in this tool
+origin: f3a39296
 section: Who carries a stage
 order: 28
 ---

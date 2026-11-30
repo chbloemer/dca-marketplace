@@ -2,6 +2,7 @@
 id: STAGE-COMMON-32
 part: told
 why: an answered question was not visibly applied, so nobody could tell whether the stage had followed it
+origin: f3a39296
 section: A question is a decision record
 order: 32
 ---

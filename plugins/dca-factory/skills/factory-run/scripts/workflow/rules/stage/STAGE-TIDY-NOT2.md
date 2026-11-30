@@ -2,6 +2,7 @@
 id: STAGE-TIDY-NOT2
 part: told
 why: a tidy-up renamed a domain term that the story's words and the glossary define
+origin: 0053a53b
 stages:
 - tidy
 section: Do not

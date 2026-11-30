@@ -2,6 +2,7 @@
 id: STAGE-PLAN-4
 part: told
 why: a plan invented an endpoint no criterion asked for, bringing an authorisation decision nobody reviewed
+origin: 3318f554
 stages:
 - plan
 section: Do

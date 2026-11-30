@@ -2,6 +2,7 @@
 id: STAGE-TEST-2D
 part: told
 why: tests started from state other tests left, swallowed refusals in their setup, or asserted on a page's whole text
+origin: 7e0df983
 stages:
 - test
 section: Do

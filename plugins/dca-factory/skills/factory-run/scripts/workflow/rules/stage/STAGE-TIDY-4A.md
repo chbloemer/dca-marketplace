@@ -2,6 +2,7 @@
 id: STAGE-TIDY-4A
 part: told
 why: the same sentence, comment or list was written out two to six times in a story's change, story after story, and a line in the agent instructions did not stop it; the judge found it every time
+origin: d562b79a
 stages:
 - tidy
 section: Do

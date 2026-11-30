@@ -2,6 +2,7 @@
 id: STAGE-JUDGE-ADOPT
 part: told
 why: an adopted story could pass on tests that run its scenario without asserting its outcome
+origin: 8df3a45e
 stages:
 - judge
 kinds:

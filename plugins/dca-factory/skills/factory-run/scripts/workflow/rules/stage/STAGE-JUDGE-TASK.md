@@ -2,6 +2,7 @@
 id: STAGE-JUDGE-TASK
 part: told
 why: a change declared invisible could alter behaviour and pass without the red test a story needs
+origin: 8eef8cee
 stages:
 - judge
 kinds:

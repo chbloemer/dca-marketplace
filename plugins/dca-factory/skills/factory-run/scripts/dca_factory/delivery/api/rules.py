@@ -61,6 +61,10 @@ def published(bound: typing.Optional[Bound], found: WorkflowRule) -> Published:
                 disabled=found.disabled.value if found.disabled else "",
                 told=found.told.value if found.told else "", section=found.section.value if found.section else "",
                 placed=placed(found) if found.part is RulePart.TOLD else "",
+                origin=found.origin.value if found.origin else "",
+                finding=found.answers.finding.value if found.answers else "",
+                held_by=found.answers.held_by.value if found.answers else "",
+                since=found.answers.since.value if found.answers else "",
                 restart=dict(stage=found.restart.stage.value, when=found.restart.when.value) if found.restart else None)
 
 
@@ -165,3 +169,12 @@ def project_runs(cwd: str) -> typing.List[Published]:
             kind = ""
         found.append(dict(story=story, kind=kind, events=events))
     return found
+
+
+def judged_classes(cwd: str) -> typing.List[Published]:
+    """Every finding the judge confirmed with a class in the project <cwd>: {story, finding: `<target>/<type>`, began
+    — when the story's latest run began its plan stage, "" where its journal does not say}."""
+    from .learning import stories
+    set_places(read_profile(resolve_profile(None, cwd)))
+    return [dict(story=story["id"], finding=f"{row['target']}/{row['type']}", began=story["began"])
+            for story in stories(cwd) for row in story["findings"] if row["target"] and row["type"]]

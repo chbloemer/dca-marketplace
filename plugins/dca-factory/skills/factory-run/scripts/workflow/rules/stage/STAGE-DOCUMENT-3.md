@@ -2,6 +2,7 @@
 id: STAGE-DOCUMENT-3
 part: told
 why: an addition to a decision record named a mechanism a later record had already replaced
+origin: cb147a90
 stages:
 - document
 section: Do
