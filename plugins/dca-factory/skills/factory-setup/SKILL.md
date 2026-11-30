@@ -44,8 +44,8 @@ docs/                      what exists and why — written after the code, some 
    carrier line only for a method skill that is installed beside the pipeline (`carrier.frontend:
    frontend` where the project has a browser surface; the skill follows the styling method and the
    browsers `tech.md` names) — then places the
-   skills (copies from a plugin cache, links from a checkout; `.dca-factory-skills` beside them says
-   which, and the install keeps links out of git itself), copies the gate, the runner and the observer,
+   skills (copies from a plugin cache, links from a checkout; the install manifest
+   `.agents/factory/gate.installed` records which, and the install keeps links out of git itself), copies the gate, the runner and the observer,
    installs the commit hook and the pipeline's section in `AGENTS.md`. Say which mode it chose and
    why, in its words. Say once, for Claude Code: the permissions it wrote into `.claude/settings.json`
    count only after the workspace is trusted (the trust dialog of the first interactive session); until

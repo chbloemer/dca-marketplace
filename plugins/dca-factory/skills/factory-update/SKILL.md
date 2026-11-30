@@ -42,7 +42,7 @@ a report of what changed. You commit nothing; the human reviews and commits.
    and whether the stack profile's `contract:` line has to be raised (the migration raises it when
    it rewrites the profile anyway; otherwise that is the human's edit — the profile belongs to the
    project — so show the line and do not change it).
-4. **Say how the skills are held.** `.dca-factory-skills` beside them says it. Links point into a
+4. **Say how the skills are held.** The install manifest `.agents/factory/gate.installed` says it (a `skills:` line per folder) — the update's one input. Links point into a
    checkout and follow it live; the install keeps them out of git itself, one `.gitignore` line per
    link. Copies are the project's pinned pipeline: they belong in the repository, and the update listed
    which it copied, which of the project's own it kept and which it removed. The update keeps the
@@ -54,7 +54,7 @@ a report of what changed. You commit nothing; the human reviews and commits.
    all`). From then on every update refreshes it. A copy byte for byte the plugin's is taken over without a
    question; one the person edited on purpose stays theirs.
 5. **Name what to commit:** `.agents/factory/`, `.githooks/pre-commit`, `.githooks/reference-transaction`, `.gitattributes`, `.gitignore`, the
-   `AGENTS.md` section, `.dca-factory-skills` in each skill folder, the skill copies where the
+   `AGENTS.md` section, the skill copies where the
    project keeps copies — and after a migration the moved files: the profile at the root, `product/epics/`
    with the records beside the stories — and the stories and epics the update gave `created:` (it says how many:
    once, from the commit that added each file, never over a value there). `.dca-factory/` stays out of git — the install writes `/.dca-factory`

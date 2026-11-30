@@ -13,7 +13,8 @@ import subprocess
 import traceback
 import typing
 
-from ..files.pipeline_digest import PIPELINE_FILES, STAMP, pipeline_digest
+from ..files.install_manifest import read_manifest, write_manifest
+from ..files.pipeline_digest import PIPELINE_FILES, pipeline_digest
 from .skill_folders import copy_tree, must, remove, say, warn
 from .sources import gate_field
 
@@ -96,10 +97,10 @@ def copy_pipeline(source: str) -> None:
          executable(".githooks/pre-commit", ".githooks/reference-transaction", GATE, f"{FOLDER}/factory-cli.py"))
     # Which pipeline this project is governed by — committed with the project, so it is the same answer for everyone
     # who checks it out. Deliberately no path and no timestamp: both describe the machine that ran the install.
+    # Its version and contract read from the one version stamp the pipeline has (`dca_factory/contract.py`), into the
+    # install manifest beside the placements it records.
     version, contract = gate_field(GATE, "VERSION") or "", gate_field(GATE, "CONTRACT") or ""
-    with open(STAMP, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(f"plugin: dca-factory\nversion: {version}\ncontract: {contract}\n"
-                     f"files: {' '.join(PIPELINE_FILES)}\nsha256: {pipeline_digest(FOLDER) or ''}\n")
+    write_manifest(read_manifest().released(version, contract, PIPELINE_FILES, pipeline_digest(FOLDER) or ""))
     say(f"factory: gate → {GATE} (version {version}, file contract {contract})")
 
 

@@ -145,7 +145,6 @@ dca-factory.profile.yaml     your build and test commands, one per test source s
 .agents/factory/dca_factory/             the package both are entry points of (stdlib only, no bytecode written)
 .githooks/pre-commit                     the change check on what every commit contains (core.hooksPath)
 .githooks/reference-transaction          gives back the main line's lock a commit held, as its ref update ends
-.claude/skills/.dca-factory-skills       what the install placed there, in which mode, from which kind of source
 ```
 
 ## The project description, before the first story
@@ -373,8 +372,9 @@ has unless `--copy` or `--link` names the other:
   the folder. A clone gets them back with `factory.sh update`; a link that points nowhere is named by
   `status --brief` (the session's start) with the update that relinks it.
 
-`.dca-factory-skills` beside the skills records the mode, the kind of source and every entry the
-install made, and is committed in both modes. Only those entries are the install's to replace or
+The install manifest `.agents/factory/gate.installed` records, per tool folder, the mode, the kind of
+source and every entry the install made (a `skills:` line), and is committed in both modes; `update`
+reads its folders and modes from it alone and says the difference it made. Only those entries are the install's to replace or
 remove: a skill of the project's own — even with a pipeline skill's name — is never adopted or
 overwritten, and a copy from before the list is taken over only when it is byte for byte the
 pipeline's. For Claude Code the install also says that, with the plugin enabled, the same skills are
@@ -523,8 +523,9 @@ or what judges it:
   hook's folder, the architecture suite's rule selection, its test classes. A stage changes one of them only where
   the plan announces it under `## Guarded changes`, with a reason (`GATE-GUARDED`); every other guarded path is
   denied to the tool's edits, and a change nobody announced is refused (`GATE-PIPELINE`).
-- **The hash.** `gate.installed` records a SHA-256 over the installed files. The runner compares it when a run
-  starts — a pipeline that is not the installed one starts nothing — and again before every gate it runs; a
+- **The hash.** `gate.installed` records a SHA-256 over the installed files. The runner reads it when a run and
+  every story start — a pipeline that is not the installed one starts nothing, a newer one an `update` installed
+  while the runner waited is the one the next story runs on — and compares it again before every gate it runs; a
   stage that rewrote the gate stops the run there (exit 7, `pipeline-changed` in the journal, the stop file
   set). `factory.sh update` installs the pipeline again.
 - **The story and the answers.** The story file and every decision's `## Answer` are the person's. A stage window
@@ -900,7 +901,7 @@ entry points of that one package, so they carry the same) and readable with `pyt
 | | What it answers | Who checks it, and how it ends |
 |---|---|---|
 | **file contract** (`CONTRACT`, and `contract:` in the stack profile) | can this gate read this project's files at all | the **gate**, on every run. A profile written for a higher contract is **refused**: this script would ignore whatever the newer contract added, and a key ignored in silence is a check that has quietly gone |
-| **script version** (`VERSION`) | which release governs this project | the **runner**, comparing `.agents/factory/gate.installed` — five machine-neutral lines (plugin, version, contract, the files of the release and their SHA-256) written at install time and **committed with the project** — against the pipeline it finds beside it. A project on an older release of the same contract is valid and says so: an update to run, never a reason to refuse a story |
+| **script version** (`VERSION`) | which release governs this project | the **runner**, comparing `.agents/factory/gate.installed` — the install manifest: machine-neutral lines (plugin, version, contract, the files of the release and their SHA-256, one `skills:` line per tool folder) written by setup and update, the version read from `dca_factory/contract.py` alone, and **committed with the project** — against the pipeline it finds beside it. A project on an older release of the same contract is valid and says so: an update to run, never a reason to refuse a story |
 
 The current file contract is 17: a story's evidence beside its run folder, in `.dca-factory/evidence/<story>/`. `factory.sh update` says when a profile's `contract:` line is to
 be raised.
@@ -971,7 +972,7 @@ before the code existed. Run `--stage test` first, or say why this criterion's t
 
 **A skill I added to the source does not show up.** The entries are made one per skill, so a *new*
 skill needs `factory.sh update`; an edited one is live where the project holds links, and needs the
-update where it holds copies. `.dca-factory-skills` beside them says which.
+update where it holds copies. The `skills:` lines of `.agents/factory/gate.installed` say which.
 
 **A skill link points nowhere.** The version it pointed into was removed from the plugin cache after
 an update, or the checkout moved. `factory.sh update` relinks into the newest pipeline it finds;

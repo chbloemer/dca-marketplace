@@ -36,13 +36,12 @@ GATE_IN_SKILLS = os.path.join("factory-run", "scripts", "story-gate.py")
 
 
 def gate_field(path: str, field: str) -> typing.Optional[str]:
-    """<field> (VERSION, CONTRACT) of the release whose gate is <path>: from the gate where it names it, else from the
-    version stamp beside it; None without the file, "" without the line."""
+    """<field> (VERSION, CONTRACT) of the release whose gate is <path>, read from its one version stamp beside it
+    (`dca_factory/contract.py`) — never from a literal anywhere else; None without the gate or the stamp, "" without the
+    line."""
     if not os.path.isfile(path):
         return None
-    source = path
-    if not re.search(rf"^{field} = ", read(path), re.M):
-        source = os.path.join(os.path.dirname(path), "dca_factory", "contract.py")
+    source = os.path.join(os.path.dirname(path), "dca_factory", "contract.py")
     if not os.path.isfile(source):
         return None
     found = re.search(rf"^{field} = *(.*)$", read(source), re.M)

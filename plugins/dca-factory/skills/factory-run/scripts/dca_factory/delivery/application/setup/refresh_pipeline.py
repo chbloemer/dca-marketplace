@@ -1,7 +1,7 @@
-"""Bring the project up to the newest pipeline found, for exactly the tools it already has, keeping links as links and
-copies as copies. The profile is the project's and is never rewritten; a file contract that moved is said out loud,
-with the profile line to raise. The replacing is the newest runner's, not this one's: a release that adds a file the
-project needs must be able to put it there, even when the project's runner predates it."""
+"""Bring the project up to the newest pipeline found, for exactly the folders its install manifest records, keeping
+links as links and copies as copies. The profile is the project's and is never rewritten; a file contract that moved is
+said out loud, with the profile line to raise. The replacing is the newest runner's, not this one's: a release that adds
+a file the project needs must be able to put it there, even when the project's runner predates it."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import typing
 
 from ....building_blocks import UseCase
 from ..shared.pipeline_install import PipelineInstall, SkillMode
-from .install_steps import install
+from .install_steps import place
 
 
 @dataclasses.dataclass(frozen=True)
@@ -51,18 +51,14 @@ class RefreshPipelineUseCase(RefreshPipelineInputPort):
         runner = port.runner_of(source)
         if runner is not None:
             return HandedOver(port.hand_over(runner, command.mode, command.adopt, source))
-        before = port.stamp()
-        updated = False
-        for tool in port.tools():
-            for folder in port.tool_folders(tool) or []:
-                mode = port.skills_mode(folder)
-                if mode is None:
-                    continue
-                # the mode the project has — unless the person names the other one, which is how a project switches
-                install(port, tool, source, command.mode or mode, command.adopt)
-                updated = True
-        if not updated:
-            install(port, "none", source, SkillMode.LINK if command.mode is SkillMode.LINK else None, command.adopt)
+        # The manifest is the update's one input: the folders it records, each in the mode it records — nothing is
+        # guessed from what a folder holds, so the project's own skills are never taken for the pipeline's.
+        before = port.manifest()
+        for placement in before.placements:
+            # the mode the project has — unless the person names the other one, which is how a project switches
+            place(port, [placement.folder], source, command.mode or placement.mode, command.adopt)
+        if not before.placements:
+            place(port, [], source, SkillMode.LINK if command.mode is SkillMode.LINK else None, command.adopt)
         port.prune_renamed(source)
         port.updated(before, source)
         return Updated(source)

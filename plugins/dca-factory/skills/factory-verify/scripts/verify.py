@@ -244,6 +244,33 @@ PACKAGE_PROBE = ("import importlib, os, sys, types\n"
                  " if not k.startswith('__')})\n")
 
 
+def placed_lines(root, folder=".claude/skills"):
+    """What the install manifest records for a tool folder, in the shape of a list: `mode:`, `source:`, the names."""
+    path = os.path.join(root, ".agents", "factory", "gate.installed")
+    text = open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
+    for line in text.splitlines():
+        words = line.split()
+        if words[:2] == ["skills:", folder] and len(words) >= 4:
+            return [f"mode: {words[2]}", f"source: {words[3]}"] + words[4:]
+    return []
+
+
+def rewrite_placed(root, folder, change):
+    """The manifest's line for <folder> through <change> (names → names, or None: the line goes)."""
+    path = os.path.join(root, ".agents", "factory", "gate.installed")
+    kept = []
+    for line in open(path, encoding="utf-8").read().splitlines():
+        words = line.split()
+        if words[:2] == ["skills:", folder]:
+            names = change(words[4:])
+            if names is None:
+                continue
+            line = " ".join(words[:4] + names)
+        kept.append(line)
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write("\n".join(kept) + "\n")
+
+
 def pipeline_sha(root):
     """The hash `gate.installed` records: one SHA-256 over the installed files' digests, as the runner takes it."""
     folder = os.path.join(root, ".agents", "factory")
@@ -3294,7 +3321,7 @@ exit 0
             with open(os.path.join(skills_dir, own, "SKILL.md"), "w", encoding="utf-8") as handle:
                 handle.write(f"---\nname: {own}\ndescription: the project's own\n---\nOURS\n")
         code, output = run_setup(runner, root, "--tool", "claude", "--from", source, "--copy")
-        manifest = open(os.path.join(skills_dir, ".dca-factory-skills"), encoding="utf-8").read().split()
+        manifest = placed_lines(root)
         check("copies: the project's own skills stay, a same-named one is not overwritten, and the list names only "
               "what the pipeline copied",
               "OURS" in open(os.path.join(skills_dir, "factory-status", "SKILL.md"), encoding="utf-8").read()
@@ -3825,10 +3852,9 @@ exit 0
         code, output = run_runner(os.path.join(root, ".agents", "factory", "factory.sh"), root, "update",
                                   "--from", shell_path(cached), env={"HOME": home})
         carrier_copy = os.path.join(root, ".claude", "skills", "dca-modelling", "SKILL.md")
-        manifest = os.path.join(root, ".claude", "skills", ".dca-factory-skills")
         check("copies: a copied carrier survives an update, also when no neighbour has it any more",
               code == 0 and os.path.isfile(carrier_copy)
-              and "dca-modelling" in open(manifest, encoding="utf-8").read().split(), output.strip().splitlines()[-4:])
+              and "dca-modelling" in placed_lines(root), output.strip().splitlines()[-4:])
     for root in throwaway():
         build_project(root)
         shells = [b for b in ("/bin/bash",) if os.path.isfile(b)] or [BASH]
@@ -4588,7 +4614,8 @@ def verify_setup(runner, verbose=False):
               os.path.isfile(os.path.join(root, ".agents", "factory", "observe.py")) and "observe" in output.lower(),
               output.strip().splitlines()[:2])
         with tmpdir() as fake:
-            write_file(fake, "factory-run/scripts/story-gate.py", 'VERSION = "99.0.0"\nCONTRACT = 99\n')
+            write_file(fake, "factory-run/scripts/story-gate.py", "")
+            write_file(fake, f"factory-run/scripts/{PACKAGE}/contract.py", 'VERSION = "99.0.0"\nCONTRACT = 99\n')
             write_file(fake, "factory-verify/scripts/verify.py", "print('verify: the stand-in machinery ran')\n")
             code, output = run_runner(project_runner(root), root, "verify", "--fixtures",
                                       env={"FACTORY_PLUGIN_DIR": shell_path(fake)})
@@ -4789,10 +4816,9 @@ def verify_setup(runner, verbose=False):
             run_setup(runner, root, "--tool", "claude", "--from", source)
             stale = os.path.join(root, ".claude", "skills", "dca-review")
             os.symlink(os.path.join(gone, "dca-core", "skills", "dca-review"), stale)
-            with open(os.path.join(root, ".claude", "skills", ".dca-factory-skills"), "a", encoding="utf-8") as handle:
-                handle.write("dca-review\n")
+            rewrite_placed(root, ".claude/skills", lambda names: names + ["dca-review"])
             code, output = run_runner(runner, root, "update", "--from", source)
-            listed = open(os.path.join(root, ".claude", "skills", ".dca-factory-skills"), encoding="utf-8").read().split()
+            listed = placed_lines(root)
             check("renames: a link under a renamed skill's old name whose folder is gone is removed by the update, "
                   "and the name leaves the list",
                   not os.path.lexists(stale) and "dca-review" not in listed and "removed the link" in output,
@@ -4811,14 +4837,15 @@ def verify_setup(runner, verbose=False):
         # adding a tool to an installed project from another pipeline version is an update nobody asked for
         build_project(root)
         run_setup(runner, root, "--tool", "none", "--from", source)
-        gate_copy = os.path.join(root, ".agents", "factory", PACKAGE, "contract.py")
-        text = open(gate_copy, encoding="utf-8").read()
-        older = re.sub(r'^VERSION = "[^"]+"', 'VERSION = "0.0.1"', text, count=1, flags=re.M)
-        with open(gate_copy, "w", encoding="utf-8") as handle:
-            handle.write(older)
+        # the installed version is what the install manifest records
+        manifest = os.path.join(root, ".agents", "factory", "gate.installed")
+        text = open(manifest, encoding="utf-8").read()
+        with open(manifest, "w", encoding="utf-8") as handle:
+            handle.write(re.sub(r'(?m)^version: .*$', 'version: 0.0.1', text, count=1))
+        older = open(manifest, encoding="utf-8").read()
         code, output = run_setup(runner, root, "--tool", "codex", "--from", source)
         check("setup: --tool for a new tool refuses to replace an installed pipeline of another version",
-              code == 2 and "update first" in output and open(gate_copy, encoding="utf-8").read() == older
+              code == 2 and "update first" in output and open(manifest, encoding="utf-8").read() == older
               and not os.path.exists(os.path.join(root, ".codex", "skills")), f"exit {code}; {output.strip()[-200:]}")
     if SYMLINKS:
         for root in throwaway():
@@ -4846,7 +4873,7 @@ def verify_setup(runner, verbose=False):
         write_file(root, ".claude/skills/dca-modelling/SKILL.md", "---\nname: dca-modelling\ndescription: modelling v1\n---\n")
         write_file(root, ".claude/skills/dca-knowledge/SKILL.md", "---\nname: dca-knowledge\ndescription: knowledge v1\n---\n")
         skill_text = lambda n: open(os.path.join(root, ".claude", "skills", n, "SKILL.md"), encoding="utf-8").read()
-        listed = lambda: open(os.path.join(root, ".claude", "skills", ".dca-factory-skills"), encoding="utf-8").read().split()
+        listed = lambda: placed_lines(root)
         code, output = run_runner(project_runner(root), root, "update", "--from", shell_path(pipeline))
         check("update: a hand-made copy of a method skill that differs is kept and named with `--adopt`",
               code == 0 and "modelling v1" in skill_text("dca-modelling")
@@ -4908,8 +4935,7 @@ def verify_setup(runner, verbose=False):
     # the install's list names its entries in both modes; the mode follows the source; a project's own
     # skill with a pipeline name survives setup and update; .gitignore carries one line per link
     def manifest_of(root, tool="claude"):
-        path = os.path.join(root, f".{tool}", "skills", ".dca-factory-skills")
-        return open(path, encoding="utf-8").read().splitlines() if os.path.isfile(path) else []
+        return placed_lines(root, f".{tool}/skills")
 
     def ignore_lines(root):
         path = os.path.join(root, ".gitignore")
@@ -4988,7 +5014,7 @@ def verify_setup(runner, verbose=False):
         build_project(root)
         run_setup(runner, root, "--tool", "claude", "--from", source, "--copy")
         skills = os.path.join(root, ".claude", "skills")
-        os.remove(os.path.join(skills, ".dca-factory-skills"))
+        rewrite_placed(root, ".claude/skills", lambda names: None)
         with open(os.path.join(skills, "factory-status", "SKILL.md"), "a", encoding="utf-8") as handle:
             handle.write("# edited by the project\n")
         code, output = run_runner(project_runner(root), root, "update", "--from", source)

@@ -10,13 +10,14 @@ import sys
 import typing
 
 from ....application.shared.pipeline_install import (
-    InstallStopped, PipelineInstall, ProfileOutcome, Proposal, SkillMode, Stop)
+    InstallManifest, InstallStopped, PipelineInstall, Placement, ProfileOutcome, Proposal, SkillMode, Stop)
+from ..files.install_manifest import folder_key, read_manifest
 from ..files.pipeline_digest import STAMP
 from ..stack.commands import posix_shell
 from . import presets as detection
 from .project_files import GATE, agents_block, claude_permissions, copy_pipeline, hooks_path, project_ignores
-from .skill_folders import (InstallFailed, SkillFolder, can_symlink, makedirs, must, prune_renamed_copies,
-                            skills_mode, warn, write_skill_ignores)
+from .skill_folders import (InstallFailed, SkillFolder, can_symlink, makedirs, manifest_field, manifest_names, must,
+                            prune_renamed_copies, skills_mode, warn, write_skill_ignores)
 from .sources import (GATE_IN_SKILLS, RENAMED_KEYS, RENAMED_SKILLS, gate_field, inside, later, method_skill_names,
                       plugin_skills, presets_dir, source_kind)
 
@@ -296,11 +297,24 @@ class PipelineInstaller(PipelineInstall):
     def installed(self) -> bool:
         return os.path.isfile(GATE) and os.path.isfile(".agents/factory/factory.sh")
 
-    def stamp(self) -> typing.Tuple[str, str]:
-        return stamped("version"), stamped("contract")
+    def manifest(self) -> InstallManifest:
+        manifest = read_manifest()
+        if manifest.placements:
+            return manifest
+        # An install from before the manifest's `skills:` lines: its placements read once from the tools' folders —
+        # the list a folder kept, else what it holds; the update writes them into the manifest.
+        for folder in self.tool_dirs():
+            mode = skills_mode(folder)
+            if mode in ("link", "copy"):
+                manifest = manifest.placed(Placement(folder_key(folder), SkillMode(mode),
+                                                     manifest_field(folder, "source") or "checkout",
+                                                     tuple(manifest_names(folder))))
+        return manifest
 
     def version_of(self, source: typing.Optional[str]) -> str:
-        return gate_field(os.path.join(source, GATE_IN_SKILLS) if source else GATE, "VERSION") or ""
+        if source is None:
+            return read_manifest().version or gate_field(GATE, "VERSION") or ""
+        return gate_field(os.path.join(source, GATE_IN_SKILLS), "VERSION") or ""
 
     def tool_source(self, named: typing.Optional[str]) -> typing.Optional[str]:
         source = named or self.own
@@ -325,15 +339,18 @@ class PipelineInstaller(PipelineInstall):
                 found.append(f"{key}: {value} → {new_key}: {new_value}")
         return found
 
-    def updated(self, before: typing.Tuple[str, str], source: str) -> None:
+    def updated(self, before: InstallManifest, source: str) -> None:
         renames = self.profile_renames()
         if renames:
             warn("factory: the profile names skills by their old names — the update writes nothing into it; change:")
             for rename in renames:
                 warn(f"factory:   {rename}")
-        after, after_contract = gate_field(GATE, "VERSION") or "", gate_field(GATE, "CONTRACT") or ""
-        print(f"factory: updated {before[0] or 'an unstamped install'} → {after} (file contract {before[1] or '?'} → "
-              f"{after_contract}) from {source}")
+        manifest = read_manifest()
+        after_contract = manifest.contract
+        print(f"factory: updated {before.version or 'an unstamped install'} → {manifest.version} (file contract "
+              f"{before.contract or '?'} → {after_contract}) from {source}")
+        for line in before.diff(manifest):
+            print(f"factory:   {line}")
         # When each story and epic was written orders the backlog, newest first: filled once from git where it is
         # missing, never over a value there.
         _code, out, err = self.cli(["--backfill-created"], True)
@@ -386,7 +403,7 @@ class PipelineInstaller(PipelineInstall):
             return ProfileOutcome.LACKS
         code = self.presets(folder, "check", PROFILE, *(["brief"] if brief else []))
         if not brief:
-            self.unclassed_hint(gate_field(GATE, "CONTRACT") or "")
+            self.unclassed_hint(read_manifest().contract or gate_field(GATE, "CONTRACT") or "")
         return ProfileOutcome.HOLDS if code == 0 else ProfileOutcome.LACKS
 
     def write_detected(self, key: typing.Optional[str]) -> ProfileOutcome:
@@ -403,7 +420,7 @@ class PipelineInstaller(PipelineInstall):
         # The presets and the carriers come from the pipeline found beside the project — the newest one, which can be
         # an older plugin-cache entry than the copy this project runs: its carriers would replace the project's newer
         # ones. An older source is refused; the one the installed copy came from is named with FACTORY_PLUGIN_DIR.
-        have = gate_field(GATE, "VERSION") or ""
+        have = self.version_of(None)
         gate_there = os.path.join(folder, "..", "..", "scripts", "story-gate.py")
         offered = (gate_field(gate_there, "VERSION") or "") if os.path.isfile(gate_there) else ""
         if have and offered and have != offered and later(have, offered) == have:

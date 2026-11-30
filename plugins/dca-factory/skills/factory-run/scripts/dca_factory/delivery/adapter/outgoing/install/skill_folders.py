@@ -1,10 +1,11 @@
 """A tool's skill folder in the project: what the install placed there, linked or copied, beside what is the project's.
 
-The list an install keeps beside the skills it placed (`<folder>/.dca-factory-skills`): two header lines — the mode
-(`link` or `copy`) and where the source was (`cache` or `checkout`) — then one skill name per line. Committed with the
-project in both modes, so a clone and an update read the mode and the install's own entries from it instead of
-guessing from what the folder holds. An entry the list does not name is the project's, whatever its name. A list from
-before the header (names only) is read as a copy install.
+What the install placed in a folder is its `skills:` line in the install manifest (`files/install_manifest.py`): the
+mode (`link` or `copy`), where the source was (`cache` or `checkout`) and the skill names. Committed with the project in
+both modes, so a clone and an update read the mode and the install's own entries from it instead of guessing from what
+the folder holds. An entry the line does not name is the project's, whatever its name. The list an install from before
+the manifest kept in the folder (`<folder>/.dca-factory-skills`) is read until the next write moves it there; one from
+before its header (names only) is read as a copy install.
 """
 
 from __future__ import annotations
@@ -20,6 +21,8 @@ import sys
 import tempfile
 import typing
 
+from ....application.shared.pipeline_install import Placement, SkillMode
+from ..files.install_manifest import folder_key, read_manifest, write_manifest
 from .sources import PIPELINE_SKILLS, RENAMED_SKILLS, home, is_cache, later, method_skill_dirs, slashed
 
 MANIFEST_NAME = ".dca-factory-skills"
@@ -131,10 +134,12 @@ def entries(folder: str) -> typing.List[str]:
         return []
 
 
-# --- the list beside the skills -------------------------------------------------------------------------------------
+# --- what the install placed in a folder: the install manifest's `skills:` line for it ---------------------------------
 
 
-def manifest_lines(target: str) -> typing.List[str]:
+def legacy_lines(target: str) -> typing.List[str]:
+    """The list an install from before the manifest kept in the folder itself — read only where the manifest has no
+    line for the folder yet; the next write moves it into the manifest."""
     try:
         with open(os.path.join(target, MANIFEST_NAME), encoding="utf-8") as handle:
             return handle.read().splitlines()
@@ -142,62 +147,71 @@ def manifest_lines(target: str) -> typing.List[str]:
         return []
 
 
+def placement_of(target: str) -> typing.Optional[Placement]:
+    placed = read_manifest().placement(folder_key(target))
+    if placed is not None:
+        return placed
+    lines = legacy_lines(target)
+    if not lines and not os.path.isfile(os.path.join(target, MANIFEST_NAME)):
+        return None
+    fields = {k: v.strip() for k, _, v in (line.partition(":") for line in lines if ":" in line)}
+    mode = fields.get("mode") or "copy"                # names only: the list before the header, a copy install
+    return Placement(folder_key(target), SkillMode(mode if mode in ("link", "copy") else "copy"),
+                     fields.get("source", "checkout"), tuple(line for line in lines if line and ":" not in line))
+
+
 def manifest_field(target: str, field: str) -> str:
-    for line in manifest_lines(target):
-        found = re.match(rf"^{field}:\s*(.*)$", line)
-        if found:
-            return found.group(1)
-    return ""
+    placed = placement_of(target)
+    if placed is None:
+        return ""
+    return {"mode": placed.mode.value, "source": placed.source}.get(field, "")
 
 
 def manifest_names(target: str) -> typing.List[str]:
-    return [line for line in manifest_lines(target) if ":" not in line and line]
+    placed = placement_of(target)
+    return list(placed.names) if placed else []
 
 
 def manifest_has(target: str, name: str) -> bool:
     return name in manifest_names(target)
 
 
-def write_manifest(target: str, mode: str, kind: str, names: typing.Sequence[str]) -> None:
-    """The list written whole: `<list>.new`, then put in place."""
-    path = os.path.join(target, MANIFEST_NAME)
-    with open(path + ".new", "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(f"mode: {mode}\nsource: {kind}\n" + "".join(f"{name}\n" for name in names))
-    os.replace(path + ".new", path)
+def record(placement: Placement, target: str) -> None:
+    """<placement> into the install manifest; the folder's own list from before it goes."""
+    write_manifest(read_manifest().placed(placement))
+    legacy = os.path.join(target, MANIFEST_NAME)
+    if os.path.isfile(legacy):
+        os.unlink(legacy)
+
+
+def write_placement(target: str, mode: str, kind: str, names: typing.Sequence[str]) -> None:
+    record(Placement(folder_key(target), SkillMode(mode), kind, tuple(names)), target)
 
 
 def manifest_add(target: str, name: str) -> None:
-    """<name> into the list, once."""
-    path = os.path.join(target, MANIFEST_NAME)
-    if name in manifest_lines(target):
-        return
-    exists = os.path.isfile(path)
-    with open(path, "a", encoding="utf-8", newline="\n") as handle:
-        if not exists:
-            handle.write("mode: link\nsource: checkout\n")
-        handle.write(f"{name}\n")
+    """<name> into the folder's placement, once."""
+    placed = placement_of(target) or Placement(folder_key(target), SkillMode.LINK, "checkout")
+    if name not in placed.names:
+        record(Placement(placed.folder, placed.mode, placed.source, placed.names + (name,)), target)
 
 
 def manifest_drop(target: str, name: str) -> None:
-    path = os.path.join(target, MANIFEST_NAME)
-    if os.path.isfile(path):
-        kept = [line for line in manifest_lines(target) if line != name]
-        with open(path + ".new", "w", encoding="utf-8", newline="\n") as handle:
-            handle.write("".join(f"{line}\n" for line in kept))
-        os.replace(path + ".new", path)
+    placed = placement_of(target)
+    if placed is not None and name in placed.names:
+        record(Placement(placed.folder, placed.mode, placed.source,
+                         tuple(n for n in placed.names if n != name)), target)
 
 
 def skills_mode(target: str) -> str:
     """How the project holds the skills for one tool: `link` (into a checkout or cache — live), `copy` (its own
-    folders — pinned, committed with the project), or "" for a tool it does not use. The list says it; without one
-    the pipeline's own names decide by majority — never one entry, which a project may own itself."""
-    if os.path.islink(target):
-        return "link"
+    folders — pinned, committed with the project), or "" for a tool it does not use. The install manifest says it;
+    only an install from before any list is read from the folder: the pipeline's own names decide by majority — never
+    one entry, which a project may own itself."""
     mode = manifest_field(target, "mode")
     if mode:
         return mode
-    if os.path.isfile(os.path.join(target, MANIFEST_NAME)):
-        return "copy"                                  # names only: the list before the header
+    if os.path.islink(target):
+        return "link"
     links = dirs = 0
     for name in PIPELINE_SKILLS:
         # a link whose target is gone is still a link: the update is what repairs it
@@ -288,7 +302,7 @@ class SkillFolder:
         # The same set a link install gives this tool: for a tool without a plugin mechanism the craft of the method
         # plugins beside the pipeline, not only the carriers the profile already names.
         copy_dirs = [self.source] + ([] if self.plugins else self.method_dirs)
-        if os.path.isfile(os.path.join(target, MANIFEST_NAME)):
+        if placement_of(target) is not None:
             previous = manifest_names(target)                  # links too, when the project switches to copies
         else:
             # A copy from before the list: a folder is taken as the pipeline's only when it is byte for byte the
@@ -347,7 +361,7 @@ class SkillFolder:
             remove(os.path.join(target, name))
             removed += 1
             warn(f"factory: removed {target}/{name} — the pipeline no longer has it")
-        write_manifest(target, "copy", self.kind, names)
+        write_placement(target, "copy", self.kind, names)
         say(f"factory: skills → {target} ({copied} copied{reason}; {kept} of the project's own kept, {removed} removed)")
 
     def link(self) -> None:
@@ -392,7 +406,7 @@ class SkillFolder:
                     link(skill, os.path.join(target, name))
                     names.append(name)
                     linked += 1
-            write_manifest(target, "link", self.kind, names)
+            write_placement(target, "link", self.kind, names)
             if kept > 0:
                 warn(f"factory: left {kept} entry/entries in {target} that are the project's own")
             if pruned > 0:
@@ -416,7 +430,7 @@ class SkillFolder:
                     os.unlink(entry)
                 link(skill, entry)
                 names.append(os.path.basename(skill))
-            write_manifest(target, "link", self.kind, names)
+            write_placement(target, "link", self.kind, names)
             say(f"factory: skills → {target} ({len(names)} linked one by one, beside the carriers the profile names)")
             warn("factory:   'factory.sh update' after a skill is added to the pipeline")
         else:
@@ -436,7 +450,7 @@ class SkillFolder:
                 remove(os.path.join(target, name))
                 link(skill, os.path.join(target, name))
                 names.append(name)
-            write_manifest(target, "link", self.kind, names)
+            write_placement(target, "link", self.kind, names)
             warn(f"factory: skills → {target} (per skill: the directory holds skills of its own"
                  f"{f'; {own_kept} kept' if own_kept > 0 else ''})")
             warn("factory:   'factory.sh update' after a skill is added to the source")

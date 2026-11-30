@@ -19,10 +19,16 @@ def install(port: PipelineInstall, tool: str, named: typing.Optional[str], mode:
     the person or the project's skills ask for; without one the source decides — a plugin cache holds one folder per
     version and drops a version after an update, so a link into it goes stale: copies, pinned and committed. A
     checkout is a developer's: linked, so an edit is live. Where no link can be made, copies anyway."""
-    source = port.install_source(named)
     folders = port.tool_folders(tool)
     if folders is None:
         raise InstallStopped(Stop.USAGE)
+    place(port, folders, named, mode, adopt, tool == "all")
+
+
+def place(port: PipelineInstall, folders: typing.Sequence[str], named: typing.Optional[str],
+          mode: typing.Optional[SkillMode], adopt: typing.Sequence[str], every_tool: bool = False) -> None:
+    """The pipeline's files and the skills into <folders>, as `install` says; the install manifest records each."""
+    source = port.install_source(named)
     # The profile first: the carriers it names are linked by this same run, so the first `run` does not stop in the
     # carrier check.
     port.prepare(source)
@@ -41,7 +47,7 @@ def install(port: PipelineInstall, tool: str, named: typing.Optional[str], mode:
     for folder in folders:
         port.write_ignores(folder, final)
     port.copy_pipeline(source)
-    if tool == "all" or any(port.holds_plugins(folder) for folder in folders):
+    if every_tool or any(port.holds_plugins(folder) for folder in folders):
         port.allow_commands()
     port.project_lines()
     port.closing(folders, source, final)

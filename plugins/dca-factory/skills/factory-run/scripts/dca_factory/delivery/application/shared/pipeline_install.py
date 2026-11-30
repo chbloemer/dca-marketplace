@@ -3,6 +3,7 @@ folders, the pipeline's own files, the stack profile from detection — each ste
 
 from __future__ import annotations
 
+import dataclasses
 import enum
 import typing
 
@@ -47,6 +48,65 @@ class SkillMode(enum.Enum):
 
     LINK = "link"
     COPY = "copy"
+
+
+@dataclasses.dataclass(frozen=True)
+class Placement:
+    """One tool's skill folder as the install placed it: linked or copied, from a cache or a checkout, and the skills
+    that are the install's — every other entry in the folder is the project's."""
+
+    folder: str
+    mode: SkillMode
+    source: str
+    names: typing.Tuple[str, ...] = ()
+
+
+@dataclasses.dataclass(frozen=True)
+class InstallManifest:
+    """What the install placed in the project, how and at which version — the one record setup and update write and
+    the one input an update reads. The version and contract come from the pipeline's version stamp (`contract`) alone."""
+
+    version: str = ""
+    contract: str = ""
+    files: typing.Tuple[str, ...] = ()
+    sha256: str = ""
+    placements: typing.Tuple[Placement, ...] = ()
+
+    def placement(self, folder: str) -> typing.Optional[Placement]:
+        return next((p for p in self.placements if p.folder == folder), None)
+
+    def placed(self, placement: Placement) -> "InstallManifest":
+        """This manifest with <placement> for its folder, in place of the one it had."""
+        kept = tuple(p for p in self.placements if p.folder != placement.folder)
+        return dataclasses.replace(self, placements=tuple(sorted(kept + (placement,), key=lambda p: p.folder)))
+
+    def released(self, version: str, contract: str, files: typing.Sequence[str], sha256: str) -> "InstallManifest":
+        return dataclasses.replace(self, version=version, contract=contract, files=tuple(files), sha256=sha256)
+
+    def diff(self, after: "InstallManifest") -> typing.List[str]:
+        """What changed from this manifest to <after>, one line each — what an update says it did."""
+        lines = []
+        if (self.version, self.contract) != (after.version, after.contract):
+            lines.append(f"pipeline {self.version or 'unstamped'} → {after.version} "
+                         f"(file contract {self.contract or '?'} → {after.contract})")
+        elif self.sha256 != after.sha256:
+            lines.append(f"pipeline {after.version}: files replaced")
+        for folder in sorted({p.folder for p in self.placements + after.placements}):
+            was, now = self.placement(folder), after.placement(folder)
+            if was is None and now is not None:
+                lines.append(f"{folder}: placed as {now.mode.value} ({len(now.names)} skills)")
+            elif now is None and was is not None:
+                lines.append(f"{folder}: no longer placed")
+            elif was is not None and now is not None:
+                if was.mode is not now.mode:
+                    lines.append(f"{folder}: {was.mode.value} → {now.mode.value}")
+                gained = [n for n in now.names if n not in was.names]
+                lost = [n for n in was.names if n not in now.names]
+                if gained:
+                    lines.append(f"{folder}: + {' '.join(gained)}")
+                if lost:
+                    lines.append(f"{folder}: - {' '.join(lost)}")
+        return lines
 
 
 class PipelineInstall(OutputPort, typing.Protocol):
@@ -134,8 +194,9 @@ class PipelineInstall(OutputPort, typing.Protocol):
         """The gate and the runner are in the project."""
         ...
 
-    def stamp(self) -> typing.Tuple[str, str]:
-        """The installed (version, contract), "" where the stamp has none."""
+    def manifest(self) -> InstallManifest:
+        """The install manifest as it is now — for an install from before it, the placements read once from the
+        tools' folders (the migration read)."""
         ...
 
     def version_of(self, source: typing.Optional[str]) -> str:
@@ -150,7 +211,7 @@ class PipelineInstall(OutputPort, typing.Protocol):
         """Copies under a name the method plugins renamed, removed where nobody edited them."""
         ...
 
-    def updated(self, before: typing.Tuple[str, str], source: str) -> None:
+    def updated(self, before: InstallManifest, source: str) -> None:
         """The update said, the backlog's dates filled in, what the profile should raise or add named."""
         ...
 
