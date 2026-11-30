@@ -7,8 +7,8 @@ import typing
 
 from ...domain.model.jump import Jump
 from ...domain.model.profile_facts import ContractNumber
-from ...domain.model.stage import ALL_KINDS, Stage, StoryKind, Trait
-from ...domain.model.verdict import FindingState, Findings, StopKind
+from ...domain.model.stage import ALL_KINDS, Stage, StageName, StoryKind, Trait
+from ...domain.model.verdict import CheckName, FindingState, Findings, StopKind
 from ...domain.model.workflow import Workflow
 from ...domain.model.workflow_rule import OutcomeState, RulePart
 from .pipeline_rules import bind, Bound, DECIDED, restage, rule_of
@@ -34,6 +34,8 @@ class Verdict:
         self.failing_tests: typing.List[str] = []
         #: the refusals that are a person's question, (check, said) — the stop's kind is read from them (`stop`)
         self.asking: typing.List[typing.Tuple[str, str]] = []
+        #: the files the profile's formatter changed before the checks (`format_first`) — journaled with the gate
+        self.formatted: typing.List[str] = []
         self.closed = False
 
     def ok(self, check: str, message: str) -> None:
@@ -216,6 +218,7 @@ def run_checks(run: Run) -> None:
     for entry in (c for c in chosen if switched_off(c)):
         run.result.skip(entry.name, f"not run — {', '.join(b.rule for b in entry.rules)} disabled (state: disabled)")
     chosen = [c for c in chosen if not switched_off(c)]
+    format_first(run)
     for entry in (c for c in chosen if not c.needs_process):
         entry.run(run)
     process = [c for c in chosen if c.needs_process]
@@ -227,6 +230,25 @@ def run_checks(run: Run) -> None:
         return
     for entry in process:
         entry.run(run)
+
+
+#: What the formatter's run reports under: the format check's name, as a note.
+FORMAT = CheckName("format")
+
+
+def format_first(run: Run) -> None:
+    """Formatting is done, never told: the gate after a stage that changes the project's files (it lists them) runs
+    the profile's `formatFix:` before any check, so the red proof, the file list and the format check all judge the
+    formatted tree — in the runner's process and in a stage's own call of its gate alike. The files it changed are
+    the factory's change, journaled with the gate (`formatted=`). A project without `formatFix:` is judged as its
+    stage left it; a gate before its stage formats nothing."""
+    command = str(run.profile.get("formatFix") or "").strip()
+    stage = workflow().stage(StageName(run.stage.name))
+    if not command or before(run) or stage is None or Trait.LISTS not in stage.traits:
+        return
+    fixed = run.runs_port.format_fix(command)
+    run.result.formatted = [place.value for place in fixed.files]
+    run.result.take((fixed.finding(FORMAT),))
 
 
 def before(run: Run) -> bool:

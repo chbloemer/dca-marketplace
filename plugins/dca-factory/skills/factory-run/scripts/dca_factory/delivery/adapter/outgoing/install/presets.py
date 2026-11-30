@@ -60,7 +60,7 @@ SWITCHES = {
     "architecture": "the build, tidy and document gates run it",
     "lint": "the build and tidy gates run it beside the architecture suite",
     "format": "the build and tidy gates run it",
-    "formatFix": "the test, build and tidy stages correct formatting with it",
+    "formatFix": "the gates of the test, build and tidy stages run it before their checks",
     "browser": "the plan takes browser tests for a page",
     "guarded": "a stage changes these only where its plan announces it; the acceptance shows the diff",
     "mutation": "after the judge, the story's tests are measured by the mutants they kill — informational",

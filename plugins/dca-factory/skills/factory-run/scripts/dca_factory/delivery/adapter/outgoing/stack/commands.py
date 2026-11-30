@@ -116,6 +116,43 @@ def run(command: str, cwd: str) -> typing.Tuple[int, str]:
     return code, output
 
 
+def format_tree(command: str, cwd: str) -> typing.Tuple[int, str, typing.List[str]]:
+    """The profile's formatter run over the tree <cwd>: (exit code, output, the files it changed). The files are what
+    git sees differ after the run from before it — a file the formatter left as it was is none; outside a repository
+    none can be named."""
+    def state() -> typing.Dict[str, typing.Optional[str]]:
+        try:                                     # read whole: `git()` strips the first entry's leading blank
+            listed = subprocess.run(["git", "status", "--porcelain", "-z", "--untracked-files=all"], cwd=cwd,
+                                    capture_output=True, text=True, encoding="utf-8", errors="surrogateescape")
+        except OSError:
+            return {}
+        if listed.returncode != 0:
+            return {}
+        out = listed.stdout
+        found: typing.Dict[str, typing.Optional[str]] = {}
+        entries = out.split("\0")
+        at = 0
+        while at < len(entries):
+            entry = entries[at]
+            at += 1
+            if len(entry) < 4:
+                continue
+            if entry[0] in "RC":                  # a rename's source follows it
+                at += 1
+            path = entry[3:]
+            full = os.path.join(cwd, path)
+            if os.path.isfile(full):
+                with open(full, "rb") as handle:
+                    found[path] = hashlib.sha256(handle.read()).hexdigest()
+            else:
+                found[path] = None
+        return found
+    before = state()
+    code, output = run(command, cwd)
+    after = state()
+    return code, output, sorted(path for path, digest in after.items() if before.get(path, "") != digest)
+
+
 def stop_group(process: "subprocess.Popen[str]") -> None:
     """Stop a command and every process it started — a test binary under the test runner under the shell."""
     try:

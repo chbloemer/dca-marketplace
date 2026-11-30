@@ -10,7 +10,9 @@ import contextlib
 import os
 import typing
 
-from ....domain.model.suite_run import CommandRun, RedLedger, SuiteCommands, SuiteRun, TestRun
+from ....domain.model.story_words import Count, Place
+from ....domain.model.story_state import Detail
+from ....domain.model.suite_run import CommandRun, FormatFix, RedLedger, SuiteCommands, SuiteRun, TestRun
 from ..files.decision_record_files import answered_decisions
 from ..files.design_files import read_invariant_rows
 from ..files.journal_files import journal_append
@@ -23,7 +25,7 @@ from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_di
 from ..files.test_files import locate_tests
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .breaks import apply_break, break_copy, break_limit, stopped_at, break_patch, break_path, characterization_tests, qualify_selector
-from .commands import test_command_keys
+from .commands import format_tree, tail, test_command_keys
 from .suite_runs import command_run, suite_commands, suite_run, SuiteOwner
 from .test_runs import red_ledger, run_tests, WholeRuns
 from ....application.shared.stage_runs import StageRuns
@@ -62,6 +64,10 @@ class StageRunFiles(StageRuns):
 
     def command(self, command: str) -> CommandRun:
         return command_run(self._cwd, command, self._profile)
+
+    def format_fix(self, command: str) -> FormatFix:
+        code, output, files = format_tree(command, self._cwd)
+        return FormatFix(Detail(command), Count(code), Detail(tail(output)), tuple(Place(f) for f in files))
 
     def suite(self, key: str, command: str, story: typing.Optional[str], mapping: Mapping,
               already: typing.Optional[typing.Tuple[int, str, typing.Dict[typing.Tuple[str, str], str]]] = None,

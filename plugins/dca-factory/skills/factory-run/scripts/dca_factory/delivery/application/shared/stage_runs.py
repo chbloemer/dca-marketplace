@@ -8,7 +8,7 @@ from ...domain.model.story_state import Judged
 import typing
 
 from ....building_blocks import OutputPort
-from ...domain.model.suite_run import CommandRun, RedLedger, SuiteCommands, SuiteRun, TestRun
+from ...domain.model.suite_run import CommandRun, FormatFix, RedLedger, SuiteCommands, SuiteRun, TestRun
 
 Mapping = typing.Mapping[str, typing.Sequence[str]]
 Located = typing.Mapping[str, str]
@@ -43,6 +43,10 @@ class StageRuns(OutputPort, typing.Protocol):
         ...
 
     def command(self, command: str) -> CommandRun:
+        ...
+
+    def format_fix(self, command: str) -> FormatFix:
+        """The profile's formatter run over the tree, with the files it changed."""
         ...
 
     def suite(self, key: str, command: str, story: typing.Optional[str], mapping: Mapping,

@@ -11750,6 +11750,46 @@ def verify_worktrees(runner, verbose=False):
               and "# kinder" in read(root, ".agents/factory/story-gate.py"),
               f"exit {code}; {output.strip()[-300:]}")
 
+    # WP-243 #37: formatting is done, never told — with `formatFix:` the gate after a writing stage formats before its
+    # checks and journals what it changed, so a stage's unformatted code costs no round; without it the format check
+    # judges the tree as the stage left it; and no told rule asks a stage to run the formatter
+    for with_fix in (True, False):
+        for root in throwaway():
+            profile = "compile: true\nformat: sh fmt-check.sh\n" + ("formatFix: sh fmt-fix.sh\n" if with_fix else "")
+            log, env = fixture(root, [], profile=profile, extra=(
+                ("fmt-check.sh", "! grep -rq UNFORMATTED src/main\n"),
+                ("fmt-fix.sh", 'for f in src/main/*.txt; do grep -v UNFORMATTED "$f" > "$f.fmt"; mv "$f.fmt" "$f"; '
+                               'done\n')))
+            script = open(os.path.join(root, "stand-in.sh"), encoding="utf-8").read().replace(
+                "    printf '%s\\n' \"$FACTORY_STORY\" > \"src/main/$FACTORY_STORY.txt\"",
+                "    printf '%s\\nUNFORMATTED\\n' \"$FACTORY_STORY\" > \"src/main/$FACTORY_STORY.txt\"", 1)
+            with open(os.path.join(root, "stand-in.sh"), "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(script)
+            subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qam", "stand-in"],
+                           cwd=root, capture_output=True)
+            code, output = run_runner(runner, root, "run", "--story", "STORY-1", env=env)
+            journal = "\n".join(read(root, os.path.join(".dca-factory", "evidence", "STORY-1", name))
+                                for name in ("journal.tsv", "journal.running.tsv"))
+            build_gates = [l for l in journal.splitlines() if "\tgate\tbuild\t" in l]
+            if with_fix:
+                check("format: with `formatFix:` the gate after the build stage formats before its checks, journals the "
+                      "files it changed, and the story is delivered without a round",
+                      "UNFORMATTED\\n" in script and code == 0 and story_delivered(root, "STORY-1")
+                      and "UNFORMATTED" not in read(root, "src/main/STORY-1.txt")
+                      and any("formatted=src/main/STORY-1.txt" in l for l in build_gates)
+                      and not os.path.isfile(os.path.join(root, ".dca-factory/evidence/STORY-1/.rounds")),
+                      f"exit {code}; {build_gates}; {output.strip().splitlines()[-6:]}")
+            else:
+                check("format: without `formatFix:` the format check judges the tree as the stage left it and refuses",
+                      code != 0 and not story_delivered(root, "STORY-1")
+                      and any("fail=" in l and "format" in l.split("fail=")[1].split("\t")[0] for l in build_gates),
+                      f"exit {code}; {build_gates}; {output.strip().splitlines()[-6:]}")
+    told_dir = os.path.join(os.path.dirname(os.path.abspath(runner)), "workflow", "rules", "stage")
+    told = [name for name in os.listdir(told_dir)
+            if "formatFix" in open(os.path.join(told_dir, name), encoding="utf-8").read()
+            and "the runner runs `formatFix:` after you" not in open(os.path.join(told_dir, name), encoding="utf-8").read()]
+    check("format: no told rule asks a stage to run the formatter", told == [], told)
+
     # the story's commit holds what the stages changed and listed: an untracked file the gates' own commands left
     # (a report nobody ignored) stays out of it and is named
     for root in throwaway():

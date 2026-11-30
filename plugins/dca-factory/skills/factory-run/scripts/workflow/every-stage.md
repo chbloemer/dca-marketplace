@@ -105,10 +105,6 @@ tag: <one word from the list below>
 
 <!-- rule: STAGE-COMMON-35 -->
 
-## The formatter runs last
-
-<!-- rule: STAGE-COMMON-36 -->
-
 ## A picture of what you built
 
 <!-- rule: STAGE-COMMON-37 -->

@@ -46,7 +46,6 @@ Output: the production code and `.dca-factory/runs/<story>/build.md`.
 <!-- rule: STAGE-BUILD-4A -->
 <!-- rule: STAGE-BUILD-5 -->
 <!-- rule: STAGE-BUILD-6 -->
-<!-- rule: STAGE-BUILD-7 -->
 <!-- rule: STAGE-BUILD-8 -->
 <!-- rule: STAGE-BUILD-9 -->
 

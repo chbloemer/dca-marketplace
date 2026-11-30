@@ -48,7 +48,6 @@ Output: the test sources and `.dca-factory/runs/<story>/tests.md`. **No** produc
 <!-- rule: STAGE-TEST-6 -->
 <!-- rule: STAGE-TEST-7 -->
 <!-- rule: STAGE-TEST-8 -->
-<!-- rule: STAGE-TEST-9 -->
 
 ## Ask, do not recall
 

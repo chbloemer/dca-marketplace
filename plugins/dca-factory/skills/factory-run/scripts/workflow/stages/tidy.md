@@ -48,7 +48,6 @@ change what the code *does*.
 <!-- rule: STAGE-TIDY-5 -->
 <!-- rule: STAGE-TIDY-6 -->
 <!-- rule: STAGE-TIDY-7 -->
-<!-- rule: STAGE-TIDY-8 -->
 <!-- rule: STAGE-TIDY-9 -->
 <!-- rule: STAGE-TIDY-10 -->
 

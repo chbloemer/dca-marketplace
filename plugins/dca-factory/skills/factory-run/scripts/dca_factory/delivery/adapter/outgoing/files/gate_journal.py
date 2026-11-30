@@ -53,6 +53,9 @@ def gate_fields(result: Verdict, args: typing.Any, code: int) -> typing.List[str
         asked = sorted(set(failed) - set(result.refused_checks()))
         if asked:
             fields.append(f"asked={','.join(asked)}")
+    if result.formatted:
+        # what the profile's formatter changed before the checks: the factory's change, not the stage's
+        fields.append(f"formatted={','.join(result.formatted[:FAILING_TESTS_KEPT])}")
     if result.flaky:
         fields.append(f"flaky={','.join(dict.fromkeys(result.flaky))}")
     refused_rules = list(dict.fromkeys(f"{check}/{rule}" for state, check, said in result.entries if state == "fail"

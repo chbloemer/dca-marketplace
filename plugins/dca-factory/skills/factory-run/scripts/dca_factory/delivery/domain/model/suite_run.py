@@ -181,6 +181,25 @@ class SuiteRule(Value):
         return tuple(dict.fromkeys(found))
 
 
+class FormatFix(Value):
+    """The profile's `formatFix:` run by the factory over a stage's work before its gate judges it: the command, its
+    exit code, the end of its output, and the files it changed — the factory's own change, journaled with the gate."""
+
+    command: Detail
+    code: Count
+    output: Detail
+    files: typing.Tuple[Place, ...] = ()
+
+    def finding(self, check: CheckName) -> Finding:
+        """A note — never a refusal: the format check (where the stage's gate runs it) decides what is left."""
+        if self.code.value != 0:
+            return check.note(Said(f"`{self.command.value}` exited {self.code.value} — the format check decides:\n"
+                                   f"{self.output.value}"))
+        touched = ", ".join(f.value for f in self.files)
+        return check.note(Said(f"`{self.command.value}` ran before the checks"
+                               + (f" and formatted {touched}" if touched else " and changed nothing")))
+
+
 class CommandRun(Value):
     """One run of a profile command: the command, its exit code, the end of its output, where it came from when
     the gate did not start it, and the suite rules its failing test cases named in the reports it wrote."""
