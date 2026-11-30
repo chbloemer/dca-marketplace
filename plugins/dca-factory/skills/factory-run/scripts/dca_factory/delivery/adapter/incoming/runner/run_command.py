@@ -32,7 +32,7 @@ class RunSession(typing.Protocol):
     def checkpoint(self) -> None: ...
     def cli(self, *args: str, quiet: bool = True, merge: bool = False, cwd: typing.Optional[str] = None,
             env: typing.Optional[typing.Mapping[str, str]] = None) -> typing.Tuple[int, str]: ...
-    def guard_pipeline_start(self) -> int: ...
+    def take_pipeline(self) -> int: ...
     def take_checkout(self) -> int: ...
     def release(self) -> None: ...
     def drop_lock(self) -> int: ...
@@ -184,13 +184,13 @@ def run_start(run: typing.Any, options: argparse.Namespace) -> int:
                 run.reset_rounds(story, start)
         run.gate_first = True
         if not options.dry_run:
-            code = run.take_checkout() or run.guard_pipeline_start()
+            code = run.take_checkout() or run.take_pipeline()
             if code:
                 return int(code)
             run.gates.fresh_window(story, "--from" if options.start else "the resumed run")
         return int(run.run_story(story, tool, start, options.dry_run))
     if not options.dry_run:
-        code = run.take_checkout() or run.guard_pipeline_start()
+        code = run.take_checkout() or run.take_pipeline()
         if code:
             return int(code)
     return int(run.run_backlog(tool, options.watch, max(1, min(3600, options.interval)), options.dry_run))

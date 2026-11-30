@@ -199,7 +199,7 @@ class Run(ProfileSource):
         self.read_dirs: typing.List[str] = []
         self.tool_in_flight = ""
         self.request_in_flight = ""         # the request whose process runs: a window it opens is its to measure
-        self.pipeline_sha = os.environ.get("FACTORY_RUNNER_PIPELINE_SHA", "")
+        self.pipeline_sha = ""              # the stamp's hash, read at every story's start (`take_pipeline`)
         self.claimed = False
         self.lock_held = False
         self.sleeping = False
@@ -384,39 +384,34 @@ class Run(ProfileSource):
             finally:
                 flush()
 
-    def guard_pipeline_start(self) -> int:
+    def take_pipeline(self) -> int:
+        """At the run's start and at every story's and request's start: the pipeline's identity is what the install
+        stamp records, read from disk each time — never one held from an earlier start, so an `update` installed while
+        the runner waited is the pipeline the next story runs on. A pipeline on disk that is not the one the stamp
+        records was changed by hand: nothing starts."""
         stamp = os.path.join(self.home, STAMP)
         if not os.path.isfile(stamp):
+            self.pipeline_sha = ""
             return 0
-        self.pipeline_sha = self.pipeline_hash() or ""
-        if not self.pipeline_sha:
+        now = self.pipeline_hash() or ""
+        if not now:
+            self.pipeline_sha = ""
             return 0
         stamped = next((line.split(":", 1)[1].strip() for line in read_text(stamp).splitlines()
                         if line.startswith("sha256:")), "")
         if not stamped:
             err(f"factory: {STAMP} carries no hash (installed before 0.68.0) — the gates compare against the pipeline as it")
             err("factory:   is now; 'factory.sh update' records one.")
-        elif stamped != self.pipeline_sha:
+            self.pipeline_sha = now
+            return 0
+        if stamped != now:
             err(f"factory: the installed pipeline is not the one {STAMP} records — a file under .agents/factory/ changed")
             err("factory:   since the install. Nothing was started; 'factory.sh update' installs it again.")
             return 7
+        if self.pipeline_sha and self.pipeline_sha != stamped:
+            err("factory: the pipeline was updated while the runner waited — the next story runs on it")
+        self.pipeline_sha = stamped
         return 0
-
-    def take_updated_pipeline(self) -> None:
-        """Before a story or a request starts as a process of its own: a pipeline `update` installed while this runner
-        waited is the one the new process loads, so it is the one its gates compare against — taken only where the
-        install's stamp records it, so a file changed by hand under .agents/factory/ still stops the run."""
-        if not self.pipeline_sha:
-            return
-        stamp = os.path.join(self.home, STAMP)
-        now = self.pipeline_hash()
-        if not now or now == self.pipeline_sha or not os.path.isfile(stamp):
-            return
-        stamped = next((line.split(":", 1)[1].strip() for line in read_text(stamp).splitlines()
-                        if line.startswith("sha256:")), "")
-        if stamped == now:
-            err("factory: the pipeline was updated while the runner waited — the next process runs on it")
-            self.pipeline_sha = now
 
     def guard_pipeline(self, stage: str, story: str) -> int:
         """Before every gate the runner runs: the pipeline is still the one the run started with."""
@@ -1304,6 +1299,9 @@ class Run(ProfileSource):
         with the run folder named absolutely and FACTORY_HOME naming this checkout; delivered, its worktree goes."""
         if dry:
             return self.run_stages(story, tool, start, dry)
+        code = self.take_pipeline()
+        if code:
+            return code
         # Several factories on one backlog (WP-93): the story is claimed on the remote before anything runs —
         # another factory's claim skips it, a branch rule or an id collision stops for a person.
         if claim_config_here(self.home):
@@ -1382,9 +1380,8 @@ class Run(ProfileSource):
         return argv
 
     def request_env(self) -> typing.Dict[str, str]:
-        self.take_updated_pipeline()
         env = self.home_env()
-        env.update(FACTORY_RUNNER_WORKER=self.worker, FACTORY_RUNNER_PIPELINE_SHA=self.pipeline_sha,
+        env.update(FACTORY_RUNNER_WORKER=self.worker,
                    FACTORY_RUNNER_PYTHON=self.py)
         return env
 
@@ -1441,6 +1438,9 @@ class Run(ProfileSource):
         """One request worked (`WorkRequestUseCase`): what it said and its exit — 0 when it is done (and gone), 3 when
         its skill asked a person (waiting), 1 when it failed (kept, `error:`)."""
         self.profile()
+        code = self.take_pipeline()
+        if code:
+            return RequestWorked(1, [])
         return self.cases.work_request(self, request_id, tool)
 
     def press(self, kind_name: str, fields: typing.Mapping[str, str], words: str, by: str) -> RequestFacts:
@@ -1515,8 +1515,7 @@ class Run(ProfileSource):
                 "--builder", options.builder, "--verifier", options.verifier]
         argv += ["--max-stages", str(options.max_stages)] if options.max_stages else []
         argv += ["--story-budget", str(options.story_budget)] if options.story_budget else []
-        self.take_updated_pipeline()
-        env = dict(os.environ, FACTORY_RUNNER_WORKER=self.worker, FACTORY_RUNNER_PIPELINE_SHA=self.pipeline_sha)
+        env = dict(os.environ, FACTORY_RUNNER_WORKER=self.worker)
         flush()
         process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
 
