@@ -38,11 +38,10 @@ order: 8
        it answers from a stub that already holds the value — **it reads back its stub.** The plan gate refuses an
        adapter shape whose `Then` names no control, message, hint, page, status, or quoted text beyond the `When`'s
        input (`adapter-shape`).
-     - **Thrown or returned refusals is the project's choice, never the plan's.** Read `product/tech.md` (or `tech:`):
-       `Refusals (<context>): thrown | returned`, else `Refusals: thrown | returned`; no line → the context's existing
-       use cases (closed result with refusal cases, or thrown failure types). Name it in `## Context`
-       (`refusals: <style> — <where read>`). Neither, in a story that refuses → stop once with `## needs-human` (choose -
-       returned is the method's preferred style, thrown is allowed -, record the line in tech.md). Never pick one; never a returned refusal beside a thrown one in one context.
+     - **Thrown or returned refusals is the project's choice, never the plan's**: the skeleton's `refusals:` line.
+       None there → the context's existing use cases (closed result with refusal cases, or thrown failure types),
+       named in `## Context` (`refusals: <style> — <where read>`); neither, in a story that refuses → stop once with
+       `## needs-human` (record the line in tech.md).
    - **`browser-only (<why>)`** — a `Then` only a browser observes (a countdown, a script's reaction to a click, a
      notification, anything after load). Needs a browser runner. `browser: none` → plan the next level and name what
      it cannot show. No `browser:` line and no runner → stop once with `## needs-human` (set one up, or record

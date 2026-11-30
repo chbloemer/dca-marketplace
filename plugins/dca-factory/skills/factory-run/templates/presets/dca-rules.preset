@@ -6,3 +6,4 @@ order: 20
 detect.contains: **/Cargo.toml :: dca-rules
 architecture: cargo test --workspace dca_
 lint: cargo clippy --workspace --all-targets -- -D clippy::disallowed_types -D clippy::disallowed_methods
+experimentalRules: Cargo.toml :: ^\s*experimental\s*=\s*(.+)$

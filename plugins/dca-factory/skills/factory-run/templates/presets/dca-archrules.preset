@@ -1,3 +1,4 @@
 kind: governance
 order: 20
 detect.contains: **/*.csproj **/*.props :: DomainCentric\.ArchRules
+experimentalRules: **/dca-archunit.properties :: ^\s*dca\.rules\.experimental\s*=\s*(\S+)

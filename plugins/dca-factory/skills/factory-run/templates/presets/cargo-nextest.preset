@@ -18,3 +18,4 @@ filterFlag: -E
 filterFormat: "test(/(^|::){method}$/)"
 testReport: target/nextest/ci/junit.xml
 covers.test: **
+title.e2eTest: name

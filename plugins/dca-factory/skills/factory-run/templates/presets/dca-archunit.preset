@@ -2,3 +2,4 @@
 kind: governance
 order: 10
 detect.contains: **/*.gradle **/*.gradle.kts **/pom.xml :: dca-archunit
+experimentalRules: **/dca-archunit.properties :: ^\s*dca\.rules\.experimental\s*=\s*(\S+)

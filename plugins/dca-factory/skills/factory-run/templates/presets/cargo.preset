@@ -11,4 +11,5 @@ e2eTest: cargo test --workspace
 filterFormat: "{method}"
 testEvidence: exit-code
 covers.test: **
+title.e2eTest: name
 integration: none

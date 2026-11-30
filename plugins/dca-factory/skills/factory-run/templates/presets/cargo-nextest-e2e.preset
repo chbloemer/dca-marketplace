@@ -14,4 +14,6 @@ filterFlag: -E
 filterFormat: "test(/(^|::){method}$/)"
 testReport: target/nextest/ci/junit.xml
 covers.test: **
-covers.e2eTest: e2e/** crates/e2e/**
+covers.e2eTest: e2e/, crates/e2e/
+covers.test.integration: tests/, crates/*/tests/
+title.e2eTest: name

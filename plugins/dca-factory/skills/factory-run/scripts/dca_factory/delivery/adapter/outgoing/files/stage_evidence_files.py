@@ -73,6 +73,8 @@ from .delivery_files import (
 from .decision_record_files import NOTHING
 from .kept_files import bare_path, row_cells
 from .plan_stamp import plan_origin
+from .plan_fact_files import declared_suffixes, plan_changes, plan_context, rendered_facts
+from ....domain.model.plan_facts import ChangeRow, DeclaredSuffix, PlanFactsHeld
 from .judge_rows_files import judge_rows
 from .round_questions import cited_places, judge_sent_back, judged_defects
 from .domain_types import changed_domain_types
@@ -409,6 +411,17 @@ class StageEvidenceFiles(StageEvidence):
                           frozenset(ScenarioKey(k) for k in both),
                           tuple(PlannedTest(ScenarioKey(k), Selector(t) if t else None)
                                 for k, t in adapter_tests(self._runs, story.value)))
+
+    def plan_facts(self, story: Story) -> typing.Optional[PlanFactsHeld]:
+        path = os.path.join(self._runs, story.id.value, "plan.md")
+        if not os.path.isfile(path):
+            return None
+        text = read_text(path)
+        return PlanFactsHeld(
+            tuple(Detail(line) for line in rendered_facts(self._cwd, self._profile, story.content.context.value)),
+            tuple(DeclaredSuffix(Detail(kind), Detail(suffix)) for kind, suffix in declared_suffixes(self._cwd)),
+            tuple(Detail(line) for line in plan_context(text)),
+            tuple(ChangeRow(Detail(element), Detail(kind)) for element, kind in plan_changes(text)))
 
     def plan_origin(self, story: StoryId) -> PlanOrigin:
         return plan_origin(self._runs, story.value)

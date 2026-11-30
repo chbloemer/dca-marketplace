@@ -12,6 +12,4 @@ order: 5
 # STAGE-PLAN-5
 
 5. Name the changing elements in the project's vocabulary (aggregates, value objects, domain events, use cases with
-   ports, adapters, read models): new or changed, layer and package/namespace as this project lays them out. Each
-   name carries the suffix `dca.profile.yaml` declares for its kind — the architecture suite refuses any other, and a
-   plan the build must rename was not read.
+   ports, adapters, read models): new or changed, layer and package/namespace as this project lays them out.

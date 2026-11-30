@@ -13,8 +13,7 @@ order: 5
 
 4. Use the project's building blocks and conventions (markers, base types, layout, error handling); its architecture
    suite is binding.
-   - Expected refusals take the `## Context` style — returned as a case of the use case's closed result (each case with
-     the project's refusal marker) or thrown as the project's failure type — never both in one context.
+   - Expected refusals take `## Context`'s `refusals:` style — a case of the closed result or the failure type.
    - **Decide, then write**: every refusal before the first write.
    - A failure an output port declares: its contract's type, thrown by the adapter, caught by its concrete type in the
      use case, never a base type; no incoming adapter catches a base type that would also catch it.

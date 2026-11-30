@@ -11,7 +11,5 @@ order: 15
 
 # STAGE-PLAN-9D
 
-9d. **Every field and parameter of a new domain type has its type in the plan.** Where the project's architecture
-   check refuses a bare primitive or a bare text in the domain (its rules say so — read them before you plan types),
-   name the value type for each such field — new ones under `## Changes`, with the one invariant it holds or "none" —,
-   so the build writes them first instead of meeting the refusal.
+9d. **Every field and parameter of a new domain type has its type in the plan**; a bare type `## Context` says the
+   rule suite refuses gets a value type — new ones under `## Changes`, with the one invariant it holds or "none".

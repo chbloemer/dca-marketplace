@@ -63,6 +63,7 @@ SWITCHES = {
     "formatFix": "the gates of the test, build and tidy stages run it before their checks",
     "browser": "the plan takes browser tests for a page",
     "guarded": "a stage changes these only where its plan announces it; the acceptance shows the diff",
+    "experimentalRules": "the plan skeleton names the bare types the rule suite refuses, and the plan gate holds them",
     "mutation": "after the judge, the story's tests are measured by the mutants they kill — informational",
 }
 #: What decides whether a gate is green, beside the profile itself — proposed as `guarded:`. The commit hook's
@@ -318,6 +319,8 @@ def switch(key: str) -> str:
         key = "test"
     if key.startswith("covers."):
         return f"says which tests `{key[len('covers.'):]}:` runs"
+    if key.startswith("title."):
+        return f"the test gate reads an end-user test's title the way `{key[len('title.'):]}:` reports it"
     if key.startswith("carrier."):
         return f"the {key[len('carrier.'):]} role is carried by that skill"
     if key.startswith("review."):

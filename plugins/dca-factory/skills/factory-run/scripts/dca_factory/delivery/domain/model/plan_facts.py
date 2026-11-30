@@ -196,3 +196,41 @@ class PlanOrigin(Value):
         if self.stamp is PlanStamp.BEFORE_STAMPS:
             return ContractNumber(min(profile.value, UNSTAMPED_PLAN_CONTRACT.value))
         return profile
+
+
+class DeclaredSuffix(Value):
+    """A suffix the method's configuration declares for one kind of element — `use case` → `UseCase`."""
+
+    kind: Detail
+    suffix: Detail
+
+    def misses(self, row: ChangeRow) -> bool:
+        """Whether a `## Changes` row of this kind names its element without the suffix."""
+        same = [" ".join(text.lower().replace("_", " ").replace("-", " ").split())
+                for text in (row.kind.value, self.kind.value)]
+        return same[0] == same[1] and not row.element.value.strip("` ").endswith(self.suffix.value)
+
+
+class ChangeRow(Value):
+    """A row of the plan's `## Changes`: the element and its kind."""
+
+    element: Detail
+    kind: Detail
+
+
+class PlanFactsHeld(Value):
+    """What the plan skeleton rendered from the profile, the rule selection and the technical description, against
+    what the plan holds: each fact line still in `## Context`, each changed element with its kind's suffix."""
+
+    facts: typing.Tuple[Detail, ...]
+    suffixes: typing.Tuple[DeclaredSuffix, ...]
+    context: typing.Tuple[Detail, ...]
+    changes: typing.Tuple[ChangeRow, ...]
+
+    def missing_facts(self) -> typing.Tuple[Detail, ...]:
+        held = {" ".join(line.value.split()) for line in self.context}
+        return tuple(fact for fact in self.facts if " ".join(fact.value.split()) not in held)
+
+    def unsuffixed(self) -> typing.Tuple[ChangeRow, ...]:
+        return tuple(row for row in self.changes
+                     if any(s.misses(row) for s in self.suffixes))

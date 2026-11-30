@@ -318,16 +318,48 @@ def command_for(
     #
     #     covers.test: **                  this command runs every test in the project
     #     covers.test: tests/, src/it/     it runs the tests under these paths
+    #     covers.test.integration: crates/*/tests/   under every folder the layout puts them in
     #
+    # A pattern is the layout's convention, so a new module's tests are covered without a profile line. The most
+    # specific pattern wins across the commands: more literal segments first, then fewer wildcards — a named folder
+    # before the convention it is an exception to, the convention before `**`.
     # The installer writes it where it can tell; a human corrects it where it cannot.
+    best_scope: typing.Optional[typing.Tuple[typing.Tuple[int, int], str]] = None
     for key in test_command_keys(profile):
         scope = profile.get(f"covers.{key}")
         if not scope or not profile.get(key):
             continue
-        for prefix in (part.strip() for part in scope.split(",")):
-            if prefix == "**" or (prefix and joined.startswith(prefix.rstrip("/").lstrip("./"))):
-                return key, profile[key]
+        for pattern in scope_patterns(scope):
+            rank = scope_rank(pattern, joined)
+            if rank is not None and (best_scope is None or rank > best_scope[0]):
+                best_scope = (rank, key)
+    if best_scope:
+        return best_scope[1], profile[best_scope[1]]
     return None, None
+
+
+def scope_patterns(scope: str) -> typing.List[str]:
+    """A `covers.<key>:` value's patterns — separated by commas or blanks, without `./` and a closing `/`."""
+    cleaned = (part.strip().lstrip("./").rstrip("/") for part in re.split(r"[,\s]+", str(scope)) if part.strip())
+    return [part or "**" for part in cleaned]
+
+
+def scope_rank(pattern: str, path: str) -> typing.Optional[typing.Tuple[int, int]]:
+    """How specifically the folder pattern holds `path` — (literal segments, −wildcard segments) — or None.
+
+    A pattern names a folder and everything under it: `tests`, `crates/*/tests`, `e2e/**`; `*` stands for one
+    segment's characters, `**` for any number of segments."""
+    parts = [part for part in pattern.split("/") if part]
+    regex = ""
+    for part in parts:
+        if part == "**":
+            regex += "(?:[^/]+/)*"
+        else:
+            regex += "".join("[^/]*" if c == "*" else "[^/]" if c == "?" else re.escape(c) for c in part) + "/"
+    if not re.match(regex, path + "/"):
+        return None
+    wild = sum(1 for part in parts if any(c in part for c in "*?"))
+    return len(parts) - wild, -wild
 
 
 def discriminates(

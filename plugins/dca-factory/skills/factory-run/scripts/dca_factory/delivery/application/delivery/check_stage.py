@@ -127,7 +127,7 @@ CHECKS: typing.List[Check] = []
 
 #: The order the checks run in, whichever module registers them: the story and the profile first, then what the
 #: stage left, the tests last.
-ORDER = ("story", "contract", "status", "epic", "depends-on", "outcome", "story-words", "story-review", "rounds", "suites", "decisions", "minor-question", "plan", "adapter-shape", "guarded", "plan-adopts", "document",
+ORDER = ("story", "contract", "status", "epic", "depends-on", "outcome", "story-words", "story-review", "rounds", "suites", "decisions", "minor-question", "plan", "adapter-shape", "plan-facts", "guarded", "plan-adopts", "document",
          "pipeline", "owned", "brief", "adopt", "integrate", "plan-kept", "tests-mapped", "files-listed", "invariants", "test-design", "spec-delta",
          "spec-tests", "spec-shape", "tests-committed", "tests-real", "tests-planned", "tests-assert-then", "plan-files", "round-scope", "fix-cause", "invariants-cover", "size", "red-proof", "tests", "invariant-breaks",
          "red-reproof", "commands")

@@ -34,10 +34,16 @@
 #              failing test from a runner that never ran one
 # covers.<key> which tests a command runs, where its own text does not say: `**` for every
 #              test in the project (`dotnet test` on a solution), or a comma-separated list
-#              of path prefixes. Needed because whether a pathless command runs everything
+#              of folders, each a pattern of the layout (`crates/*/tests/`: every module's tests, so a
+#              new module needs no line here); the most specific folder wins. Needed because whether a pathless command runs everything
 #              or one source set is knowledge about that build tool — the gate refuses to
 #              guess it, and running the wrong task would call a criterion covered that
 #              nothing executes
+# title.<key>  how the runner of that command reports an end-user test, so the gate reads its title there:
+#              `name` where it reports the function alone (Rust's harness, nextest) — the name in words is
+#              the title (`shows_version_line`); a regular expression with `{method}` whose first group is
+#              the title, for a form the gate does not know; unset, the display name the declaration gives
+#              (`@DisplayName`, `DisplayName =`), else a string literal that is the title
 # browser      the browser runner's name (`playwright`, or the one the project uses) when the end-user
 #              tests drive a real browser (e2eTest runs them) — any value but `none` means "has one"; `none`
 #              when the project deliberately has none. With `none` the plan may fall back to a lower
@@ -174,6 +180,9 @@
 # mockMarkers  how a test declares a double, comma-separated, where the built-in list (Mockito, Moq, NSubstitute,
 #              FakeItEasy, unittest.mock, Jest, Vitest) does not cover the stack — the test gate refuses a criterion's
 #              integrated or end-to-end test that doubles its input port (`tests-real`)
+# experimentalRules  where the project's rule selection opts in to the experimental rules, as `<glob> :: <pattern>`
+#              whose first group is the opt-in (`all`, `true`, or the rule ids) — a governance preset writes it.
+#              The plan skeleton names the bare types the rule suite then refuses, and the plan gate holds them
 # symbolDefinition  how the stack declares a code symbol, as a regular expression with `{name}` for the symbol —
 #              where a review cites `<file>#<Symbol>`, the gate finds the definition by it and the cited word in
 #              the block below it. Absent: the name after a declaring word (class, interface, struct, trait, fn,
@@ -221,7 +230,7 @@
 # Which gate file contract this profile is written for. The gate refuses a run when the number is
 # higher than the gate it is asked to run against — the project would be relying on keys that copy
 # of the script does not know, and a key ignored in silence is a check that has quietly gone.
-contract: 46
+contract: 47
 
 release: required
 compile: {{COMPILE_COMMAND}}

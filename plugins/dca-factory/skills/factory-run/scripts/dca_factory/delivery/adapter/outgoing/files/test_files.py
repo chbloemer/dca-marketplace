@@ -212,18 +212,21 @@ def words(text: str) -> str:
     return " ".join(re.findall(r"[a-z0-9]+", text.lower()))
 
 
-def carries_title(path: str, method: str, title: str) -> bool:
-    """The test is reported under the title: its display name where the declaration gives one, else a string
-    literal that is the title — never the words somewhere in a comment or another test. A Rust test has no display
-    name — its harness and nextest report the function alone —, so there the function's name read in words is the
-    title (`shows_version_line` carries "Shows version line"); a title a function name cannot spell takes a `Title:`
-    line it can."""
-    if path.endswith(".rs"):
+def carries_title(path: str, method: str, title: str, extractor: str = "") -> bool:
+    """The test is reported under the title, read the way the profile's `title.<command>:` says the runner names it:
+    `name` — the runner reports the function alone, so its name read in words is the title (`shows_version_line`
+    carries "Shows version line"); a regular expression with `{method}` — its first group, in the test's file, is the
+    title; unset — its display name where the declaration gives one, else a string literal that is the title, never
+    the words somewhere in a comment or another test."""
+    if extractor == "name":
         return bool(words(title)) and words(method) == words(title)
+    text = read_text(path) if os.path.isfile(path) else ""
+    if extractor:
+        found = re.search(extractor.replace("{method}", re.escape(method)), text, re.M)
+        return found is not None and bool(found.groups()) and unescape_literal(found.group(1)) == title
     display = display_name_of(path, method)
     if display is not None:
         return display == title
-    text = read_text(path) if os.path.isfile(path) else ""
     return any(unescape_literal(m.group(2)) == title
                for m in re.finditer(r"""(["'`])((?:\\.|(?!\1).)*)\1""", text))
 
@@ -241,7 +244,8 @@ def mapped_tests(cwd: str, profile: typing.Mapping[str, typing.Any], body: str,
             command = command_for(profile, path)[0] if path else None
             title = None
             if path and command in ("e2eTest", "test.journey") and key in titles:
-                carries = carries_title(os.path.join(cwd, path), selector.split("#", 1)[-1], titles[key])
+                carries = carries_title(os.path.join(cwd, path), selector.split("#", 1)[-1], titles[key],
+                                        str(profile.get(f"title.{command}", "") or "").strip())
                 title = TitleCheck(Detail(titles[key]), carries)
             rows.append(MappedTest(ScenarioKey(key), Selector(selector), Place(path) if path else None,
                                    CommandKey(command) if command else None, title))

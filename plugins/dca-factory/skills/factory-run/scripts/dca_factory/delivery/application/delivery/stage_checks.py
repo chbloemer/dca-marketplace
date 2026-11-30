@@ -27,6 +27,7 @@ from ...domain.service.spec_checks import SpecChecks
 from ...domain.service.story_checks import StoryChecks
 from ...domain.service.test_checks import TestChecks
 from ...domain.service.then_checks import ThenChecks
+from ...domain.service.plan_fact_checks import PlanFactChecks
 from .apply_answer import ApplyAnswerCommand
 from .check_stage import check, Run
 from ..shared.pipeline_workflow import workflow
@@ -46,6 +47,8 @@ INVARIANTS_COVER_CONTRACT = ContractNumber(36)
 MINOR_QUESTION_CONTRACT = ContractNumber(36)
 #: The contract that holds the plan to what its gate passed, once a later stage ran.
 PLAN_KEPT_CONTRACT = ContractNumber(38)
+#: The plan holds the facts its skeleton rendered from the project's files (WP-243 #39).
+PLAN_FACTS_CONTRACT = ContractNumber(47)
 TESTS_MAPPED = CheckName("tests-mapped")
 
 
@@ -295,6 +298,12 @@ def _tests_planned(run: Run) -> None:
 def _adapter_shape(run: Run) -> None:
     if plan_held_to(run).value >= ADAPTER_SHAPE_CONTRACT.value:
         run.result.take(ThenChecks.adapter_shape(run.story, run.evidence))
+
+
+@check("plan-facts", stages=("plan",), rule="GATE-PLAN-FACTS", judges_output=True)
+def _plan_facts(run: Run) -> None:
+    if plan_held_to(run).value >= PLAN_FACTS_CONTRACT.value:
+        run.result.take(PlanFactChecks.held(run.story, run.evidence))
 
 
 @check("invariants-cover", stages=("build", "tidy"), kinds=frozenset((StoryKind.STORY,)), rule="GATE-INVARIANTS-COVER")

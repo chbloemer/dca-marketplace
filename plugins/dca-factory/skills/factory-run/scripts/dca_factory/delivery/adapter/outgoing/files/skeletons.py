@@ -30,6 +30,7 @@ from .kept_files import read_red_digests
 from .story_layout import file_digest
 from .snapshots import git_tree, listed_files, snapshot_reason, tree_changes
 from .stage_evidence_files import contract_of
+from .plan_fact_files import rendered_facts
 from .story_layout import journeys_hold, find_story, story_kind
 from ..spec.story_spec_files import story_spec
 
@@ -410,16 +411,22 @@ def without_stale_rows(text: str, named: typing.Dict[str, typing.List[str]]) -> 
     return "\n".join(kept).rstrip("\n") + "\n", dropped
 
 
-PLAN_SKELETON = ("# Plan — {story} · source: {source}\n\n## Context\n\n## Changes\n| Element | Kind | Location | New or changed | Evidence |\n"
+PLAN_SKELETON = ("# Plan — {story} · source: {source}\n\n## Context\n{facts}\n## Changes\n| Element | Kind | Location | New or changed | Evidence |\n"
                  "| --- | --- | --- | --- | --- |\n\n## Acceptance criteria\n{rows}\n\n## Spec delta\n{delta}\n\n## Invariants\n\n## Files\n\n## Glossary proposals\n| Term | Context | Definition |\n|---|---|---|\n\n"
                  "## Open assumptions\n")
 
 
 #: A task's plan (WP-106): what changes in the code and where — no criteria, no levels; a spec delta only of criteria
 #: moved between features, where the task regroups its context by feature.
-TASK_PLAN_SKELETON = ("# Plan — {story} · source: {source}\n\n## Context\n\n## Changes\n| Element | Kind | Location | New or changed | Evidence |\n"
+TASK_PLAN_SKELETON = ("# Plan — {story} · source: {source}\n\n## Context\n{facts}\n## Changes\n| Element | Kind | Location | New or changed | Evidence |\n"
                       "| --- | --- | --- | --- | --- |\n\n## Spec delta\n\n## Invariants\n\n## Files\n\n## Glossary proposals\n| Term | Context | Definition |\n|---|---|---|\n\n"
                       "## Open assumptions\n")
+
+
+def facts_block(cwd: str, front: typing.Mapping[str, typing.Any]) -> str:
+    """The facts the project's files state for this story's plan, one `- ` line each — the plan gate holds them."""
+    facts = rendered_facts(cwd, read_profile(resolve_profile(None, cwd)), str(front.get("context") or "").strip())
+    return "".join(f"- {fact}\n" for fact in facts)
 
 
 def source_word(story_path: str) -> str:
@@ -446,7 +453,8 @@ def plan_skeleton(runs: str, story_id: str, cwd: str = ".") -> int:
         os.makedirs(folder, exist_ok=True)
         with open(target, "w", encoding="utf-8") as handle:
             handle.write(brief_line(runs, story_id, stage_of(Role.PLANS))
-                         + TASK_PLAN_SKELETON.format(story=story_id, source=source_word(story_path)))
+                         + TASK_PLAN_SKELETON.format(story=story_id, source=source_word(story_path),
+                                                     facts=facts_block(cwd, read_front_matter(story_path)[0])))
         print(f"factory: {runs}/{story_id}/plan.md — a task's skeleton: no criteria; a spec delta only of moves")
         return 0
     rows = "\n".join(f"- {key}  →  level: " for key, _text in criteria)
@@ -464,7 +472,8 @@ def plan_skeleton(runs: str, story_id: str, cwd: str = ".") -> int:
     os.makedirs(folder, exist_ok=True)
     with open(target, "w", encoding="utf-8") as handle:
         handle.write(brief_line(runs, story_id, stage_of(Role.PLANS))
-                     + PLAN_SKELETON.format(story=story_id, rows=rows, delta=delta, source=source_word(story_path)))
+                     + PLAN_SKELETON.format(story=story_id, rows=rows, delta=delta, source=source_word(story_path),
+                                          facts=facts_block(cwd, front)))
     print(f"factory: {runs}/{story_id}/plan.md — the skeleton with {len(criteria)} criterion key(s) under `## Acceptance criteria`")
     return 0
 

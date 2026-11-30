@@ -284,6 +284,8 @@ PROFILE_KEYS = frozenset((
     "mockMarkers",
     # how a code symbol is declared, where the built-in pattern does not read the stack — a review's anchor (WP-243)
     "symbolDefinition",
+    # where the rule selection opts in to experimental rules, `<glob> :: <pattern>` — the plan's facts (WP-243)
+    "experimentalRules",
     # the platforms the gate hosts run on — a criterion only another platform can prove is a release question (WP-243)
     "gate.platforms",
     # the tool a run starts its units with where `--tool` names none (WP-95); `tool.<unit>` per unit
@@ -323,7 +325,7 @@ PROFILE_KEYS = frozenset((
 #: Key families: `<prefix><name>`, with an open list of names — a test command (`test.integration`), what a
 #: command covers (`covers.test`), a carrier (`carrier.build`), a perspective's reviewer (`review.ddd`), a model
 #: (`model.claude`, `model.claude.tidy`; the model check holds tool and stage).
-PROFILE_FAMILIES = ("test.", "covers.", "carrier.", "review.", "model.", "tool.", "effort.", "layer.")
+PROFILE_FAMILIES = ("test.", "covers.", "title.", "carrier.", "review.", "model.", "tool.", "effort.", "layer.")
 
 
 def unknown_profile_keys(profile: typing.Mapping[str, typing.Any]) -> typing.List[typing.Tuple[str, typing.Optional[str]]]:

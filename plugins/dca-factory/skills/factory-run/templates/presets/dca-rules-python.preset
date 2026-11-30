@@ -5,3 +5,4 @@ kind: governance
 order: 22
 detect.contains: pyproject.toml :: ^\[tool\.dca\]
 architecture: {python} -m dca_rules && {python} -m mypy
+experimentalRules: pyproject.toml :: ^\s*experimental\s*=\s*(.+)$

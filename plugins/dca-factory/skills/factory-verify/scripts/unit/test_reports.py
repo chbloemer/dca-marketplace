@@ -142,12 +142,30 @@ class OutcomeFor(Reports):
         self.assertEqual(test_reports.display_name_of(path, "wrapped"), "A title too long for one line")
         self.assertIsNone(test_reports.display_name_of(path, "before"))
 
-    def test_a_rust_test_carries_its_title_as_its_function_name_in_words(self):
-        path = self.file("show_the_version.rs", "#[test]\nfn shows_version_line() {}\n")
-        self.assertTrue(test_files.carries_title(path, "shows_version_line", "Shows version line"))
-        self.assertTrue(test_files.carries_title(path, "shows_json_view", "Shows JSON view"))
-        self.assertFalse(test_files.carries_title(path, "prints_version", "Shows version line"))
-        self.assertFalse(test_files.carries_title(path, "shows_version_line", ""))
+    def test_one_rule_reads_the_title_the_way_the_profile_says_whatever_the_language(self):
+        # the extractor is profile data: the same rule reads a Rust and a Java title, no file suffix decides
+        rust = self.file("show_the_version.rs", "#[test]\nfn shows_version_line() {}\n")
+        java = self.file("ShowTheVersion.java", '@DisplayName("Shows version line")\nvoid showsVersion() {}\n')
+        self.assertTrue(test_files.carries_title(rust, "shows_version_line", "Shows version line", "name"))
+        self.assertTrue(test_files.carries_title(rust, "shows_json_view", "Shows JSON view", "name"))
+        self.assertFalse(test_files.carries_title(rust, "prints_version", "Shows version line", "name"))
+        self.assertFalse(test_files.carries_title(rust, "shows_version_line", "", "name"))
+        self.assertTrue(test_files.carries_title(java, "showsVersion", "Shows version line"))
+        # a Rust file without the profile's extractor is read like any other: no `.rs` branch
+        self.assertFalse(test_files.carries_title(rust, "shows_version_line", "Shows version line"))
+        # a Java file the profile says reports function names is read by the name, like Rust
+        self.assertFalse(test_files.carries_title(java, "showsVersion", "Shows version line", "name"))
+        self.assertTrue(test_files.carries_title(java, "shows_version_line", "Shows version line", "name"))
+
+    def test_a_pattern_extractor_reads_the_title_from_its_first_group(self):
+        path = self.file("version.spec.ts", 'test("Shows version line", async () => {})\n')
+        self.assertTrue(test_files.carries_title(path, "x", "Shows version line", r'test\("([^"]*)"'))
+        self.assertFalse(test_files.carries_title(path, "x", "Shows other", r'test\("([^"]*)"'))
+
+    def test_no_language_branch_reads_a_test_title(self):
+        import inspect
+        source = inspect.getsource(test_files.carries_title)
+        self.assertNotRegex(source, r"""endswith\(\s*["']\.""")
 
 
 class Usage(Reports):

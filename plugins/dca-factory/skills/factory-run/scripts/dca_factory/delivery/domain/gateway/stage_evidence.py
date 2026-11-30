@@ -19,7 +19,8 @@ from ..model.delivery_facts import (
     StoryPass)
 from ..model.guarded import GuardedFacts
 from ..model.design_facts import ChangedDomainType, ContextMapFacts, InvariantFacts, PortName
-from ..model.plan_facts import Amendments, HandOverName, HandOverSize, PlanAdoption, PlanLevels, PlannedFile, PlanOrigin
+from ..model.plan_facts import (
+    Amendments, HandOverName, HandOverSize, PlanAdoption, PlanFactsHeld, PlanLevels, PlannedFile, PlanOrigin)
 from ..model.profile_facts import ContractNumber, GateRelease, InstructionFile, ModelKey, ProfileText, UnknownKey
 from ..model.story_words import Count, Place, RowId, Selector
 from ..model.suite_run import CommandKey
@@ -113,6 +114,11 @@ class StageEvidence(DomainGateway, typing.Protocol):
 
     def plan_levels(self, story: StoryId) -> typing.Optional[PlanLevels]:
         """The levels the story's plan gave — None where it has no plan yet."""
+        ...
+
+    def plan_facts(self, story: Story) -> typing.Optional[PlanFactsHeld]:
+        """The facts the plan skeleton renders for the story, against the plan's `## Context` and `## Changes` —
+        None where it has no plan yet."""
         ...
 
     def plan_origin(self, story: StoryId) -> PlanOrigin:
