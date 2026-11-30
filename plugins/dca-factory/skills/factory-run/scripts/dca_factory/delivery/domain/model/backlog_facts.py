@@ -88,12 +88,13 @@ class DecidedRecord(Value):
 
 
 class ProposalFacts(Value):
-    """The terms the plan proposed, whether the project keeps a glossary, and the terms neither in one nor named
-    open."""
+    """The terms the plan proposed, whether the project keeps a glossary, the terms neither in one nor named
+    open, and the lines under `## Glossary proposals` that are no proposal of the form the plan's contract prescribes."""
 
     proposed: Count
     _has_glossary: bool
     missing: typing.Tuple[Detail, ...]
+    unread: typing.Tuple[Detail, ...] = ()
 
     @property
     def has_glossary(self) -> bool:

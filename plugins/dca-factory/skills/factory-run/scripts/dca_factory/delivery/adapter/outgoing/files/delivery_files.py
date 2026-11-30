@@ -3,6 +3,7 @@ plan's proposed terms and the glossaries, the review perspectives, the installed
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import re
 import typing
@@ -40,28 +41,65 @@ def proposal_words(term: str) -> typing.Set[str]:
     return {w for w in words if w}
 
 
-#: A proposal may name the context whose glossary takes it: `- <term> — <context>: <definition>`.
-PROPOSAL_CONTEXT = re.compile(r"^(.*?)\s+[—–-]\s+`?([a-z][a-z0-9-]*)`?$")
-#: The same after the code word's parenthesis with a comma: `- <term> (<code>), <context>: <definition>`.
-PROPOSAL_CONTEXT_AFTER_CODE = re.compile(r"^(.*\))\s*,\s*`?([a-z][a-z0-9-]*)`?$")
+#: From this contract on the plan writes its glossary proposals as a table — `| Term | Context | Definition |` — and
+#: the gate reads the term and the context from their cells; a plan held to an older contract wrote list items, read
+#: by `listed_proposals`.
+PROPOSAL_TABLE_CONTRACT = 45
+PROPOSAL_COLUMNS = ("term", "context", "definition")
 
 
-def proposal_parts(item: str) -> typing.Tuple[str, str]:
-    """(term, context) of a proposal's head — the part before the colon; context "" where it names none."""
-    head = item.strip().strip("`*")
-    match = PROPOSAL_CONTEXT.match(head) or PROPOSAL_CONTEXT_AFTER_CODE.match(head)
-    return (match.group(1).strip().strip("`*"), match.group(2)) if match else (head, "")
+@dataclasses.dataclass(frozen=True)
+class GlossaryProposal:
+    """One term a plan proposes, with the context whose glossary takes it — "" for the story's own."""
+    term: str
+    context: str = ""
 
 
-def plan_proposals(plan: str) -> typing.List[str]:
-    """The terms a plan proposes under `## Glossary proposals`: the part before the colon of each list item, without a
-    named context (`— <context>`)."""
-    return [term for term, _context in plan_proposal_parts(plan)]
+@dataclasses.dataclass(frozen=True)
+class PlanProposals:
+    """The plan's `## Glossary proposals`: the proposals read, and the lines in it that are no proposal of the form
+    the plan's contract prescribes — never dropped quietly."""
+    proposals: typing.Tuple[GlossaryProposal, ...]
+    unread: typing.Tuple[str, ...] = ()
 
 
-def plan_proposal_parts(plan: str) -> typing.List[typing.Tuple[str, str]]:
-    """(term, context) of every proposal under `## Glossary proposals`; context "" where the item names none."""
-    proposals: typing.List[typing.Tuple[str, str]] = []
+def plan_proposals(plan: str, contract: int) -> PlanProposals:
+    """The plan's glossary proposals as the plan held to <contract> wrote them: the table's cells by the header's
+    names from `PROPOSAL_TABLE_CONTRACT` on, the list items before it."""
+    lines = section_lines(plan)
+    if contract < PROPOSAL_TABLE_CONTRACT:
+        return PlanProposals(tuple(listed_proposals(lines)))
+    found: typing.List[GlossaryProposal] = []
+    unread: typing.List[str] = []
+    names: typing.List[str] = []
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if not stripped.startswith("|"):
+            unread.append(stripped)
+            continue
+        cells = [c.strip() for c in stripped.strip("|").split("|")]
+        if not names:
+            names = [c.lower() for c in cells]
+            if names[:2] != list(PROPOSAL_COLUMNS[:2]):
+                unread.append(stripped)
+                names = []
+            continue
+        if set("".join(cells)) <= set("-: "):
+            continue
+        cell = dict(zip(names, cells))
+        term = cell.get("term", "").strip("`*").strip()
+        if term:
+            found.append(GlossaryProposal(term, cell.get("context", "").strip("`").strip()))
+        else:
+            unread.append(stripped)
+    return PlanProposals(tuple(found), tuple(unread))
+
+
+def section_lines(plan: str) -> typing.List[str]:
+    """The lines under the plan's `## Glossary proposals`."""
+    lines: typing.List[str] = []
     collecting = False
     for line in plan.splitlines():
         if line.strip().lower().startswith("## glossary proposals"):
@@ -69,9 +107,28 @@ def plan_proposal_parts(plan: str) -> typing.List[typing.Tuple[str, str]]:
             continue
         if collecting and line.startswith("## "):
             break
-        if collecting and line.strip().startswith("-") and ":" in line:
-            proposals.append(proposal_parts(line.strip()[1:].split(":", 1)[0]))
-    return proposals
+        if collecting:
+            lines.append(line)
+    return lines
+
+
+#: Contract < 45 only: a listed proposal may name its context after its term — `- <term> — <context>: …` or
+#: `- <term> (<code>), <context>: …` — read from the head as those plans wrote it.
+LISTED_CONTEXT = re.compile(r"^(.*?)\s+[—–-]\s+`?([a-z][a-z0-9-]*)`?$")
+LISTED_CONTEXT_AFTER_CODE = re.compile(r"^(.*\))\s*,\s*`?([a-z][a-z0-9-]*)`?$")
+
+
+def listed_proposals(lines: typing.Sequence[str]) -> typing.List[GlossaryProposal]:
+    """The proposals of a plan held to a contract before `PROPOSAL_TABLE_CONTRACT`: the head before the colon of each
+    list item, read as it was then."""
+    found: typing.List[GlossaryProposal] = []
+    for line in lines:
+        if line.strip().startswith("-") and ":" in line:
+            head = line.strip()[1:].split(":", 1)[0].strip().strip("`*")
+            match = LISTED_CONTEXT.match(head) or LISTED_CONTEXT_AFTER_CODE.match(head)
+            found.append(GlossaryProposal(match.group(1).strip().strip("`*"), match.group(2)) if match
+                         else GlossaryProposal(head))
+    return found
 
 
 #: A source file of the project's code: the gate reads no profile key for where the code lives, so it reads every

@@ -64,7 +64,7 @@ from .decision_record_files import (
     record_of,
     decisions_store, needs_human_ids, read_decisions, record_path)
 from .epic_files import epic_dependency_problem
-from .findings_files import confirmed_classes, confirmed_defects, findings_path, findings_rows, project_findings_path
+from .findings_files import confirmed_defects, findings_path, FindingsRow, findings_rows, project_findings_path
 from .owned_files import owned_changes, regard_gate_line
 import glob
 from .delivery_files import (
@@ -130,7 +130,7 @@ def closes_of(front: Front) -> typing.List[str]:
     return [str(item).strip() for item in items if str(item).strip()]
 
 
-def closed_rows(row_id: str) -> typing.Tuple[typing.Optional[str], typing.Optional[typing.Sequence[str]]]:
+def closed_rows(row_id: str) -> typing.Tuple[typing.Optional[str], typing.Optional[FindingsRow]]:
     """(findings file, row) for `<story>#<n>`, or `<name>#<n>` of a project finding file (`<product>/findings/<name>.md`,
     where no story has that id) — the file None where neither or the row is not there."""
     match = CLOSES_ROW.match(row_id)
@@ -140,7 +140,7 @@ def closed_rows(row_id: str) -> typing.Tuple[typing.Optional[str], typing.Option
         path = findings_path(find_story(place("epics"), match.group(1)))
     except GateError:
         path = project_findings_path(match.group(1))
-    row = next((r for r in findings_rows(path) if r[0] == match.group(2)), None)
+    row = next((r for r in findings_rows(path) if r.n == match.group(2)), None)
     return (path if row else None), row
 
 
@@ -341,7 +341,7 @@ class StageEvidenceFiles(StageEvidence):
 
     def finding_row(self, row: RowId) -> typing.Optional[RowState]:
         path, found = closed_rows(row.value)
-        return RowState(found[6]) if path and found else None
+        return RowState(found.status) if path and found else None
 
     def decisions(self, story: Story) -> DecisionsFacts:
         story_id = story.id.value
@@ -939,12 +939,14 @@ class StageEvidenceFiles(StageEvidence):
 
     def proposals(self, story: StoryId) -> typing.Optional[ProposalFacts]:
         plan = self._run_file(story, "plan.md")
-        proposals = plan_proposals(plan) if plan is not None else []
-        if not proposals:
+        read = plan_proposals(plan, contract_of(self._profile)) if plan is not None else None
+        if read is None or not (read.proposals or read.unread):
             return None
+        proposals = [p.term for p in read.proposals]
+        unread = tuple(Detail(line) for line in read.unread)
         files = glossary_files(self._cwd, self._profile)
         if not files:
-            return ProposalFacts(Count(len(proposals)), False, ())
+            return ProposalFacts(Count(len(proposals)), False, (), unread)
         corpus = "\n".join(read_text(f).lower() for f in files)
         # a term is named open only under `## Not documented` of document.md — a row the pipeline pre-filled under
         # `## Glossary` names it, it does not account for it
@@ -960,7 +962,7 @@ class StageEvidenceFiles(StageEvidence):
         missing = [term for term in proposals
                    if not any(word in corpus for word in proposal_words(term))
                    and not any(word in open_section for word in proposal_words(term))]
-        return ProposalFacts(Count(len(proposals)), True, tuple(Detail(m) for m in missing))
+        return ProposalFacts(Count(len(proposals)), True, tuple(Detail(m) for m in missing), unread)
 
     def reviews(self, story: StoryId) -> PerspectiveReports:
         folder = os.path.join(self._runs, story.value, "reviews")
@@ -980,7 +982,7 @@ class StageEvidenceFiles(StageEvidence):
             read.append(name)
         known = {name for name, _carrier in perspectives_of(self._profile)}
         judge = os.path.join(self._runs, story.value, "judge.md")
-        named = [row[0].strip().lower() for row in confirmed_defects(read_text(judge))] if os.path.isfile(judge) else []
+        named = [row.perspective.strip().lower() for row in confirmed_defects(read_text(judge))] if os.path.isfile(judge) else []
         unknown = sorted({n or "—" for n in named if n not in known})
         return PerspectiveReports(tuple(Detail(r) for r in read), tuple(Detail(m) for m in missing),
                            tuple(Detail(m) for m in malformed), tuple(Detail(u) for u in unknown))
@@ -990,8 +992,8 @@ class StageEvidenceFiles(StageEvidence):
         if not os.path.isfile(judge):
             return ()
         text = read_text(judge)
-        return tuple(ClassedFinding(Detail(row[1]), Detail(target), Detail(kind), Detail(qualifier))
-                     for row, (target, kind, qualifier) in zip(confirmed_defects(text), confirmed_classes(text)))
+        return tuple(ClassedFinding(Detail(row.where), Detail(row.target), Detail(row.kind), Detail(row.qualifier))
+                     for row in confirmed_defects(text))
 
     def pipeline(self, story: StoryId) -> PipelineFacts:
         records = sorted(glob.glob(os.path.join(evidence_dir(self._runs, story.value), "changed-*.txt")))

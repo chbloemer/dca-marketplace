@@ -108,8 +108,10 @@ refusals: thrown | returned — <where it was read>   (only where a criterion re
 - `<path>` — <why the story changes what judges it>   (a path of the guarded set: the stack profile or a
                                        glob of its `guarded:`; the gate checks both, `guarded`)
 
-## Glossary proposals
-- <term>: <definition>            (omit the section when there are none)
+## Glossary proposals              (omit the section when there are none)
+| Term | Context | Definition |
+|---|---|---|
+| <term> | <context whose glossary takes it; empty for the story's own> | <definition> |
 
 ## Open assumptions
 - <assumption from the story that the plan rests on>   (a known gap it defers stays a gap: the judge keeps it as a finding)

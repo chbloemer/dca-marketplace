@@ -352,7 +352,8 @@ TASK_REGROUP = (
 #: A task's plan that moves one criterion into a feature it brings in.
 TASK_MOVE_PLAN = (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Spec delta\n- adds feature detail\n"
                   "- moves shows-the-name: context → detail\n\n## Glossary proposals\n"
-                  "- Detail (detail): what a reader sees of one widget — Type: Feature\n")
+                  "| Term | Context | Definition |\n|---|---|---|\n"
+                  "| Detail (detail) | | what a reader sees of one widget — Type: Feature |\n")
 
 #: A project finding (WP-146): a flaky test's row in product/findings/flaky.md, which a task closes as `flaky#1`.
 FLAKY_FINDING = ("product/findings/flaky.md",
@@ -5107,6 +5108,9 @@ def verify_setup(runner, verbose=False):
           "DCA-TAC-015/020", not ports, ports[:8])
     cycles = architecture.cycle_findings(package)
     check("package: no import cycle among the package's modules", not cycles, cycles[:4])
+    placed_rows = architecture.row_findings(package)
+    check("package: a table reader's row is read by its field's name, never unpacked by its place",
+          not placed_rows, placed_rows[:4])
     entries = {name: open(os.path.join(os.path.dirname(runner), name), encoding="utf-8").read()
                for name in ("story-gate.py", "factory-cli.py")}
     check("package: story-gate.py and factory-cli.py are entry points — a Python older than 3.12 refused, bytecode in "
@@ -7187,7 +7191,7 @@ def run_groups(args):
               "document", 0, must_pass=("delivered", "findings"), text=("closed flaky#1",)),
          dict(story=TASK.replace("closes: [STORY-0#1]", "closes: [flaky#1]"), tests=None,
               document="# Document\n\n## Glossary\n(none)\n", extra_sources=TASK_SOURCES + (FLAKY_FINDING,),
-              after=lambda root: [] if "| 1 | flaky | com.example.OtherTest#holds | minor |  | flaky | fix it | done |"
+              after=lambda root: [] if "| 1 | flaky | com.example.OtherTest#holds | minor | introduced |  |  | flaky | fix it | done |"
               in read_or_empty(os.path.join(root, "product/findings/flaky.md")) else
               [f"the row is not done: {read_or_empty(os.path.join(root, 'product/findings/flaky.md'))[-300:]}"])),
         (Case("task: a task with an acceptance criterion is refused — a criterion is behaviour, a story's", "plan", 1,
@@ -7223,8 +7227,8 @@ def run_groups(args):
                                                  "# Plan\n\n## Rows already fixed\n- STORY-0#1: the helper is gone "
                                                  "from today's code\n\n## Rows left open\n- STORY-0#3: the word "
                                                  "`stale` in the command's output\n")),
-              after=lambda root: [] if (lambda text: "| 1 | clean-code | src/main/Page.java:12 | minor | a helper "
-                                        "nothing calls | remove it | done |" in text
+              after=lambda root: [] if (lambda text: "| 1 | clean-code | src/main/Page.java:12 | minor | introduced "
+                                        "|  |  | a helper nothing calls | remove it | done |" in text
                                         and "| name it | open |" in text)(
                   read_or_empty(os.path.join(root, "product/epics/sample/STORY-0/findings.md")))
               else [read_or_empty(os.path.join(root, "product/epics/sample/STORY-0/findings.md"))[-400:]])),
@@ -7710,19 +7714,19 @@ def run_groups(args):
         (Case("document: a proposed term is found in the glossary by its code word", "document", 0,
               must_pass=("glossary",)),
          dict(green=both_green, ledger=both_green, document=DOCUMENT, extra_sources=(
-             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Glossary proposals\n- Titel (title): the text of a task\n"),
+             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Glossary proposals\n| Term | Context | Definition |\n|---|---|---|\n| Titel (title) | | the text of a task |\n"),
              ("src/main/java/com/example/glossary.md", "# Glossary\n\n### Title\n\n**Definition:** the text.\n\n**Type:** Value Object\n")))),
         (Case("document: a proposed term is found by the domain word before the parenthesis", "document", 0,
               must_pass=("glossary",)),
          dict(green=both_green, ledger=both_green, document=DOCUMENT, extra_sources=(
-             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Glossary proposals\n- Titel (title): the text of a task\n"),
+             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Glossary proposals\n| Term | Context | Definition |\n|---|---|---|\n| Titel (title) | | the text of a task |\n"),
              ("src/main/java/com/example/glossary.md", "# Glossary\n\n### TITEL (TaskTitle)\n\n**Definition:** the text.\n\n**Type:** Value Object\n")))),
         (Case("document: a proposed term named open under Not documented is accounted for", "document", 0,
               must_pass=("glossary",)),
          dict(green=both_green, ledger=both_green,
               document=DOCUMENT + "\n## Not documented\n- Titel (title): the domain contact has to define it\n",
               extra_sources=(
-             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Glossary proposals\n- Titel (title): the text of a task\n"),
+             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Glossary proposals\n| Term | Context | Definition |\n|---|---|---|\n| Titel (title) | | the text of a task |\n"),
              ("src/main/java/com/example/glossary.md", "# Glossary\n\n### Thing\n\n**Definition:** a thing.\n\n**Type:** Entity\n")))),
         (Case("document: a proposed term only in a pre-filled Glossary row is refused", "document", 1,
               must_fail=("glossary",), text=("named as open under `## Not documented`",)),
@@ -7731,7 +7735,7 @@ def run_groups(args):
                                         "| Thing | Widgets | added | `docs/context-map.md:3` — the context's own description |\n"
                                         "| Titel (title) | Widgets | added | `.dca-factory/runs/STORY-1/plan.md` `## Glossary proposals` |"),
               extra_sources=(
-             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Glossary proposals\n- Titel (title): the text of a task\n"),
+             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Glossary proposals\n| Term | Context | Definition |\n|---|---|---|\n| Titel (title) | | the text of a task |\n"),
              ("src/main/java/com/example/glossary.md", "# Glossary\n\n### Thing\n\n**Definition:** a thing.\n\n**Type:** Entity\n")))),
         (Case("document: a needs-human section stops the run", "document", 1,
               must_fail=("documented",)),
@@ -9074,7 +9078,7 @@ def run_groups(args):
     for root in throwaway():
         build_project(root, green=both_green, ledger=both_green, document=DOCUMENT, extra_sources=(
             (".dca-factory/runs/STORY-1/plan.md",
-             "# Plan\n\n## Glossary proposals\n- Titel (title): the text of a task\n- Liste: the tasks in order\n"),))
+             "# Plan\n\n## Glossary proposals\n| Term | Context | Definition |\n|---|---|---|\n| Titel (title) | | the text of a task |\n| Liste | | the tasks in order |\n"),))
         run_folder = os.path.join(root, ".dca-factory", "runs", "STORY-1")
         os.remove(os.path.join(run_folder, "document.md"))
         done = subprocess.run([sys.executable, cli_of(args.gate), "--document-skeleton", "STORY-1"], cwd=root,

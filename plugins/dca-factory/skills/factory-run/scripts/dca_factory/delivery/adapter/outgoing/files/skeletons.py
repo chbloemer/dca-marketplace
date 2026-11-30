@@ -22,7 +22,7 @@ from ....domain.service.design_checks import CLAUSES_MARKER, INVARIANTS_MARKER
 from ....domain.service.test_checks import HANDOVER_BUDGET
 from .criteria_files import criteria_of
 from ....application.profile.profile_rules import BUILT_IN_PERSPECTIVES
-from .delivery_files import plan_proposal_parts
+from .delivery_files import plan_proposals
 from .design_files import plan_invariants, read_clause_rows, read_invariant_rows, scenario_clauses
 from .decision_record_files import NOTHING
 from .brief_files import brief_line
@@ -84,7 +84,7 @@ plan — {folder}/plan.md (gate before the stage: story, epic, context map, deci
   other line
 - `## Changed tests` (only when the story contradicts an existing test): `| <path from the project root> | <backing line or decision id> |`
 - `## Files`: `- <path from the project root> — <changes|read>: <why>` (the path in backticks) — the next stages open these first
-- `## Glossary proposals`: `- <term>: <definition>` (`- <term> — <context>: <definition>` where another context's glossary takes it) — the document gate checks each term landed in a glossary or is named open
+- `## Glossary proposals`: a table `| Term | Context | Definition |`, one row per term (`Context` empty for the story's own, else the context whose glossary takes it) — the document gate reads the term from its cell and checks it landed in a glossary or is named open
 - `## needs-human` only to stop: `decision: <story>-<nn>`, with the record `<story>/decisions/<nn>.md` in the story's folder
   (`id:`, `story:`, `stage: plan`, `asked:`; `## Question`, `## Options`, `## Recommendation`)
 - A citation is a path from the project root, `src/main/java/…/Thing.java:12`; a bare `Thing.java:12` resolves to nothing.
@@ -411,14 +411,14 @@ def without_stale_rows(text: str, named: typing.Dict[str, typing.List[str]]) -> 
 
 
 PLAN_SKELETON = ("# Plan — {story} · source: {source}\n\n## Context\n\n## Changes\n| Element | Kind | Location | New or changed | Evidence |\n"
-                 "| --- | --- | --- | --- | --- |\n\n## Acceptance criteria\n{rows}\n\n## Spec delta\n{delta}\n\n## Invariants\n\n## Files\n\n## Glossary proposals\n\n"
+                 "| --- | --- | --- | --- | --- |\n\n## Acceptance criteria\n{rows}\n\n## Spec delta\n{delta}\n\n## Invariants\n\n## Files\n\n## Glossary proposals\n| Term | Context | Definition |\n|---|---|---|\n\n"
                  "## Open assumptions\n")
 
 
 #: A task's plan (WP-106): what changes in the code and where — no criteria, no levels; a spec delta only of criteria
 #: moved between features, where the task regroups its context by feature.
 TASK_PLAN_SKELETON = ("# Plan — {story} · source: {source}\n\n## Context\n\n## Changes\n| Element | Kind | Location | New or changed | Evidence |\n"
-                      "| --- | --- | --- | --- | --- |\n\n## Spec delta\n\n## Invariants\n\n## Files\n\n## Glossary proposals\n\n"
+                      "| --- | --- | --- | --- | --- |\n\n## Spec delta\n\n## Invariants\n\n## Files\n\n## Glossary proposals\n| Term | Context | Definition |\n|---|---|---|\n\n"
                       "## Open assumptions\n")
 
 
@@ -501,8 +501,8 @@ def document_skeleton(runs: str, story_id: str, cwd: str = ".") -> int:
             context = str(read_front_matter(story_path)[0].get("context", "")).strip()
         except GateError:
             pass
-        for term, named in plan_proposal_parts(read_text(plan_file)):
-            glossary_rows += f"| {term} | {named or context} | added | `{runs}/{story_id}/plan.md` `## Glossary proposals` |\n"
+        for proposal in plan_proposals(read_text(plan_file), contract_of(read_profile(resolve_profile(None, cwd)))).proposals:
+            glossary_rows += f"| {proposal.term} | {proposal.context or context} | added | `{runs}/{story_id}/plan.md` `## Glossary proposals` |\n"
     os.makedirs(folder, exist_ok=True)
     with open(target, "w", encoding="utf-8") as handle:
         handle.write(brief_line(runs, story_id, stage_of(Role.DELIVERS)) + f"# Document — {story_id}\n\n## Glossary\n| Term | Context | Added or changed | Definition source |\n"

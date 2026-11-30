@@ -150,6 +150,11 @@ class DeliveryChecks(DomainService):
         facts = evidence.proposals(story.id)
         if facts is None:
             return ()
+        if facts.unread:
+            return (GLOSSARY.fail(Said(
+                f"`## Glossary proposals` holds lines that are no row of its table `| Term | Context | Definition |`: "
+                f"{'; '.join(u.value for u in facts.unread[:3])} — a proposal is read from its cells, never from "
+                f"the words of a line")),)
         if not facts.has_glossary:
             return (GLOSSARY.skip(Said(f"{facts.proposed.value} term(s) proposed in the plan, but the project keeps "
                                        f"no glossary")),)

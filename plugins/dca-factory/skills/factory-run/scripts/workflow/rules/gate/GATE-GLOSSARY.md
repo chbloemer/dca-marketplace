@@ -5,7 +5,7 @@ part: check
 reports:
 - glossary
 pass: every proposed term is in a glossary or under `## Not documented`
-fail: a term is in neither
+fail: a term is in neither, or a line under `## Glossary proposals` is no row of its table
 skip: the project has no glossary
 ---
 
