@@ -144,7 +144,7 @@ Details, including the backlog contract and every gate check:
 /ubiquitous-language  # the glossary per context
 /context-map          # the designed context map
 /product-discovery    # a problem, its evidence and an observable outcome, every claim with its source
-/review-ddd · /review-hexagonal · /review-clean-code   # three review perspectives
+/review               # a change against rule sets (clean-code, review-ddd, review-hexagonal, …), anchored findings only
 ```
 
 No DCA assumptions; usable on any project.

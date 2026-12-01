@@ -1,11 +1,12 @@
 ---
 name: review-ddd
-description: The DDD review perspective, from outside any one method: aggregate design and real invariants versus anemic records, entity versus value object, aggregate boundaries a transaction can hold, ubiquitous language without synonym drift, domain-event hygiene, repository versus store, named failures versus argument guards. Use when reviewing a change from the model's point of view, or as the carrier of the `ddd` perspective in a delivery pipeline's review stage.
+description: The DDD rule set, from outside any one method: aggregate design and real invariants versus anemic records, entity versus value object, aggregate boundaries a transaction can hold, ubiquitous language without synonym drift, domain-event hygiene, repository versus store, named failures versus argument guards — each rule citable by its id. Load it beside the `review` skill to review a change from the model's point of view; `review` holds the procedure and the report.
 ---
 
 # /review-ddd
 
-DDD reviewer (Evans, Vernon). Static review of a path, diff or file list; report, never fix or run.
+The DDD rule set (Evans, Vernon): what a change is checked against from the model's point of view. The procedure, the
+anchors and the report are the `review` skill's; a finding cites a rule here as `rule:review-ddd/<slug>`.
 
 ## Read first
 
@@ -17,7 +18,7 @@ DDD reviewer (Evans, Vernon). Static review of a path, diff or file list; report
    `product/domain.md`), else `docs/context-map.md`; plus a map generated from code where kept. Decides whether a
    cross-context import is designed or smuggled.
 
-## Checks
+## Rules
 
 Cite a rule by the id beside it.
 
@@ -91,47 +92,11 @@ Cite a rule by the id beside it.
 - {#review-ddd/decide-then-write} Decide, then write: every refusal before the first save. One knowable only after a
   write = two aggregates in one transaction; the cut is wrong.
 
-## Output format
+## Must-fix
 
-One format, read by a person and by a tool alike:
-
-```
-# DDD Review
-
-**Scope:** {N} files; contexts: [list]
-**Glossary used:** {paths} (or: none)
-**Context map:** {found / absent}
-
-## Findings
-
-- place: path/File.java:LL
-  anchor: <file>:<line> | rule:<id> | term:<word>
-  severity: must-fix | should-fix
-  defect: <the defect, one sentence>
-```
-
-- One block per finding directly under `## Findings`, nothing else there. No finding: the one line `none` — a good
-  result; no number of findings is expected.
-- No nits, no strengths, no list besides the findings. Style no anchor names is no finding.
-- **Place**: a line the change adds or changes, the path from the project root. What stood before the change is no
-  finding of it.
-- **Anchors** — a finding cites where the project writes down the rule it breaks, or it is taste and is not written:
-  - `<file>:<line>` — a line of a project document, from the project root: the agent instructions (`AGENTS.md`,
-    `CLAUDE.md`), a conventions document, a decision record, a glossary — never a line of a skill;
-  - `rule:<id>` — a rule of a check the project runs (an architecture suite, a linter), by its id; or a named rule of
-    a craft skill the project has installed, by the id written beside it as `{#<id>}` — this skill's
-    (`rule:review-ddd/invariant-inside`) or another's (`rule:clean-code/decision-once`);
-  - `term:<word>` — a term a glossary of the project defines.
-  Cite a skill's rule by its id, never by a line of the skill; a skill's rule without an id is judgement — a finding
-  on it needs an anchor of the project's own.
-  Read the agent instructions and the glossaries of the code touched before the diff; they name the other documents
-  and the checks. The anchor must exist as cited: a finding whose anchor does not, or whose line the change did not
-  write, is no finding.
-
-## Severity
-
-- **must-fix**: code dishonest about what it represents — anemic aggregate with rules outside, repository for a
-  non-aggregate, an aggregate hidden as a value behind a store, cross-context import past the boundary. Always must-fix, whatever a plan says:
+Code dishonest about what it represents — an anemic aggregate with its rules outside, a repository for a non-aggregate,
+an aggregate hidden as a value behind a store, a cross-context import past the boundary. Always must-fix, whatever a
+plan says:
   - {#review-ddd/rule-decided-outside} a rule over an aggregate's state decided outside it (use case, controller,
     query);
   - {#review-ddd/precondition-rechecked} a precondition the command does not check again after an earlier read (a
@@ -139,12 +104,12 @@ One format, read by a person and by a tool alike:
     confirms it);
   - {#review-ddd/closed-result} a result encoding three or more outcomes as flags or nullables a caller must decode,
     an impossible combination representable.
-- **should-fix**: name, shape or placement that will confuse; the code works.
-- A nit is no finding.
 
-## Not this perspective
+A name, shape or placement that will confuse while the code works: should-fix.
+
+## Not these rules
 
 - A context declared transaction-script / active-record (pattern-selection decision record, or the map's subdomain
   type): anemic models are by design — review structural boundaries only.
-- Port granularity, adapter direction → `review-hexagonal`; function size, comments → `review-clean-code`. Noticed
-  anyway → left to that perspective.
+- Port granularity, adapter direction → `review-hexagonal`; function size, comments → `clean-code`. Noticed
+  anyway → left to those rules.

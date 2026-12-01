@@ -52,6 +52,8 @@ the full text had removed, in two of two runs; 2 KB saved, a judge round lost.
 - {#skill-writing/stable-rule-id} An id is unique across the skills, never renamed, never reused — what cites it would
   break. A rule that goes takes its id along; a rule whose meaning changes gets a new one.
 - `SKILL.md` or a reference file it names; the same markup in both.
+- A skill with ids is a rule set: the `review` skill checks a change against it once the project names it — a
+  project's own skill (team conventions, in any tool's skill folder) as much as a published one.
 
 ## Size
 

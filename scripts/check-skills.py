@@ -29,6 +29,7 @@ the event.
 import glob
 import os
 import re
+import tempfile
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -450,7 +451,26 @@ def rule_id_self_test():
                                 ("clean-code/no-encoding", "a.md")])
     if len(twice) != 1 or "a.md, b.md" not in twice[0]:
         failures.append(f"rule ids: a duplicate is not named once with both places: {twice}")
+    failures += two_skills_self_test()
     return failures
+
+
+def two_skills_self_test():
+    """One id declared in two skills — the same skill folder in two plugins, or another skill declaring it under the
+    first one's name — is refused by the check over the whole tree."""
+    rule = "- {#clean-code/decision-once} One decision in one place.\n"
+    with tempfile.TemporaryDirectory() as root:
+        for plugin, skill in (("craft", "clean-code"), ("team", "clean-code"), ("craft", "review")):
+            folder = os.path.join(root, "plugins", plugin, "skills", skill)
+            os.makedirs(folder)
+            with open(os.path.join(folder, "SKILL.md"), "w", encoding="utf-8") as handle:
+                handle.write(rule)
+        problems, _count = check_rule_ids(root)
+    twice = [p for p in problems if "declared 2 times" in p]
+    foreign = [p for p in problems if "stands in `review`" in p]
+    if len(twice) != 1 or len(foreign) != 1:
+        return [f"rule ids: an id declared in two skills is not refused: {problems}"]
+    return []
 
 
 def check_every_stage(root):
@@ -482,7 +502,7 @@ def main():
         print(f"check-skills: self-test {'failed' if failures else 'passed'} "
               f"({len(SELF_TEST_RED)} red and {len(SELF_TEST_GREEN)} green lines, "
               f"with and without the dca-java type list; {len(SELF_TEST_BUDGET)} budget cases, "
-              f"{len(SELF_TEST_HAND)} hand-write cases, {len(SELF_TEST_RULE_IDS) + 1} rule-id cases)")
+              f"{len(SELF_TEST_HAND)} hand-write cases, {len(SELF_TEST_RULE_IDS) + 2} rule-id cases)")
         return 1 if failures else 0
     problems, counted = [], 0
     for plugin in sorted(os.listdir(os.path.join(ROOT, "plugins"))):

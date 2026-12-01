@@ -1,11 +1,13 @@
 ---
 name: review-hexagonal
-description: The hexagonal review perspective, from outside any one method: do dependencies point inward, are ports declared inside and implemented in adapters, port granularity, framework leaks into inner layers, command/query/result shape of input ports, translation at the edge, each failure answered once per context, refusals thrown or returned uniformly per context. Use when reviewing a change from the ports-and-adapters point of view, or as the carrier of the `hexagonal` perspective in a delivery pipeline's review stage.
+description: The hexagonal rule set, from outside any one method: do dependencies point inward, are ports declared inside and implemented in adapters, port granularity, framework leaks into inner layers, command/query/result shape of input ports, translation at the edge, each failure answered once per context, refusals thrown or returned uniformly per context — each rule citable by its id. Load it beside the `review` skill to review a change from the ports-and-adapters point of view; `review` holds the procedure and the report.
 ---
 
 # /review-hexagonal
 
-Hexagonal reviewer (Cockburn, Palermo, Hombergs). Static review; report, never fix or run.
+The hexagonal rule set (Cockburn, Palermo, Hombergs): what a change is checked against from the ports-and-adapters
+point of view. The procedure, the anchors and the report are the `review` skill's; a finding cites a rule here as
+`rule:review-hexagonal/<slug>`.
 
 ## Read first
 
@@ -16,7 +18,7 @@ Hexagonal reviewer (Cockburn, Palermo, Hombergs). Static review; report, never f
 
 Judge against the project's convention, not yours; flag inconsistency within the project.
 
-## Checks
+## Rules
 
 Cite a rule by the id beside it.
 
@@ -110,48 +112,11 @@ closed result; the project chooses per context.
 - {#review-hexagonal/silent-adapter-says-why} An incoming adapter translating nothing names its reason (e.g. an event
   consumer relying on delivery retry).
 
-## Output format
+## Must-fix
 
-One format, read by a person and by a tool alike:
+An inner layer importing an outer one, a framework leak into the domain, a god or leaky port breaking the inversion.
+An anemic port name, a primary adapter bypassing the application, a mutable command or result: should-fix.
 
-```
-# Hexagonal Review
+## Not these rules
 
-**Scope:** {N} files; layers touched: [domain | application | adapter/incoming | adapter/outgoing]
-
-## Findings
-
-- place: path/File.java:LL
-  anchor: <file>:<line> | rule:<id> | term:<word>
-  severity: must-fix | should-fix
-  defect: <the defect, one sentence>
-```
-
-- One block per finding directly under `## Findings`, nothing else there. No finding: the one line `none` — a good
-  result; no number of findings is expected.
-- No nits, no strengths, no list besides the findings. Style no anchor names is no finding.
-- **Place**: a line the change adds or changes, the path from the project root. What stood before the change is no
-  finding of it.
-- **Anchors** — a finding cites where the project writes down the rule it breaks, or it is taste and is not written:
-  - `<file>:<line>` — a line of a project document, from the project root: the agent instructions (`AGENTS.md`,
-    `CLAUDE.md`), a conventions document, a decision record, a glossary — never a line of a skill;
-  - `rule:<id>` — a rule of a check the project runs (an architecture suite, a linter), by its id; or a named rule of
-    a craft skill the project has installed, by the id written beside it as `{#<id>}` — this skill's
-    (`rule:review-hexagonal/dependencies-inward`) or another's (`rule:clean-code/decision-once`);
-  - `term:<word>` — a term a glossary of the project defines.
-  Cite a skill's rule by its id, never by a line of the skill; a skill's rule without an id is judgement — a finding
-  on it needs an anchor of the project's own.
-  Read the agent instructions and the glossaries of the code touched before the diff; they name the other documents
-  and the checks. The anchor must exist as cited: a finding whose anchor does not, or whose line the change did not
-  write, is no finding.
-
-## Severity
-
-- **must-fix**: inner imports outer; framework leak into domain; god or leaky port breaking the inversion.
-- **should-fix**: anemic port name, primary adapter bypassing the application, mutable command/result.
-- A nit is no finding.
-
-## Not this perspective
-
-Aggregate invariants, language quality → `review-ddd`; function size, comments → `review-clean-code`. Noticed
-anyway → left to that perspective.
+Aggregate invariants, language quality → `review-ddd`; function size, comments → `clean-code`. Noticed anyway → left to those rules.

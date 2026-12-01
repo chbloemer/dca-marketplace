@@ -53,8 +53,9 @@ dca-marketplace/
 ├── plugins/dca-factory-cockpit/           # Claude Code only, optional: the factory cycle as a cockpit (function hooks)
 ├── plugins/dca-craft/                     # craft independent of the architecture style; names no DCA artifact
 │   ├── skills/{testing,clean-code,adr,e2e-testing,frontend,ubiquitous-language,context-map,product-discovery,skill-writing}/
-│   ├── skills/{review-ddd,review-hexagonal,review-clean-code}/   # the three general review perspectives
-│   └── agents/{e2e-tester,ddd-reviewer,hexagonal-reviewer,clean-code-reviewer}.md
+│   ├── skills/review/                     # the one review: procedure, anchors, report — against the rule sets loaded beside it
+│   ├── skills/{review-ddd,review-hexagonal}/   # the DDD and the hexagonal rule set (every craft skill with rule ids is one)
+│   └── agents/{e2e-tester,reviewer}.md
 ├── scripts/render-rule-catalog.py         # renders the rule catalog reference from the sibling rules.json files
 ├── .github/workflows/check.yml            # syntax, manifests, skill front matter, factory-verify (Linux, macOS, Windows/Git Bash)
 ├── scripts/check-skills.py                # every skill folder has a SKILL.md with name and description, under 500 lines and ~5,000 tokens (warns past 300 / ~3,000) and 32 KiB; dca-craft names no DCA artifact; every rule id `{#<skill>/<slug>}` is well-formed, named after its skill and declared once (--self-test)
@@ -92,11 +93,11 @@ dca-marketplace/
   `factory.sh request`, writes a request under `.dca-factory/requests/` that the factory works headless with the
   skill a session would run — `factory-run/reference/requests.md`.
 - **dca-craft** — `/testing`, `/clean-code`, `/adr`, `/e2e-testing`, `/frontend`, `/ubiquitous-language`, `/context-map`, `/product-discovery`, `/skill-writing`,
-  `/review-ddd`, `/review-hexagonal`, `/review-clean-code`; agents `e2e-tester`, `ddd-reviewer`,
-  `hexagonal-reviewer`, `clean-code-reviewer`. Independent of the architecture style and usable alone: the
+  `/review` with the rule sets `/review-ddd`, `/review-hexagonal` (and every craft skill whose rules carry ids); agents
+  `e2e-tester`, `reviewer`. Independent of the architecture style and usable alone: the
   skills and agents name no DCA artifact (rule ids, `dca-*` names, the building blocks' namespaces and
   DCA-only types, the conventions overlay path) — `scripts/check-skills.py` fails otherwise; the README may
-  say what it pairs with. The reviewers are the outside view; `dca-audit` in dca-core is the method's
+  say what it pairs with. The review is the outside view; `dca-audit` in dca-core is the method's
   audit — a person runs it on a project, a context or a diff; the factory's judge does not load it by default.
   Knowledge lives in the skills; the agents are thin wrappers for an isolated context and a tool restriction.
 - **dca-factory-cockpit** — Claude Code only and optional: `/factory-cockpit` draws the factory's foundation and cycle
