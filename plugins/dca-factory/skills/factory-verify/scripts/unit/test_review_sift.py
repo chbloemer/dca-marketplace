@@ -3,8 +3,8 @@ factory's one form, and a finding reaches tidy and the judge only with an anchor
 story's diff adds or changes, filed under the rule set its anchor names. What is dropped is journaled with its reason; a
 nit section is never read; a report in a review skill's own format is refused, back to the reviewer. A rule set's rule
 anchors a finding by the id the installed skill names beside it — a published one or the project's own alike —, never
-by a line of the skill, and only where the profile's `rule_sets:` names the skill: an installed skill outside the list
-is a rule this project does not hold, dropped as `rule-set-not-named`."""
+by a line of the skill, and only where a stage that writes the change carries the skill: an installed skill no such
+stage carries is a rule this project does not write by, dropped as `not-a-stage-carrier`."""
 
 import os
 import shutil
@@ -126,7 +126,7 @@ class ReviewSiftCase(unittest.TestCase):
         self.write("docs/decisions/0001-values.md", "# A value owns its rule\n")
         self.write("src/Order.java", "class Order {\n  int quantity;\n}\n")
         self.write("tools/lint/rules.json", '{"rules": [{"id": "LINT-7"}]}')
-        self.profile = {"knowledge": "knowledge", "rule_sets": "clean-code, testing"}
+        self.profile = {"knowledge": "knowledge", "carrier.test": "testing", "carrier.tidy": "clean-code"}
 
     def read(self, path):
         with open(path, encoding="utf-8") as handle:
@@ -193,11 +193,13 @@ class ReviewSiftCase(unittest.TestCase):
                          {"src/Order.java:3": "kept", "src/Order.java:4": Dropped.UNRESOLVED.value,
                           "src/Order.java:5": Dropped.UNRESOLVED.value})
 
-    def test_a_projects_own_skill_named_as_a_rule_set_anchors_like_a_published_one(self):
-        # a team's conventions written as a skill with rule ids, in the project's own skill folder, named in `rule_sets:`
+    def test_a_projects_own_skill_named_as_a_build_carrier_anchors_like_a_published_one(self):
+        # a team's conventions written as a skill with rule ids, in the project's own skill folder, carried by build
         self.write(".claude/skills/team-conventions/SKILL.md",
                    "# Team conventions\n\n- {#team-conventions/money-is-a-value} An amount is a `Money`, never a number.\n")
-        self.profile = {"knowledge": "knowledge", "rule_sets": "clean-code, team-conventions"}
+        self.write(".claude/skills/clean-code/SKILL.md", CLEAN_CODE)
+        self.profile = {"knowledge": "knowledge", "carrier.build": "dca-modelling, clean-code, team-conventions"}
+        self.assertEqual(ProjectAnchors(self.root, self.profile).rule_sets(), ["clean-code", "team-conventions"])
         block = "- place: src/Order.java:{n}\n  anchor: {anchor}\n  severity: should-fix\n  defect: an amount as a number\n"
         self.write(".dca-factory/runs/S-1/reviews/review.md", "## Findings\n\n"
                    + block.format(n=2, anchor="rule:team-conventions/money-is-a-value")
@@ -210,17 +212,21 @@ class ReviewSiftCase(unittest.TestCase):
         self.assertEqual([(name, fields.get("dropped", "kept")) for name, fields in items],
                          [("team-conventions", "kept"), ("team-conventions", Dropped.UNRESOLVED.value)])
 
-    def test_a_rule_of_an_installed_skill_the_profile_does_not_name_is_dropped_as_not_named(self):
-        # installed alike — a published craft skill and the project's own — but outside `rule_sets:`: no rule of this
-        # project, whatever the reviewer loaded
+    def test_a_rule_of_a_skill_no_writing_stage_carries_is_dropped(self):
+        # installed alike — a published craft skill and the project's own — but no stage that writes the change carries
+        # it: no rule this project writes by, whatever the reviewer loaded; nor is a skill of a stage that writes no
+        # code, product discovery, a rule set
         self.write(".claude/skills/clean-code/SKILL.md", CLEAN_CODE)
         self.write(".codex/skills/team-conventions/SKILL.md", "- {#team-conventions/money-is-a-value} Money.\n")
-        self.profile = {"knowledge": "knowledge", "rule_sets": "testing"}
+        self.write(".claude/skills/product-discovery/SKILL.md", "- {#product-discovery/one-outcome} One outcome.\n")
+        self.profile = {"knowledge": "knowledge", "carrier.test": "testing", "carrier.discover": "product-discovery"}
         anchors = ProjectAnchors(self.root, self.profile)
-        for anchor in ("rule:clean-code/decision-once", "rule:team-conventions/money-is-a-value"):
+        for anchor in ("rule:clean-code/decision-once", "rule:team-conventions/money-is-a-value",
+                       "rule:product-discovery/one-outcome"):
             standing, said = anchors.resolve(anchor)
-            self.assertIs(standing, AnchorStanding.NOT_NAMED, anchor)
-            self.assertIn("rule_sets:", said)
+            self.assertIs(standing, AnchorStanding.NOT_CARRIED, anchor)
+            self.assertIn("carrier.<stage>", said)
+        self.assertEqual(anchors.rule_sets(), [])           # testing is carried, but not installed here
         self.assertIs(anchors.resolve("rule:DCA-HEX-002")[0], AnchorStanding.RESOLVES)   # the project's own rules stay
         block = "- place: src/Order.java:{n}\n  anchor: {anchor}\n  severity: should-fix\n  defect: decided twice\n"
         self.write(".dca-factory/runs/S-1/reviews/review.md", "## Findings\n\n"
@@ -232,10 +238,10 @@ class ReviewSiftCase(unittest.TestCase):
         self.assertIn("| project | src/Order.java:2 |", kept)
         _head, items = latest_signal(journal_events(self.runs, "S-1"), "reviews", "review")
         self.assertEqual([(name, fields["place"], fields.get("dropped", "kept")) for name, fields in items],
-                         [("clean-code", "src/Order.java:3", Dropped.RULE_SET_NOT_NAMED.value),
+                         [("clean-code", "src/Order.java:3", Dropped.NOT_A_STAGE_CARRIER.value),
                           ("project", "src/Order.java:2", "kept")])
-        self.assertEqual(Dropped.RULE_SET_NOT_NAMED.value, "rule-set-not-named")
-        self.assertTrue(any("rule_sets:" in f.said.value and "src/Order.java:3" in f.said.value for f in findings))
+        self.assertEqual(Dropped.NOT_A_STAGE_CARRIER.value, "not-a-stage-carrier")
+        self.assertTrue(any("carrier.<stage>" in f.said.value and "src/Order.java:3" in f.said.value for f in findings))
 
     @unittest.skipUnless(os.path.isdir(os.path.join(CRAFT_SKILLS, "clean-code")),
                          "the craft skills are not beside this pipeline")
@@ -300,7 +306,7 @@ class ReviewSiftCase(unittest.TestCase):
         self.assertIn("## Kept\n\nnone\n", kept)
 
     def test_one_report_per_story_whatever_the_rule_sets_and_the_document_gate_reads_what_the_sift_made_of_it(self):
-        self.profile = {"rule_sets": "review-ddd, review-hexagonal, clean-code, team-conventions"}
+        self.profile = {"carrier.build": "review-ddd, review-hexagonal, clean-code, team-conventions"}
         os.makedirs(os.path.join(self.runs, "S-1"))
         self.sift()
         self.assertEqual(StageEvidenceFiles(self.root, self.runs, "", self.profile).reviews(StoryId("S-1")).missing[0].value,

@@ -5,6 +5,7 @@ import unittest
 import support  # noqa: F401 — puts the package on the path
 from dca_factory.delivery.application.profile.ask_profile import AskProfileQuery, AskProfileUseCase, Question
 from dca_factory.delivery.application.profile.profile_rules import stack_profile
+from dca_factory.delivery.application.shared.pipeline_workflow import workflow
 from dca_factory.delivery.domain.model.stack_profile import Perspective, ProfileValue, SkillName, ToolName, Unit
 from dca_factory.delivery.domain.model.stage import StageName
 
@@ -12,14 +13,21 @@ PROFILE = {
     "compile": "./gradlew testClasses", "test": "./gradlew test --rerun", "test.integration": "./gradlew it",
     "format": "{{format}}", "architecture": "make arch",
     "model.claude": "claude-opus-5-5", "model.claude.tidy": "haiku extra words",
-    "carrier.build": "dca-core:dca-modelling", "knowledge": "dca-knowledge",
-    "rule_sets": "dca-craft:review-ddd, clean-code, team-conventions",
+    "carrier.build": "dca-core:dca-modelling, dca-craft:review-ddd, clean-code, team-conventions",
+    "knowledge": "dca-knowledge", "carrier.discover": "product-discovery",
 }
+#: The skills installed in the project that declare rule ids.
+DECLARING = frozenset(("review-ddd", "clean-code", "team-conventions", "product-discovery", "adr"))
 
 
 class Profiles:
     def profile(self):
         return PROFILE
+
+
+class RuleSkills:
+    def declaring(self):
+        return DECLARING
 
 
 class StackProfileTest(unittest.TestCase):
@@ -46,28 +54,32 @@ class StackProfileTest(unittest.TestCase):
     def test_the_command_heads_are_the_declared_programs_once_each_without_a_placeholder(self):
         self.assertEqual(["./gradlew", "make"], [h.value for h in self.profile.command_heads()])
 
-    def test_the_rule_sets_are_the_skills_rule_sets_names_without_their_plugin_a_projects_own_alike(self):
+    def test_the_rule_sets_are_the_writing_stages_carriers_with_rule_ids_without_their_plugin(self):
+        declaring = {SkillName(n) for n in DECLARING}
         self.assertEqual(("review-ddd", "clean-code", "team-conventions"),
-                         tuple(s.value for s in self.profile.rule_sets()))
-        self.assertEqual((), stack_profile({}).rule_sets())
+                         tuple(s.value for s in self.profile.rule_sets(workflow().stages, declaring)))
+        self.assertEqual((), stack_profile({}).rule_sets(workflow().stages, declaring))
 
     def test_the_perspectives_are_the_built_ins_with_their_rule_sets_then_every_other_rule_set(self):
+        sets = self.profile.rule_sets(workflow().stages, {SkillName(n) for n in DECLARING})
         self.assertEqual((Perspective(SkillName("ddd"), SkillName("review-ddd")),
                           Perspective(SkillName("hexagonal"), SkillName("")),
                           Perspective(SkillName("clean-code"), SkillName("clean-code")),
                           Perspective(SkillName("team-conventions"), SkillName("team-conventions"))),
-                         self.profile.perspectives())
+                         self.profile.perspectives(sets))
 
-    def test_the_carriers_are_the_named_skills_without_their_plugin_and_the_review_beside_the_rule_sets(self):
-        self.assertEqual(["clean-code", "dca-knowledge", "dca-modelling", "review", "review-ddd", "team-conventions"],
-                         [s.value for s in self.profile.carriers()])
-        self.assertEqual([], [s.value for s in stack_profile({"knowledge": ""}).carriers()])
+    def test_the_carriers_are_the_named_skills_without_their_plugin_and_the_review_beside_a_writing_stages(self):
+        self.assertEqual(["clean-code", "dca-knowledge", "dca-modelling", "product-discovery", "review", "review-ddd",
+                          "team-conventions"], [s.value for s in self.profile.carriers(workflow().stages)])
+        self.assertEqual([], [s.value for s in stack_profile({"knowledge": ""}).carriers(workflow().stages)])
+        self.assertEqual(["product-discovery"], [s.value for s in stack_profile(
+            {"carrier.discover": "product-discovery"}).carriers(workflow().stages)])
 
 
 class AskProfileTest(unittest.TestCase):
 
     def ask(self, question, **fields):
-        return AskProfileUseCase(Profiles()).execute(AskProfileQuery(question, **fields))
+        return AskProfileUseCase(Profiles(), RuleSkills()).execute(AskProfileQuery(question, **fields))
 
     def test_each_question_is_answered_a_line_per_item(self):
         self.assertEqual(("make arch",), self.ask(Question.VALUE, key="architecture"))
@@ -75,6 +87,7 @@ class AskProfileTest(unittest.TestCase):
         self.assertEqual(("haiku",), self.ask(Question.MODEL, tool="claude", stage="tidy"))
         self.assertEqual(("./gradlew", "make"), self.ask(Question.COMMAND_HEADS))
         self.assertIn("carrier.build dca-core:dca-modelling", self.ask(Question.CARRIER_LINES))
+        self.assertIn("carrier.build team-conventions", self.ask(Question.CARRIER_LINES))
         self.assertEqual("team-conventions\tteam-conventions", self.ask(Question.PERSPECTIVES)[-1])
 
 

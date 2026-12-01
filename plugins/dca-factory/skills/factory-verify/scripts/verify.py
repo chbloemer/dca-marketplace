@@ -1570,7 +1570,7 @@ def verify_runner(runner, verbose=False):
         check("runner: a dry run changes nothing", code == 0 and not os.path.isdir(os.path.join(root, ".dca-factory", "runs", "STORY-1", "plan.md")))
         check("reviews: a dry run names one review process per story — the review skill, its one report — before the judge",
               output.count("would run (review)") == 1 and "apply the `review` skill" in output
-              and ".dca-factory/runs/STORY-1/reviews/review.md" in output and "no rule set named" in output
+              and ".dca-factory/runs/STORY-1/reviews/review.md" in output and "with no rule set" in output
               and output.index("would run (review)") < output.index("── stage judge"),
               [l[:160] for l in output.splitlines() if "review" in l][:3])
         check("reviews: the reviewer is told what reaches it by name — its own brief, not what every stage is told",
@@ -1578,15 +1578,30 @@ def verify_runner(runner, verbose=False):
                                                        for l in output.splitlines()),
               [l[:200] for l in output.splitlines() if "would run (review)" in l][:1])
         with open(os.path.join(root, "dca-factory.profile.yaml"), "a", encoding="utf-8") as handle:
-            handle.write("rule_sets: review-ddd, review-hexagonal, clean-code, team-conventions\n")
-        for skill in ("review", "review-ddd", "review-hexagonal", "clean-code", "team-conventions"):
-            write_file(root, f".claude/skills/{skill}/SKILL.md", f"---\nname: {skill}\ndescription: x\n---\n")
+            handle.write("carrier.test: testing\ncarrier.build: dca-modelling, review-ddd, review-hexagonal, clean-code, "
+                         "team-conventions\ncarrier.tidy: clean-code\ncarrier.discover: product-discovery\n")
+        for skill in ("review", "dca-modelling", "testing", "review-ddd", "review-hexagonal", "clean-code",
+                      "team-conventions", "product-discovery", "adr"):
+            ids = "" if skill in ("review", "dca-modelling") else f"\n- {{#{skill}/one-rule}} One rule.\n"
+            write_file(root, f".claude/skills/{skill}/SKILL.md", f"---\nname: {skill}\ndescription: x\n---\n{ids}")
         _code, named = run_runner(runner, root, "run", "--story", "STORY-1", "--tool", "claude", "--dry-run")
-        check("reviews: every rule set the profile names — a project's own skill among them — is loaded into the one "
-              "review process, never a process of its own",
+        # the rule sets are derived: the carriers of plan, test, build and tidy that declare rule ids — dca-modelling
+        # declares none, product discovery's stage writes no code, adr no stage carries
+        check("reviews: the review's rule sets are the union of the carriers the stages that write the change load "
+              "that declare rule ids — a project's own skill among them —, loaded into the one review process",
               named.count("would run (review)") == 1 and "would run (review:" not in named
-              and "rule sets `review-ddd`, `review-hexagonal`, `clean-code`, `team-conventions` loaded beside it" in named,
+              and "rule sets `testing`, `review-ddd`, `review-hexagonal`, `clean-code`, `team-conventions` loaded "
+                  "beside it" in named,
               [l[:240] for l in named.splitlines() if "review" in l][:3] or named[-400:])
+        briefs = {stage: run_runner(runner, root, "brief", "STORY-1", stage)[1]
+                  for stage in ("plan", "test", "build", "tidy")}
+        loads = {stage: set(re.findall(r"^- [a-z]+: the `([^`]+)` skill$", text, re.M)) for stage, text in briefs.items()}
+        check("reviews: each stage that writes the change loads only its own carriers — no rule set of another stage",
+              all(briefs.values()) and "review-ddd" not in loads["plan"] | loads["test"] | loads["tidy"]
+              and "testing" not in loads["build"] | loads["tidy"] | loads["plan"]
+              and {"review-ddd", "clean-code", "team-conventions"} <= loads["build"]
+              and loads["tidy"] >= {"clean-code"} and "product-discovery" not in set().union(*loads.values()),
+              loads)
         # what a session does with those paths is in what every stage is told, which the prompt names
         common = told_text(runner)
         check("runner: every stage prompt says where things are — the profile, the run folder, the gate's contract "
@@ -3003,11 +3018,14 @@ def verify_runner(runner, verbose=False):
             skills_dir = os.path.join(root, ".claude", "skills")
             # skill folders only: a copying install (no symlinks, as on Windows) keeps its list beside them
             entries = sorted(e for e in os.listdir(skills_dir) if not e.startswith(".")) if os.path.isdir(skills_dir) else []
-            check("install: a carrier the profile names is placed in .claude/skills beside the pipeline, "
-                  "no other craft skill", os.path.isdir(skills_dir) and not os.path.islink(skills_dir)
+            # a carrier of a stage that writes the change brings the review skill along: the one review process
+            # checks that stage's change against its rule sets
+            check("install: a carrier the profile names is placed in .claude/skills beside the pipeline, with the review "
+                  "skill and no other craft skill", os.path.isdir(skills_dir) and not os.path.islink(skills_dir)
                   and os.path.isfile(os.path.join(skills_dir, carrier, "SKILL.md"))
+                  and os.path.isfile(os.path.join(skills_dir, "review", "SKILL.md"))
                   and "factory-run" in entries
-                  and len(entries) == 1 + sum(os.path.isfile(os.path.join(source, d, "SKILL.md")) for d in os.listdir(source)),
+                  and len(entries) == 2 + sum(os.path.isfile(os.path.join(source, d, "SKILL.md")) for d in os.listdir(source)),
                   f"exit {code}; {entries}")
             code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--tool", "claude", "--dry-run")
             check("install: after it, the runner's carrier check passes", code == 0 and "── stage plan" in output,
@@ -4501,13 +4519,14 @@ def verify_setup(runner, verbose=False):
                   f"({extra.splitlines()[0]} · {extra.splitlines()[1]})",
                   ("? e2eTest in required" in checked) == want, checked.strip()[-400:])
 
-    # `rule_sets:` is the person's list: every installed skill with rule ids it does not name — published or the
-    # project's own, in any tool's folder — is proposed in one line with the line to paste, never written
+    # the rule sets are the carriers of the stages that write the change: every installed skill with rule ids no
+    # carrier line names — published or the project's own, in any tool's folder — is proposed as the carrier line of
+    # the stage it belongs to, never written
     for root in throwaway():
         fixture(root, PRESET_FIXTURES["gradle"])
         run_setup(runner, root, "--tool", "none", "--from", lone)
         with open(profile_of(root), "a", encoding="utf-8") as handle:
-            handle.write("rule_sets: clean-code\n")
+            handle.write("carrier.build: clean-code\ncarrier.tidy: clean-code\n")
         write_file(root, ".claude/skills/clean-code/SKILL.md", "# /clean-code\n\n- {#clean-code/decision-once} Once.\n")
         write_file(root, ".claude/skills/testing/SKILL.md", "# /testing\n\n- {#testing/seen-red} Seen red first.\n")
         write_file(root, ".codex/skills/adr/SKILL.md", "# /adr\n\n- {#adr/one-decision} One decision.\n")
@@ -4519,34 +4538,36 @@ def verify_setup(runner, verbose=False):
         before = tree_digest(root)
         code, checked = run_setup(runner, root, "--check")
         optional = " (not selected for this project)"
-        proposal = next((l for l in checked.splitlines() if "? rule_sets" in l), "")
-        paste = re.search(r"to add all\s+`(rule_sets: [^`]*)`", checked)
-        # testing is a carrier setup selects (the pipeline found beside the project has it), adr is installed for a
-        # tool without plugins and not selected, team-conventions is the project's own
-        check("setup: --check proposes every installed skill with rule ids `rule_sets:` lacks — a published one and the "
-              "project's own alike — in one line with the line to paste, marks those setup would not select, and "
-              "writes nothing",
-              checked.count("? rule_sets") == 1 and proposal.endswith("declare rule ids and are not in it — add?")
+        proposal = next((l for l in checked.splitlines() if "? rule sets" in l), "")
+        lines = re.findall(r"`(carrier\.[a-z]+: [^`]*)`", checked)
+        # adr (installed for a tool without plugins) and team-conventions (the project's own) belong to build, not
+        # selected for this project by setup; testing is selected (the method plugins beside the runner have it) and
+        # its key is missing — `setup --write` adds `carrier.test: testing`, so it is no proposal
+        check("setup: --check proposes every installed skill with rule ids no carrier line names — a published one and "
+              "the project's own alike — as the carrier line of the stage it belongs to, marks those setup would not "
+              "select, and writes nothing",
+              checked.count("? rule sets") == 1 and proposal.endswith("declare rule ids and no stage carries them — add?")
               and f"`team-conventions`{optional}" in proposal and f"`adr`{optional}" in proposal
-              and (f"`testing`{optional}" not in proposal) and paste is not None
-              and paste.group(1).startswith("rule_sets: clean-code, ")
-              and all(f", {n}" in paste.group(1) for n in ("adr", "team-conventions"))
+              and "`testing`" not in proposal and "clean-code" not in proposal
+              and any(l.startswith("carrier.build: clean-code, ") and "adr" in l and "team-conventions" in l
+                      for l in lines)
               and "notes" not in checked and tree_digest(root) == before,
               f"exit {code}; {checked.strip()[-900:]}")
         _code, brief = run_runner(project_runner(root), root, "status", "--brief")
-        check("setup: the status line names the unlisted rule sets in one question",
-              sum("rule_sets: — add?" in l for l in brief.splitlines()) == 1
-              and f"`team-conventions`{optional}" in brief, brief.strip()[-600:])
+        check("setup: the status line names the uncarried rule skills in one question, with the lines to paste",
+              sum("no stage carries them — add" in l for l in brief.splitlines()) == 1
+              and f"`team-conventions`{optional}" in brief and "`carrier.build: clean-code, " in brief,
+              brief.strip()[-600:])
         run_setup(runner, root, "--write")
-        check("setup: --write never changes an existing `rule_sets:` — the person adds to it",
-              [l for l in active_lines(profile_of(root)) or [] if l.startswith("rule_sets:")] == ["rule_sets: clean-code"],
-              active_lines(profile_of(root)))
+        check("setup: --write never adds a proposed rule skill to a carrier line — the person names it",
+              [l for l in active_lines(profile_of(root)) or [] if l.startswith("carrier.build:")]
+              == ["carrier.build: clean-code"], active_lines(profile_of(root)))
         text = open(profile_of(root), encoding="utf-8").read()
         with open(profile_of(root), "w", encoding="utf-8") as handle:
-            handle.write(text.replace("rule_sets: clean-code\n", (paste.group(1) if paste else "") + "\n"))
+            handle.write(text.replace("carrier.build: clean-code\n", "\n".join(lines) + "\n"))
         checked = run_setup(runner, root, "--check")[1]
-        check("setup: --check asks no more once `rule_sets:` names them",
-              "? rule_sets" not in checked and "declare rule ids" not in checked, checked.strip()[-300:])
+        check("setup: --check asks no more once a carrier line names them",
+              "? rule sets" not in checked and "declare rule ids" not in checked, checked.strip()[-300:])
 
     # item 4: a new stack is one file — a made-up one in FACTORY_STACKS_DIR, no change to the script
     for root, stacks in throwaway(2):
@@ -4874,8 +4895,7 @@ def verify_setup(runner, verbose=False):
     installed = {name for plugin in os.listdir(plugins_dir) if plugin != "dca-factory"
                  for name in (os.listdir(os.path.join(plugins_dir, plugin, "skills"))
                               if os.path.isdir(os.path.join(plugins_dir, plugin, "skills")) else [])}
-    # the skills beside the pipeline that declare rule ids, read from their files; and what a first setup of a governed
-    # project without a browser or skills of its own selects among them — the rule sets' and the carriers' order
+    # the skills beside the pipeline that declare rule ids, read from their files
     rule_skills = {name for plugin in os.listdir(plugins_dir) if plugin != "dca-factory"
                    for name in (os.listdir(os.path.join(plugins_dir, plugin, "skills"))
                                 if os.path.isdir(os.path.join(plugins_dir, plugin, "skills")) else [])
@@ -4883,8 +4903,16 @@ def verify_setup(runner, verbose=False):
                        open(os.path.join(dirpath, f), encoding="utf-8", errors="replace").read()
                        for dirpath, _dirs, files in os.walk(os.path.join(plugins_dir, plugin, "skills", name))
                        for f in files if f.endswith(".md")))}
-    fresh_rule_sets = [n for n in ("review-ddd", "review-hexagonal", "clean-code", "ubiquitous-language", "context-map",
-                                   "testing", "product-discovery") if n in installed and n in rule_skills]
+
+    def carrier_line(key, *skills):
+        return f"{key}: {', '.join(n for n in skills if n in installed)}"
+
+    def writing_carriers(lines):
+        """The skills plan, test, build and tidy carry in a profile's active lines."""
+        return {w.strip() for l in lines if l.startswith(("carrier.plan:", "carrier.test:", "carrier.build:",
+                                                           "carrier.tidy:", "carrier.guard:", "carrier.frontend:"))
+                for w in l.split(":", 1)[1].split(",") if w.strip()}
+
     for root in throwaway():
         build_project(root)
         os.remove(profile_of(root))
@@ -4897,17 +4925,24 @@ def verify_setup(runner, verbose=False):
             check("knowledge.read: setup takes the API node from the method's conventions file into the profile",
                   "knowledge.read: guide/language-mappings/building-blocks.md" in lines,
                   [l for l in lines if l.startswith("knowledge")])
+        # a new project: testing in test, the modelling craft, the DDD and hexagonal rule sets, clean-code and the
+        # frontend craft in build — frontend before the project has a page —, clean-code in tidy; the glossary, the
+        # context map and product discovery where they were
         wanted = [f"{key}: {skill}" for key, skill in (("knowledge", "dca-knowledge"), ("carrier.plan", "dca-modelling"),
-                                                         ("carrier.build", "dca-modelling"),
                                                          ("carrier.glossary", "ubiquitous-language"),
-                                                         ("carrier.domain", "context-map"), ("carrier.test", "testing"))
+                                                         ("carrier.domain", "context-map"),
+                                                         ("carrier.discover", "product-discovery"))
                   if skill in installed]
-        if fresh_rule_sets:
-            wanted.append(f"rule_sets: {', '.join(fresh_rule_sets)}")
+        wanted += [carrier_line("carrier.test", "testing"),
+                   carrier_line("carrier.build", "dca-modelling", "review-ddd", "review-hexagonal", "clean-code",
+                                "frontend"),
+                   carrier_line("carrier.tidy", "clean-code")]
         code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--tool", "claude", "--dry-run")
-        check("carriers: with the method plugins beside it, a line for every installed carrier, and the first run "
-              "passes the carrier check", wanted and all(w in lines for w in wanted) and code == 0,
-              f"want {wanted}; got {[l for l in lines if 'carrier' in l or 'review' in l]}; exit {code}")
+        check("carriers: with the method plugins beside it, a first setup writes the new project's carrier lines — "
+              "testing in test, the modelling craft, the DDD and hexagonal rule sets, clean-code and frontend in build, "
+              "clean-code in tidy —, and the first run passes the carrier check",
+              wanted and all(w in lines for w in wanted) and code == 0,
+              f"want {wanted}; got {[l for l in lines if 'carrier' in l or 'knowledge' in l]}; exit {code}")
         check("carriers: setup names no guard — the rule suite holds the invariants at the gate",
               not any(l.startswith("carrier.guard") for l in lines), [l for l in lines if "guard" in l])
         # a carrier line `setup --write` adds brings its skill along — the next run does not stop on it
@@ -4925,54 +4960,60 @@ def verify_setup(runner, verbose=False):
                   "carrier.discover: product-discovery" in (active_lines(profile_of(root)) or [])
                   and os.path.isfile(os.path.join(root, ".claude", "skills", "product-discovery", "SKILL.md")) and again == 0,
                   f"exit {again}; {written.strip()[-200:]} {after.strip()[-200:]}")
-        check("carriers: the method's audit skill is no rule set of the review — setup never names it in "
-              "`rule_sets:`; an adoption opts in by hand",
-              not any(l.startswith(("review.", "reviews:")) or (l.startswith("rule_sets:") and "dca-audit" in l)
-                      for l in lines),
-              [l for l in lines if l.startswith(("review", "rule_sets"))])
-        check("carriers: a first setup names in `rule_sets:` every skill it selects for the project that declares "
-              "rule ids — the rule sets of the built-in passes and the carriers alike, no frontend, e2e-testing or "
-              "skill-writing without their need — and links each with the review skill",
+        check("carriers: no list of rule sets — setup writes no `rule_sets:` and never the method's audit skill as a "
+              "carrier; an adoption opts in by hand",
+              not any(l.startswith(("review.", "reviews:", "rule_sets:")) or "dca-audit" in l for l in lines),
+              [l for l in lines if l.startswith(("review", "rule_sets")) or "dca-audit" in l])
+        carried = writing_carriers(lines)
+        check("carriers: the review's rule sets of a first setup are the writing stages' carriers with rule ids — "
+              "product discovery and the glossary are none, and each is linked with the review skill",
               "review" not in installed or (
-                  f"rule_sets: {', '.join(fresh_rule_sets)}" in lines
-                  and {"review-ddd", "review-hexagonal", "clean-code", "testing"} <= set(fresh_rule_sets)
+                  {"review-ddd", "review-hexagonal", "clean-code", "testing"} <= carried & rule_skills
+                  and not {"product-discovery", "ubiquitous-language", "context-map"} & carried
                   and all(os.path.isfile(os.path.join(root, ".claude", "skills", n, "SKILL.md"))
-                          for n in ["review"] + fresh_rule_sets)),
-              [l for l in lines if l.startswith(("review", "rule_sets"))])
-    # the same list whatever tool the project uses — a tool without plugins gets every craft skill linked, and
-    # still the profile names only what setup selects; the rest is the person's to add, marked as not selected
+                          for n in ["review"] + sorted(carried & rule_skills))),
+              sorted(carried))
+        checked = run_runner(project_runner(root), root, "setup", "--check", env={"FACTORY_PLUGIN_DIR": source})[1]
+        check("carriers: --check right after a first setup notes no carrier line as differing — frontend in build "
+              "included, though the project has no page yet",
+              "· carrier." not in checked, checked.strip()[-600:])
+    # the same lines whatever tool the project uses — a tool without plugins gets every craft skill linked, and still
+    # the profile carries only what setup selects; the rest is the person's to add, marked as not selected
     for other in throwaway():
         build_project(other)
         os.remove(profile_of(other))
         fixture(other, governed)
         run_setup(runner, other, "--tool", "codex", "--from", source)
         other_lines = active_lines(profile_of(other)) or []
-        check("carriers: the first setup's `rule_sets:` is the same for a tool without plugins",
-              "review" not in installed or f"rule_sets: {', '.join(fresh_rule_sets)}" in other_lines,
-              [l for l in other_lines if l.startswith("rule_sets")])
+        check("carriers: the first setup's carrier lines are the same for a tool without plugins",
+              "review" not in installed or carrier_line("carrier.build", "dca-modelling", "review-ddd",
+                                                        "review-hexagonal", "clean-code", "frontend") in other_lines,
+              [l for l in other_lines if l.startswith("carrier")])
         before = tree_digest(other)
         _code, checked = run_runner(project_runner(other), other, "setup", "--check",
                                     env={"FACTORY_PLUGIN_DIR": source})
-        unselected = [n for n in sorted(rule_skills) if n not in fresh_rule_sets
+        carried = {w.strip() for l in other_lines if l.startswith(("carrier.", "knowledge:"))
+                   for w in l.split(":", 1)[1].split(",") if w.strip()}
+        unselected = [n for n in sorted(rule_skills) if n not in carried
                       and os.path.isdir(os.path.join(other, ".codex", "skills", n))]
-        check("carriers: --check proposes the installed craft skills with rule ids setup did not select, each "
-              "marked so, and writes nothing",
+        check("carriers: --check proposes the installed craft skills with rule ids no carrier line names, each marked "
+              "as not selected, and writes nothing",
               "review" not in installed or not unselected or (
-                  checked.count("? rule_sets") == 1
+                  checked.count("? rule sets") == 1
                   and all(f"`{n}` (not selected for this project)" in checked for n in unselected)
                   and tree_digest(other) == before),
               f"{unselected}; {checked.strip()[-600:]}")
-        # update never changes an existing `rule_sets:`
+        # update never changes an existing carrier line
         text = open(profile_of(other), encoding="utf-8").read()
         with open(profile_of(other), "w", encoding="utf-8") as handle:
-            handle.write(re.sub(r"(?m)^rule_sets:.*$", "rule_sets: clean-code", text))
+            handle.write(re.sub(r"(?m)^carrier\.build:.*$", "carrier.build: clean-code", text))
         run_runner(project_runner(other), other, "update", "--from", source)
-        check("carriers: update leaves an existing `rule_sets:` as the person wrote it",
-              [l for l in active_lines(profile_of(other)) or [] if l.startswith("rule_sets")]
-              == ["rule_sets: clean-code"],
-              [l for l in active_lines(profile_of(other)) or [] if l.startswith("rule_sets")])
-    # WP-182: the frontend craft is the project's where it has a browser surface — with rules of its own as well, which
-    # the craft then follows
+        check("carriers: update leaves an existing carrier line as the person wrote it",
+              [l for l in active_lines(profile_of(other)) or [] if l.startswith("carrier.build")]
+              == ["carrier.build: clean-code"],
+              [l for l in active_lines(profile_of(other)) or [] if l.startswith("carrier.build")])
+    # WP-182: the frontend craft is the project's — a new project's from the first setup, and a project with a browser
+    # surface also where `setup --check` compares; with rules of its own as well, which the craft then follows
     if "frontend" in installed:
         surface = {"src/main/resources/templates/home.html": "<main></main>\n", "src/main/resources/static/main.css": "main {}\n"}
         for roots in throwaway(2):
@@ -4984,22 +5025,24 @@ def verify_setup(runner, verbose=False):
                     write_file(root, "product/tech.md", own)
                 run_setup(runner, root, "--tool", "claude", "--from", source)
                 lines = active_lines(profile_of(root)) or []
-                check("carriers: a project with a browser surface gets `carrier.frontend: frontend` — "
+                check("carriers: a project with a browser surface carries the frontend craft in build — "
                       + ("its tech.md's styling method as well" if own else "without a styling method named"),
-                      "carrier.frontend: frontend" in lines, [l for l in lines if l.startswith("carrier.")])
-                if "frontend" in rule_skills:
-                    check("carriers: the frontend craft's rules are a rule set where setup selects it",
-                          any(l.startswith("rule_sets:") and "frontend" in l.split(":", 1)[1].replace(" ", "").split(",")
-                              for l in lines), [l for l in lines if l.startswith("rule_sets")])
+                      "frontend" in writing_carriers(lines) and any(l.startswith("carrier.build:") and "frontend" in l
+                                                                    for l in lines),
+                      [l for l in lines if l.startswith("carrier.")])
         for root in throwaway():
             build_project(root)
             os.remove(profile_of(root))
             run_setup(runner, root, "--tool", "claude", "--from", source)
-            check("carriers: a project without a browser surface gets no carrier.frontend",
-                  not any(l.startswith("carrier.frontend") for l in (active_lines(profile_of(root)) or [])))
-    # a browser runner selects the end-user testing craft, skills the project writes the skill-writing craft — each a
-    # rule set where it declares rule ids
-    wanted_by_need = [n for n in ("e2e-testing", "skill-writing") if n in installed and n in rule_skills]
+            lines = active_lines(profile_of(root)) or []
+            check("carriers: a new project without a page yet still carries the frontend craft in build",
+                  any(l.startswith("carrier.build:") and "frontend" in l for l in lines)
+                  and not any(l.startswith("carrier.frontend") for l in lines),
+                  [l for l in lines if l.startswith("carrier.")])
+    # a browser runner selects the end-user testing craft for test, skills the project writes the skill-writing craft
+    # for build — each a rule set where it declares rule ids
+    wanted_by_need = [(n, key) for n, key in (("e2e-testing", "carrier.test:"), ("skill-writing", "carrier.build:"))
+                      if n in installed and n in rule_skills]
     if wanted_by_need:
         for root in throwaway():
             build_project(root)
@@ -5007,12 +5050,12 @@ def verify_setup(runner, verbose=False):
             fixture(root, {"build.gradle": "dependencies { testImplementation 'com.microsoft.playwright:playwright:1' }\n",
                            "skills/house-style/SKILL.md": "---\nname: house-style\ndescription: x\n---\n"})
             run_setup(runner, root, "--tool", "claude", "--from", source)
-            named = [w.strip() for l in active_lines(profile_of(root)) or [] if l.startswith("rule_sets:")
-                     for w in l.split(":", 1)[1].split(",")]
-            check("carriers: a browser runner names e2e-testing, skills of the project's own name skill-writing in "
-                  "`rule_sets:`, and the install puts them where the stages find them",
-                  all(n in named and os.path.isfile(os.path.join(root, ".claude", "skills", n, "SKILL.md"))
-                      for n in wanted_by_need), named)
+            lines = active_lines(profile_of(root)) or []
+            check("carriers: a browser runner carries e2e-testing in test, skills of the project's own carry "
+                  "skill-writing in build, and the install puts them where the stages find them",
+                  all(any(l.startswith(key) and n in [w.strip() for w in l.split(":", 1)[1].split(",")] for l in lines)
+                      and os.path.isfile(os.path.join(root, ".claude", "skills", n, "SKILL.md"))
+                      for n, key in wanted_by_need), [l for l in lines if l.startswith("carrier.")])
     for root in throwaway():
         write_file(root, "dca.profile.yaml", "overview: docs/what.md\nverify_command: ./gradlew archTest\n")
         run_setup(runner, root, "--tool", "none", "--from", lone)
@@ -5025,11 +5068,12 @@ def verify_setup(runner, verbose=False):
               "product/overview.md" not in agents.split("<!-- dca-factory: start -->")[1], agents[-400:])
     # WP-63 7a: renamed skills — the run stops on an old name, update removes an unedited old copy
     for root in throwaway():
-        build_project(root, profile=PROFILE + "carrier.build: ddd-modelling\nrule_sets: review-ddd, review-clean-code\n")
+        build_project(root, profile=PROFILE + "carrier.build: ddd-modelling\ncarrier.tidy: review-ddd, review-clean-code\n")
         code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--tool", "claude", "--dry-run")
-        check("renames: a profile naming a renamed skill stops the run, with the new line for each",
+        check("renames: a profile naming a renamed skill stops the run, with the new line for each — any skill of a "
+              "carrier list",
               code == 2 and "carrier.build: ddd-modelling → carrier.build: dca-modelling" in output
-              and "rule_sets: review-clean-code → rule_sets: clean-code" in output and "── stage" not in output,
+              and "carrier.tidy: review-clean-code → carrier.tidy: clean-code" in output and "── stage" not in output,
               output.strip().splitlines()[-5:])
     for root, home in throwaway(2):
         cache = os.path.join(home, ".claude", "plugins", "cache", "m")
@@ -5058,28 +5102,39 @@ def verify_setup(runner, verbose=False):
         check("renames: update names the old profile key with its new form and writes nothing into the profile",
               "carrier.build: ddd-modelling → carrier.build: dca-modelling" in output
               and "carrier.build: ddd-modelling" in open(profile_of(root), encoding="utf-8").read(), output.strip()[-300:])
-    # contract 51: `rule_sets:` names the project's rule sets; update writes a profile's old review lines — the
-    # perspectives `reviews:` added, the skill each `review.<perspective>:` named, a reviewer's unit key, and the
-    # `reviews:` that named rule sets — into it, once
+    # contract 51: no list of rule sets — the rule sets are the carriers with rule ids of the stages that write the
+    # change; update dissolves a profile's old lists — `rule_sets:` (the bench bases'), the perspectives `reviews:`
+    # added, the skill each `review.<perspective>:` named, a reviewer's unit key — into the carrier of the stage each
+    # skill belongs to, unless a carrier line names it already, once
     for root in throwaway():
         build_project(root)
         run_setup(runner, root, "--tool", "none", "--from", source)
-        with open(profile_of(root), "a", encoding="utf-8") as handle:
-            handle.write("reviews: [ddd, hexagonal, clean-code]\nreview.ddd: dca-craft:review-ddd\n"
+        text = open(profile_of(root), encoding="utf-8").read()
+        with open(profile_of(root), "w", encoding="utf-8") as handle:
+            handle.write("".join(l for l in text.splitlines(True)
+                                 if not l.startswith(("carrier.test:", "carrier.build:", "carrier.tidy:")))
+                         + "carrier.test: testing\nrule_sets: testing, e2e-testing, team-conventions\n"
+                         "reviews: [ddd, hexagonal, clean-code]\nreview.ddd: dca-craft:review-ddd\n"
                          "review.clean-code: review-clean-code\ntool.review.ddd: claude\n")
         code, output = run_runner(project_runner(root), root, "update", "--from", source)
         text = open(profile_of(root), encoding="utf-8").read()
         again, second = run_runner(project_runner(root), root, "update", "--from", source)
-        check("reviews: update migrates a profile's old `reviews: [ddd, hexagonal, clean-code]` and its `review.<p>:` "
-              "lines into the one `rule_sets:` line, once",
-              code == 0 and "\nrule_sets: dca-craft:review-ddd, review-hexagonal, clean-code\n" in text
-              and "\nreviews:" not in text
-              and "review.ddd:" not in text and "review.clean-code:" not in text
+        check("reviews: update dissolves `rule_sets:`, the old `reviews:` and its `review.<p>:` lines into the stage "
+              "carriers — testing and e2e-testing test, the DDD and hexagonal rule sets, clean-code and the project's "
+              "own build, clean-code tidy —, prints each moved line, and does it once",
+              code == 0 and "\ncarrier.test: testing, e2e-testing\n" in text
+              and "\ncarrier.build: team-conventions, dca-craft:review-ddd, review-hexagonal, clean-code\n" in text
+              and "\ncarrier.tidy: clean-code\n" in text
+              and not any(l.startswith(("rule_sets:", "reviews:", "review.ddd:", "review.clean-code:"))
+                          for l in text.splitlines())
               and "\ntool.review: claude\n" in text and "tool.review.ddd" not in text
-              and "→ `rule_sets: dca-craft:review-ddd, review-hexagonal, clean-code`" in output
-              and again == 0 and "→ `rule_sets:" not in second
+              and "→ `carrier.test: testing, e2e-testing`" in output
+              and "→ `carrier.build: team-conventions, dca-craft:review-ddd, review-hexagonal, clean-code`" in output
+              and "→ `carrier.tidy: clean-code`" in output
+              and again == 0 and "→ `carrier." not in second
               and open(profile_of(root), encoding="utf-8").read() == text,
-              (code, [l for l in text.splitlines() if "review" in l], [l for l in output.splitlines() if "review" in l]))
+              (code, [l for l in text.splitlines() if "review" in l or "carrier" in l],
+               [l for l in output.splitlines() if "carrier" in l or "review" in l]))
     for home in throwaway():
         cache = os.path.join(home, ".claude", "plugins", "cache", "m")
         write_file(os.path.join(cache, "dca-factory", "9.0.0"), ".claude-plugin/plugin.json", "{}")
@@ -5337,15 +5392,16 @@ def verify_setup(runner, verbose=False):
 
     for root in throwaway():
         build_project(root, profile=PROFILE + 'model.claude.tidy: "haiku"\nmodel.claude: sonnet\n'
-                                             "carrier.build: dca-core:dca-modelling\nrule_sets: review-ddd\n")
+                                             "carrier.build: dca-core:dca-modelling, review-ddd\n")
         run_setup(runner, root, "--tool", "none", "--from", source)
         heads = cli(root, "--command-heads")[1].split()
         check("cli: --get, --command-heads, --carriers, --carrier-lines and --model read the profile as the gate does",
-              cli(root, "--get", "carrier.build")[1] == "dca-core:dca-modelling"
+              cli(root, "--get", "carrier.build")[1] == "dca-core:dca-modelling, review-ddd"
               and cli(root, "--get", "nothing-here")[1] == ""
               and heads and len(heads) == len(set(heads)) and all(not h.startswith("{{") for h in heads)
               and cli(root, "--carriers")[1].split("\n") == ["dca-modelling", "review", "review-ddd"]
-              and "carrier.build dca-core:dca-modelling" in cli(root, "--carrier-lines")[1].split("\n")
+              and {"carrier.build dca-core:dca-modelling", "carrier.build review-ddd"}
+              <= set(cli(root, "--carrier-lines")[1].split("\n"))
               and cli(root, "--model", "claude", "tidy")[1] == "haiku" and cli(root, "--model", "claude", "build")[1] == "sonnet"
               and cli(root, "--model", "codex", "build")[1] == "",
               f"{heads}; {cli(root, '--carriers')[1]!r}; {cli(root, '--model', 'claude', 'tidy')[1]!r}")
@@ -8087,10 +8143,11 @@ def run_groups(args):
               "|---|---|---|---|---|---|---|---|---|\n"
               "| clean-code | src/main/Thing.java:9 | minor | Test | `duplication` | extraneous | a fixture copied "
               "| duplicate | lift it |\n"),))),
-        (Case("document: a rule set `rule_sets:` names is a perspective of the judge's, and still one review file",
-              "document", 0, must_pass=("reviews",), absent=("judge-perspective",)),
+        (Case("document: a rule set — a skill with rule ids build carries — is a perspective of the judge's, and still "
+              "one review file", "document", 0, must_pass=("reviews",), absent=("judge-perspective",)),
          dict(green=both_green, ledger=both_green, document=DOCUMENT,
-              profile=PROFILE + "rule_sets: clean-code, team-conventions\n", extra_sources=(
+              profile=PROFILE + "carrier.build: clean-code, team-conventions\n", extra_sources=(
+             (".claude/skills/team-conventions/SKILL.md", "# Team conventions\n\n- {#team-conventions/money} Money.\n"),
              (".dca-factory/runs/STORY-1/reviews/review.md", "# Review\n\n## Findings\n\nnone\n"),
              (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n\n## Confirmed defects\n"
               "| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n"
@@ -9035,10 +9092,10 @@ def run_groups(args):
                              and journaled.count("\treview\tproject\t") == 3 and "\tdropped=no-anchor\t" in journaled,
                              [l for l in journaled.splitlines() if "review" in l][:5]))
         # a rule set's rule anchors a finding by the id the installed skill names beside it, never by the skill's line —
-        # a published craft skill and the project's own skill named in `rule_sets:` alike; an installed skill the
-        # profile does not name anchors nothing
+        # a published craft skill and the project's own skill named as a build carrier alike; an installed skill no
+        # stage that writes the change carries anchors nothing — product discovery's stage writes no code
         with open(os.path.join(root, "dca-factory.profile.yaml"), "a", encoding="utf-8") as handle:
-            handle.write("rule_sets: clean-code, team-conventions\n")
+            handle.write("carrier.build: clean-code, team-conventions\ncarrier.discover: product-discovery\n")
         write_file(root, ".opencode/skills/clean-code/SKILL.md",
                    "# /clean-code\n\n- {#clean-code/decision-once} One decision in one place.\n")
         write_file(root, ".claude/skills/team-conventions/SKILL.md",
@@ -9053,15 +9110,19 @@ def run_groups(args):
                    + block.format(place="src/main/Thing.java:1", anchor="rule:clean-code/no-such-rule",
                                   severity="should-fix", defect="an id no installed skill names")
                    + block.format(place="src/main/Thing.java:2", anchor="rule:testing/seen-red",
-                                  severity="should-fix", defect="a rule set the profile does not name"))
+                                  severity="should-fix", defect="a skill no writing stage carries")
+                   + block.format(place="src/main/Thing.java:3", anchor="rule:product-discovery/one-outcome",
+                                  severity="should-fix", defect="a skill of a stage that writes no code"))
         write_file(root, ".claude/skills/testing/SKILL.md", "# /testing\n\n- {#testing/seen-red} Seen red first.\n")
+        write_file(root, ".claude/skills/product-discovery/SKILL.md", "- {#product-discovery/one-outcome} One.\n")
         by_id = subprocess.run([sys.executable, args.gate, "--reviews", "--story", "STORY-1"], cwd=root,
                                capture_output=True, text=True, encoding="utf-8", errors="replace")
         kept = read_or_empty(kept_path)
-        expectations.append(("reviews: a finding anchored to a named rule set's id is kept under that rule set — a "
-                             "project's own skill as much as a published one; one citing the skill's line or an id no "
-                             "installed skill names is dropped, and one citing an installed skill `rule_sets:` does "
-                             "not name goes as rule-set-not-named",
+        expectations.append(("reviews: a finding anchored to the id of a skill a writing stage carries is kept under "
+                             "that rule set — a project's own skill named as `carrier.build` as much as a published "
+                             "one; one citing the skill's line or an id no installed skill names is dropped, and one "
+                             "citing a skill no writing stage carries — product discovery among them — goes as "
+                             "not-a-stage-carrier",
                              by_id.returncode == 0
                              and "| clean-code | src/main/Thing.java:2 | should-fix | rule:clean-code/decision-once |"
                              in kept
@@ -9072,11 +9133,14 @@ def run_groups(args):
                              and "dropped src/main/Thing.java:1 (clean-code) — its anchor does not resolve (the rule "
                                  "set clean-code names no rule clean-code/no-such-rule where the project installs it)"
                              in by_id.stdout
-                             and "dropped src/main/Thing.java:2 (testing) — it cites a rule set the profile's "
-                                 "`rule_sets:` does not name (testing is installed but not in the profile's "
-                                 "`rule_sets:`)" in by_id.stdout
-                             and "\tdropped=rule-set-not-named\t" in read_or_empty(live_journal(os.path.join(
-                                 root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))),
+                             and "dropped src/main/Thing.java:2 (testing) — it cites a rule of a skill no stage that "
+                                 "writes the change carries (testing is installed but no stage that writes the change "
+                                 "carries it" in by_id.stdout
+                             and "dropped src/main/Thing.java:3 (product-discovery) — it cites a rule of a skill no "
+                                 "stage that writes the change carries" in by_id.stdout
+                             and read_or_empty(live_journal(os.path.join(
+                                 root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))).count(
+                                 "\tdropped=not-a-stage-carrier\t") == 2,
                              by_id.stdout.strip()[-700:] + "\n" + kept[-400:]))
         write_file(root, ".dca-factory/runs/STORY-1/reviews/review.md",
                    "# Clean Code Review\n\n## Findings\n\n### must-fix (0)\n\nNothing found.\n\n### nits (1)\n\n"
@@ -9552,19 +9616,24 @@ def run_groups(args):
         code_r, text_r = contract("review")
         code_x, text_x = contract("verify")
         expectations.append(("contract: --contract review says the one review process writes reviews/review.md with "
-                             "the rule sets of `rule_sets:`, in the review skill's format — a block per finding with its "
-                             "anchor, no nits —, and that tidy and the judge read the kept findings in reviews.md",
+                             "the project's rule sets — the carriers with rule ids of the stages that write the change "
+                             "—, in the review skill's format — a block per finding with its anchor, no nits —, and "
+                             "that tidy and the judge read the kept findings in reviews.md",
                              code_r == 0 and "reviews/review.md (one review process per story)" in text_r
-                             and "every rule set the profile's `rule_sets:` names" in text_r and "- place: " in text_r
+                             and "the skills plan, test, build and tidy\n  carry whose rules carry ids" in text_r
+                             and "- place: " in text_r
                              and "  anchor: " in text_r and "severity: must-fix | should-fix" in text_r
                              and "### must-fix" not in text_r and "read reviews.md alone" in text_r, text_r[:200]))
         with open(os.path.join(root, "dca-factory.profile.yaml"), "a", encoding="utf-8") as handle:
-            handle.write("rule_sets: dca-craft:review-ddd, clean-code, team-conventions\n")
+            handle.write("carrier.build: dca-modelling, dca-craft:review-ddd, clean-code, team-conventions\n"
+                         "carrier.discover: product-discovery\n")
+        for skill in ("review-ddd", "clean-code", "team-conventions", "product-discovery"):
+            write_file(root, f".claude/skills/{skill}/SKILL.md", f"- {{#{skill}/one-rule}} One rule.\n")
         listed = subprocess.run([sys.executable, args.cli, "--perspectives"], cwd=root, capture_output=True, text=True,
                                 encoding="utf-8", errors="replace").stdout.splitlines()
-        expectations.append(("perspectives: the three built-ins first, each with the rule set the profile names for it "
-                             "(none for hexagonal here), then every other rule set as a pass of its own, the plugin "
-                             "prefix dropped",
+        expectations.append(("perspectives: the three built-ins first, each with its rule set where a writing stage "
+                             "carries it (none for hexagonal here), then every other rule set as a pass of its own, the "
+                             "plugin prefix dropped — no skill without rule ids, none of a stage that writes no code",
                              listed == ["ddd\treview-ddd", "hexagonal\t", "clean-code\tclean-code",
                                         "team-conventions\tteam-conventions"], listed))
         expectations.append(("contract: --contract glossary says how a proposed term is found and the entry's shape; "

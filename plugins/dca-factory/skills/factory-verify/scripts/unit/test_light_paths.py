@@ -19,7 +19,7 @@ LIGHT = (
     ("factory-cli.py", ["--sh", "python3", "no-such-verb"], 75),            # factory.sh, before any verb
     ("story-gate.py", ["--owned", "start", "plan", "--story", "S-1"], 110),  # every stage window, twice
     ("story-gate.py", ["--record-base", "--story", "S-1"], 110),
-    ("story-gate.py", ["--check-contract"], 170),                           # before a run, another release's gate
+    ("story-gate.py", ["--check-contract"], 175),                           # before a run, another release's gate
 )
 
 

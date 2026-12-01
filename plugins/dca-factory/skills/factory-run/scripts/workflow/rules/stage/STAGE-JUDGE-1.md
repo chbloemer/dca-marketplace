@@ -12,8 +12,8 @@ order: 1
 
 # STAGE-JUDGE-1
 
-Reviewed from **ddd**, **hexagonal** and **clean-code**, one pass each, kept apart, and from every other rule set the
-profile's `rule_sets:` names. The three are the method's: always run, no profile switches them off. Where the review's
+Reviewed from **ddd**, **hexagonal** and **clean-code**, one pass each, kept apart, and from every other rule set of
+the project — a skill with rule ids a stage that writes the change carries. The three are the method's: always run, no profile switches them off. Where the review's
 report exists the passes are not yours — one review process ran before you, in its own context, against every rule set.
 You **converge**: read `reviews.md` — the findings the gate kept of the report, each anchored, each on a line the story
 wrote, each with its rule set —, confirm each in the code at its file and line (or drop it, with the reason),

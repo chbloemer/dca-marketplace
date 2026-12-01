@@ -80,6 +80,7 @@ from ....domain.model.plan_facts import ChangeRow, DeclaredSuffix, PlanFactsHeld
 from .judge_rows_files import judge_rows
 from .journal_files import journal_events
 from .review_report_files import read_report, review_path
+from .skill_rules import skill_rules
 from .signals import latest_signal
 from ....domain.model.review_report import REVIEW_REPORT, ReportForm
 from .round_questions import cited_places, judge_sent_back, judged_defects
@@ -969,7 +970,7 @@ class StageEvidenceFiles(StageEvidence):
                 malformed.append(name)
             else:
                 read.append(name)
-        known = {name for name, _carrier in perspectives_of(self._profile)}
+        known = {name for name, _carrier in perspectives_of(self._profile, set(skill_rules(self._cwd)))}
         judge = os.path.join(self._runs, story.value, "judge.md")
         named = [row.perspective.strip().lower() for row in confirmed_defects(read_text(judge))] if os.path.isfile(judge) else []
         unknown = sorted({n or "—" for n in named if n not in known})

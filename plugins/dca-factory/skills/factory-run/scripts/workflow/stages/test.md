@@ -14,7 +14,7 @@ traits:
 - tested
 - red
 - lists
-- ruled
+- writes
 - in_order
 sizes:
 - plan.md
@@ -69,6 +69,8 @@ Output: the test sources and `.dca-factory/runs/<story>/tests.md`. **No** produc
 ## Who carries this stage
 
 `carrier.test: <name>`: use that skill or agent; none in this tool → do the stage as written here and say so in your file.
+A skill under *The skills you load* whose rules carry ids (`{#<skill>/<slug>}`) is a rule set: the review checks
+the change against the rule sets of the stages that write it — write by yours.
 
 ## The tests file
 

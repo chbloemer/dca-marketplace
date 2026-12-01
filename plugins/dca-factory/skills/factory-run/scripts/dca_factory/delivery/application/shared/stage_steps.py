@@ -47,8 +47,8 @@ class StageSteps(OutputPort, typing.Protocol):
         ...
 
     def reviews(self, story: str, dry: bool) -> RunOutcome:
-        """The one review process, against every rule set the profile names: ran through, or how the run ends when it
-        may not be dispatched."""
+        """The one review process, against the project's rule sets — the skills with rule ids the stages that write the
+        change carry: ran through, or how the run ends when it may not be dispatched."""
         ...
 
     def verifier(self, story: str, stages: typing.Sequence[str], dry: bool) -> RunOutcome:

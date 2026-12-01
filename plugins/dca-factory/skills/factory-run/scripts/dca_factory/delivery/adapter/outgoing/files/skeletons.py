@@ -184,9 +184,9 @@ document — {folder}/document.md (gate after the stage: story-pass, outcome, do
 
 review — {folder}/reviews/review.md (one review process per story), sifted into {folder}/{KEPT_FILE}
 (`story-gate.py --reviews --story <id>`, `review-anchors`)
-- written by the `review` skill with every rule set the profile's `rule_sets:` names loaded beside it — skills whose
-  rules carry ids `{{#<skill>/<slug>}}`, a project's own as much as a published one, the same ones plan, build and tidy
-  loaded —, in the review skill's report format, which the gate reads as:
+- written by the `review` skill with the project's rule sets loaded beside it — the skills plan, test, build and tidy
+  carry whose rules carry ids `{{#<skill>/<slug>}}`, a project's own as much as a published one, so what is checked is
+  what was loaded —, in the review skill's report format, which the gate reads as:
 {review_form()}
 - the reviewer reads the diff (`{evidence}/story.diff`), the story, plan.md, tests.md, build.md and the product and
   technical description; it opens a file only where the diff's context does not carry the question; it changes nothing

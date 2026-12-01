@@ -7,7 +7,7 @@ import typing
 
 from ....building_blocks import UseCase
 from ...domain.model.jump import RuleId
-from ...domain.model.stack_profile import SkillName
+from ...domain.model.stack_profile import FRONTEND_KEY, GUARD_KEY, KNOWLEDGE_KEY, SkillName
 from ...domain.model.stage import StageName, StageText, StoryKind, Trait
 from ...domain.model.workflow_rule import ProcessName, RuleGroup, RuleText
 from ...domain.model.story import StoryId
@@ -63,28 +63,15 @@ class ShowBriefUseCase(ShowBriefInputPort):
         return found
 
     def _carriers(self, stage: StageName) -> typing.List[Carrier]:
-        """The skills the profile names for the stage: its craft, the guard and the frontend craft where it writes
-        production code, every rule set of the project where it decides or writes the change — the ones the review
-        checks it against —, the method's knowledge. Each skill once, under the first role that names it."""
-        profile = self._profile.profile()
+        """The skills the profile names for the stage, and only those: its own (`carrier.<stage>`, each it lists), the
+        guard and the frontend craft where it writes production code, the method's knowledge — each skill once. Of a
+        stage that writes the change, the ones that declare rule ids are the rule sets the review checks it against."""
         row = workflow().stage(stage)
-        wanted = [(CarrierRole.CRAFT, f"carrier.{stage.value}")]
-        if row is not None and Trait.GUARDED in row.traits:
-            wanted.append((CarrierRole.GUARD, "carrier.guard"))
-            wanted.append((CarrierRole.FRONTEND, "carrier.frontend"))
-        found: typing.List[Carrier] = []
-        for role, key in wanted:
-            words = (profile.get(key) or "").split()
-            if words:
-                found.append(Carrier(role, SkillName(words[0])))
-        if row is not None and Trait.RULED in row.traits:
-            found += [Carrier(CarrierRole.RULES, SkillName(word.value))
-                      for word in stack_profile(profile).rule_set_words()]
-        words = (profile.get("knowledge") or "").split()
-        if words:
-            found.append(Carrier(CarrierRole.KNOWLEDGE, SkillName(words[0])))
-        return [carrier for i, carrier in enumerate(found)
-                if bare(carrier) not in [bare(earlier) for earlier in found[:i]]]
+        if row is None:
+            return []
+        roles = {GUARD_KEY: CarrierRole.GUARD, FRONTEND_KEY: CarrierRole.FRONTEND, KNOWLEDGE_KEY: CarrierRole.KNOWLEDGE}
+        return [Carrier(roles.get(key.value, CarrierRole.CRAFT), SkillName(word.value))
+                for key, word in stack_profile(self._profile.profile()).stage_carriers(row)]
 
 
 class ShowEveryStageInputPort(UseCase[None, StageText], typing.Protocol):
@@ -103,9 +90,4 @@ class ShowProcessBriefInputPort(UseCase[ProcessName, StageText], typing.Protocol
 class ShowProcessBriefUseCase(ShowProcessBriefInputPort):
     def execute(self, query: ProcessName) -> StageText:
         return StageBrief(workflow()).told_to(query, list(RULES.values()))
-
-
-def bare(carrier: Carrier) -> str:
-    """The skill a carrier names, without a `plugin:` prefix — one skill named twice is loaded once."""
-    return carrier.skill.value.rsplit(":", 1)[-1]
 

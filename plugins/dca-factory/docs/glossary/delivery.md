@@ -276,26 +276,27 @@ a run is decided here.
 
 **Type:** Value Object
 
-**Operations:** model for (`model_for`), command heads (`command_heads`), carriers (`carriers`), rule sets
-(`rule_sets`), perspectives (`perspectives`)
+**Operations:** model for (`model_for`), command heads (`command_heads`), carriers (`carriers`), a stage's carriers
+(`stage_carriers`), written carriers (`written_carriers`), rule sets (`rule_sets`), perspectives (`perspectives`)
 
 ### Perspective (Perspective)
 
 **Definition:** One way the judge looks at a story — the three built-ins `ddd`, `hexagonal`, `clean-code`, each with
-the rule set that carries it where the profile's `rule_sets:` names it, and every other rule set named there as a pass of
-its own name.
+the rule set that carries it where it is among the project's rule sets, and every other rule set as a pass of its own
+name.
 
 **Type:** Value Object
 
 ### Rule set
 
-**Definition:** A skill whose rules carry ids (`{#<skill>/<slug>}`), named in the profile's `rule_sets:` — a published
-craft skill or the project's own. `rule_sets:` is the one list of the rules the project writes and is checked by: the
-stages that decide or write the change (plan, build, tidy — `ruled`) load every rule set beside their carriers, the one
-review process of a story loads them beside the review skill, and a finding's `rule:<skill>/<slug>` resolves in them
-alone — a rule of an installed skill the list does not name is dropped (`rule-set-not-named`). A first setup names every
-skill with rule ids it selects for the project; any other installed one — published or the project's own — joins the
-list only on the person's word: `setup --check` proposes it, it never writes it.
+**Definition:** A stage carrier with rule ids: a skill whose rules carry ids (`{#<skill>/<slug>}`) that a stage
+deciding or writing the change carries (plan, test, build, tidy — `writes`; its `carrier.<stage>:`, the guard, the
+frontend craft, the knowledge) — a published craft skill or the project's own. No list names them: what one stage
+loads it writes by, the one review process of a story loads the union beside the review skill, and a finding's
+`rule:<skill>/<slug>` resolves in them alone — a rule of an installed skill no such stage carries is dropped
+(`not-a-stage-carrier`), and a skill of a stage that writes no code (product discovery) is none. A project's own skill
+joins by being named as a carrier of the stage it applies to, only on the person's word: `setup --check` proposes the
+line, it never writes it.
 
 **Type:** Value Object
 

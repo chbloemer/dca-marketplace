@@ -52,7 +52,7 @@ from ..files.journal_files import journal_events, journal_writer
 from ..files.kept_files import stale_red_proof
 from ..stack.commands import run as run_command
 from ..git.integration import integration_target, lost_text
-from ....application.profile.profile_rules import REVIEW_SKILL, first_word, rule_sets_of
+from ....application.profile.profile_rules import REVIEW_SKILL, first_word
 from ..tools.agents import TOOL, TOOLS, checkout_walls
 from .gate_process import GateProcess, hashing
 from ..files.guarded_files import announced_changes, guarded_set, present_files
@@ -1018,14 +1018,16 @@ class Run(ProfileSource):
                 f"{self.brief_lines(story, stages, dry)} {READ_ONCE}")
 
     def run_reviews(self, story: str, tool: str, dry: bool) -> int:
-        """One review process per story: the review skill with every rule set the profile's `rule_sets:` names loaded
-        beside it — the ones plan, build and tidy loaded —, writing reviews/review.md in the skill's format; the gate then
-        keeps the findings that hold in reviews.md, which tidy and the judge read."""
+        """One review process per story: the review skill with the project's rule sets loaded beside it — the skills with
+        rule ids the stages that write the change carry, so what is checked is what was loaded —, writing
+        reviews/review.md in the skill's format; the gate then keeps the findings that hold in reviews.md, which tidy and
+        the judge read."""
         self.profile()
         profile = read_profile(resolve_profile(None, os.getcwd()))
-        sets = rule_sets_of(profile)
+        anchors = ProjectAnchors(os.getcwd(), profile)
+        sets = anchors.rule_sets()
         # where this project writes its rules down beyond its documents — the factory's knowledge, never the skill's
-        sources = ProjectAnchors(os.getcwd(), profile).sources()
+        sources = anchors.sources()
         folder = f"{self.runs}/{story}/reviews"
         report = f"{folder}/{REVIEW_REPORT}.md"
         against = ", ".join(sets) or "the project's written rules alone"
@@ -1039,7 +1041,8 @@ class Run(ProfileSource):
         loaded = (f"with the rule sets {', '.join(f'`{s}`' for s in sets)} loaded beside it — check the change against "
                   f"each, a finding citing its rule as `rule:<skill>/<slug>`; another skill's rule anchors nothing here"
                   if sets
-                  else "with no rule set named — check the change against the project's written rules")
+                  else "with no rule set — no stage that writes the change carries a skill with rule ids — check the "
+                       "change against the project's written rules")
         prompt = (f"Review the change of backlog story {story}: apply the `{REVIEW_SKILL.value}` skill, {loaded}, to the "
                   f"diff {self.evidence(story)}/story.diff, as *A review the runner started* in {every} says; the "
                   f"skill's report format is the one the gate reads.{sources} Its input beside the diff: the story and "

@@ -28,8 +28,9 @@ from .....sharedkernel.adapter.outgoing.profile.profile_files import (journals_u
 from .....spec.api import (
     context_folder, derived, JOURNEYS_FILE, merge, read_delta, read_spec, render_spec, SCENARIOS_FILE, story_entries)
 from ..git.repository import git
+from ..install.presets import carrier_keys_of, list_words
 from ..install.sources import RENAMED_KEYS, RENAMED_SKILLS
-from ....domain.model.stack_profile import PERSPECTIVE_RULE_SETS, RULE_SETS_KEY
+from ....domain.model.stack_profile import CARRIER_KEY, PERSPECTIVE_RULE_SETS
 from ..spec.story_spec_files import spec_target, story_spec
 from .findings_files import FINDINGS_FILE
 from .kept_files import TESTS_BASELINE
@@ -441,9 +442,12 @@ def migrate_configuration(cwd: str, say: Say) -> None:
 OLD_REVIEW_LINE = re.compile(r"^review\.([A-Za-z0-9_-]+)\s*:\s*(.*)$")
 #: A unit key of one of those reviewers: `tool.review.<perspective>`, `effort.<tool>.review.<perspective>`.
 OLD_REVIEW_UNIT = re.compile(r"^(tool|effort\.[A-Za-z0-9_-]+)\.review\.[A-Za-z0-9_-]+\s*:\s*(.*)$")
-#: The key that named the review's perspectives, then its rule sets, before `rule_sets:` named the project's.
+#: The keys that named the review's perspectives, then its rule sets, then the project's rule sets — before the rule
+#: sets were the skills with rule ids the stages that write the change carry.
 REVIEWS_LINE = re.compile(r"^reviews\s*:\s*(.*)$")
-RULE_SETS_LINE = re.compile(rf"^{RULE_SETS_KEY}\s*:\s*(.*)$")
+RULE_SETS_LINE = re.compile(r"^rule_sets\s*:\s*(.*)$")
+#: A carrier line: `carrier.<name>: <skills>`, `knowledge: <skill>`.
+CARRIER_LINE = re.compile(r"^([A-Za-z0-9_.-]+)\s*:\s*(.*)$")
 
 
 def words_of(value: str) -> typing.List[str]:
@@ -452,14 +456,15 @@ def words_of(value: str) -> typing.List[str]:
 
 
 def migrated_reviews(text: str) -> typing.Tuple[str, typing.List[str]]:
-    """<text> of a profile with its review lines in the form of contract 51, and what changed: one `rule_sets:` line
-    names the project's rule sets. Before, the judge's three perspectives always ran, `reviews:` added more, and
-    `review.<perspective>:` named the skill of each; then `reviews:` named the rule sets. Each perspective becomes the
-    skill its line named (renamed skills followed, `RENAMED_SKILLS`), else its rule set in `PERSPECTIVE_RULE_SETS`,
-    else `review-<perspective>` as before; the `review.<perspective>:` lines go, and `reviews:` becomes `rule_sets:`
-    (joined to one the profile already has). A unit key of one reviewer becomes the review's (`tool.review`) where the
-    profile has none. The old form is told by a `review.<perspective>:` line, a `reviews:` line or a reviewer's unit
-    key; without any the text is the new form already and stays — idempotent."""
+    """<text> of a profile with its review lines in the form of contract 51, and what changed: no list of rule sets —
+    each skill an old line named is a carrier of the stage it belongs to. Before, the judge's three perspectives always
+    ran, `reviews:` added more and `review.<perspective>:` named the skill of each; then `reviews:`, then `rule_sets:`
+    named the rule sets. Each perspective becomes the skill its line named (renamed skills followed, `RENAMED_SKILLS`),
+    else its rule set in `PERSPECTIVE_RULE_SETS`, else `review-<perspective>` as before; every skill so named, and every
+    skill `reviews:` or `rule_sets:` named, joins the carrier line of the stage its role says (`carrier_keys_of`: testing
+    and e2e-testing test, clean-code build and tidy, any other build) unless a carrier key already names it; the old
+    lines go. A unit key of one reviewer becomes the review's (`tool.review`) where the profile has none. Without an
+    old line the text is the new form already and stays — idempotent."""
     lines = text.splitlines()
     keys = dict(RENAMED_KEYS)
     named: typing.Dict[str, str] = {}
@@ -474,12 +479,14 @@ def migrated_reviews(text: str) -> typing.Tuple[str, typing.List[str]]:
     reviews_line = REVIEWS_LINE.match(lines[at]) if at is not None else None
     added = words_of(reviews_line.group(1)) if reviews_line is not None else []
     old_words = [w for w in added if table.get(w, w) != w]
-    if not named and reviews_line is None and not units:
+    held = next((i for i, line in enumerate(lines) if RULE_SETS_LINE.match(line)), None)
+    held_line = RULE_SETS_LINE.match(lines[held]) if held is not None else None
+    if not named and reviews_line is None and held_line is None and not units:
         return text, []
     said: typing.List[str] = []
     out: typing.List[typing.Optional[str]] = list(lines)
-    if named or reviews_line is not None:
-        sets: typing.List[str] = []
+    if named or reviews_line is not None or held_line is not None:
+        sets: typing.List[str] = list(words_of(held_line.group(1))) if held_line is not None else []
         if named or old_words:
             renamed = {old: new for old, new, _plugin in RENAMED_SKILLS}
             for perspective in list(table) + added:
@@ -487,26 +494,42 @@ def migrated_reviews(text: str) -> typing.Tuple[str, typing.List[str]]:
                 plugin, _, bare = skill.rpartition(":")
                 while bare in renamed:
                     bare = renamed[bare]
-                rule_set = (f"{plugin}:{bare}" if plugin else bare) if bare \
-                    else table.get(perspective, f"review-{perspective}")
-                if rule_set not in sets:
-                    sets.append(rule_set)
+                sets.append((f"{plugin}:{bare}" if plugin else bare) if bare
+                            else table.get(perspective, f"review-{perspective}"))
         else:
-            sets = list(dict.fromkeys(added))       # `reviews:` named rule sets already: the key alone changes
-        held = next((i for i, line in enumerate(lines) if RULE_SETS_LINE.match(line)), None)
-        if held is not None:
-            joined = RULE_SETS_LINE.match(lines[held])
-            assert joined is not None
-            sets = list(dict.fromkeys(words_of(joined.group(1)) + sets))
-        line = f"{RULE_SETS_KEY}: {', '.join(sets)}"
-        first = held if held is not None else (
-            at if at is not None else min(i for i, old in enumerate(lines) if OLD_REVIEW_LINE.match(old)))
-        out[first] = line
-        if at is not None and at != first:
-            out[at] = None
-        was = [f"review.{p}" for p in named] + ([f"reviews: {reviews_line.group(1).strip()}"] if reviews_line else []) \
-            + ([lines[held].strip()] if held is not None else [])
-        said.append(f"{', '.join(f'`{w}`' for w in was)} → `{line}`")
+            sets += added                           # `reviews:` named rule sets already
+        sets = list(dict.fromkeys(sets))
+        old_at = [i for i in (held, at) if i is not None] + [i for i, old in enumerate(lines) if OLD_REVIEW_LINE.match(old)]
+        was = ([lines[held].strip()] if held is not None else []) \
+            + ([f"reviews: {reviews_line.group(1).strip()}"] if reviews_line else []) + [f"review.{p}" for p in named]
+        carrier_at: typing.Dict[str, typing.Tuple[int, typing.List[str]]] = {}
+        for i, line in enumerate(lines):
+            found = CARRIER_LINE.match(line)
+            if found and CARRIER_KEY.match(found.group(1)) and found.group(1) not in carrier_at:
+                carrier_at[found.group(1)] = (i, list_words(found.group(2)))
+        carried = {word.rsplit(":", 1)[-1] for _i, words in carrier_at.values() for word in words}
+        moved: typing.Dict[str, typing.List[str]] = {}
+        for skill in sets:
+            if skill.rsplit(":", 1)[-1] in carried:
+                continue
+            for key in carrier_keys_of(skill):
+                moved.setdefault(key, []).append(skill)
+        new_lines: typing.List[str] = []
+        for key, skills in moved.items():
+            if key in carrier_at:
+                i, words = carrier_at[key]
+                out[i] = f"{key}: {', '.join(words + skills)}"
+                said.append(f"{', '.join(f'`{w}`' for w in was)} → `{out[i]}`")
+            else:
+                new_lines.append(f"{key}: {', '.join(skills)}")
+                said.append(f"{', '.join(f'`{w}`' for w in was)} → `{new_lines[-1]}`")
+        if not moved:
+            said.append(f"{', '.join(f'`{w}`' for w in was)} removed — a carrier line names each of its skills already")
+        first = min(old_at)
+        out[first] = "\n".join(new_lines) if new_lines else None
+        for i in old_at:
+            if i != first:
+                out[i] = None
     families: typing.Dict[str, str] = {}
     for i in units:
         found = OLD_REVIEW_UNIT.match(lines[i])
@@ -526,7 +549,8 @@ def migrated_reviews(text: str) -> typing.Tuple[str, typing.List[str]]:
 
 
 def migrate_reviews(profile_path: typing.Optional[str], say: Say) -> None:
-    """The profile's review lines into the form of contract 51 (`migrated_reviews`) — one `rule_sets:` line —, once."""
+    """The profile's review lines into the form of contract 51 (`migrated_reviews`) — each skill they named a carrier
+    of the stage it belongs to —, once."""
     if not profile_path or not os.path.isfile(profile_path):
         return
     text = read_text(profile_path)

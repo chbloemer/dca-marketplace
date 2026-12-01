@@ -7,7 +7,7 @@ verifier, in full.
 unless the profile says `stages: separate`, the person asks for separate stages (`factory.sh run
 --separate-stages`) or `FACTORY_SHARED_BUILDER=0` is set. In the runner, one process carries plan, test and build and runs each
 stage's gate itself; the runner checks that the red proof exists and runs the build gate again. Then the review
-reads the built change in a process of its own, against every rule set, and tidy runs in a process of its own too — as with
+reads the built change in a process of its own, against the project's rule sets, and tidy runs in a process of its own too — as with
 separate stages, for every tool —, its prompt naming its input: the story's change (`story.diff`, `changed.txt`) and
 the review findings the gate kept; never the builder's session, whose whole context a resume would read again for a small change.
 In a session, the same variant is one subagent for plan to tidy, running the gate after each

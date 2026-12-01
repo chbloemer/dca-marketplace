@@ -699,12 +699,12 @@ what must be true before the next one starts.
 
 | Skill | Does |
 |---|---|
-| `factory-run` | runs one story (an adopted story — `status: adopted`, behaviour the project already has — runs plan, test, judge and the adopt gate, which maps every scenario to a green test and applies a break to every test the adoption wrote, on a scratch copy; contract 9: the happy path end to end, every other scenario integrated, the test gate holding the levels; a `kind: journey` item runs plan, test, judge, document and is green at its test gate; a `kind: task` — a change no actor sees, no criterion — runs plan, build, tidy, judge, document on the whole existing suite, changes no test that existed before and closes the finding rows its `closes:` names): gate → plan → test → gate → build → gate → tidy → gate → review (one process, every rule set of `rule_sets:`) → judge → document → gate; owns the file contracts, the escalation and the tier it runs the stages in. Several stories: `factory.sh backlog` reads every story's state off the files, and `factory.sh run` without `--story` runs them in that order. `/factory-run <your words>` takes a wish: the gate tells an id from a wish (`--resolve`), `factory-backlog` writes the story with fixed questions (`reference/questions.md`: which epic, the criteria, run now), and the run follows once it is released |
+| `factory-run` | runs one story (an adopted story — `status: adopted`, behaviour the project already has — runs plan, test, judge and the adopt gate, which maps every scenario to a green test and applies a break to every test the adoption wrote, on a scratch copy; contract 9: the happy path end to end, every other scenario integrated, the test gate holding the levels; a `kind: journey` item runs plan, test, judge, document and is green at its test gate; a `kind: task` — a change no actor sees, no criterion — runs plan, build, tidy, judge, document on the whole existing suite, changes no test that existed before and closes the finding rows its `closes:` names): gate → plan → test → gate → build → gate → tidy → gate → review (one process, the rule sets the writing stages carry) → judge → document → gate; owns the file contracts, the escalation and the tier it runs the stages in. Several stories: `factory.sh backlog` reads every story's state off the files, and `factory.sh run` without `--story` runs them in that order. `/factory-run <your words>` takes a wish: the gate tells an id from a wish (`--resolve`), `factory-backlog` writes the story with fixed questions (`reference/questions.md`: which epic, the criteria, run now), and the run follows once it is released |
 | plan | story → `.dca-factory/runs/<story>/plan.md`: elements that change, criteria, test shape per criterion (e2e for the happy path, the use case through its port, an adapter for its translation), the invariants of every domain type it changes |
 | test | plan → tests plus `.dca-factory/runs/<story>/tests.md` with the criterion-to-test table, and a unit test of its own per invariant rule the plan names, in the `gate:invariants` table `--files-skeleton` writes (the test gate's `invariants`); from contract 15 one row per `Then`/`And` of every scenario with the line that asserts it and its level (`clauses`) — a clause about what is stored is asserted through the input port, never against a stub; a text a `Then` quotes as shown stands in a test of its criterion (`tests-assert-then`; a control's name is left out) |
 | build | red tests → production code plus `.dca-factory/runs/<story>/build.md` |
 | tidy | a green build → the refactor half of red–green–refactor inside the story's footprint, plus `.dca-factory/runs/<story>/tidy.md`; changes no test and no behaviour |
-| judge | the change → `.dca-factory/runs/<story>/judge.md`: ddd, hexagonal and clean-code in one verdict, plus a pass for each further rule set the profile names (`rule_sets:`; the method's audit, `dca-audit`, is no rule set — a person runs it by hand) |
+| judge | the change → `.dca-factory/runs/<story>/judge.md`: ddd, hexagonal and clean-code in one verdict, plus a pass for each further rule set — a skill with rule ids a stage that writes the change carries (the method's audit, `dca-audit`, is no rule set — a person runs it by hand) |
 | document | the change → `.dca-factory/runs/<story>/document.md`: glossary, context map and reader documentation follow the code |
 | integrate | a merge conflict between a story's worktree and the main line → the conflicted files, both changes holding, and `.dca-factory/runs/<story>/integrate.md`; the runner commits, squashes and gates the result |
 | `factory-setup` | sets the factory up and does only what is missing: the project description (through the description skill), git, the runner, the profile lines detection finds (`factory.sh setup [--check \| --write]`). Idempotent; never touches an installed runner |
@@ -827,11 +827,11 @@ all — the file contracts and the gate are what make a run honest, not the runn
 | OpenCode | `--standalone` (a server of its own — attached to the background service, a stage would run with that process's configuration and permissions), an empty `OPENCODE_CONFIG_DIR` of the pipeline's (no user `opencode.json`, plugins or MCP servers; the login stays; a folder the person sets wins), and a permission block in `OPENCODE_CONFIG_CONTENT`: the pipeline's shell list, edits refused under the protected folders (named relative to the project — an absolute edit rule matches nothing), the linked folders as external ones it may write, the main checkout's protected folders refused by their path; `FACTORY_OPENCODE_PERMISSIONS=off` leaves the block out. Probed live on 2.0.20 | providers configured only in the user's `opencode.json` (a built-in one, or the project's own `opencode.json`, works); its usage: the last step's figures are often missing from `--format json`, so the cost read is a lower bound |
 | Codex | `--ignore-user-config` (no `~/.codex/config.toml`: its MCP servers, profiles and model stay out; the login stays) — a model then comes from `FACTORY_CODEX_ARGS`; its sandbox keeps `.agents/` read-only in every writable root, so the installed pipeline is out of reach | user skills under `~/.codex/skills`; the evidence and skill folders stay writable (the hash and the gate stand behind them) |
 
-Carriers the profile names (`carrier.<stage>`, the rule sets under `rule_sets:` with the `review` skill, `knowledge`) are therefore installed into
+Carriers the profile names (each skill of a `carrier.<stage>` line, the `review` skill beside the writing stages' carriers, `knowledge`) are therefore installed into
 the project: `setup --tool claude` puts them into `.claude/skills/` (one entry per skill, linked or copied like
 the pipeline's own, beside them), and the runner stops before the first stage when one is missing. The reviewer
 agent of `dca-craft` is not installed: a skill works in every tool, an agent only where its plugin is enabled, so
-the runner's review — and a Codex or OpenCode session — runs the `review` skill with the rule sets the profile names;
+the runner's review — and a Codex or OpenCode session — runs the `review` skill with the project's rule sets;
 the agent is a comfort for a Claude Code session with the plugin. `FACTORY_ISOLATION=off` runs the stages
 with the tool's full setup instead, and says so. Measured in a small project (claude 2.1.281): the first turn of a
 stage starts at 16.2k tokens instead of 25.9k. For a local model through OpenCode and LM Studio, the runner reads
@@ -936,13 +936,16 @@ that lists the API the code implements, a design system's component list; the pr
 `factory.sh setup` takes it from the method's conventions file where the method names one.
 
 A stage's *craft* — how this project writes end-user tests, how it implements, which rule sets
-it writes and is checked by — is bound in the profile too: `carrier.<stage>:` and `rule_sets:` (a
-project's own skill with rule ids is a rule set like a published one). `rule_sets:` is one list for three readers:
-plan, build and tidy load every rule set beside their carriers, the review checks the change against exactly those,
-and a finding's `rule:<skill>/<slug>` resolves in them alone — a skill installed but not named anchors nothing
-(`rule-set-not-named`). A first setup names every skill with rule ids it selects for the project — the rule sets
-and the carriers alike, the same for every tool —; any other skill with rule ids installed in the project, published
-or its own, joins the list on the person's word: `setup --check` proposes them in one line, it never writes it. A
+it writes and is checked by — is bound in the profile too: `carrier.<stage>:`, a comma list per stage
+(`carrier.build: dca-modelling, clean-code`). Each stage loads only its own. The rule sets are derived, never listed:
+a skill whose rules carry ids that plan, test, build or tidy carries (their own lines, the guard, the frontend craft)
+is one — that stage writes by it, the review checks the change against exactly those, and a finding's
+`rule:<skill>/<slug>` resolves in them alone; a skill installed but carried by no such stage anchors nothing
+(`not-a-stage-carrier`), and a skill of a stage that writes no code (product discovery) is none. A project's own skill
+with rule ids is a rule set like a published one once it is named as the carrier of the stage it applies to. A first
+setup writes testing in test, the modelling craft, the DDD and hexagonal rule sets, clean-code and frontend in build,
+clean-code in tidy, the same for every tool; any other skill with rule ids installed in the project, published or its
+own, joins a carrier line on the person's word: `setup --check` proposes the line, it never writes it. A
 skill named there works in every tool; an agent only where a tool has agents, and a carrier this tool cannot offer falls back to the stage's own description
 with that fact in the report.
 

@@ -124,7 +124,7 @@ class RunStoryUseCase(RunStoryInputPort):
                 ran.append(stage)
                 continue
             # The review reads the built change before tidy (before the judge where the kind runs no tidy): one process,
-            # every rule set the profile names loaded in it.
+            # the project's rule sets — the skills with rule ids the stages that write the change carry — loaded in it.
             if Around.REVIEWS in step.around:
                 reviewed = self._steps.reviews(story, dry)
                 if reviewed is not RunOutcome.RAN_THROUGH:

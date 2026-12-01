@@ -70,15 +70,31 @@
 #              the gate after a stage that lists its files (test, build, tidy) runs it before its checks and
 #              journals the files it changed (`formatted=`), and the runner runs it after the integrate stage
 #              resolved a merge; the commit hook runs only `format:` and changes no file
-# carrier.<r>  the skill that carries a stage's craft or a role — `carrier.plan`, `carrier.test`,
-#              `carrier.build`, `carrier.tidy`, `carrier.guard` (the invariants build and tidy keep),
-#              `carrier.frontend` (the craft build and tidy apply to every page, template, stylesheet and client
-#              script, in the styling method the tech description chose — written where the project has a
-#              browser surface),
-#              `carrier.glossary`, `carrier.domain` (the designed context map), `carrier.discover`; the list is open. A
-#              skill works in every tool; an agent only where a tool has them. `factory.sh setup`
-#              writes a line only for a skill installed beside the pipeline — a named carrier that is
-#              missing stops a run — and leaves the rest commented out, found by description
+# carrier.<r>  the skills that carry a stage's craft or a role, comma-separated — `carrier.plan`,
+#              `carrier.test`, `carrier.build`, `carrier.tidy`, `carrier.guard` (the invariants build and tidy
+#              keep), `carrier.frontend` (the frontend craft build and tidy apply to every page, template,
+#              stylesheet and client script), `carrier.glossary`, `carrier.domain` (the designed context map),
+#              `carrier.discover`; the list is open. Each stage loads only its own: `carrier.<stage>`, the
+#              guard and the frontend craft where it writes production code, and `knowledge`. A skill works in
+#              every tool; an agent only where a tool has them. `factory.sh setup` writes a line only for a
+#              skill installed beside the pipeline — a named carrier that is missing stops a run — and leaves
+#              the rest commented out, found by description. A first setup carries testing (and e2e-testing
+#              where a browser runner exists) in test, the modelling craft, the DDD and hexagonal rule sets,
+#              clean-code and the frontend craft in build, clean-code in tidy.
+#              The rule sets: of the skills the stages that write the change carry (plan, test, build, tidy —
+#              their own, the guard, the frontend craft, the knowledge), those whose rules carry ids
+#              `{#<skill>/<slug>}` — a published craft skill or the project's own in its skill folder. There
+#              is no list of them: what the one review process per story checks the change against (beside
+#              the `review` skill) is by construction what the stages loaded, and a finding's
+#              `rule:<skill>/<slug>` resolves in them alone — a rule of a skill installed but carried by no
+#              such stage anchors nothing (`not-a-stage-carrier`). A team's own skill with rule ids is a rule
+#              set once it is named as a carrier of the stage it applies to (`carrier.build: dca-modelling,
+#              team-conventions`); `setup --check` proposes every installed skill with rule ids no carrier
+#              line names, as the line to paste — the ones setup would not select for this project marked so
+#              — and never writes it. The project's documents, its rule suites and its glossaries are anchors
+#              without a line. A skill of a stage that writes no code (product discovery, the glossary, the
+#              context map) is no rule set. `factory.sh update` writes the retired lists — `rule_sets:`,
+#              `reviews:`, `review.<p>:` lines — into the carrier of the stage each skill belongs to
 # knowledge    the ONE skill a stage may treat as an authority, with citations. `factory.sh setup` names
 #              the method's catalog where the method is installed beside the pipeline and the project runs
 #              its rules — it ships with that release, so it describes the rules the method installs. Name
@@ -221,21 +237,6 @@
 #              separated — `<stage>:<section>` (`plan:Do not`), `every:<section>` for what every stage is told.
 #              A group whose removal changes neither verdict, rounds, review counts nor cost beyond the bench's
 #              spread is a bet the model no longer needs
-# rule_sets    the rule sets of the project, comma-separated: skills whose rules carry ids `{#<skill>/<slug>}` —
-#              a published craft skill or the project's own in its skill folder. The one list of the rules this
-#              project writes and is checked by: plan, build and tidy load them beside their carriers, the one
-#              review process per story checks the change against them (beside the `review` skill), and a
-#              finding's `rule:<skill>/<slug>` resolves in them alone — a skill installed but not named here
-#              anchors nothing (`rule-set-not-named`). The project's documents, its rule suites and its
-#              glossaries are anchors without a line here. Each one named, and `review`, must be installed in
-#              the project (setup and `factory.sh update` link them). A first setup names every skill it
-#              selects for this project that declares rule ids — the rule sets and the carriers alike, the same
-#              for every tool; from then on the list is the person's: `setup --check` proposes every skill with
-#              rule ids installed in the project's skill folders that is not named — published or the project's
-#              own, the ones setup would not select for this project marked so — and never writes it, and
-#              `factory.sh update` never changes it. Unset: the stages load none and the review checks the
-#              project's written rules alone. `factory.sh update` writes the older forms — `reviews:`,
-#              `review.<p>:` lines — into it
 
 # Which gate file contract this profile is written for. The gate refuses a run when the number is
 # higher than the gate it is asked to run against — the project would be relying on keys that copy
@@ -267,17 +268,14 @@ formatFix: {{FORMAT_FIX_COMMAND}}
 #knowledge: <the catalog skill a stage cites>
 #knowledge.read: <paths inside that catalog a stage reads once before it writes code, comma-separated>
 #carrier.plan: <the skill that knows where this project's types go and what they are called>
-#carrier.test: <the skill that carries this project's testing craft — testing>
-#carrier.build: <the skill that carries this project's implementation craft>
+#carrier.test: <the skills that carry this project's testing craft — testing, e2e-testing>
+#carrier.build: <the skills that carry this project's implementation craft — dca-modelling, clean-code, frontend>
+#carrier.tidy: <the skills tidy cleans the change by — clean-code>
 #carrier.guard: <the skill that holds the invariants while build and tidy edit>
 #carrier.frontend: <the skill that carries this project's frontend craft for build and tidy>
 #carrier.glossary: <the skill that keeps the glossary>
 #carrier.domain: <the skill that keeps the designed context map>
 #carrier.discover: <the skill that carries product discovery>
-# The rule sets of the project — what plan, build and tidy load and the review checks against. A first
-# `factory.sh setup` names every skill with rule ids it selects for this project and links them into it; any other
-# skill with rule ids — the project's own as well — joins the list on the person's word (`setup --check` lists them).
-#rule_sets: review-ddd, review-hexagonal, clean-code, ubiquitous-language, context-map, testing, product-discovery
 # Which stages can run on a cheaper model without the judge finding more: fill in only what the
 # project has measured (factory.sh status --story <story> shows the model and the cost per stage).
 #model.claude.tidy: <model>

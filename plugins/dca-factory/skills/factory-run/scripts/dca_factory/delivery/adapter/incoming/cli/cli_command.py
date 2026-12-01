@@ -33,7 +33,7 @@ What factory.sh and a stage read through here instead of parsing a file itself:
 
     factory-cli.py --get <key>                the profile's value for one key ("" when absent)
     factory-cli.py --command-heads            the first word of every command the profile declares
-    factory-cli.py --carriers                 the skills the profile names as carriers, rule sets (and review), knowledge
+    factory-cli.py --carriers                 the skills the profile names as carriers (and review), knowledge
     factory-cli.py --carrier-lines            those keys with their values, one `key value` per line
     factory-cli.py --model <tool> <stage>     `model.<tool>.<stage>`, else `model.<tool>`, else ""
     factory-cli.py --verdict <story>          the judge's verdict of that story, or ""
@@ -694,7 +694,7 @@ def main(argv: typing.Sequence[str]) -> int:
     parser.add_argument("--perspectives", action="store_true",
                         help="the judge's perspectives with the rule set each carries (empty for a built-in pass without one), one `<name>\t<rule set>` per line")
     parser.add_argument("--carriers", action="store_true",
-                        help="the skills the profile names as carrier, rule set (with review) or knowledge, one per line")
+                        help="the skills the profile names as carriers (with review where a stage that writes the change carries one) or knowledge, one per line")
     parser.add_argument("--carrier-lines", action="store_true", help="those keys with their values, `key value` per line")
     parser.add_argument("--model", nargs=2, metavar=("TOOL", "STAGE"),
                         help="the profile's model for that tool and stage (model.<tool>.<stage>, else model.<tool>)")

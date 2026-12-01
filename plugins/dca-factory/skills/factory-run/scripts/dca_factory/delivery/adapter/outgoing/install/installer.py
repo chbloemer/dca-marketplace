@@ -12,7 +12,7 @@ from ....application.shared.pipeline_install import (
     InstallManifest, InstallStopped, PipelineInstall, Placement, ProfileOutcome, Proposal, SkillMode, Stop)
 from ..files.install_manifest import folder_key, read_manifest
 from ..files.pipeline_digest import STAMP
-from ..files.review_report_files import folder_rules
+from ..files.skill_rules import folder_rules
 from .....sharedkernel.adapter.outgoing.platform.files import open_utf8
 from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from .....sharedkernel.adapter.outgoing.platform.processes import child_environment, posix_shell, run

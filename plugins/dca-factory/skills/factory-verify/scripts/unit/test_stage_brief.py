@@ -131,38 +131,61 @@ class Profile:
 
 
 class RuleSetCarrierTest(unittest.TestCase):
-    """The profile's `rule_sets:` is the one list of the rules the project writes and is checked by: every stage that
-    decides or writes the change (`ruled` — plan, test, build, tidy) loads each rule set the review checks against, beside its
-    own carriers and without naming a skill twice; a stage that writes no change loads none."""
+    """The rule sets of a story's review are the carriers the stages that write the change load (`writes` — plan, test,
+    build, tidy) that declare rule ids: one source, so what is checked is by construction what was loaded. Each stage
+    loads only its own carriers — no list adds every rule set to every stage —, and a skill of a stage that writes no
+    code (product discovery) is no rule set."""
 
-    PAIRS = {"carrier.plan": "dca-modelling", "carrier.build": "dca-core:dca-modelling", "carrier.tidy": "clean-code",
-             "knowledge": "dca-knowledge", "rule_sets": "review-ddd, dca-craft:clean-code, team-conventions"}
+    PAIRS = {"carrier.plan": "dca-modelling", "carrier.test": "testing, e2e-testing",
+             "carrier.build": "dca-core:dca-modelling, review-ddd, dca-craft:clean-code, team-conventions",
+             "carrier.tidy": "clean-code", "carrier.discover": "product-discovery",
+             "carrier.glossary": "ubiquitous-language", "knowledge": "dca-knowledge"}
+    #: The skills installed in the project that declare rule ids.
+    DECLARING = {SkillName(n) for n in ("testing", "e2e-testing", "review-ddd", "clean-code", "team-conventions",
+                                         "product-discovery", "ubiquitous-language", "adr")}
 
     def carriers(self, stage, pairs=None):
         said = ShowBriefUseCase(Stories(), Profile(self.PAIRS if pairs is None else pairs)).execute(
             ShowBriefQuery(StoryId("S-1"), StageName(stage)))
         return [(c.role, c.skill.value) for c in said.carriers]
 
-    def test_the_stages_that_write_the_change_load_every_rule_set_the_review_checks(self):
-        ruled = [s.name.value for s in workflow().stages if Trait.RULED in s.traits]
-        self.assertEqual(["plan", "test", "build", "tidy"], ruled)
-        review = [s.value for s in stack_profile(self.PAIRS).rule_sets()]
-        for stage in ruled:
-            loaded = [skill.rsplit(":", 1)[-1] for _role, skill in self.carriers(stage)]
-            self.assertEqual([], [r for r in review if r not in loaded], stage)
-            self.assertEqual(len(loaded), len(set(loaded)), stage)          # one skill, loaded once
-        self.assertEqual([(CarrierRole.CRAFT, "clean-code"), (CarrierRole.RULES, "review-ddd"),
-                          (CarrierRole.RULES, "team-conventions"), (CarrierRole.KNOWLEDGE, "dca-knowledge")],
-                         self.carriers("tidy"))
-        self.assertEqual([(CarrierRole.CRAFT, "dca-core:dca-modelling"), (CarrierRole.RULES, "review-ddd"),
-                          (CarrierRole.RULES, "dca-craft:clean-code"), (CarrierRole.RULES, "team-conventions"),
-                          (CarrierRole.KNOWLEDGE, "dca-knowledge")], self.carriers("build"))
+    def test_the_stages_that_write_the_change_are_plan_test_build_and_tidy(self):
+        self.assertEqual(["plan", "test", "build", "tidy"],
+                         [s.name.value for s in workflow().stages if Trait.WRITES in s.traits])
 
-    def test_a_stage_that_writes_no_change_and_a_profile_without_rule_sets_load_none(self):
-        for stage in ("judge", "document"):
-            self.assertNotIn(CarrierRole.RULES, [role for role, _skill in self.carriers(stage)], stage)
-        self.assertNotIn(CarrierRole.RULES, [role for role, _skill in self.carriers(
-            "build", {k: v for k, v in self.PAIRS.items() if k != "rule_sets"})])
+    def test_each_writing_stage_loads_only_its_own_carriers(self):
+        self.assertEqual([(CarrierRole.CRAFT, "dca-modelling"), (CarrierRole.KNOWLEDGE, "dca-knowledge")],
+                         self.carriers("plan"))
+        self.assertEqual([(CarrierRole.CRAFT, "testing"), (CarrierRole.CRAFT, "e2e-testing"),
+                          (CarrierRole.KNOWLEDGE, "dca-knowledge")], self.carriers("test"))
+        self.assertEqual([(CarrierRole.CRAFT, "dca-core:dca-modelling"), (CarrierRole.CRAFT, "review-ddd"),
+                          (CarrierRole.CRAFT, "dca-craft:clean-code"), (CarrierRole.CRAFT, "team-conventions"),
+                          (CarrierRole.KNOWLEDGE, "dca-knowledge")], self.carriers("build"))
+        self.assertEqual([(CarrierRole.CRAFT, "clean-code"), (CarrierRole.KNOWLEDGE, "dca-knowledge")],
+                         self.carriers("tidy"))
+
+    def test_the_review_checks_against_the_union_of_the_writing_carriers_that_declare_rule_ids(self):
+        sets = [s.value for s in stack_profile(self.PAIRS).rule_sets(workflow().stages, self.DECLARING)]
+        self.assertEqual(["testing", "e2e-testing", "review-ddd", "clean-code", "team-conventions"], sets)
+        loaded = {skill.rsplit(":", 1)[-1] for stage in ("plan", "test", "build", "tidy")
+                  for _role, skill in self.carriers(stage)}
+        self.assertEqual(set(sets), {s.value for s in self.DECLARING} & loaded)
+        # product discovery and the glossary carry rule ids, but their stages write no code; adr is carried by none
+        for skill in ("product-discovery", "ubiquitous-language", "adr", "dca-modelling", "dca-knowledge"):
+            self.assertNotIn(skill, sets)
+
+    def test_the_guard_and_the_frontend_craft_of_a_production_stage_are_written_carriers(self):
+        pairs = {"carrier.guard": "house-invariants", "carrier.frontend": "frontend"}
+        self.assertEqual(["house-invariants", "frontend"],
+                         [s.value for s in stack_profile(pairs).rule_sets(
+                             workflow().stages, {SkillName("house-invariants"), SkillName("frontend")})])
+        self.assertEqual([(CarrierRole.GUARD, "house-invariants"), (CarrierRole.FRONTEND, "frontend")],
+                         self.carriers("build", pairs))
+        self.assertEqual([], self.carriers("test", pairs))
+
+    def test_a_skill_named_twice_is_loaded_once(self):
+        pairs = {"carrier.build": "clean-code, dca-craft:clean-code", "carrier.frontend": "clean-code"}
+        self.assertEqual([(CarrierRole.CRAFT, "clean-code")], self.carriers("build", pairs))
 
 
 class BriefedTest(unittest.TestCase):

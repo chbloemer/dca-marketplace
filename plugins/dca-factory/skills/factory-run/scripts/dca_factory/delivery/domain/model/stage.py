@@ -90,8 +90,8 @@ class Trait(enum.Enum):
     - RED         a story's mapped tests are red at its gate (a journey's and an adoption's green);
     - LISTS       its hand-over lists the files it changed, and its gate holds it to that list;
     - GUARDED     it writes production code, under the profile's guard skill;
-    - RULED       it decides or writes the change, with the profile's rule sets (`rule_sets:`) loaded — the rules the
-                  review checks the change against;
+    - WRITES      it decides or writes the change: the skills it carries that declare rule ids are the project's rule
+                  sets — what the one review checks the change against and the only skills a finding's rule resolves in;
     - SUITE       its gate runs the policy's required suites whole;
     - IN_ORDER    a step of the story's run order (adopt and integrate are steps after it)."""
 
@@ -101,7 +101,7 @@ class Trait(enum.Enum):
     RED = "red"
     LISTS = "lists"
     GUARDED = "guarded"
-    RULED = "ruled"
+    WRITES = "writes"
     SUITE = "suite"
     IN_ORDER = "in_order"
 
