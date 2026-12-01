@@ -10,6 +10,17 @@ from dca_factory.delivery.application.status import texts
 from dca_factory.delivery.adapter.outgoing.tools import streams
 from dca_factory.delivery.adapter.outgoing.stack import test_reports
 from dca_factory.delivery.adapter.outgoing.files import test_files
+from dca_factory.delivery.domain.model.story_state import Detail
+from dca_factory.delivery.domain.model.story_words import Selector
+from dca_factory.delivery.domain.model.test_identity import TestIdentity
+
+#: The title extractors the presets carry: JUnit 5's `@DisplayName`, xUnit's and NUnit's `DisplayName =`/`Description =`.
+JUNIT_TITLE = r'@DisplayName\(\s*"((?:[^"\\]|\\.)*)"\s*\)[^;{}]*?\b{method}\s*\('
+DOTNET_TITLE = r'(?:DisplayName|Description)\s*=\s*"((?:[^"\\]|\\.)*)"[^;{}]*?\b{method}\s*\('
+
+
+def identity(selector, title=None):
+    return TestIdentity(Selector(selector), Detail(title) if title else None)
 
 JUNIT = """<?xml version="1.0" encoding="UTF-8"?>
 <testsuite name="com.example.WidgetTest" tests="5">
@@ -67,13 +78,16 @@ class Reports(unittest.TestCase):
 
 class ExecutedTests(Reports):
 
-    def test_nextest_module_paths_read_as_class_and_method(self):
+    def test_nextest_module_paths_identify_the_test_by_its_qualified_name(self):
         ran = test_reports.executed_tests([self.file("junit.xml", NEXTEST_JUNIT)])
-        self.assertEqual(ran[("todo_bootstrap.http", "a_list_is_shown")], "passed")
-        self.assertEqual(ran[("todo_bootstrap.http", "a_blank_name_is_refused")], "failed")
-        self.assertEqual(ran[("todo_domain.list.tests", "refuses_a_second_title")], "passed")
-        self.assertEqual(test_reports.outcome_for(ran, "http", "a_list_is_shown"), ("passed", "by name"))
-        self.assertEqual(test_reports.outcome_for(ran, "tests", "refuses_a_second_title"), ("passed", "by name"))
+        self.assertEqual(ran[("todo-bootstrap::http", "a_list_is_shown")], "passed")
+        self.assertEqual(ran[("todo-bootstrap::http", "a_blank_name_is_refused")], "failed")
+        self.assertEqual(ran[("todo-domain", "list::tests::refuses_a_second_title")], "passed")
+        self.assertEqual(test_reports.outcome_for(ran, identity("http#a_list_is_shown")), ("passed", "by name"))
+        self.assertEqual(test_reports.outcome_for(ran, identity("list.tests#refuses_a_second_title")),
+                         ("passed", "by name"))
+        self.assertEqual(test_reports.outcome_for(ran, identity("list#refuses_a_second_title"))[0], None,
+                         "a module the case sits beside is no part of its name")
 
     def test_junit_cases_read_as_passed_failed_and_skipped(self):
         ran = test_reports.executed_tests([self.file("TEST-widget.xml", JUNIT)])
@@ -111,36 +125,38 @@ class OutcomeFor(Reports):
         return test_reports.executed_tests([self.file("TEST-widget.xml", JUNIT)])
 
     def test_a_selector_is_found_by_its_method_name(self):
-        self.assertEqual(test_reports.outcome_for(self.ran(), "com.example.WidgetTest", "hidesIt"), ("failed", "by name"))
+        self.assertEqual(test_reports.outcome_for(self.ran(), identity("com.example.WidgetTest#hidesIt")),
+                         ("failed", "by name"))
 
     def test_a_display_name_is_the_second_key(self):
-        outcome, how = test_reports.outcome_for(self.ran(), "com.example.WidgetTest", "showsWidget",
-                                           display="Widget is shown to a visitor")
+        outcome, how = test_reports.outcome_for(self.ran(), identity("com.example.WidgetTest#showsWidget",
+                                                                     "Widget is shown to a visitor"))
         self.assertEqual(outcome, "passed")
-        self.assertIn("by the display name", how)
+        self.assertIn("by the title the profile reads", how)
 
     def test_a_sibling_of_the_class_never_stands_in_for_the_test(self):
-        outcome, how = test_reports.outcome_for(self.ran(), "com.example.WidgetTest", "missing")
+        outcome, how = test_reports.outcome_for(self.ran(), identity("com.example.WidgetTest#missing"))
         self.assertIsNone(outcome)
         self.assertIn("none is named 'missing'", how)
 
     def test_a_class_of_the_same_name_in_another_package_is_not_this_one(self):
-        self.assertEqual(test_reports.outcome_for(self.ran(), "org.other.WidgetTest", "showsIt"), (None, ""))
+        self.assertEqual(test_reports.outcome_for(self.ran(), identity("org.other.WidgetTest#showsIt")), (None, ""))
 
-    def test_the_display_name_is_read_from_the_declaration(self):
+    def test_the_title_is_read_from_the_declaration_the_way_the_profile_says(self):
         path = self.file("WidgetTest.java", 'class WidgetTest {\n  @Test\n  @DisplayName("Say \\"hi\\"")\n'
                                             '  void greets() {}\n  @Test\n  void plain() {}\n}\n')
-        self.assertEqual(test_reports.display_name_of(path, "greets"), 'Say "hi"')
-        self.assertIsNone(test_reports.display_name_of(path, "plain"))
+        self.assertEqual(test_files.read_title(path, "greets", JUNIT_TITLE), 'Say "hi"')
+        self.assertIsNone(test_files.read_title(path, "plain", JUNIT_TITLE))
+        self.assertIsNone(test_files.read_title(path, "greets", ""), "no extractor: the runner reports the name")
         csharp = self.file("WidgetTests.cs", '[Fact(DisplayName = "Shows it")]\npublic void ShowsIt() {}\n')
-        self.assertEqual(test_reports.display_name_of(csharp, "ShowsIt"), "Shows it")
+        self.assertEqual(test_files.read_title(csharp, "ShowsIt", DOTNET_TITLE), "Shows it")
 
     def test_a_display_name_a_formatter_wrapped_is_read_across_the_line_break(self):
         path = self.file("LongTest.java", 'class LongTest {\n  @Test\n  void before() {}\n\n  @Test\n'
                                           '  @DisplayName(\n      "A title too long for one line")\n'
                                           '  void wrapped() {}\n}\n')
-        self.assertEqual(test_reports.display_name_of(path, "wrapped"), "A title too long for one line")
-        self.assertIsNone(test_reports.display_name_of(path, "before"))
+        self.assertEqual(test_files.read_title(path, "wrapped", JUNIT_TITLE), "A title too long for one line")
+        self.assertIsNone(test_files.read_title(path, "before", JUNIT_TITLE))
 
     def test_one_rule_reads_the_title_the_way_the_profile_says_whatever_the_language(self):
         # the extractor is profile data: the same rule reads a Rust and a Java title, no file suffix decides
@@ -150,9 +166,10 @@ class OutcomeFor(Reports):
         self.assertTrue(test_files.carries_title(rust, "shows_json_view", "Shows JSON view", "name"))
         self.assertFalse(test_files.carries_title(rust, "prints_version", "Shows version line", "name"))
         self.assertFalse(test_files.carries_title(rust, "shows_version_line", "", "name"))
-        self.assertTrue(test_files.carries_title(java, "showsVersion", "Shows version line"))
-        # a Rust file without the profile's extractor is read like any other: no `.rs` branch
-        self.assertFalse(test_files.carries_title(rust, "shows_version_line", "Shows version line"))
+        self.assertTrue(test_files.carries_title(java, "showsVersion", "Shows version line", JUNIT_TITLE))
+        # without an extractor every file is read alike — the runner reports the name: no language branch
+        self.assertTrue(test_files.carries_title(rust, "shows_version_line", "Shows version line"))
+        self.assertFalse(test_files.carries_title(java, "showsVersion", "Shows version line"))
         # a Java file the profile says reports function names is read by the name, like Rust
         self.assertFalse(test_files.carries_title(java, "showsVersion", "Shows version line", "name"))
         self.assertTrue(test_files.carries_title(java, "shows_version_line", "Shows version line", "name"))

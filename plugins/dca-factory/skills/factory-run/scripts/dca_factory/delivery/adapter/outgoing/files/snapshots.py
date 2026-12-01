@@ -12,7 +12,7 @@ import tempfile
 import typing
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, evidence_rel
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
-from .....sharedkernel.adapter.outgoing.platform.files import open_raw, open_utf8, write_raw, write_utf8
+from .....sharedkernel.adapter.outgoing.platform.files import open_raw, open_utf8, write_utf8
 from .....sharedkernel.adapter.outgoing.platform.processes import child_environment, run, run_raw
 from ..git.checkout import Checkout, Checkouts
 from ....domain.model.project_path import ProjectPath

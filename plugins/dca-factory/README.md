@@ -851,9 +851,11 @@ command line.
 
 **Test stacks.** The criterion-to-test mapping is a selector of the form `<class>#<method>`, and
 the gate needs three things to line up behind it: a filter the runner accepts (`filterFlag`,
-`filterFormat`), a source file it can find, and a report that names the case (JUnit XML or TRX,
-matched on class plus method or a declared display name). Two shapes resolve the class part to a
-file:
+`filterFormat`), a source file it can find, and a report this run wrote that names the case (JUnit XML
+or TRX). The test's identity is its qualified name and, where its runner reports one, the title the
+profile reads (`title:`, `title.<command>:`); a case is the test when its qualified name ends with the
+test's, or its name is that title — nothing else, no class membership. Two shapes resolve the class
+part to a file:
 
 - **a file named after the class** — `com.example.WidgetTest` in `WidgetTest.java`, wherever it
   is. **JUnit on Gradle and Maven**, **xUnit, NUnit and MSTest on `dotnet test`**, Kotlin and any
@@ -952,14 +954,14 @@ says a test ran. A runner that answers "no tests found for <selector>" produces 
 code and a different line for every selector while executing nothing. Let the runner write a report
 (JUnit XML is the default on the JVM and an option in every other ecosystem — pytest, jest,
 gotestsum, nextest, PHPUnit, RSpec; the .NET platform needs `--logger trx`), point `testReport:` at
-it if it lands somewhere unusual, or accept the weaker check with `testEvidence: exit-code` and
-read that line in every report it produces.
+it if it lands somewhere unusual. A runner without a report gives no evidence the gate can read.
 
 **"the report holds N cases for that class and none is named …"** The runner reported display names
-rather than method names, and more than one test of that class ran — so no case can be attributed
-to the mapped test without guessing. Give the test a name the report carries, or declare the
-display name where the test is declared (`@DisplayName`, `[Fact(DisplayName = …)]`,
-`[Test(Description = …)]`): the gate reads it from there and matches on it.
+rather than method names — so no case can be attributed to the mapped test without guessing. Give
+the test a name the report carries, or say in the profile how its runner reports a title (`title:`, a
+pattern with `{method}` whose first group in the test's file is the title — the Gradle, Maven and
+.NET presets carry JUnit's `@DisplayName` and xUnit's `DisplayName =`): the gate reads it from there
+and matches on it.
 
 **"no declared test command covers this test."** A mapped test lives in a source set the profile
 does not mention. Add it as `test.<name>: <command>`. The gate refuses rather than guessing,

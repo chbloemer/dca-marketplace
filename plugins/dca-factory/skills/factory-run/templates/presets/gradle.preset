@@ -8,3 +8,4 @@ architecture: ./gradlew test-architecture
 filterFlag: --tests
 filterFormat: "{class}.{method}"
 conventions.architecture: gradlew.*arch
+title: '@DisplayName\(\s*"((?:[^"\\]|\\.)*)"\s*\)[^;{}]*?\b{method}\s*\('

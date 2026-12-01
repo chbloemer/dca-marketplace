@@ -1,21 +1,26 @@
 """What a build left to read — the test reports and the tests they name, a command's outcome.
 
-JUnit, TRX and Playwright reports; a command's output normalised for comparison and its reports taken from this run
-alone; the scenarios a report names. Each reader says "unknown" where the format says nothing, never a guess.
+JUnit and TRX reports, taken from this run alone — the reports there before it are set aside while it runs, so what is
+there afterwards is what it wrote, never a guess by time or content —; a mapped test identified in them by its
+identity (`TestIdentity`) and nothing else; the scenarios a report names. Each reader says "unknown" where the format
+says nothing, never a guess.
 """
 
 from __future__ import annotations
 
+import contextlib
 import glob
-import hashlib
 import os
 import re
+import shutil
+import tempfile
 import typing
 from xml.etree import ElementTree
 
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
-from .....sharedkernel.adapter.outgoing.platform.files import read_raw, write_utf8
 from .....sharedkernel.adapter.outgoing.platform.paths import posix
+from ....domain.model.story_state import Detail
+from ....domain.model.test_identity import ReportedCase, TestIdentity
 
 
 #: Where test runners leave a report of what they actually executed. These are file-format
@@ -32,11 +37,6 @@ REPORT_GLOBS = (
 )
 
 
-#: A selector no project can contain — the control run's subject (see `discriminates`): the class,
-#: the method, and the file a `{file}` placeholder would name for it.
-SENTINEL = ("dev.dca.factory.NoSuchTestClass", "noSuchTestMethod", "dev/dca/factory/NoSuchTest.py")
-
-
 def fill(fmt: str, cls: str, method: str, test_path: typing.Optional[str] = None) -> str:
     """The runner's filter argument for one selector.
 
@@ -50,122 +50,106 @@ def fill(fmt: str, cls: str, method: str, test_path: typing.Optional[str] = None
     return text
 
 
-NOISE = re.compile(r"\b\d+(\.\d+)?\s*(ms|s|sec|seconds|minutes)\b|\b\d{2}:\d{2}:\d{2}\b")
-
-
-def normalise(output: str, cwd: str) -> str:
-    text = output.replace(cwd, ".")
-    return NOISE.sub("<time>", text).strip()
-
-
-def report_state(cwd: str, profile: typing.Mapping[str, typing.Any]) -> typing.Dict[str, typing.Tuple[str, float]]:
-    """{path: (digest, mtime)} of every candidate report file right now."""
+def candidate_reports(cwd: str, profile: typing.Mapping[str, typing.Any]) -> typing.List[str]:
+    """Every file where the profile (`testReport:`) or the formats' conventions say a runner leaves its report."""
     patterns = [profile["testReport"]] if profile.get("testReport") else list(REPORT_GLOBS)
-    state: typing.Dict[str, typing.Tuple[str, float]] = {}
-    for pattern in patterns:
-        for path in glob.glob(os.path.join(cwd, pattern), recursive=True):
-            if not os.path.isfile(path):
-                continue
-            try:
-                state[path] = (hashlib.sha256(read_raw(path)).hexdigest(), os.path.getmtime(path))
-            except OSError:
-                continue
-    return state
+    return sorted({path for pattern in patterns for path in glob.glob(os.path.join(cwd, pattern), recursive=True)
+                   if os.path.isfile(path)})
 
 
-def clock_marker(cwd: str) -> typing.Optional[float]:
-    """A file written now, to read the *filesystem's* clock rather than this process's.
-
-    Comparing report timestamps against `time.time()` imports clock skew and the filesystem's
-    granularity into the check; comparing them against a file written at the same moment does not.
-    """
-    path = os.path.join(cwd, ".factory-gate-marker")
+@contextlib.contextmanager
+def this_runs_reports(cwd: str, profile: typing.Mapping[str, typing.Any]
+                      ) -> typing.Iterator[typing.Callable[[], typing.List[str]]]:
+    """The reports one invocation writes, by construction: every report there before it is set aside for the run and
+    put back afterwards where the run wrote none in its place — so what the yielded call finds was written by this run.
+    No time, no digest decides it."""
+    stash = tempfile.mkdtemp(prefix="dca-reports-")
+    aside: typing.Dict[str, str] = {}
     try:
-        write_utf8(path, "")
-        stamp = os.path.getmtime(path)
-        os.remove(path)
-        return stamp
-    except OSError:
-        return None
-
-
-def reports_from_this_run(before: typing.Dict[str, typing.Tuple[str, float]], after: typing.Dict[str, typing.Tuple[str, float]],
-                          marker: typing.Optional[float]) -> typing.List[str]:
-    """The report files this invocation created or rewrote.
-
-    Two signals, because neither alone is enough. Content: a report whose bytes changed is new
-    evidence — but a deterministic runner can write the same bytes twice. Time against the marker:
-    a report touched after the invocation began is this run's — while a report left by an earlier
-    run keeps its older timestamp and stays out, which is the case this check exists for.
-    """
-    fresh = []
-    for path, (digest, mtime) in after.items():
-        was = before.get(path)
-        if was is None or was[0] != digest:
-            fresh.append(path)
-        elif marker is not None and mtime >= marker:
-            fresh.append(path)
-    return fresh
-
-
-#: One test, several report cases: a parametrised test reports `test_x[a]`, `test_x[b]`, …, and a
-#: JUnit writer may append the signature, `test_x(int)`. All of them are the mapped test, and one
-#: failing case fails it — so the outcomes merge, and failed wins.
-def path_named(cls: str, method: str) -> typing.Tuple[str, str]:
-    """A case named by a module path, as cargo-nextest writes it — `classname="my-crate::http"` for a test file,
-    `name="list::tests::refuses_it"` for a test in a module — read as a dotted class and a method, the form every
-    other report has: `my_crate.http` and the test, `my_crate.list.tests` and `refuses_it`. A crate name's dash
-    becomes an underscore, as in the code that names it."""
-    if "::" not in cls and "::" not in method:
-        return cls, method
-    parts = [p for p in (cls.split("::") if cls else []) + method.split("::") if p]
-    if len(parts) < 2:
-        return cls, method
-    return ".".join(p.replace("-", "_") for p in parts[:-1]), parts[-1]
+        for number, path in enumerate(candidate_reports(cwd, profile)):
+            target = os.path.join(stash, str(number))
+            shutil.move(path, target)
+            aside[path] = target
+        yield lambda: candidate_reports(cwd, profile)
+    finally:
+        for path, target in aside.items():
+            if not os.path.exists(path):
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                shutil.move(target, path)
+        shutil.rmtree(stash, ignore_errors=True)
 
 
 OUTCOME_RANK = {"failed": 2, "passed": 1, "skipped": 0}
 
 
-def executed_tests(paths: typing.Iterable[str]) -> typing.Dict[typing.Tuple[str, str], str]:
-    """{(class, method): outcome} for every test a report says ran. Outcome is 'passed' or 'failed'.
+def case_outcome(case: ElementTree.Element) -> str:
+    """A JUnit case's outcome: failed where it holds a failure or an error, skipped where it was skipped."""
+    tags = {child.tag.rsplit("}", 1)[-1] for child in case}
+    return "failed" if tags & {"failure", "error"} else "skipped" if "skipped" in tags else "passed"
 
-    Two formats, because two are enough to cover the runners this is used with. A report is the
-    only artefact that states what was *executed*: an exit code says how a process ended, and a
-    message says what a process printed — neither says a test ran.
-    """
-    ran: typing.Dict[typing.Tuple[str, str], str] = {}
 
-    def record(cls: str, method: str, outcome: str) -> None:
-        key = (cls, re.split(r"[(\[]", method, maxsplit=1)[0])
-        if OUTCOME_RANK[outcome] >= OUTCOME_RANK.get(ran.get(key, ""), -1):
-            ran[key] = outcome
+def trx_outcome(raw: str) -> str:
+    raw = raw.strip().lower()
+    return "passed" if raw == "passed" else "skipped" if raw in ("notexecuted", "skipped") else "failed"
+
+
+def report_cases(paths: typing.Iterable[str]) -> typing.List[typing.Tuple[str, str, str, str]]:
+    """(container, name, outcome, failure text) of every case the reports hold, as the format names it: a JUnit case's
+    `classname` and `name`; a TRX result's test method — its class and name from the run's test definitions, the
+    result's `testName` as a dotted path where a run carries none."""
+    found: typing.List[typing.Tuple[str, str, str, str]] = []
     for path in paths:
         try:
             root = ElementTree.parse(path).getroot()
         except (ElementTree.ParseError, OSError):
             continue
+        methods: typing.Dict[str, typing.Tuple[str, str]] = {}
+        for element in root.iter():
+            if element.tag.rsplit("}", 1)[-1] == "UnitTest":
+                method = next((c for c in element if c.tag.rsplit("}", 1)[-1] == "TestMethod"), None)
+                if method is not None and element.get("id"):
+                    methods[element.get("id") or ""] = ((method.get("className") or "").strip(),
+                                                        (method.get("name") or "").strip())
         for case in root.iter():
             tag = case.tag.rsplit("}", 1)[-1]
-            if tag == "testcase":                                   # JUnit XML
-                cls, method = path_named((case.get("classname") or "").strip(), (case.get("name") or "").strip())
-                outcome = "passed"
-                for child in case:
-                    if child.tag.rsplit("}", 1)[-1] in ("failure", "error"):
-                        outcome = "failed"
-                    elif child.tag.rsplit("}", 1)[-1] == "skipped":
-                        outcome = "skipped"
-                if method:
-                    record(cls, method, outcome)
-            elif tag == "UnitTestResult":                           # TRX
-                name = (case.get("testName") or "").strip()
-                outcome = (case.get("outcome") or "").strip().lower()
-                if name:
-                    cls, _, method = name.rpartition(".")
-                    record(cls, method,
-                           "passed" if outcome == "passed" else
-                           "skipped" if outcome in ("notexecuted", "skipped") else "failed")
+            if tag == "testcase":
+                failure = " ".join(f"{c.get('type') or ''} {c.get('message') or ''} {c.text or ''}" for c in case
+                                   if c.tag.rsplit("}", 1)[-1] in ("failure", "error"))
+                found.append(((case.get("classname") or "").strip(), (case.get("name") or "").strip(),
+                              case_outcome(case), failure))
+            elif tag == "UnitTestResult":
+                defined = methods.get(case.get("testId") or "")
+                container, name = defined if defined and defined[1] else \
+                    tuple((case.get("testName") or "").strip().rpartition(".")[::2])
+                message = " ".join(e.text or "" for e in case.iter() if e.tag.rsplit("}", 1)[-1] in ("Message",
+                                                                                                    "StackTrace"))
+                found.append((container, name, trx_outcome(case.get("outcome") or ""), message))
+    return [case for case in found if case[1]]
+
+
+def executed_tests(paths: typing.Iterable[str]) -> typing.Dict[typing.Tuple[str, str], str]:
+    """{(container, name): outcome} for every case a report says ran — the report's own names, a parametrised case
+    folded into its test (`counts[1]`, `counts(int)`), failed winning. A report is the only artefact that states what
+    was *executed*: an exit code says how a process ended, and a message says what a process printed."""
+    ran: typing.Dict[typing.Tuple[str, str], str] = {}
+    for container, name, outcome, _failure in report_cases(paths):
+        key = (container, re.split(r"[(\[]", name, maxsplit=1)[0])
+        if OUTCOME_RANK[outcome] >= OUTCOME_RANK.get(ran.get(key, ""), -1):
+            ran[key] = outcome
     return ran
+
+
+#: What a failure's own report text says where an action, not an expectation, ran out of time.
+TIMEOUT_RED = re.compile(r"TimeoutError|Timeout \d+ms exceeded|TimeoutException")
+ASSERTION_RED = re.compile(r"expect\(|AssertionError|AssertionFailedError|Expected\b|assert", re.IGNORECASE)
+
+
+def timed_out_cases(paths: typing.Iterable[str]) -> typing.FrozenSet[typing.Tuple[str, str]]:
+    """The failed cases whose own failure in the report is a timeout with no expectation in sight — read from that
+    case's failure, never from a run's output that holds every test's."""
+    return frozenset((container, re.split(r"[(\[]", name, maxsplit=1)[0])
+                     for container, name, outcome, failure in report_cases(paths)
+                     if outcome == "failed" and TIMEOUT_RED.search(failure) and not ASSERTION_RED.search(failure))
 
 
 def failing_cases(paths: typing.Iterable[str]) -> typing.List[str]:
@@ -188,87 +172,29 @@ def failing_cases(paths: typing.Iterable[str]) -> typing.List[str]:
     return [name for name in failed if name]
 
 
-#: How a test's *reported* name is declared in code where it differs from the method name. Two
-#: forms cover the runners whose reports drop the method name; every other stack reports the method
-#: and never reaches this.
-DISPLAY_NAME = (
-    re.compile(r'@DisplayName\s*\(\s*"((?:[^"\\]|\\.)*)"'),           # JUnit 5
-    re.compile(r'DisplayName\s*=\s*"((?:[^"\\]|\\.)*)"'),              # xUnit [Fact(DisplayName=…)]
-    re.compile(r'Description\s*=\s*"((?:[^"\\]|\\.)*)"'),              # NUnit [Test(Description=…)]
-)
-
-
 def unescape_literal(text: str) -> str:
-    """A Java or C# string literal's content as the runtime sees it: `\\"` is `"`, `\\\\` is `\\`.
-    A report carries the name unescaped, so a title with a quote in it would otherwise never match."""
+    """A string literal's content as the runtime sees it: `\\"` is `"`, `\\\\` is `\\`. A report carries the
+    name unescaped, so a title with a quote in it would otherwise never match."""
     return re.sub(r"\\(.)", lambda m: {"n": "\n", "t": "\t"}.get(m.group(1), m.group(1)), text)
 
 
-def display_name_of(test_path: typing.Optional[str], method: str) -> typing.Optional[str]:
-    """The name this method is reported under, read from the code that declares it.
-
-    A report that carries a display name instead of a method name needs a mapping, and the only
-    honest place to get one is the declaration: the annotation sits on the method. Guessing from
-    class membership instead would let a sibling's result stand in for this test.
-    """
-    text = read_text(test_path) if test_path and os.path.isfile(test_path) else ""
-    if not text:
-        return None
-    lines = text.splitlines()
-    for index, line in enumerate(lines):
-        if re.search(rf"\b{re.escape(method)}\s*\(", line):
-            start = index
-            while start > max(0, index - 8) and not lines[start - 1].strip().endswith("}"):
-                start -= 1                    # stop where the declaration before this one ends
-            # One text, not one line at a time: a formatter wraps a long title onto the line after the annotation
-            block = "\n".join(lines[start:index + 1])
-            found = [m for pattern in DISPLAY_NAME for m in pattern.finditer(block)]
-            if found:
-                return unescape_literal(max(found, key=lambda m: m.start()).group(1))
-    return None
-
-
-def outcome_for(ran: typing.Dict[typing.Tuple[str, str], str], cls: str, method: str,
-                display: typing.Optional[str] = None) -> typing.Tuple[typing.Optional[str], str]:
-    """What a report says about this selector: (outcome, how it was matched) or (None, "").
-
-    The method name is the better key, but it is not always in the report — a JUnit XML writer puts
-    the *display* name in `name`, so a test with a readable title loses its method name there; the
-    display name declared on the method is the second key. The class narrows both: a run carries
-    every selector its command covers, or the whole suite, so a case of the right class under another
-    name is a sibling, not this test — the answer then names the cases it saw rather than guessing.
-    """
-    simple = cls.rsplit(".", 1)[-1]
-
-    def same_class(report_class: str) -> bool:
-        # both qualified, and the report's class is another package's class of the same simple name
-        if "." in cls and "." in (report_class or "") and report_class.rsplit(".", 1)[-1] == simple \
-                and report_class.rsplit(".", 1)[0] != cls.rsplit(".", 1)[0]:
-            return False
-        return (not report_class or report_class == cls
-                or report_class.rsplit(".", 1)[-1] == simple
-                or report_class.endswith("." + simple)
-                or simple in report_class.split("."))
-
-    for (report_class, report_method), outcome in ran.items():
-        if report_method == method and same_class(report_class):
-            return outcome, "by name"
-    if display:
-        for (report_class, report_method), outcome in ran.items():
-            if report_method == display and same_class(report_class):
-                return outcome, f"by the display name declared in the code ({display!r})"
-    # Nothing below the name. Membership of the same class is not a mapping: a runner that ignores
-    # the filter, or a filter that matches a sibling, produces exactly one case for the class that
-    # is *not* this test — and counting it would let one test's outcome decide another's criterion.
-    # A report without this test's name, or without the display name its declaration sets, is no
-    # evidence, and the names it did carry are worth printing.
-    in_class = sorted(m for (report_class, m), _o in ran.items() if same_class(report_class))
+def outcome_for(ran: typing.Mapping[typing.Tuple[str, str], str], identity: TestIdentity
+                ) -> typing.Tuple[typing.Optional[str], str]:
+    """What a report says about this test: (outcome, how it was identified) or (None, why not). A case is the test
+    only where its identity says so (`TestIdentity.reported_as`); a case of the same class under another name is a
+    sibling, and the answer names the ones it saw rather than letting one stand in."""
+    for (container, name), outcome in ran.items():
+        match = identity.reported_as(ReportedCase(Detail(container), Detail(name)))
+        if match is not None:
+            return outcome, identity.said(match).value
+    in_class = sorted(name for (container, name) in ran
+                      if identity.owns(ReportedCase(Detail(container), Detail(name))))
     if not in_class:
         return None, ""
-    return None, (f"the report holds {len(in_class)} case(s) for that class "
-                  f"({', '.join(in_class[:4])}) and none is named {method!r}"
-                  + (f" or {display!r}" if display else "")
-                  + (", and no display name is declared on it" if not display else ""))
+    title = identity.title.value if identity.title else None
+    return None, (f"the report holds {len(in_class)} case(s) for that class ({', '.join(in_class[:4])}) and none is "
+                  f"named {identity.method().value!r}" + (f" or {title!r}" if title else "")
+                  + ("" if title else ", and the profile reads no title for it (`title:`)"))
 
 
 # Several implementations of one behaviour, each proving the same scenarios. The scenario contract is

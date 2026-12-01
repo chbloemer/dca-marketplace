@@ -15,6 +15,7 @@ package sits the version stamp `contract.py` alone, read by name by every instal
     cycle_findings(package)   an import cycle between two modules of the package
     row_findings(package)     a row of a table reader unpacked by its place instead of read by its field's name
     platform_findings(package) the platform or the environment reached beside the one boundary that holds them
+    writer_findings(package)  a record with one writer named by a second module — its file's name outside the writer
 
 Each returns its findings as lines `<module>:<line> <what>`; none means the package holds. Exempt: the page's
 `fonts.py`, generated data.
@@ -519,3 +520,26 @@ def _backslash_patch(node):
     return isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "replace" \
         and len(node.args) == 2 and all(isinstance(a, ast.Constant) for a in node.args) \
         and [a.value for a in node.args] == ["\\", "/"]
+
+
+#: The records that have exactly one writer (WP-243 #23): the file's name, and the one module that may name it. Any
+#: other module that names the file — to open, write, replace or delete it — is a second writer; a docstring that only
+#: describes it is prose.
+ONE_WRITER = {".tests-red": "delivery/adapter/outgoing/files/red_ledger_files.py"}
+
+
+def writer_findings(package):
+    """Every string in code, outside its one writer, that names a file `ONE_WRITER` reserves."""
+    found = []
+    for _dotted, (rel, tree) in sorted(parsed(package).items()):
+        docstrings = {id(body[0].value) for node in ast.walk(tree)
+                      if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+                      for body in (node.body,) if body and isinstance(body[0], ast.Expr)
+                      and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str)}
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Constant) or not isinstance(node.value, str) or id(node) in docstrings:
+                continue
+            for name, writer in ONE_WRITER.items():
+                if name in node.value and rel.replace(os.sep, "/") != writer:
+                    found.append(f"{rel}:{node.lineno} names {name} — its one writer is {writer}")
+    return found

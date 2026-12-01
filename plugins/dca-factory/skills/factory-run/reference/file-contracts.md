@@ -56,8 +56,11 @@ In a table only the first cell names a file; the other cells say why, and a back
 there is prose. A stage that changed no file (a tidy with nothing to tidy) needs no such section.
 The next stages open these files first and search the tree only for what they do not answer.
 
-`.dca-factory/evidence/<story>/.tests-red` records which selectors the test stage actually saw fail. The build gate
-requires each green test to appear in it, because a runner that matched **no** test exits 0 exactly
+`.dca-factory/evidence/<story>/.tests-red` records which tests the test stage actually saw fail — one line per proof,
+`<selector>\t<digest of the test's file>\t<red|break|reproved|carried>`, appended by the gate and never rewritten: a
+later run that proves a subset, or none, takes no earlier proof back, and a test is proved for every version of its
+file a line names. A ledger from before the kinds (`<selector>\t<digest>`) reads as it did. The build gate
+requires each green test to appear in it, for the version of its file that is there, because a runner that matched **no** test exits 0 exactly
 like a passing one: without the record, a criterion with a mistyped or misplaced test would be
 certified green. When the file is absent altogether — the run artefacts need not be committed — the
 green run is skipped and named rather than trusted or refused.

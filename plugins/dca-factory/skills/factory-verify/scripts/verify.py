@@ -622,8 +622,10 @@ while [ $# -gt 0 ]; do
     echo "1 test ran, 0 failed: $selector"
     continue
   fi
-  printf '<testsuite name="%s"><testcase classname="%s" name="%s"><failure>no</failure></testcase></testsuite>\\n' \\
-    "$cls" "$cls" "$simple_method" > "$report"
+  failure=no
+  [ -f "timeout/$(echo "$selector" | tr -d './#')" ] && failure="TimeoutError: locator.click: Timeout 30000ms exceeded."
+  printf '<testsuite name="%s"><testcase classname="%s" name="%s"><failure>%s</failure></testcase></testsuite>\\n' \\
+    "$cls" "$cls" "$simple_method" "$failure" > "$report"
   if [ -f "timeout/$(echo "$selector" | tr -d './#')" ]; then
     echo "TimeoutError: locator.click: Timeout 30000ms exceeded."
     echo "Call log: waiting for getByRole('button', { name: 'Add' })"
@@ -639,13 +641,15 @@ GATE_CONTRACT = int(re.search(r"^CONTRACT = (\d+)", open(os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "..", "factory-run", "scripts", "dca_factory", "contract.py"),
     encoding="utf-8").read(), re.M).group(1))
 
+#: The fixture's tests are JUnit-shaped: how their runner reports a title is profile data, the presets' line.
+JUNIT_TITLE = 'title: \'@DisplayName\\(\\s*"((?:[^"\\\\]|\\\\.)*)"\\s*\\)[^;{}]*?\\b{method}\\s*\\(\'\n'
 PROFILE = """compile: true
 test: sh runner.sh src/test/java
 test.pages: sh runner.sh src/test-pages/java
 filterFlag: --select
 filterFormat: "{class}#{method}"
 architecture: true
-"""
+""" + JUNIT_TITLE
 
 #: A rule suite's report as the tests of a DCA rule suite write it: a Rust case named after its rule, a .NET case
 #: carrying the rule in its argument — both failing — and a passing one.
@@ -4194,25 +4198,29 @@ _DOTNET = ['compile: dotnet build', 'test: dotnet test --logger trx', 'e2eTest: 
 _PYTEST = ['test: {py} -m pytest -q --junitxml=test-results/pytest.xml',
            'e2eTest: {py} -m pytest -q --junitxml=test-results/pytest.xml', 'filterFormat: "{file}::{method}"',
            'covers.test: **']
+#: The title extractors the stack presets write — profile data, the gate knows no language (WP-243 #23).
+_TITLE_JUNIT = "title: '@DisplayName\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"\\s*\\)[^;{}]*?\\b{method}\\s*\\('"
+_TITLE_DOTNET = "title: '(?:DisplayName|Description)\\s*=\\s*\"((?:[^\"\\\\]|\\\\.)*)\"[^;{}]*?\\b{method}\\s*\\('"
 PRESET_GOLDEN = {
-    "gradle": _GRADLE,
-    "gradle-playwright": _GRADLE + ["browser: playwright"],
+    "gradle": _GRADLE + [_TITLE_JUNIT],
+    "gradle-playwright": _GRADLE + [_TITLE_JUNIT, "browser: playwright"],
     "gradle-playwright-e2e": [_GRADLE[0] + " testE2eClasses", _GRADLE[1], "e2eTest: ./gradlew test-e2e --rerun"]
-                             + _GRADLE[3:] + ["browser: playwright"],
-    "gradle-conventions": _GRADLE[:5] + ["architecture: ./gradlew archTest"],
-    "gradle-integration": _GRADLE + ["test.integration: ./gradlew test-integration --rerun"],
-    "maven": _MAVEN,
-    "maven-integration": _MAVEN + ["test.integration: ./mvnw test", "covers.test.integration: src/test-integration/"],
-    "dotnet-integration": _DOTNET + ["test.integration: dotnet test tests/App.IntegrationTests --logger trx"],
-    "maven-playwright": _MAVEN + ["browser: playwright"],
-    "dotnet": _DOTNET,
-    "dotnet-unit": _DOTNET[:1] + ["test: dotnet test tests/App.UnitTests --logger trx"] + _DOTNET[2:-1],
+                             + _GRADLE[3:] + [_TITLE_JUNIT, "browser: playwright"],
+    "gradle-conventions": _GRADLE[:5] + ["architecture: ./gradlew archTest", _TITLE_JUNIT],
+    "gradle-integration": _GRADLE + [_TITLE_JUNIT, "test.integration: ./gradlew test-integration --rerun"],
+    "maven": _MAVEN + [_TITLE_JUNIT],
+    "maven-integration": _MAVEN + [_TITLE_JUNIT, "test.integration: ./mvnw test", "covers.test.integration: src/test-integration/"],
+    "dotnet-integration": _DOTNET + [_TITLE_DOTNET, "test.integration: dotnet test tests/App.IntegrationTests --logger trx"],
+    "maven-playwright": _MAVEN + [_TITLE_JUNIT, "browser: playwright"],
+    "dotnet": _DOTNET + [_TITLE_DOTNET],
+    "dotnet-unit": _DOTNET[:1] + ["test: dotnet test tests/App.UnitTests --logger trx"] + _DOTNET[2:-1] + [_TITLE_DOTNET],
     "dotnet-levels": _DOTNET[:1] + ["test: dotnet test tests/App.UnitTests --logger trx",
                                     "e2eTest: dotnet test tests/App.E2E/App.E2E.csproj --logger trx"] + _DOTNET[3:5]
-                     + ["architecture: dotnet test tests/App.ArchitectureTests", _DOTNET[6], "browser: playwright",
+                     + ["architecture: dotnet test tests/App.ArchitectureTests", _DOTNET[6], _TITLE_DOTNET,
+                        "browser: playwright",
                         "test.integration: dotnet test tests/App.IntegrationTests --logger trx"],
     "dotnet-playwright": _DOTNET[:2] + ["e2eTest: dotnet test tests/App.E2E/App.E2E.csproj --logger trx"]
-                         + _DOTNET[3:] + ["browser: playwright"],
+                         + _DOTNET[3:] + [_TITLE_DOTNET, "browser: playwright"],
     "pytest-ini": _PYTEST, "pytest-pyproject": _PYTEST, "pytest-setupcfg": _PYTEST,
     "pytest-uv": [l.replace("{py}", "uv run python") for l in _PYTEST],
     "pytest-dca-ruff": _PYTEST[:3] + ["architecture: {py} -m dca_rules && {py} -m mypy",
@@ -4228,13 +4236,13 @@ PRESET_GOLDEN = {
                       "testReport: target/nextest/ci/junit.xml", "covers.test: **", "title.e2eTest: name"],
     "cargo": ["compile: cargo build --workspace --all-targets", "test: cargo test --workspace",
               "e2eTest: cargo test --workspace", 'filterFormat: "{method}"', "format: cargo fmt --all --check",
-              "formatFix: cargo fmt --all", "testEvidence: exit-code", "covers.test: **", "title.e2eTest: name",
+              "formatFix: cargo fmt --all", "covers.test: **", "title.e2eTest: name",
               "integration: none"],
     "cargo-dca": ["compile: cargo build --workspace --all-targets", "test: cargo test --workspace",
                   "e2eTest: cargo test --workspace", 'filterFormat: "{method}"',
                   "architecture: cargo test --workspace dca_",
                   "lint: cargo clippy --workspace --all-targets -- -D clippy::disallowed_types -D clippy::disallowed_methods",
-                  "format: cargo fmt --all --check", "formatFix: cargo fmt --all", "testEvidence: exit-code",
+                  "format: cargo fmt --all --check", "formatFix: cargo fmt --all",
                   "covers.test: **", "title.e2eTest: name", "integration: none", "experimentalRules: Cargo.toml :: ^\\s*experimental\\s*=\\s*(.+)$", "refusedTypes.DCA-TAC-025: experimental :: a bare primitive, text or point in time in a domain type — each such field gets a value type", "refusedTypes.DCA-USE-022: experimental :: a bare primitive or text as a use case's result"],
     "cargo-nextest-dca": ["compile: cargo build --workspace --all-targets",
                           'test: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(lib) | kind(bin)"',
@@ -5220,6 +5228,9 @@ def verify_setup(runner, verbose=False):
     check("package: the platform and the environment are reached through one boundary — no raw open(, subprocess, "
           "os.sep, OS branch or os.environ-built child environment beside sharedkernel/adapter/outgoing/platform/",
           not reached, reached[:8])
+    second_writers = architecture.writer_findings(package)
+    check("package: the red ledger has one writer — no other module names its file",
+          not second_writers, second_writers[:4])
     entries = {name: open(os.path.join(os.path.dirname(runner), name), encoding="utf-8").read()
                for name in ("story-gate.py", "factory-cli.py")}
     check("package: story-gate.py and factory-cli.py are entry points — a Python older than 3.12 refused, bytecode in "
@@ -6712,8 +6723,10 @@ def run_groups(args):
               must_fail=("tests-red",), text=("no test report from this run shows it ran",)),
          dict(profile=PROFILE.replace("test: sh runner.sh src/test/java",
                                       "test: sh -c 'exit 1' --\ncovers.test: **"))),
-        (Case("test: with testEvidence: exit-code the weaker check is named, not hidden", "test", 0,
-              must_skip=("tests-red",), text=("rests on the exit code",)),
+        (Case("test: a runner without a report is no evidence, whatever the profile claims — a test is identified in a "
+              "report, never by an exit code", "test", 1,
+              must_fail=("tests-red",), text=("no test report from this run shows it ran",
+                                              "`testEvidence:` is no key the pipeline reads")),
          dict(profile=PROFILE.replace(
              "test: sh runner.sh src/test/java",
              "test: sh runner-noreport.sh src/test/java\ncovers.test: **\ntestEvidence: exit-code"),
@@ -6816,13 +6829,13 @@ def run_groups(args):
                               '\'name="otherMethod"><failure>no</failure></testcase></testsuite>\\n\' '
                               '> build/test-results/run/TEST-WidgetUnitTest.xml\n'
                               'echo "1 test ran"\nexit 1\n'),))),
-        (Case("test: a display name declared in the code settles it", "test", 0,
-              must_pass=("tests-red",), text=("display name declared in the code",)),
+        (Case("test: a title the profile reads from the declaration identifies the test in the report", "test", 0,
+              must_pass=("tests-red",), text=("by the title the profile reads",)),
          dict(story=STORY.replace("- shows-the-thing: The reader sees the thing.\n", ""),
               tests="# Tests\n\n<!-- gate:tests -->\n| criterion | test |\n| --- | --- |\n"
                     "| shows-nothing-when-empty | com.example.WidgetUnitTest#showsNothingWhenEmpty |\n",
               profile="compile: true\ntest: sh titled-runner.sh\ncovers.test: **\n"
-                      'filterFlag: --select\nfilterFormat: "{class}#{method}"\narchitecture: true\n',
+                      'filterFlag: --select\nfilterFormat: "{class}#{method}"\narchitecture: true\n' + JUNIT_TITLE,
               extra_sources=(
                   ("src/test/java/com/example/WidgetUnitTest.java",
                    "class WidgetUnitTest {\n"
@@ -6840,13 +6853,13 @@ def run_groups(args):
                    '\'</testsuite>\\n\' > build/test-results/run/TEST-WidgetUnitTest.xml\n'
                    'echo "2 tests ran"\nexit 1\n'),
               ))),
-        (Case("test: a display name with an escaped quote matches the report's unescaped name", "test", 0,
-              must_pass=("tests-red",), text=("display name declared in the code",)),
+        (Case("test: a title with an escaped quote matches the report's unescaped name", "test", 0,
+              must_pass=("tests-red",), text=("by the title the profile reads",)),
          dict(story=STORY.replace("- shows-the-thing: The reader sees the thing.\n", ""),
               tests="# Tests\n\n<!-- gate:tests -->\n| criterion | test |\n| --- | --- |\n"
                     "| shows-nothing-when-empty | com.example.WidgetUnitTest#showsNothingWhenEmpty |\n",
               profile="compile: true\ntest: sh quoted-runner.sh\ncovers.test: **\n"
-                      'filterFlag: --select\nfilterFormat: "{class}#{method}"\narchitecture: true\n',
+                      'filterFlag: --select\nfilterFormat: "{class}#{method}"\narchitecture: true\n' + JUNIT_TITLE,
               extra_sources=(
                   ("src/test/java/com/example/WidgetUnitTest.java",
                    "class WidgetUnitTest {\n"
@@ -8709,8 +8722,9 @@ def run_groups(args):
         build_project(root)
         run_gate(args.gate, root, "test")
         ledger = open(os.path.join(root, ".dca-factory", "evidence", "STORY-1", ".tests-red"), encoding="utf-8").read()
-        expectations.append(("red-proof: the test gate records each red test with its file's digest",
-                             ledger.count("\t") == 2, ledger.strip()))
+        expectations.append(("red-proof: the test gate records each red test with its file's digest and why it holds",
+                             len(ledger.splitlines()) == 2 and all(re.fullmatch(r"\S+#\S+\t[0-9a-f]{64}\tred", line)
+                                                                   for line in ledger.splitlines()), ledger.strip()))
         os.makedirs(os.path.join(root, "green"), exist_ok=True)
         for selector in both_green:
             with open(os.path.join(root, "green", re.sub(r"[./#]", "", selector)), "w") as handle:

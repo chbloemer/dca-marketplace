@@ -93,10 +93,11 @@ from ..spec.story_spec_files import adopt_rows, moved_tests, spec_backing, story
 from ....domain.model.verdict import FindingState
 from ..git.repository import git, git_blob, head_blobs
 from .kept_files import (
-    assertions_kept, marker_form, glossary_names, moved_to, renames_in, story_test_files, changed_tests_in_plan, changed_by_a_window, human_line, meaningful_lines, read_red_digests,
+    assertions_kept, marker_form, glossary_names, moved_to, renames_in, story_test_files, changed_tests_in_plan, changed_by_a_window, human_line, meaningful_lines,
     red_tree, still_made, switched_off, TESTS_BASELINE, tidy_moves, tree_test_files, unproven_tests)
 from .snapshots import listed_files
 from .change_sets import stage_change, story_change, windows_change
+from .red_ledger_files import has_ledger, red_record
 from ..git.checkout import Checkouts
 from .story_layout import file_digest
 from .guarded_files import announced_changes, guarded_set, story_changed
@@ -533,11 +534,11 @@ class StageEvidenceFiles(StageEvidence):
         listed = set().union(*[names for names in found if names is not None]) if any(n is not None for n in found) \
             else None
         # A test file restored to the version the test stage saw red: the red ledger holds that version's digest.
-        digests = read_red_digests(runs, story_id)
-        by_file = {t.place.value: digests.get(t.selector.value) for t in tests if t.place is not None}
+        record = red_record(runs, story_id)
+        by_file = {t.place.value: record.versions(t.selector) for t in tests if t.place is not None}
         restored = frozenset(Place(path) for path in changed if by_file.get(path)
                              and os.path.isfile(os.path.join(self._cwd, path))
-                             and file_digest(os.path.join(self._cwd, path)) == by_file[path])
+                             and Detail(file_digest(os.path.join(self._cwd, path))) in by_file[path])
         return StageChanges(None, Detail(""), tuple(Place(p) for p in changed), tuple(HandOverName(h) for h in handovers),
                             frozenset(Place(n) for n in listed) if listed is not None else None, restored)
 
@@ -659,16 +660,15 @@ class StageEvidenceFiles(StageEvidence):
 
     def red_proof(self, story: StoryId, stage: StageName,
                   tests: typing.Tuple[MappedTest, ...]) -> typing.Optional[RedProof]:
-        ledger = os.path.join(evidence_dir(self._runs, story.value), ".tests-red")
-        if not os.path.isfile(ledger):
+        if not has_ledger(self._runs, story.value):
             return None
         located = {t.selector.value: t.place.value for t in tests if t.place is not None}
         if stage.value == stage_of(Role.TIDIES) and red_tree(self._runs, story.value) \
                 and tidy_moves(self._cwd, self._runs, story.value, located):
             return RedProof(Count(0), Count(0), (), True)
-        digests = read_red_digests(self._runs, story.value)
-        return RedProof(Count(len(digests)), Count(sum(1 for d in digests.values() if d is None)),
-                        tuple(Detail(m) for m in unproven_tests(self._cwd, located, digests)), False)
+        record = red_record(self._runs, story.value)
+        return RedProof(Count(len(record.tests())), Count(len(record.undigested())),
+                        tuple(Detail(m) for m in unproven_tests(self._cwd, located, record)), False)
 
     def _absent(self, cwd: str, wanted: typing.Mapping[str, typing.Sequence[str]]) -> typing.List[str]:
         """`<selector>: …` for each wanted test that is not there."""

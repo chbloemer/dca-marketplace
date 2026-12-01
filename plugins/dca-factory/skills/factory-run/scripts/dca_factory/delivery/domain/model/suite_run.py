@@ -62,28 +62,18 @@ class RunState(enum.Enum):
     NO_FILE = "no file"
     #: its file lies where no declared test command runs
     UNCOVERED = "uncovered"
-    #: by exit code alone: the run answered like one of a test that cannot exist
-    NOT_DISCRIMINATED = "not discriminated"
-
-
-class Evidence(enum.Enum):
-    """What a verdict rests on: the run's reports, or its exit code alone."""
-
-    REPORT = "report"
-    EXIT_CODE = "exit code"
 
 
 class TestOutcome(Value):
-    """One mapped test as its run left it: the command that ran it, the state, how the report showed it, the
+    """One mapped test as its run left it: the command that ran it, the state, how its report identified it, the
     invocation (and, where it ran alone after a shared run missed it, that invocation), the exit code, the end of
-    the output, how many cases the report held, and whether a red came from a timeout."""
+    the output, how many cases the report held, and whether its own failure in the report was a timeout."""
 
     key: ScenarioKey
     selector: Selector
     place: typing.Optional[Place]
     command: typing.Optional[CommandKey]
     state: RunState
-    evidence: Evidence
     how: Detail
     invocation: Detail
     alone: typing.Optional[Detail]
@@ -238,8 +228,7 @@ class Retried(Value):
 
 class SuiteRun(Value):
     """A test command run whole: its key, the run, how many cases ran and failed by its reports (after a retry of
-    red tests outside the story), the ones green alone (flaky), the ones red again, and whether its exit code is
-    the only evidence the profile allows."""
+    red tests outside the story), the ones green alone (flaky), the ones red again."""
 
     key: Detail
     run: CommandRun
@@ -247,14 +236,8 @@ class SuiteRun(Value):
     failed: Count
     flaky: typing.Tuple[Retried, ...]
     still: typing.Tuple[Retried, ...]
-    _exit_code_only: bool
     #: no delivered story has run a test of this command yet: a project before its first test of the level
     _level_untested: bool = False
-
-    @property
-    def exit_code_only(self) -> bool:
-        """Whether the exit code is the only evidence the profile allows."""
-        return self._exit_code_only
 
     @property
     def level_untested(self) -> bool:

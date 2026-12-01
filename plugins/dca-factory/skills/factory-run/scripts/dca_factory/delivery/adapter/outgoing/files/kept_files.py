@@ -3,7 +3,7 @@ existed before the story and how they changed since, the plan's changed tests.""
 
 from __future__ import annotations
 
-from .....sharedkernel.adapter.outgoing.platform.files import open_utf8, read_utf8, write_utf8
+from .....sharedkernel.adapter.outgoing.platform.files import read_utf8
 from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from .....sharedkernel.adapter.outgoing.platform.processes import child_environment, run, run_raw
 from ....domain.model.stage import Role
@@ -13,7 +13,8 @@ import contextlib
 import os
 import re
 import typing
-from .story_layout import file_digest
+from .red_ledger_files import moved_tests, red_record
+from ....domain.model.test_identity import RedRecord
 from .change_sets import change_set, windows_change
 from .snapshots import take_tree
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
@@ -53,17 +54,9 @@ def row_cells(line: str) -> typing.List[str]:
     return [cell.strip() for cell in line.strip("|").split("|")]
 
 
-def unproven_tests(cwd: str, located: typing.Dict[str, str], digests: typing.Dict[str, typing.Optional[str]]
-                   ) -> typing.List[str]:
-    """`<selector> (<file>)` for each test whose file is no longer the version its red proof was taken against."""
-    moved: typing.List[str] = []
-    for selector, digest in sorted(digests.items()):
-        test_file = located.get(selector)
-        if not digest or not test_file or not os.path.isfile(os.path.join(cwd, test_file)):
-            continue
-        if file_digest(os.path.join(cwd, test_file)) != digest:
-            moved.append(f"{selector} ({test_file})")
-    return moved
+def unproven_tests(cwd: str, located: typing.Dict[str, str], record: RedRecord) -> typing.List[str]:
+    """`<selector> (<file>)` for each test whose file is in no version its red proofs were taken against."""
+    return [f"{selector} ({located[selector]})" for selector in moved_tests(cwd, record, located)]
 
 
 #: The tree at the test gate's pass (WP-151 A): the production code as the test stage left it — stubs that refuse to
@@ -79,35 +72,8 @@ def red_tree(runs: str, story_id: str) -> typing.Optional[str]:
 
 
 def tidy_moves(cwd: str, runs: str, story_id: str, located: typing.Dict[str, str]) -> typing.List[str]:
-    """The mapped tests whose file changed since the test stage saw them fail, by selector."""
-    return [selector for selector, digest in sorted(read_red_digests(runs, story_id).items())
-            if digest and located.get(selector) and os.path.isfile(os.path.join(cwd, located[selector]))
-            and file_digest(os.path.join(cwd, located[selector])) != digest]
-
-
-#: Which selectors the test stage saw fail. Kept as a file next to the round counter for the same
-#: reason: the build gate must not take a stage's word that a test was red once.
-def red_ledger_path(runs: str, story: str) -> typing.Optional[str]:
-    if not runs or not story:
-        return None
-    return os.path.join(evidence_dir(runs, story), ".tests-red")
-
-
-def read_red_digests(runs: str, story: str) -> typing.Dict[str, typing.Optional[str]]:
-    """{selector: sha256 of its test file when it was recorded red, or None for an older ledger}.
-
-    A red proof is a proof about one version of a test. The digest binds it to that version, so a
-    test weakened after it was seen failing no longer carries the proof into the build gate."""
-    path = red_ledger_path(runs, story)
-    if not path or not os.path.isfile(path):
-        return {}
-    digests: typing.Dict[str, typing.Optional[str]] = {}
-    with open_utf8(path) as handle:
-        for line in handle:
-            selector, _, digest = line.strip().partition("\t")
-            if selector:
-                digests[selector] = digest.strip() or None
-    return digests
+    """The mapped tests whose file changed since the test stage saw them fail — in no version the ledger proves."""
+    return moved_tests(cwd, red_record(runs, story_id), located)
 
 
 def human_line(text: str) -> bool:
@@ -560,41 +526,18 @@ def red_tree_copy(cwd: str, runs: str, tree: str) -> typing.Iterator[str]:
         shutil.rmtree(scratch, ignore_errors=True)
 
 
-def write_red_ledger(runs: typing.Optional[str], story: typing.Optional[str], selectors: typing.Collection[str],
-                     located: typing.Optional[typing.Mapping[str, typing.Optional[str]]] = None, cwd: str = ".",
-                     kept: typing.Optional[typing.Mapping[str, typing.Optional[str]]] = None) -> None:
-    """The red record: every selector seen red now, bound to its test file's digest — and, in `kept`, the
-    entries an earlier run made that this run could neither confirm nor replace (a strengthened test whose
-    break is still missing keeps its old proof, so the next run can prove the new version instead of
-    treating a test it once saw red as one it never did)."""
-    path = red_ledger_path(runs or "", story or "")
-    if not path:
-        return
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    lines = []
-    for selector in sorted(set(selectors) | set(kept or {})):
-        if selector not in selectors:
-            digest = (kept or {}).get(selector)
-            lines.append(f"{selector}\t{digest}" if digest else selector)
-            continue
-        test_file = (located or {}).get(selector)
-        full = os.path.join(cwd, test_file) if test_file else None
-        lines.append(f"{selector}\t{file_digest(full)}" if full and os.path.isfile(full) else selector)
-    write_utf8(path, "\n".join(lines) + ("\n" if lines else ""))
-
-
 def stale_red_proof(cwd: str, runs: str, story: str, start: typing.Optional[str] = None) -> typing.List[str]:
     """The tests whose red proof the build and tidy gates would refuse (`red-proof`), read without running anything:
     each mapped test whose file changed after the test stage saw it fail — by a merge of the main line into the story,
     most often — and no answered decision of stage `test` changed what it expects. Empty without a red record."""
-    digests = read_red_digests(runs, story)
-    if not digests or all(d is None for d in digests.values()):
+    record = red_record(runs, story)
+    if not record.entries or not any(e.digest is not None for e in record.entries):
         return []
     try:
         _path, mapping = read_mapping(runs, story)
     except GateError:
         return []
-    moved = unproven_tests(cwd, locate_tests(cwd, mapping)[0] if mapping else {}, digests)
+    moved = unproven_tests(cwd, locate_tests(cwd, mapping)[0] if mapping else {}, record)
     if moved and reaching(story, stage_of(Role.TESTS), cwd=cwd):
         excuse = ProofExcuse.DECIDED
     # A tidy that runs again moved the tests itself: its gate re-proves them on the red tree (WP-151 A).

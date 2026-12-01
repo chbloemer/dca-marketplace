@@ -18,7 +18,9 @@ from ..pipeline.stage_rows import stage_of
 from ....domain.model.stage import Role
 from ..files.design_files import read_invariant_rows
 from ..files.journal_files import journal_append
-from ..files.kept_files import read_red_digests, red_tree, red_tree_copy, tidy_moves, write_red_ledger
+from ..files.kept_files import red_tree, red_tree_copy, tidy_moves
+from ..files.red_ledger_files import append_proofs, proofs_of
+from ....domain.model.test_identity import ProofKind
 from ..files.run_marks import verdict_in, write_mark
 from ..files.signals import journal_signal
 from ..files.story_layout import file_digest
@@ -54,12 +56,9 @@ class StageRunFiles(StageRuns):
     def ledger(self, story: typing.Optional[str], red: bool, located: Located) -> RedLedger:
         return red_ledger(self._cwd, self._runs, story, red, located)
 
-    def digests(self, story: typing.Optional[str]) -> typing.Dict[str, typing.Optional[str]]:
-        return read_red_digests(self._runs, story or "")
-
-    def write_ledger(self, story: typing.Optional[str], selectors: typing.Collection[str], located: Located,
-                     kept: typing.Mapping[str, typing.Optional[str]]) -> None:
-        write_red_ledger(self._runs, story, selectors, located, self._cwd, kept)
+    def prove(self, story: typing.Optional[str], proofs: typing.Iterable[typing.Tuple[str, ProofKind]],
+              located: Located) -> None:
+        append_proofs(self._runs, story, proofs_of(self._cwd, proofs, located))
 
     def locate(self, mapping: Mapping) -> typing.Dict[str, str]:
         return locate_tests(self._cwd, mapping)[0] if mapping else {}

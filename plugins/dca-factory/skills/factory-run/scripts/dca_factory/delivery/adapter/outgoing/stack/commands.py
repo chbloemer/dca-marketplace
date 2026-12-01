@@ -14,13 +14,12 @@ from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_di
 from ..git.checkout import Checkouts
 from ..git.repository import git
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
-from .test_reports import clock_marker, executed_tests, fill, normalise, report_state, reports_from_this_run, SENTINEL
+from .test_reports import executed_tests, this_runs_reports, timed_out_cases
 from ..files.owned_files import run_owned
 from ..files.delivery_files import SKIP_DIRS
 from .....sharedkernel.adapter.outgoing.platform.files import append_utf8, read_raw
 from .....sharedkernel.adapter.outgoing.platform.paths import at_or_below, posix, relative
-from .....sharedkernel.adapter.outgoing.platform.processes import (PIPE, TimeoutExpired, run as run_process,
-                                                                   shell_argv, start, stop_tree)
+from .....sharedkernel.adapter.outgoing.platform.processes import PIPE, TimeoutExpired, shell_argv, start, stop_tree
 from ..files.change_sets import change_set
 from ..files.snapshots import take_tree
 
@@ -105,7 +104,7 @@ def format_tree(command: str, cwd: str) -> typing.Tuple[int, str, typing.List[st
 SUITES_RECORD: typing.Optional[typing.Dict[str, typing.Any]] = None
 #: The version of what a recorded row says — how a run's reports are read into its executed tests. A row keyed by an
 #: older reading is never answered from: the run is made again and read as it is read today.
-SUITES_READER = 2
+SUITES_READER = 3
 
 
 def suites_tree_key(cwd: str, runs: str, checkouts: typing.Optional[Checkouts] = None) -> str:
@@ -164,12 +163,13 @@ def recorded_run(
     cwd: str,
     profile: typing.Any = None,
     with_reports: bool = False,
-) -> typing.Tuple[int, str, typing.Dict[typing.Tuple[str, str], str], str]:
-    """(code, output, ran, reused) — the invocation run now, or the runner's own record of it on this tree.
+) -> typing.Tuple[int, str, typing.Dict[typing.Tuple[str, str], str], str, typing.FrozenSet[typing.Tuple[str, str]]]:
+    """(code, output, ran, reused, timed out) — the invocation run now, or the runner's own record of it on this tree.
 
     Only a run that passed is recorded: a red run is run again, so a fix is seen by the run that judges
-    it. `ran` is what the reports of the run said was executed (empty when `with_reports` is off), and
-    `reused` is the suffix that tells the reader the verdict came from the record."""
+    it. `ran` is what the reports this run wrote said was executed (empty when `with_reports` is off) — the reports
+    there before it are set aside while it runs (`this_runs_reports`) —, `reused` is the suffix that tells the reader
+    the verdict came from the record, and `timed out` the failed cases whose own failure was a timeout."""
     record = SUITES_RECORD
     # the key is the tree the invocation runs on, taken now: a break's scratch copy, or a tree a patch changed, is
     # another tree with no row of its own
@@ -177,11 +177,13 @@ def recorded_run(
     if record and tree and (tree, invocation) in record["rows"]:
         when, code, ran_rows = record["rows"][(tree, invocation)]
         return code, "", {(cls, method): outcome for cls, method, outcome in ran_rows}, \
-            f" (recorded at {when} for this tree)"
+            f" (recorded at {when} for this tree)", frozenset()
+    timed_out: typing.FrozenSet[typing.Tuple[str, str]] = frozenset()
     if with_reports:
-        before, marker = report_state(cwd, profile), clock_marker(cwd)
-        code, output = run(invocation, cwd)
-        ran = executed_tests(reports_from_this_run(before, report_state(cwd, profile), marker))
+        with this_runs_reports(cwd, profile or {}) as written:
+            code, output = run(invocation, cwd)
+            paths = written()
+            ran, timed_out = executed_tests(paths), timed_out_cases(paths)
     else:
         code, output = run(invocation, cwd)
         ran = {}
@@ -192,7 +194,7 @@ def recorded_run(
         os.makedirs(os.path.dirname(record["path"]), exist_ok=True)
         append_utf8(record["path"], "\t".join((when, tree, invocation, str(code), ran_json, signature)) + "\n")
         record["rows"][(tree, invocation)] = (when, code, json.loads(ran_json))
-    return code, output, ran, ""
+    return code, output, ran, "", timed_out
 
 
 #: Which declared command can run a given test. A mapped test may live in any test project or
@@ -296,22 +298,6 @@ def scope_rank(pattern: str, path: str) -> typing.Optional[typing.Tuple[int, int
     return len(parts) - wild, -wild
 
 
-def discriminates(
-    command: str, flag: str, fmt: str, cwd: str, cache: typing.Dict[str, typing.Tuple[int, str]]
-) -> typing.Tuple[int, str]:
-    """(control_code, control_output) for this command, run once and remembered.
-
-    Only used where a project has opted out of report evidence: comparing a real run against a run
-    with a selector that cannot exist is weaker — a runner that prints the selector back in its
-    "no tests found" line answers differently without having run anything.
-    """
-    if command not in cache:
-        pattern = fill(fmt, SENTINEL[0], SENTINEL[1], SENTINEL[2])
-        code, output = run(f'{command} {flag} "{pattern}"'.strip(), cwd)
-        cache[command] = (code, normalise(output, cwd))
-    return cache[command]
-
-
 def joined_filter(profile: typing.Mapping[str, typing.Any], flag: str, patterns: typing.Sequence[str]) -> str:
     """The filter argument that selects every pattern in one run.
 
@@ -324,18 +310,6 @@ def joined_filter(profile: typing.Mapping[str, typing.Any], flag: str, patterns:
     if separator and len(patterns) > 1:
         return f'{flag} "{separator.join(patterns)}"'.strip()
     return " ".join(f'{flag} "{pattern}"'.strip() for pattern in patterns)
-
-
-#: What a browser runner prints when an action, not an expectation, ran out of time.
-TIMEOUT_RED = re.compile(r"TimeoutError|Timeout \d+ms exceeded|TimeoutException")
-
-
-ASSERTION_RED = re.compile(r"expect\(|AssertionError|AssertionFailedError|Expected\b|assert", re.IGNORECASE)
-
-
-def red_on_timeout(output: typing.Optional[str]) -> bool:
-    """A red that came from an action's timeout with no expectation in sight."""
-    return bool(TIMEOUT_RED.search(output or "")) and not ASSERTION_RED.search(output or "")
 
 
 def tail(output: str, limit: int = 1200) -> str:

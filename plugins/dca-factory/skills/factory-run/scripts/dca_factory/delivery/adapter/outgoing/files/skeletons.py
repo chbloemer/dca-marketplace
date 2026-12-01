@@ -28,7 +28,7 @@ from .delivery_files import plan_proposals
 from .design_files import plan_invariants, read_clause_rows, read_invariant_rows, scenario_clauses
 from .decision_record_files import NOTHING
 from .brief_files import brief_line
-from .kept_files import read_red_digests
+from .red_ledger_files import proven_digests, red_record, RED_LEDGER
 from .story_layout import file_digest
 from .snapshots import listed_files
 from .change_sets import stage_change, story_change
@@ -109,7 +109,7 @@ test — {folder}/tests.md (gate after the stage: tests-mapped, tests-exist, com
   (`shows-empty-state` → "Shows empty state"); never the key itself in a name, display name or comment
 - `## Moved tests` (a spec test the story renamed, of a key it does not carry): `| <key> | <new selector> |` (`spec-tests`)
 - one process per test command; each selector is read from its report by name
-- red: every selector in the table fails before any production code — the gate writes `{evidence}/.tests-red`
+- red: every selector in the table fails before any production code — the gate appends to `{evidence}/{RED_LEDGER}`
   (`<selector>\t<sha256 of the test file>`); the build gate refuses a test changed after it was seen red (`red-proof`)
 - a round the judge sent back (`back: test`): a test you strengthen is already green and cannot be seen red — write its
   break, `{folder}/breaks/<fully.qualified.Class>--<method>.patch`, a `git apply` patch against the production code that
@@ -134,7 +134,7 @@ test — {folder}/tests.md (gate after the stage: tests-mapped, tests-exist, com
   changed that no row names, before `files-listed` checks — never type the list, write the rest of each row; a
   listed file that did not change is a note. A stage that changed no file needs no rows (tidy) — say so and why
 - a test file put back to the version the test stage saw red is a restoration, not a change to list
-- tests: every selector of the `gate:tests` table green, and its file's digest as `.tests-red` holds it (`red-proof`)
+- tests: every selector of the `gate:tests` table green, and its file's digest as `{RED_LEDGER}` holds it (`red-proof`)
 - {'`## Deviations from the plan`: `- <element>: <what differed and why>`, or nothing when the plan held. No `## Criteria` (the judge re-checks each one) and no `## Checks`: the gate\'s report is the evidence, and a stage edits no hand-over after the gate ran — the gate is the stage\'s test run' if stage == 'build' else '`## Left alone`: what you saw and did not change, and why. No `## Checks`: the gate\'s report is the evidence, and a stage edits no hand-over after the gate ran — the gate is the stage\'s test run'}
 - `## needs-human` only to stop, with `decision: <story>-<nn>` and the record beside the story (`stage: {name}`)
 - {'a test that cannot pass for a reason in its own code — a helper, a locator, a fixture — while what it asserts stays as it is: write `back: test` on a line of its own and say what is wrong; the round goes to the test stage, which repairs it and proves it with a break. A change to what a test asserts is still a question (`## needs-human`)' if stage == 'build' else 'the story\'s tests take moves that keep what each asserts — a copy lifted into the shared support, a page object instead of a raw locator, a name after its display name, a dead helper deleted —, each a row under `## Moves`; `red-reproof` runs every moved mapped test on the tree the test stage left and refuses one green there or not compiling. Never an assertion, an expected value, a selector or a scope: a defect in what a test asserts is a finding for the judge'}
@@ -259,7 +259,7 @@ def files_list(runs: str, story_id: str, stage: str, cwd: str = ".") -> int:
         return 1
     if stage != stage_of(Role.TESTS):
         # a test file put back to the version the test stage saw red is a restoration, not this stage's change
-        red = {digest for digest in read_red_digests(runs, story_id).values() if digest}
+        red = proven_digests(red_record(runs, story_id))
         changed = [path for path in changed if not (red and os.path.isfile(os.path.join(cwd, path))
                                                     and file_digest(os.path.join(cwd, path)) in red)]
     heading, header, row = FILES_SECTIONS[stage]

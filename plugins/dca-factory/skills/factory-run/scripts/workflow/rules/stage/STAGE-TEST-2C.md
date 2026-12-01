@@ -12,5 +12,5 @@ order: 5
 # STAGE-TEST-2C
 
 2c. An end-user test carries its scenario's `Title:` verbatim, else its key in words, the way the profile's
-   `title.<command>:` says its runner reports it (`GATE-TEST-TITLES`). A comment
+   `title:` (or `title.<command>:`) says its runner reports it (`GATE-TEST-TITLES`). A comment
    above a test says what its name cannot, or there is none — never the name again in words (`/// Shows version line`).

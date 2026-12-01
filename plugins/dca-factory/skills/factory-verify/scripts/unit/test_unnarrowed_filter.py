@@ -8,9 +8,11 @@ import support  # noqa: F401 — puts the package on the path
 from dca_factory.delivery.adapter.outgoing.stack.test_runs import unnamed_cases
 from dca_factory.delivery.domain.model.story_state import Detail
 from dca_factory.delivery.domain.model.story_words import Count
+from dca_factory.delivery.domain.model.story_words import Selector
 from dca_factory.delivery.domain.model.suite_run import RunEnd
+from dca_factory.delivery.domain.model.test_identity import TestIdentity
 
-GROUP = [("k", "a::Tests#shows", "a::Tests", "shows", None, "test", "p")]
+GROUP = [("k", "a::Tests#shows", TestIdentity(Selector("a::Tests#shows"), None), None, "test", "p")]
 
 
 class UnnarrowedFilterTest(unittest.TestCase):

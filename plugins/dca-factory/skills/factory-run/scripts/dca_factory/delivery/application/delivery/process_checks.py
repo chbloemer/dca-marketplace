@@ -13,6 +13,7 @@ from ...domain.model.profile_facts import ContractNumber
 from ...domain.model.story_words import Count, Place, ScenarioKey, Selector, SELECTOR_FORM
 from ...domain.model.suite_run import CommandKey, Expectation, Requirement, RunState, TestOutcome
 from ...domain.model.test_facts import MappedTest
+from ...domain.model.test_identity import ProofKind
 from ...domain.model.story_state import Detail
 from ...domain.model.verdict import CheckName, Finding, FindingState, Findings, Said
 from ...domain.gateway.stage_evidence import StageEvidence
@@ -57,7 +58,8 @@ def test_state(result: Verdict, runs: StageRuns, profile: typing.Mapping[str, ty
     ledger = runs.ledger(story, expected == "red", located)
     judged = TestsJudged.guarding(test_run, ledger) if guard and expected == "green" \
         else TestsJudged.of(Expectation(expected), test_run, ledger)
-    now_red, kept = {s.value for s in judged.now_red}, {}
+    failed_now = {o.selector.value for o in test_run.items if isinstance(o, TestOutcome) and o.state is RunState.FAILED}
+    proofs = {s.value: (ProofKind.RED if s.value in failed_now else ProofKind.CARRIED) for s in judged.now_red}
     for item in judged.items:
         if not isinstance(item, BreakProof):
             result.take((item,))
@@ -66,11 +68,9 @@ def test_state(result: Verdict, runs: StageRuns, profile: typing.Mapping[str, ty
         break_proof(probe, runs, profile, story or "", item.selector.value, item.key.value, located)
         result.entries.extend(probe.entries)
         if not probe.failed:
-            now_red.add(item.selector.value)
-        else:
-            # The earlier proof stands for the version it was taken against; losing it would make the next run treat
-            # this test as one never seen red, which no break can repair.
-            kept[item.selector.value] = runs.digests(story).get(item.selector.value)
+            proofs[item.selector.value] = ProofKind.BREAK
+        # A break that failed takes nothing back: the ledger is appended to, so the earlier proof stands for the
+        # version it was taken against.
     failed = [m for state, c, m in result.entries if state == FindingState.FAIL.value and c.startswith("tests-")]
     for outcome in test_run.items:
         selector = outcome.selector.value if isinstance(outcome, TestOutcome) else ""
@@ -80,14 +80,9 @@ def test_state(result: Verdict, runs: StageRuns, profile: typing.Mapping[str, ty
     if not test_run.has_command:
         return whole_runs
     if expected == "red":
-        # A test this run could not judge — not compiled, not in a report, skipped — says nothing about its red: an
-        # earlier entry stays, or a run that broke on something else would leave it as one never seen red.
-        earlier = runs.digests(story)
-        for outcome in test_run.items:
-            if isinstance(outcome, TestOutcome) and outcome.state not in (RunState.PASSED, RunState.FAILED) \
-                    and outcome.selector.value in earlier and outcome.selector.value not in now_red:
-                kept.setdefault(outcome.selector.value, earlier[outcome.selector.value])
-        runs.write_ledger(story, now_red, located, kept)
+        # What this run proved is appended; a test it could not judge — not compiled, not in a report, skipped —
+        # leaves every earlier entry as it was (one writer, append-only: WP-243 #23).
+        runs.prove(story, sorted(proofs.items()), located)
     elif ledger.present and red_proof is not None:
         tests = tuple(MappedTest(ScenarioKey(""), Selector(selector), Place(path), None, None)
                       for selector, path in located.items() if path)
@@ -186,7 +181,7 @@ def compiles(result: Verdict, runs: StageRuns, profile: typing.Mapping[str, typi
 def reproof(result: Verdict, runs: StageRuns, profile: typing.Mapping[str, typing.Any], story: str,
             mapping: typing.Optional[Mapping], located: typing.Optional[Located]) -> None:
     """At the tidy gate: a test tidy moved is run on the red tree with the working tree's tests laid over it. Red
-    there (an assertion's red, not a timeout), its new version carries the proof: the ledger takes its digest and the
+    there (an assertion's red, not a timeout), its new version carries the proof: the ledger appends its digest and the
     journal a `red-reproved` line. Green there, or not compiling (tidy renamed production code the test calls), it is
     refused."""
     if runs.answered_tests(story):
@@ -220,8 +215,7 @@ def reproof(result: Verdict, runs: StageRuns, profile: typing.Mapping[str, typin
         if found.state is FindingState.PASS:
             proved.append(selector)
     if proved:
-        digests = runs.digests(story)
-        runs.write_ledger(story, set(proved), located, {s: d for s, d in digests.items() if s not in proved})
+        runs.prove(story, [(selector, ProofKind.REPROVED) for selector in proved], located)
         for selector in proved:
             runs.reproved(story, selector)
 

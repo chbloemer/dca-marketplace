@@ -48,9 +48,6 @@ class SuiteJudged(Value):
             found.append(TEST.skip(Said(f"`{run.command.value}` ({key}) ran no test — no test of this level yet: no "
                                         f"delivered story has run one; from the first that does, the level needs an "
                                         f"executed test")))
-        elif suite.exit_code_only:
-            found.append(TEST.skip(Said(f"`{run.command.value}` ({key}) exited 0 and writes no report "
-                                        f"(`testEvidence: exit-code`) — nothing shows a test ran")))
         else:
             said = Said(f"`{run.command.value}` ({key}) exited 0, but no report written by this run shows an executed "
                         f"test — a runner that matched nothing exits 0 too")

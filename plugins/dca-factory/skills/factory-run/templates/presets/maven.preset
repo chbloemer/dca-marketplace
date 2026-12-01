@@ -9,3 +9,4 @@ filterFlag: -Dtest
 filterFormat: "{class}#{method}"
 filterJoin: ","
 conventions.architecture: mvnw.*arch
+title: '@DisplayName\(\s*"((?:[^"\\]|\\.)*)"\s*\)[^;{}]*?\b{method}\s*\('

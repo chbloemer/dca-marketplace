@@ -17,7 +17,7 @@ from ....domain.model.suite_run import CommandKey
 from ....domain.model.test_facts import MappedTest, TestLocation, TitleCheck
 from ....domain.model.story_state import Detail
 from ..stack.commands import command_for
-from ..stack.test_reports import display_name_of, unescape_literal
+from ..stack.test_reports import unescape_literal
 from ....application.shared.stage_tests import StageTests
 
 Mapping = typing.Dict[str, typing.List[str]]
@@ -213,23 +213,31 @@ def words(text: str) -> str:
     return " ".join(re.findall(r"[a-z0-9]+", text.lower()))
 
 
+def title_extractor(profile: typing.Mapping[str, typing.Any], command: typing.Optional[str]) -> str:
+    """How the runner of <command> reports a test, as the profile says: `title.<command>:`, else `title:`, else
+    nothing — the runner reports the function's own name."""
+    return str(profile.get(f"title.{command}", "") or profile.get("title", "") or "").strip() if command else \
+        str(profile.get("title", "") or "").strip()
+
+
+def read_title(path: typing.Optional[str], method: str, extractor: str) -> typing.Optional[str]:
+    """The title the runner reports the test under, read the one way the profile names: a regular expression with
+    `{method}` — its first group in the test's file —; `name` or nothing — None, the runner reports the function by
+    its name. No language is known here; what differs between runners is the profile's data."""
+    if not extractor or extractor == "name" or not path or not os.path.isfile(path):
+        return None
+    found = re.search(extractor.replace("{method}", re.escape(method)), read_text(path), re.M)
+    return unescape_literal(found.group(1)) if found is not None and found.groups() and found.group(1) else None
+
+
 def carries_title(path: str, method: str, title: str, extractor: str = "") -> bool:
-    """The test is reported under the title, read the way the profile's `title.<command>:` says the runner names it:
-    `name` — the runner reports the function alone, so its name read in words is the title (`shows_version_line`
-    carries "Shows version line"); a regular expression with `{method}` — its first group, in the test's file, is the
-    title; unset — its display name where the declaration gives one, else a string literal that is the title, never
-    the words somewhere in a comment or another test."""
-    if extractor == "name":
+    """The test is reported under the title, read the way the profile's `title:` / `title.<command>:` says the runner
+    names it: a regular expression with `{method}` — its first group, in the test's file, is the title; `name` or
+    unset — the runner reports the function alone, so its name read in words is the title (`shows_version_line`
+    carries "Shows version line")."""
+    if not extractor or extractor == "name":
         return bool(words(title)) and words(method) == words(title)
-    text = read_text(path) if os.path.isfile(path) else ""
-    if extractor:
-        found = re.search(extractor.replace("{method}", re.escape(method)), text, re.M)
-        return found is not None and bool(found.groups()) and unescape_literal(found.group(1)) == title
-    display = display_name_of(path, method)
-    if display is not None:
-        return display == title
-    return any(unescape_literal(m.group(2)) == title
-               for m in re.finditer(r"""(["'`])((?:\\.|(?!\1).)*)\1""", text))
+    return read_title(path, method, extractor) == title
 
 
 def mapped_tests(cwd: str, profile: typing.Mapping[str, typing.Any], body: str,
@@ -246,7 +254,7 @@ def mapped_tests(cwd: str, profile: typing.Mapping[str, typing.Any], body: str,
             title = None
             if path and command in ("e2eTest", "test.journey") and key in titles:
                 carries = carries_title(os.path.join(cwd, path), selector.split("#", 1)[-1], titles[key],
-                                        str(profile.get(f"title.{command}", "") or "").strip())
+                                        title_extractor(profile, command))
                 title = TitleCheck(Detail(titles[key]), carries)
             rows.append(MappedTest(ScenarioKey(key), Selector(selector), Place(path) if path else None,
                                    CommandKey(command) if command else None, title))

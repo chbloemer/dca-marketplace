@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .red_ledger_files import RED_LEDGER
 from ....domain.model.stage import Role
 from ..pipeline.stage_rows import stage_of
 
@@ -27,7 +28,7 @@ from ....application.shared.story_runs import StoryRuns
 
 #: What the gate and the runner keep in a story's evidence folder that a new pass starts without: the red ledger, the
 #: story's digest, the tests baseline, the round count, the base tree and the red tree. The journal and the snapshots carry on.
-PASS_MARKS = (".tests-red", STORY_DIGEST, TESTS_BASELINE, ".rounds", "base-tree", "red-tree", STAGES_MADE, MAIN_TESTS)
+PASS_MARKS = (RED_LEDGER, STORY_DIGEST, TESTS_BASELINE, ".rounds", "base-tree", "red-tree", STAGES_MADE, MAIN_TESTS)
 
 #: Where `--prove` keeps the claim it took out of the story: one line in the story's evidence.
 CLAIM_FILE = "claim"

@@ -5,6 +5,7 @@ holds."""
 
 from __future__ import annotations
 
+from ..files.red_ledger_files import RED_LEDGER
 from ....domain.model.stage import Role
 from ..pipeline.stage_rows import stage_of
 
@@ -298,7 +299,7 @@ class RunnerStages(StoryRunJournal, StageSteps):
         return os.path.isfile(ledger) and os.path.getsize(ledger) > 0
 
     def red_ledger(self, story: str) -> str:
-        return f"{self._run.evidence(story)}/.tests-red"
+        return f"{self._run.evidence(story)}/{RED_LEDGER}"
 
     def bump(self, story: str) -> Rounds:
         return Rounds(self._run.bump_rounds(story))

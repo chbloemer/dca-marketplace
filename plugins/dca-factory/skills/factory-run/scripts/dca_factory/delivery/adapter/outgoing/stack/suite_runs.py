@@ -15,7 +15,7 @@ from ..files.hand_over_patterns import SELECTOR
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .....sharedkernel.adapter.outgoing.profile.profile_files import journals_under, evidence_dir, evidence_rel, JOURNAL, runs_top
 from ..files.journal_files import append_event, journal_path, read_events
-from ....domain.model.story_words import Count
+from ....domain.model.story_words import Count, Selector
 from ....domain.model.suite_run import CommandKey, CommandRun, Retried, SuiteCommands, SuiteRule, SuiteRun
 from ....domain.model.suite import FLAKY_LIMIT, SuiteJudged
 from ....domain.model.story_state import Detail
@@ -25,7 +25,8 @@ from ..files.kept_files import TESTS_BASELINE
 from .commands import recorded_run, tail, test_command_keys
 from .....sharedkernel.adapter.outgoing.platform.paths import relative
 from .....sharedkernel.adapter.outgoing.platform.processes import run
-from .test_reports import clock_marker, failing_cases, fill, outcome_for, report_state, reports_from_this_run
+from .test_reports import failing_cases, fill, outcome_for, this_runs_reports
+from ....domain.model.test_identity import ReportedCase, TestIdentity
 
 Profile = typing.Mapping[str, typing.Any]
 Ran = typing.Dict[typing.Tuple[str, str], str]
@@ -66,12 +67,10 @@ def story_test_files(cwd: str, owner: SuiteOwner) -> typing.Optional[typing.List
 def story_owns(cwd: str, owner: SuiteOwner, own_files: typing.Sequence[str], cls: str, method: str) -> bool:
     """Whether a reported test is the story's: named in its table, or a class of a test file it wrote or changed —
     by the file's name or by a declaration in it. When in doubt it is the story's: its red proof must stay exact."""
-    for selectors in (owner.mapping or {}).values():
-        for selector in selectors:
-            match = SELECTOR.match(selector)
-            if match and match.group(2) == method and (
-                    match.group(1) == cls or cls.endswith("." + match.group(1)) or match.group(1).endswith("." + cls)):
-                return True
+    case = ReportedCase(Detail(cls), Detail(method))
+    if any(TestIdentity(Selector(selector), None).reported_as(case) is not None
+           for selectors in (owner.mapping or {}).values() for selector in selectors):
+        return True
     names = [n for n in re.split(r"[.$+/:]", cls) if n][-2:]
     for rel in own_files:
         stem = os.path.splitext(os.path.basename(rel))[0]
@@ -85,9 +84,7 @@ def story_owns(cwd: str, owner: SuiteOwner, own_files: typing.Sequence[str], cls
 
 def alone_invocation(cwd: str, profile: Profile, command: str, cls: str, method: str) -> typing.Optional[str]:
     """The profile's way to run one test of `command` — `<command> <filterFlag> "<filterFormat>"` — or None where the
-    profile names none (no filter, or the exit code as the only evidence): then nothing is run again."""
-    if str(profile.get("testEvidence", "")).strip() == "exit-code":
-        return None
+    profile names none: then nothing is run again."""
     flag, fmt = profile.get("filterFlag", ""), profile.get("filterFormat", "")
     if not flag and not fmt:
         return None
@@ -135,8 +132,8 @@ def retry_outside(cwd: str, profile: Profile, command: str, code: int, ran: Ran,
         alone = alone_invocation(cwd, profile, command, cls, method)
         if not alone:
             return code, ran, [], []
-        _code, _output, ran_alone, _reused = recorded_run(alone, cwd, profile, with_reports=True)
-        outcome, _how = outcome_for(ran_alone, cls, method)
+        _code, _output, ran_alone, _reused, _timed_out = recorded_run(alone, cwd, profile, with_reports=True)
+        outcome, _how = outcome_for(ran_alone, TestIdentity(Selector(f"{cls}#{method}"), None))
         (flaky if outcome == "passed" else still).append((cls, method, alone))
     if still:
         return code, ran, [], [Retried(Detail(f"{c}#{m}"), Detail(a)) for c, m, a in still]
@@ -176,7 +173,7 @@ def suite_run(cwd: str, profile: Profile, key: str, command: str, owner: typing.
     the story run again alone, once."""
     started, origin = Instant(time.time()), RunOrigin.RAN
     if already is None:
-        code, output, ran, reused = recorded_run(command, cwd, profile, with_reports=True)
+        code, output, ran, reused, _timed_out = recorded_run(command, cwd, profile, with_reports=True)
     else:
         code, output, ran = already
         origin = RunOrigin.REUSED           # the run the mapped tests were read from, made before this step
@@ -191,17 +188,16 @@ def suite_run(cwd: str, profile: Profile, key: str, command: str, owner: typing.
     return SuiteRun(Detail(key), CommandRun(Detail(command), Count(code), Detail(tail(output)), Detail(reused)),
                     Count(sum(1 for outcome in ran.values() if outcome != "skipped")),
                     Count(sum(1 for outcome in ran.values() if outcome == "failed")), tuple(flaky), tuple(still),
-                    profile.get("testEvidence") == "exit-code", not executed and level_untested(cwd, key))
+                    not executed and level_untested(cwd, key))
 
 
 def command_run(cwd: str, command: str, profile: typing.Optional[Profile] = None) -> CommandRun:
     """A profile command run — or the runner's record of it on this tree. A red run names the suite rules of the
     failing cases in the test reports it wrote (a rule suite run as tests: `DCA-TAC-025` from a case `dca_tac_025`);
     a command that writes no report names none."""
-    before, marker = report_state(cwd, profile or {}), clock_marker(cwd)
-    code, output, _ran, reused = recorded_run(command, cwd)
-    rules = SuiteRule.named_in(Detail(name) for name in failing_cases(
-        reports_from_this_run(before, report_state(cwd, profile or {}), marker))) if code else ()
+    with this_runs_reports(cwd, profile or {}) as written:
+        code, output, _ran, reused, _timed_out = recorded_run(command, cwd)
+        rules = SuiteRule.named_in(Detail(name) for name in failing_cases(written())) if code else ()
     return CommandRun(Detail(command), Count(code), Detail(tail(output)), Detail(reused), rules)
 
 

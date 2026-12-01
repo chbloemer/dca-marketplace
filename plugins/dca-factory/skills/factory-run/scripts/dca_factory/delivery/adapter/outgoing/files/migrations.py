@@ -5,6 +5,7 @@ configuration into one file, and `migrate_layout` that runs them all in order an
 
 from __future__ import annotations
 
+from .red_ledger_files import RED_LEDGER
 from ....domain.model.stage import Role
 from ..pipeline.stage_rows import stage_of
 
@@ -89,7 +90,7 @@ def migrate_evidence(cwd: str, runs: str, say: Say) -> None:
 
 
 #: The marks that make a `tasks/<story>/` folder the factory's: without one it is the project's own.
-FACTORY_MARKS = (".verify", STORY_DIGEST, ".delivered", ".rounds", ".tests-red", TESTS_BASELINE, ".story-planned")
+FACTORY_MARKS = (".verify", STORY_DIGEST, ".delivered", ".rounds", RED_LEDGER, TESTS_BASELINE, ".story-planned")
 
 
 def adopted_on(run_folder: str, delivered_file: str) -> str:

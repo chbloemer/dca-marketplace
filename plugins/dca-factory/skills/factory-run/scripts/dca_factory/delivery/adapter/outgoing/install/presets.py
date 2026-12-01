@@ -52,6 +52,7 @@ DEPTH = 4
 LOCATIONS = {"product": "product/overview.md", "tech": "product/tech.md", "domain": "product/domain.md"}
 #: Which check or stage a profile key switches on — what `--check` says beside a proposed line.
 SWITCHES = {
+    "title": "the gate identifies a test in a report by its qualified name and the title read this way",
     "required": "the gates refuse a change that breaks one of these — an empty test level counts as green until its first test",
     "knowledge": "every stage cites that catalog instead of recalling",
     "knowledge.read": "a stage reads these catalog nodes once before it writes code",

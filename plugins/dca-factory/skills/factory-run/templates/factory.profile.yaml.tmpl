@@ -29,9 +29,6 @@
 #              `--junitxml`, jest with jest-junit, `gotestsum --junitfile`, `cargo nextest`,
 #              PHPUnit, RSpec, the .NET platform with `--logger trx` — so naming the path is all
 #              a new stack needs
-# testEvidence `exit-code` to accept the weaker check where a runner writes no report at all. The
-#              gate then says so on every single test, because an exit code cannot distinguish a
-#              failing test from a runner that never ran one
 # covers.<key> which tests a command runs, where its own text does not say: `**` for every
 #              test in the project (`dotnet test` on a solution), or a comma-separated list
 #              of folders, each a pattern of the layout (`crates/*/tests/`: every module's tests, so a
@@ -39,11 +36,13 @@
 #              or one source set is knowledge about that build tool — the gate refuses to
 #              guess it, and running the wrong task would call a criterion covered that
 #              nothing executes
-# title.<key>  how the runner of that command reports an end-user test, so the gate reads its title there:
-#              `name` where it reports the function alone (Rust's harness, nextest) — the name in words is
-#              the title (`shows_version_line`); a regular expression with `{method}` whose first group is
-#              the title, for a form the gate does not know; unset, the display name the declaration gives
-#              (`@DisplayName`, `DisplayName =`), else a string literal that is the title
+# title        how the runners report a test — its title, beside its qualified name, is how the gate identifies it
+#              in a report, and how an end-user test's title is read: a regular expression with `{method}` whose
+#              first group, in the test's file, is the title (the presets carry JUnit's `@DisplayName`, xUnit's
+#              `DisplayName =`); `name` or unset where the runner reports the function by its name (Rust's harness,
+#              nextest, pytest) — the name in words is the title (`shows_version_line`). A test is identified only in
+#              a report this run wrote, never by an exit code, the run's output, a file's time or its class
+# title.<key>  the same for one command, where its runner reports otherwise than `title:` says
 # browser      the browser runner's name (`playwright`, or the one the project uses) when the end-user
 #              tests drive a real browser (e2eTest runs them) — any value but `none` means "has one"; `none`
 #              when the project deliberately has none. With `none` the plan may fall back to a lower

@@ -9,6 +9,7 @@ import typing
 
 from ....building_blocks import OutputPort
 from ...domain.model.suite_run import CommandRun, FormatFix, RedLedger, SuiteCommands, SuiteRun, TestRun
+from ...domain.model.test_identity import ProofKind
 
 Mapping = typing.Mapping[str, typing.Sequence[str]]
 Located = typing.Mapping[str, str]
@@ -31,12 +32,10 @@ class StageRuns(OutputPort, typing.Protocol):
     def ledger(self, story: typing.Optional[str], red: bool, located: Located) -> RedLedger:
         ...
 
-    def digests(self, story: typing.Optional[str]) -> typing.Dict[str, typing.Optional[str]]:
-        """The red ledger's tests and the digest of the version each was seen red."""
-        ...
-
-    def write_ledger(self, story: typing.Optional[str], selectors: typing.Collection[str], located: Located,
-                     kept: typing.Mapping[str, typing.Optional[str]]) -> None:
+    def prove(self, story: typing.Optional[str], proofs: typing.Iterable[typing.Tuple[str, ProofKind]],
+              located: Located) -> None:
+        """The red ledger's one write: each test's proof, bound to its file as it is now, appended — an earlier proof
+        is never taken back."""
         ...
 
     def locate(self, mapping: Mapping) -> typing.Dict[str, str]:

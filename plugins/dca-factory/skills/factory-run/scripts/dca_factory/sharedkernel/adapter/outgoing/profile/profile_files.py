@@ -293,7 +293,9 @@ PROFILE_KEYS = frozenset((
     "tool",
     # the commands and how the gate selects and reads a single test
     "compile", "test", "e2eTest", "architecture", "lint", "format", "formatFix",
-    "filterFlag", "filterFormat", "filterJoin", "testReport", "testEvidence",
+    "filterFlag", "filterFormat", "filterJoin", "testReport",
+    # how every test command's runner reports a test where `title.<command>` says nothing — the test's identity (WP-243)
+    "title",
     # what the project has, and what must hold
     "required", "checks.backlog", "browser", "screenshots", "integration", "http.stub", "adopt.breakProof", "acceptance", "run",
     # who answers the lessons — the loop keeper (WP-185); unnamed, whoever answers the decisions — and, counted in

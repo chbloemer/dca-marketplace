@@ -37,14 +37,14 @@ class SuitesRecordTest(unittest.TestCase):
 
     def test_the_tree_the_record_was_made_on_reads_it(self):
         self.recorded_green()
-        code, _output, _ran, reused = self.run_in(self.tree, "false")
+        code, _output, _ran, reused, _timed_out = self.run_in(self.tree, "false")
         self.assertEqual(0, code)
         self.assertIn("recorded at", reused)
 
     def test_another_content_runs_the_invocation_itself(self):
         self.recorded_green()
         self.write(self.tree, "src/Thing.txt", "the thing, broken\n")
-        code, _output, _ran, reused = self.run_in(self.tree, "false")
+        code, _output, _ran, reused, _timed_out = self.run_in(self.tree, "false")
         self.assertNotEqual(0, code)
         self.assertEqual("", reused)
 
@@ -57,7 +57,7 @@ class SuitesRecordTest(unittest.TestCase):
     def test_a_newer_reading_runs_the_invocation_again(self):
         self.recorded_green()
         with mock.patch.object(commands, "SUITES_READER", commands.SUITES_READER + 1):
-            code, _output, _ran, reused = self.run_in(self.tree, "false")
+            code, _output, _ran, reused, _timed_out = self.run_in(self.tree, "false")
         self.assertNotEqual(0, code)
         self.assertEqual("", reused)
 
