@@ -22,5 +22,5 @@ class QuestionTagTest(unittest.TestCase):
     def test_the_stages_are_told_exactly_the_list_the_gate_checks(self):
         with open(RULE, encoding="utf-8") as handle:
             told = handle.read()
-        listed = re.search(r"one word from this list: (.*?)\. The gate", told, re.S).group(1)
+        listed = re.search(r"one word from this list: (.*?)\.\s", told, re.S).group(1)
         self.assertEqual([t.value for t in QuestionTag], re.findall(r"`([a-z-]+)`", listed))

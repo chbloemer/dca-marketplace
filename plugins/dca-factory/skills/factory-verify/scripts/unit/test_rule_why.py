@@ -78,8 +78,8 @@ class AblationTest(unittest.TestCase):
             return said.said.value
 
         whole, without = brief(""), brief("plan:Do not, every:nothing")
-        self.assertIn("Do not renumber or rename the criterion keys", whole)
-        self.assertNotIn("Do not renumber or rename the criterion keys", without)
+        self.assertIn("Do not widen the story", whole)
+        self.assertNotIn("Do not widen the story", without)
         self.assertIn("A change to the profile or a `guarded:` path", without)
 
 
