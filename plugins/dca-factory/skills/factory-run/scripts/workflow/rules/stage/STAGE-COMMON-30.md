@@ -10,8 +10,9 @@ order: 30
 
 # STAGE-COMMON-30
 
-A stage that cannot go on still writes its file, its block's `needs_human:` naming a **decision record**:
-`- <story>-<nn>`, at `<story>/decisions/<nn>.md` (`nn`: the story's next two-digit number) — the question, the
-options, the evidence read, your recommendation, never an answer. The story file and every `## Answer` are the
-person's; a change to them stops the story. Shape: `factory-run/templates/decision.md.tmpl`; the gate reads exactly
-this front matter and refuses a record whose `id:` differs from the file name (`GATE-DECISIONS`):
+A stage that cannot go on still writes its file, its block's `needs_human:` naming a **decision record**
+(`- <story>-<nn>`, at `<story>/decisions/<nn>.md`, `nn` the story's next two-digit number), and stops at once — in
+a session carrying several stages, no later stage runs. The record holds the question, the options, the evidence
+read, your recommendation, never an answer. The story file and every `## Answer` are the person's; a change to
+them stops the story. Shape: `factory-run/templates/decision.md.tmpl`; the gate reads exactly this front matter
+and refuses a record whose `id:` or `story:` does not match its place (`GATE-DECISIONS`):

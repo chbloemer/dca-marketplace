@@ -134,4 +134,3 @@ skeleton's; the factory reads it and nothing of the prose.
 
 <!-- rule: STAGE-PLAN-NOT1 -->
 <!-- rule: STAGE-PLAN-NOT2 -->
-<!-- rule: STAGE-PLAN-NOT3 -->

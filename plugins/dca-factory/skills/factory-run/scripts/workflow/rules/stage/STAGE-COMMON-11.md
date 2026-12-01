@@ -10,5 +10,6 @@ order: 11
 
 # STAGE-COMMON-11
 
-- Before `plan.md`: run the plan skeleton (headings, one line per criterion key). Give each key its level; never retype
-  the story's text.
+- Before a stage's file: run its skeleton (the prompt names the commands) and fill it — the plan's has one line per
+  criterion key: give each its level, never retype the story's text; the hand-overs' changed-files list is the
+  gate's (`GATE-FILES-LISTED`), never typed. Gate only a filled file.

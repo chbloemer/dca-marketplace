@@ -10,5 +10,5 @@ order: 18
 
 # STAGE-COMMON-18
 
-- *The gate refused this stage before* (or *stage <stage>*): read its report, fix exactly what it names there, nothing
-  else.
+- *The gate refused this stage before* (or *stage <stage>*), or *the <gate> gate refused the story and sent it
+  back to* this stage: read that report, fix exactly what it names, nothing else.

@@ -12,5 +12,5 @@ order: 6
 
 # STAGE-TIDY-6
 
-6. Stop early: two or three moves that make the story's code plainly better is a good stage; a rewrite is a plan nobody
-   approved — write it down as a finding, leave the code.
+6. Stop early: two or three moves that make the story's code plainly better is a good stage; a rewrite, or a move
+   across a layer, is a design change nobody approved — write it down as a finding, leave the code.

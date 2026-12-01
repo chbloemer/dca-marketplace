@@ -56,15 +56,12 @@ The runner's prompt gives only the stage, story, brief, paths, commands and an e
 <!-- rule: STAGE-COMMON-9 -->
 
 <!-- rule: STAGE-COMMON-11 -->
-<!-- rule: STAGE-COMMON-12 -->
 <!-- rule: STAGE-COMMON-13 -->
-<!-- rule: STAGE-COMMON-14 -->
 <!-- rule: STAGE-COMMON-16 -->
 
 ## A repeat round
 
 <!-- rule: STAGE-COMMON-18 -->
-<!-- rule: STAGE-COMMON-19 -->
 
 ## A review the runner started
 
@@ -108,6 +105,8 @@ tag: <one word from the list below>
 <!-- rule: STAGE-COMMON-31 -->
 
 <!-- rule: STAGE-COMMON-32 -->
+
+<!-- rule: STAGE-COMMON-39 -->
 
 ## Fix the cause, never only the symptom
 
