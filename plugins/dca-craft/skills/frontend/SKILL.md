@@ -5,7 +5,6 @@ description: The craft of a maintainable web frontend, carried out the way the p
 
 # /frontend
 
-One component per behaviour, one token per decision, one place per rule — and a check that says so.
 **House rule** = beyond WCAG 2.2 AA on purpose; a project may drop it, never AA.
 
 ## 0. Read the project first
@@ -53,9 +52,9 @@ contradicting the description → a finding, never a slipped-in change.
 - {#frontend/own-classes-only} A component writes only its own classes; children get content via props, slots,
   parameters — never a class.
 
-`Styling:` chooses one: native scoping (`@scope`, default for current browsers only), BEM names (default when
-older browsers are served), the framework's scoped styles, utility classes, a component library. Spelling, choice
-table and code: `reference/styling.md` — read before styling a component.
+`Styling:` chooses one: native scoping (`@scope`, default for current browsers only), BEM names (default when older
+browsers are served), framework scoped styles, utility classes, a component library. Spelling, choice table, code:
+`reference/styling.md` — read before styling a component.
 
 - {#frontend/root-named-for-what-it-is} All methods: root named for what it *is*, never position or look; variant =
   attribute or own modifier; no unscoped descendant selector (`.card .body p` wrong) except owned children
@@ -105,8 +104,8 @@ table and code: `reference/styling.md` — read before styling a component.
 
 - {#frontend/spacing-scale} One spacing scale `--space-1 … --space-8` for every margin, padding, gap. Optional
   `--density` factor, `clamp()`.
-- {#frontend/parent-spaces-children} Components own padding, no outer margin; parents space children (`gap`, stack). A
-  project whose components carry a bottom margin (GOV.UK) keeps it.
+- {#frontend/parent-spaces-children} Components own padding, no outer margin; parents space children (`gap`, stack).
+  A project whose components carry a bottom margin (GOV.UK) keeps it.
 - {#frontend/type-floors} Type scale `--text-xs … --text-3xl`, ratio ~1.2–1.25, `rem`. Floors (**house rule**): body
   16 px, small reading text (hint, card line, figure) 14 px, fine print (column head, caps label, count) 12 px;
   drawings at drawn size.
@@ -184,9 +183,9 @@ dev-only gallery page. None named: Storybook with a Node build, else the gallery
 
 ## 15. The checks
 
-stylelint where there is a Node toolchain; else plain tests reading stylesheet and render code as text. One check
-per rule: `reference/checks.md` (read when adding or running checks). Browser suite: axe, a 320 px reflow check, a
-keyboard pass through the main flow.
+stylelint with a Node toolchain; else plain tests reading stylesheet and render code as text. One check per rule:
+`reference/checks.md` (read when adding or running checks). Browser suite: axe, a 320 px reflow check, a keyboard
+pass through the main flow.
 
 ## 16. Working on a page
 

@@ -1,19 +1,17 @@
 ---
 name: product-discovery
 description: |
-  The craft of finding out which problem is worth solving and how anyone will know it got better:
-  framing a problem apart from its solution, users and the evidence about them, options with their
-  risks, an outcome that can be observed, and research where every statement cites its source —
-  web pages, the project's files, interview notes and tickets a person hands over, kept as
-  anonymised excerpts unless the person says otherwise. Use when someone brings a problem or a
-  wished deliverable and the work it implies is not yet clear, before anything is planned, or as
-  the carrier of the discovery craft for a delivery pipeline's discovery step.
+  The craft of finding out which problem is worth solving and how anyone will know it got better: framing a problem
+  apart from its solution, users and the evidence about them, options with their risks, an outcome that can be
+  observed, and research where every statement cites its source — web pages, the project's files, interview notes and
+  tickets a person hands over, kept as anonymised excerpts unless the person says otherwise. Use when someone brings a
+  problem or a wished deliverable and the work it implies is not yet clear, before anything is planned, or as the
+  carrier of the discovery craft for a delivery pipeline's discovery step.
 disable-model-invocation: false
 ---
 
 # /product-discovery
 
-Answers two questions before anyone plans: which problem is worth solving, and how anyone will know it got better.
 Writes no plan, story or code — a report a person decides on. A wished deliverable ("we need an export") is a
 solution: go back to the problem and its evidence (who, how often).
 
@@ -27,9 +25,9 @@ solution: go back to the problem and its evidence (who, how often).
 3. {#product-discovery/two-options} **Options** — ≥ 2, doing nothing included. Each: what changes for the user, rough
    cost, main risk (value, usability, feasibility, viability). Do not rank by preference; say what would decide.
 4. {#product-discovery/outcome-is-a-recorded-fact} **Outcome** — per option worth pursuing, the business event the
-   system records when the problem is solved for someone (`ReportSent`), not features shipped. The fact at the end of
+   system records when the problem is solved for someone (`ReportSent`), not features shipped: the fact at the end of
    the flow, not an event at its start (intent). A target ("4 hours → 10 minutes a month") only where the person can
-   measure it; else leave it open.
+   measure it; else open.
 5. **Risks and open questions** — what is unknown, what would change the recommendation, who could answer.
 
 ## Research

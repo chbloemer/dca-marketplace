@@ -2,9 +2,9 @@
 
 One incoming adapter against a stubbed input port, in the framework's slice where it has one (Spring web slice,
 ASP.NET Core test host). Asserts only what the adapter produces: the command it makes of a request; the page,
-status, redirect or payload it makes of the result and of each refusal. Stubbing the input port is right here: the
-adapter is the unit under test, and the use case behind the port has a port test of its own — so an adapter test
-never proves a sequence or what is stored.
+status, redirect or payload it makes of the result and of each refusal. The stubbed port is right here — the adapter
+is the unit under test, the use case has its own port test — so an adapter test never proves a sequence or what is
+stored.
 
 ## Only where the adapter produces what the `Then` says
 
@@ -27,8 +27,8 @@ the page shows gets the port test alone: an adapter test of it has nothing left 
 ## The action's translation is a test of its own
 
 Post the form, assert the command the port was called with (fields, values as passed on); or post unparseable
-input and assert the port was not called. Both directions are the adapter's outcome. That test asserts nothing
-about the page afterwards. Never assert a value the stub was arranged to return: that is the stub, not the adapter.
+input, assert the port was not called — both are the adapter's outcome. Nothing about the page afterwards. Never
+assert a value the stub was arranged to return: that is the stub, not the adapter.
 
 ## Rules
 
@@ -36,9 +36,8 @@ about the page afterwards. Never assert a value the stub was arranged to return:
 - **The refusal the stub answers with is the one the port test proves**: same returned case, or the very failure
   type thrown — never a parent or generic one.
 - **One test per branch**: success, each refusal, each fallback (unparseable input, port never called).
-- **Assert the element, not the page** — by stable marker, role or field, never the page's whole text ("disabled"
-  somewhere on the page is true whenever anything is disabled).
-- **Locate by a stable marker, never by position among siblings.**
+- **Assert the element, not the page** — by stable marker (never position among siblings), role or field, never the
+  page's whole text ("disabled" somewhere on the page is true whenever anything is disabled).
 
 ```java
 @Test

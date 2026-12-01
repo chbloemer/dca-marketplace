@@ -1,24 +1,22 @@
 ---
 name: adr
 description: |
-  Creates and manages Architecture Decision Records (ADRs) in Michael Nygard
-  format. Use when making a non-trivial architectural decision (choice of
-  framework, pattern, integration style, deprecation), superseding an old
-  decision, or auditing past decisions. Maintains numbered, immutable records
-  with cross-references and a regenerated index.
+  Creates and manages Architecture Decision Records (ADRs) in Michael Nygard format. Use when making a non-trivial
+  architectural decision (choice of framework, pattern, integration style, deprecation), superseding an old decision,
+  or auditing past decisions. Maintains numbered, immutable records with cross-references and a regenerated index.
 disable-model-invocation: false
 ---
 
 # /adr — Architecture Decision Records
 
-- Nygard format, extended with `Date`, `Deciders`, `Tags`, `References`.
+- Nygard format plus `Date`, `Deciders`, `Tags`, `References`.
 - {#adr/accepted-immutable} **Accepted = immutable.** Change only by a new ADR that supersedes; the history is the
   point.
 
 ## Storage
 
-- Default `docs/adr/` at repo root; another path from the configuration file `AGENTS.md` names
-  (``- configuration: `<file>` ``).
+- `docs/adr/` at repo root, unless the configuration file `AGENTS.md` names (``- configuration: `<file>` ``) sets
+  another path.
 - {#adr/file-name} Files: `NNNN-kebab-case-title.md`, 4-digit zero-padded —
   `0007-use-spring-modulith-instead-of-microservices.md`.
 - Index: `docs/adr/README.md`, regenerated.
@@ -65,9 +63,9 @@ Optional. Kurz die ernsthaft erwogenen Alternativen und warum verworfen.
 ### `/adr new "Titel"`
 
 1. No ADRs yet → offer the meta-ADR first (`reference/first-adr.md`).
-2. Next number: highest existing NNNN + 1; kebab-case filename from the title.
-3. Search existing ADRs for related tags/keywords, surface them ("ADR-0003 also tagged 'persistence', wert zu
-   verlinken?"). An active ADR on the same topic → warn; usually `supersede` is right.
+2. Number: highest existing NNNN + 1; kebab-case filename from the title.
+3. Surface existing ADRs with related tags/keywords ("ADR-0003 also tagged 'persistence', wert zu verlinken?").
+   An active ADR on the same topic → warn; usually `supersede` is right.
 4. Write the template with `Status: Proposed`, `Date: <heute>`.
 5. {#adr/no-placeholder-prose} Leave `Context`, `Decision`, `Consequences` empty with a comment cue — no placeholder
    prose; the user authors them.
@@ -79,7 +77,7 @@ Optional. Kurz die ernsthaft erwogenen Alternativen und warum verworfen.
 2. {#adr/complete-before-accept} `Context`, `Decision`, `Consequences` all non-empty, else refuse and list what is
    missing.
 3. Warn: "Once accepted, edit only by writing a new ADR. Are you sure?"
-4. Set Status → `Accepted`, nothing else. From now on only `supersede` / `deprecate` change it.
+4. Set Status → `Accepted`, nothing else; afterwards only `supersede` / `deprecate` change it.
 
 ### `/adr supersede NNNN "Titel des Nachfolgers"`
 
@@ -92,7 +90,7 @@ Optional. Kurz die ernsthaft erwogenen Alternativen und warum verworfen.
 
 ### `/adr deprecate NNNN`
 
-No longer applies, no successor (e.g. feature removed): `Accepted` → `Deprecated`. No new ADR.
+No longer applies, no successor (feature removed): `Accepted` → `Deprecated`. No new ADR.
 
 ### `/adr list [--status=...] [--tag=...]`
 
@@ -114,7 +112,7 @@ Filters: `--status=Accepted` (active), `--status=Superseded` (historical, with `
 
 ### `/adr link NNNN <path:line>`
 
-Add the code reference to `References`. On user confirmation, also insert `// ADR-NNNN: <title>` at that line.
+Add the code reference to `References`; on user confirmation also insert `// ADR-NNNN: <title>` at that line.
 
 ## Anti-patterns flagged
 
@@ -128,8 +126,8 @@ Add the code reference to `References`. On user confirmation, also insert `// AD
 
 ## When other skills suggest an ADR
 
-- Bending one of the project's architecture rules (e.g. a framework annotation in the domain for legacy
-  compatibility) → suggest `/adr new` to make the exception explicit.
+- Bending a project architecture rule (e.g. a framework annotation in the domain for legacy compatibility) →
+  `/adr new` makes the exception explicit.
 - `/context-map`: new context, pattern shift (Conformist → ACL), removed integration.
 - `/ubiquitous-language`: renaming an aggregate or a whole concept.
 - `/clean-code` style choices (constructor vs field injection) are too small for an ADR.
@@ -137,7 +135,7 @@ Add the code reference to `References`. On user confirmation, also insert `// AD
 ## Project conventions
 
 The configuration file `AGENTS.md` names may set: ADR path (`docs/decisions/`, …); required tags from a fixed
-vocabulary; approval workflow (e.g. a `Reviewer:` line in Status); language (German or English — the skill is
+vocabulary; approval workflow (e.g. a `Reviewer:` line in Status); language (German or English; the skill is
 language-agnostic).
 
 ## Not in scope

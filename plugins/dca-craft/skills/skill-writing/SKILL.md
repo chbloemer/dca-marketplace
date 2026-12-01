@@ -25,8 +25,8 @@ Reader: a model that already knows the field. Write only what it lacks. Not for 
 
 Doubt whether a line carries a decision → keep it, shorter.
 
-Measured (testing skill, 2026-11-15): dropping three reasons and one "never …" half brought back a defect class
-the full text had removed, in two of two runs; 2 KB saved, a judge round lost.
+Measured (testing skill, 2026-11-15): dropping three reasons and one "never …" half brought back a removed defect
+class, two of two runs; 2 KB saved, a judge round lost.
 
 ## Form
 
@@ -39,9 +39,9 @@ the full text had removed, in two of two runs; 2 KB saved, a judge round lost.
 - {#skill-writing/answer-checkably} Answer checkably: tables, ids, `file:line`, fixed headings — never only prose.
 - {#skill-writing/check-over-prose} What a check can enforce belongs in the check; the skill keeps what no check can
   (judgement).
-- {#skill-writing/most-important-first} **Most important first.** Where a reviewer or judge finds the same defect
-  classes again, put them at the top as a checklist the model ticks off: one row per class, ordered by how often it is
-  found, a yes/no question and its fix. Say when to run it (when the thing is planned, before it is handed over).
+- {#skill-writing/most-important-first} **Most important first.** Defect classes a reviewer or judge keeps finding go
+  on top as a checklist: one row per class, ordered by frequency, a yes/no question and its fix. Say when to run it
+  (when the thing is planned, before it is handed over).
 
 ## Rule ids
 
@@ -52,8 +52,8 @@ the full text had removed, in two of two runs; 2 KB saved, a judge round lost.
 - {#skill-writing/stable-rule-id} An id is unique across the skills, never renamed, never reused — what cites it would
   break. A rule that goes takes its id along; a rule whose meaning changes gets a new one.
 - `SKILL.md` or a reference file it names; the same markup in both.
-- A skill with ids is a rule set: the `review` skill checks a change against it once the project names it — a
-  project's own skill (team conventions, in any tool's skill folder) as much as a published one.
+- A skill with ids is a rule set: `review` checks a change against it once the project names it — a project's own
+  skill (team conventions, in any tool's skill folder) as much as a published one.
 
 ## Size
 
@@ -67,9 +67,9 @@ the full text had removed, in two of two runs; 2 KB saved, a judge round lost.
 
 1. Note bytes and lines before.
 2. Mark each line: ours (decision, convention, contract, boundary) or general knowledge.
-3. Drop general knowledge; compress the rest into the form above. Keep parsed headings and rule ids unchanged.
-4. Diff old against new: every decision still present, or its removal named. Check each removed sentence: was it
-   a reason for a judgement rule, a "never" half or a named pattern? Then it stays.
+3. Drop general knowledge; compress the rest into the form above. Parsed headings and rule ids stay unchanged.
+4. Diff old against new: every decision present, or its removal named. A removed sentence that was a reason for a
+   judgement rule, a "never" half or a named pattern stays.
 5. Note bytes and lines after. Measure behaviour (evaluation, bench) — do not assume it held.
 
 ## Sources

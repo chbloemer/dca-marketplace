@@ -3,9 +3,9 @@
 A stack decision, taken once — by a person, the project's setup skill or a scoping step — never inside a story.
 Playwright, headless, started from the build, writing a report a CI job or gate can read.
 
-- **The app starts inside the test** on a free port, with an external system as a stub started first and the
-  database the app's tests already use. A base-URL property may point the tests at a deployment; without it the
-  suite starts its own.
+- **The app starts inside the test** on a free port, an external system as a stub started first, the database the
+  app's tests already use. A base-URL property may point the tests at a deployment; without it the suite starts its
+  own.
 - **The build installs the browser**, once per machine.
 - **Time is controlled**: a fake clock that moves only when the test moves it.
 - **Browser permissions are controlled**: notifications, geolocation, clipboard replaced before load, answered as
@@ -54,8 +54,8 @@ tasks.register("test-e2e", Test) {
 }
 ```
 
-`./gradlew test-e2e` then installs Chromium on first use and runs the suite. A single test is selected
-with `--tests <class>.<method>`, and the JUnit XML report lands in `build/test-results/test-e2e/`.
+`./gradlew test-e2e` installs Chromium on first use and runs the suite; one test: `--tests <class>.<method>`; the
+JUnit XML report: `build/test-results/test-e2e/`.
 
 A base class starts the application and one browser per test class. With Spring Boot:
 
@@ -99,8 +99,7 @@ suite. Not verified in this form.
 
 ## .NET (ASP.NET Core 10, xUnit) — verified
 
-An end-user test project `tests/<Solution>.E2eTests` with a project reference to the web project and the
-packages `Microsoft.Playwright` and `Microsoft.AspNetCore.Mvc.Testing`:
+An end-user test project `tests/<Solution>.E2eTests` with a project reference to the web project:
 
 ```xml
 <ItemGroup>
@@ -111,8 +110,8 @@ packages `Microsoft.Playwright` and `Microsoft.AspNetCore.Mvc.Testing`:
 ```
 
 The web project ends `Program.cs` with `public partial class Program;`. `WebApplicationFactory`'s default server
-is in-memory; the browser needs a real port, so host Kestrel with `UseKestrel(0)` (ASP.NET Core 10). The browser is
-installed through the package's own entry point, once per run — no PowerShell:
+is in-memory; the browser needs a real port: `UseKestrel(0)` (ASP.NET Core 10). The browser is installed through
+the package's own entry point, once per run — no PowerShell:
 
 ```csharp
 public abstract class BrowserTest : IAsyncLifetime
@@ -166,7 +165,7 @@ application is started by the config's `webServer` entry. Not verified in this f
 The app reaches an external system through an adapter whose base URL is configuration. The suite starts an HTTP
 stub on a free port **before** the app, once, and hands its URL in; each test arranges the stub's answer.
 
-Java, Spring Boot (the stub on a free port, its URL a property of the application under test):
+Java, Spring Boot (its URL a property of the application under test):
 
 ```java
 @SpringBootTest(classes = Application.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -182,7 +181,7 @@ abstract class BrowserTest {
 }
 ```
 
-.NET (the stub started before the factory, its URL a setting of the host):
+.NET (its URL a setting of the host):
 
 ```csharp
 provider = WireMockServer.Start();
@@ -217,8 +216,8 @@ page.clock().runFor(3_000);                       // three seconds of timers fir
 assertThat(page.locator("[data-test='remaining']")).hasText("04:57");
 ```
 
-`runFor` fires every timer due in that span, in order. .NET: the same with `Async`:
-`Page.Clock.InstallAsync(new() { TimeString = … })`, `PauseAtAsync(…)`, `RunForAsync(…)`.
+.NET: the same with `Async`: `Page.Clock.InstallAsync(new() { TimeString = … })`, `PauseAtAsync(…)`,
+`RunForAsync(…)`.
 
 ## Permissions: a stand-in, chosen by the test
 

@@ -1,34 +1,32 @@
 ---
 name: clean-code
 description: |
-  Applies Clean Code, Pragmatic Programmer, and Refactoring principles during
-  code edits: meaningful names, small functions, no comment smell, SLAP (Single
-  Level of Abstraction), SOLID, code smells with their refactorings, DRY with
-  judgment, Boy-Scout-Rule. Every rule carries an id, so it is also the
-  clean-code rule set the `review` skill checks a change against. Complements
-  language-specific style guides; does not replace formatters.
+  Applies Clean Code, Pragmatic Programmer and Refactoring principles during code edits: meaningful names, small
+  functions, no comment smell, SLAP (Single Level of Abstraction), SOLID, code smells with their refactorings, DRY
+  with judgment, Boy-Scout-Rule. Every rule carries an id, so it is also the clean-code rule set the `review` skill
+  checks a change against. Complements language-specific style guides; does not replace formatters.
 disable-model-invocation: false
 ---
 
 # /clean-code
 
 Writing principles while editing, not a linter. Propose; the user decides. Reviewing a change: load `review`
-beside this skill — each rule below is cited by the id beside it.
+beside it; cite each rule by its id.
 
 ## Names
 
 - {#clean-code/domain-words} Domain words over technical ones: `placeOrder`, not `processData`; `Customer`, not
   `UserDto` in domain code.
 - {#clean-code/no-encoding} No encoding prefixes (`m_`, `str`, `I` unless the language's convention requires it).
-- {#clean-code/name-says-what-it-holds} A name says what the thing holds: a `Map<UserId, User>` is not `userList`; a
+- {#clean-code/name-says-what-it-holds} A name says what it holds: a `Map<UserId, User>` is not `userList`; a
   sentence shown on a page is not a `count`. One name never stands for two things in one type, one word never for two
   meanings (no pun); classes are nouns, methods verbs.
 - {#clean-code/one-word-per-concept} One word per concept across the code base (`fetch` or `get`, not both).
 
 ## Functions
 
-- {#clean-code/one-level-of-abstraction} One task, one level of abstraction (SLAP): orchestration lines and
-  loop/mapping detail never share a body — extract the detail into a named function.
+- {#clean-code/one-level-of-abstraction} One task, one level of abstraction (SLAP): orchestration and loop/mapping
+  detail never share a body — extract the detail into a named function.
 - ~20 lines is a smell threshold, not a limit: a linear 40-line function may stay; a 15-line one with three nested
   ifs splits.
 - {#clean-code/parameter-object} 0–2 parameters fine, 3 borderline, 4+ → parameter object (record / value object).

@@ -5,8 +5,8 @@ description: The craft of writing tests that hold — the level a criterion is t
 
 # Tests that hold
 
-A test is worth its cost when its result means something: green when the behaviour is there, red when it is not,
-whatever ran before. Rules hold at every level; read the level file you need.
+A test holds when it is green with the behaviour, red without, whatever ran before. The rules hold at every level;
+read the level file you need.
 
 | You are | Read |
 |---|---|
@@ -19,11 +19,11 @@ whatever ran before. Rules hold at every level; read the level file you need.
 
 ## Check every test — when you name it in a plan and before you hand it over
 
-The ways a test lies, most frequent first. Any "yes" in the left column: fix as the right column says.
+The ways a test lies, most frequent first. Any "yes": fix as the right column says.
 
 | # | Ask of the test | Fix |
 |---|---|---|
-| {#testing/action-proven} C1 | Delete the action under test: does it stay green? | It proves nothing about the action. Assert the action's own outcome, or — an adapter test whose stub answers with the outcome — name it after the state it shows. |
+| {#testing/action-proven} C1 | Delete the action under test: does it stay green? | It proves nothing about the action. Assert the action's own outcome — or, in an adapter test whose stub answers with the outcome, name it after the state it shows. |
 | {#testing/adapter-test-named-by-state} C2 | Does an adapter test's name tell a sequence — `after…`, `when…`, `…AfterClearing`, `…AfterAFreshStart`, a verb of the action? | Its stub answered with the outcome; the test shows a state, never the change that led there. Name the state (`showsZeroTasksAndNoMessage`). The sequence is the port test's. |
 | {#testing/stub-not-asserted} C3 | Does it assert what a stub or mock was arranged to return? | That is the stub, not the code. Assert what the code under test made of it, or drop the assertion. |
 | {#testing/arrangement-asserted} C4 | Does a call that only arranges the precondition (a use case, an endpoint, a builder that can refuse) drop its result? | A refused arrangement leaves the test green on the wrong state. Assert the arrangement's result (`Created`, `Completed`), or assert the state on the page before the action. |
@@ -132,8 +132,8 @@ Names: Meszaros, *xUnit Test Patterns*.
 
 ## 4. Answer in rows
 
-Tables with fixed columns, so a script can read and check them. Write into the file the caller names, or the
-answer. One row per item; no prose in a cell beyond the clause's own words.
+Fixed columns — a script reads and checks them. Into the file the caller names, else the answer. One row per item;
+no prose in a cell beyond the clause's own words.
 
 ```markdown
 ## Tests
@@ -164,6 +164,5 @@ answer. One row per item; no prose in a cell beyond the clause's own words.
 
 ## Boundaries
 
-Writes and judges tests; does not decide the stack. A missing runner, stub library or source set is a question for
-the person — never installed while writing a test, never replaced by a lower-level test that asserts less. Browser
-tests: the `e2e-testing` skill.
+A missing runner, stub library or source set is the person's question (the stack is theirs) — never installed while
+writing a test, never replaced by a lower-level test that asserts less. Browser tests: the `e2e-testing` skill.

@@ -1,19 +1,17 @@
 ---
 name: ubiquitous-language
 description: |
-  Maintains a per-bounded-context Ubiquitous Language glossary (`glossary.md`
-  per context) and checks code naming for consistency. Use when adding a new
-  domain concept, renaming an existing one, or auditing naming drift, and as
-  the carrier of the glossary for any skill or delivery stage that enters a
-  term. Holds the one glossary format; updates the glossary, finds outdated
-  terms in code, and proposes consistent renames.
+  Maintains a per-bounded-context Ubiquitous Language glossary (`glossary.md` per context) and checks code naming for
+  consistency. Use when adding a new domain concept, renaming an existing one, or auditing naming drift, and as the
+  carrier of the glossary for any skill or delivery stage that enters a term. Holds the one glossary format; updates
+  the glossary, finds outdated terms in code, and proposes consistent renames.
 disable-model-invocation: false
 ---
 
 # /ubiquitous-language — Domain glossary per bounded context
 
-- The one place the glossary's location and format are defined. A skill that builds domain types, or a delivery
-  stage, enters a term through this skill, never with an entry shape of its own.
+- The one definition of the glossary's location and format. A skill that builds domain types, or a delivery stage,
+  enters a term through this skill, never with an entry shape of its own.
 - Glossary and code disagree → surface it; the user / domain expert decides which side moves.
 
 ## Glossary location
@@ -29,23 +27,21 @@ disable-model-invocation: false
 - {#ubiquitous-language/one-glossary-per-context} Glossaries still beside the domain code: move them (the delivery
   pipeline's update where there is one, else `git mv`). Never start a second glossary beside one.
 - {#ubiquitous-language/shared-term-defined-once} **Shared kernel** (model several contexts share identically):
-  `{spec}/shared-kernel/glossary.md`, same format; no context — no scenarios, no features. A context names a shared
-  term where it uses it (an aggregate's `**Identity:**` line names its shared id) and never defines it again.
+  `{spec}/shared-kernel/glossary.md`, same format; not a context — no scenarios, no features. A context names a shared
+  term where it uses it (an aggregate's `**Identity:**` line names its shared id), never defines it again.
 - {#ubiquitous-language/words-in-the-glossary} **A context has its file from the moment it is designed**, code or not:
-  its words are written there and in no other document — a project description names the contexts and how they relate,
-  never their words.
+  its words go there and in no other document — a project description names the contexts and how they relate, never
+  their words.
 - {#ubiquitous-language/drafts-apart} **Words designed, not yet built:** a word decided before any change used it
   stands at the end of the context's file under `## Words not yet confirmed by a story`, one row each
   (`| Word | In the code | Kind | Meaning |`); the first change that uses it turns its row into an entry. Drafts and
   entries never mix.
-- {#ubiquitous-language/one-place-per-word} **Words of a context found in another document** (a table of terms in a
-  project description from before): move them into the context's file — a word its file already names stays as the
-  file says it, every other row joins the table of words not yet confirmed —, then take them out there: moved, not
-  copied, one place per word. A word the file defines under another code is shown to the user, never chosen.
+- {#ubiquitous-language/one-place-per-word} **Words of a context found in another document** (an older project
+  description's table of terms): move them into the context's file — a word the file already names stays as the file
+  says it, every other row joins the table of words not yet confirmed — and remove them from that document: moved,
+  not copied, one place per word. A word the file defines under another code is shown to the user, never chosen.
 
 ## Glossary entry format
-
-Every entry uses this shape:
 
 ```markdown
 ### Order
@@ -74,7 +70,7 @@ ausliefern (`fulfill`)
 - {#ubiquitous-language/type-from-list} `Type` is one of: `Aggregate Root`, `Entity`, `Value Object`, `Domain Event`,
   `Integration Event`, `Domain Service`, `Specification`, `Feature`, `Use Case`, `Concept` (anything else).
 - {#ubiquitous-language/heading-with-code-word} Heading: the term as its owners say it, plus the code's word in
-  parentheses where it differs — `### Titel (TaskTitle)`. Readers and checks find it by either word; code word alone =
+  parentheses where it differs — `### Titel (TaskTitle)`; readers and checks find it by either word. Code word alone =
   a glossary of the code.
 
 ### What a glossary covers
@@ -86,8 +82,8 @@ ausliefern (`fulfill`)
   a folder `<spec>/<context>/<feature>/scenarios.md`. Heading carries the package spelling:
   `### Produktdetails (productdetails)`. Definition says what it groups; `Related terms` its use cases where the
   code mirrors them.
-- Test for a term and an operation alike: would a person of the domain name it? Not entered: constructors and
-  conversions (`of`, `fromHash`), getters, purely technical objects.
+- Test for term and operation alike: would a person of the domain name it? Not entered: constructors and conversions
+  (`of`, `fromHash`), getters, purely technical objects.
 
 ### Operations are entered like terms
 
@@ -97,8 +93,8 @@ ausliefern (`fulfill`)
 - {#ubiquitous-language/code-word-asked} The code word is a modelling decision, asked, never chosen while translating:
   *anlegen* = *create* (comes into existence) or *add* (goes into a collection); *löschen* = *delete* (gone) or
   *cancel*/*archive* (kept, with a state). The effect decides which object holds the rules.
-- How to ask (event first, Event-Storming grammar) and how to look up the field's vocabulary per context:
-  read `reference/entering-operations.md` before entering an operation.
+- How to ask (event first, Event-Storming grammar) and look up the field's vocabulary per context: read
+  `reference/entering-operations.md` before entering an operation.
 - {#ubiquitous-language/code-follows-entry} Code names follow the entry: the code word names method, command and
   whatever calls the operation; the event is term + past participle (`OrderPlaced` for `place`).
 
@@ -117,8 +113,8 @@ ausliefern (`fulfill`)
 
 ### `/ubiquitous-language check [path]`
 
-Scope: changed files (git diff) by default, or the path. Per source file (`*.java`, `*.cs`): context from the
-path, read its `glossary.md`, extract class/method/field identifiers:
+Scope: changed files (git diff), or the path. Per source file (`*.java`, `*.cs`): context from the path, read its
+`glossary.md`, extract class/method/field identifiers:
 
 - in the glossary → silent pass
 - {#ubiquitous-language/no-near-miss-synonym} near-miss synonym (`OrderItem` vs `OrderLine`) → finding
@@ -140,7 +136,7 @@ Report grouped by file:
 1. Read the glossary: does `Old` exist?
 2. Show plan: affected code files, glossary entries, other contexts referencing `Old`.
 3. Mark `Old` superseded (`Synonyms (avoid)` of `New`).
-4. On confirmation: search-and-replace with the user reviewing each change — never auto-apply repo-wide.
+4. On confirmation: search-and-replace, the user reviewing each change — never auto-apply repo-wide.
 5. Substantial rename → suggest `/adr new "Rename {Old} to {New} in {Context} context"`.
 
 ### `/ubiquitous-language audit`

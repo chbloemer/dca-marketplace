@@ -5,8 +5,7 @@ description: The hexagonal rule set, from outside any one method: do dependencie
 
 # /review-hexagonal
 
-The hexagonal rule set (Cockburn, Palermo, Hombergs): what a change is checked against from the ports-and-adapters
-point of view. The procedure, the anchors and the report are the `review` skill's; a finding cites a rule here as
+Cockburn, Palermo, Hombergs. Procedure, anchors and report are `review`'s; a finding cites a rule here as
 `rule:review-hexagonal/<slug>`.
 
 ## Read first
@@ -19,8 +18,6 @@ point of view. The procedure, the anchors and the report are the `review` skill'
 Judge against the project's convention, not yours; flag inconsistency within the project.
 
 ## Rules
-
-Cite a rule by the id beside it.
 
 **Dependency direction**
 - {#review-hexagonal/dependencies-inward} `domain/`, `application/` import no `adapter/`, `infrastructure/`, framework
@@ -48,8 +45,8 @@ a port, not distance. Use cases call output ports; an incoming adapter may use t
 **Adapter direction**
 - {#review-hexagonal/adapter-direction} Primary (controllers, CLI, jobs, consumers, tool providers) in
   `adapter/incoming/` call in; secondary (persistence, clients, publishers) in `adapter/outgoing/` are called.
-- {#review-hexagonal/no-bypass} Controller calling a persistence repository directly; outgoing adapter changing
-  application state directly; aggregate holding a repository/port field (pass as method parameter) → findings.
+- {#review-hexagonal/no-bypass} Controller calling a persistence repository; outgoing adapter changing application
+  state directly; aggregate holding a repository/port field (pass as method parameter) → findings.
 
 **Input-port shape** (use the project's names, e.g. `*InputPort`/`*UseCase`, `I*Handler`/`*Handler`)
 - {#review-hexagonal/port-interface-separate} Interface the incoming adapter depends on; implementation separate in

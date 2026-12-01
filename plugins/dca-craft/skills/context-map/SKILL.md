@@ -1,24 +1,19 @@
 ---
 name: context-map
 description: |
-  Maintains the designed strategic DDD Context Map (where the project
-  instructions name it — `docs/context-map.md` by default — with a Mermaid
-  diagram): the bounded contexts with their subdomain type (Core/Supporting/
-  Generic — drives modelling effort, never the code's quality) and
-  the relationships between them (Customer/Supplier, Anti-Corruption Layer,
-  Open Host Service, Shared Kernel, Published Language, Conformist, Separate
-  Ways, Partnership) with the translation and the reason for each. Use when
-  introducing a context or a relationship, drafting a map from existing code,
-  checking the map against the code, explaining one pattern, onboarding to a
-  system, or as the carrier of the designed map for another skill or a
-  delivery stage.
+  Maintains the designed strategic DDD Context Map (where the project instructions name it — `docs/context-map.md`
+  by default — with a Mermaid diagram): the bounded contexts with their subdomain type (Core/Supporting/Generic —
+  drives modelling effort, never the code's quality) and the relationships between them (Customer/Supplier,
+  Anti-Corruption Layer, Open Host Service, Shared Kernel, Published Language, Conformist, Separate Ways, Partnership)
+  with the translation and the reason for each. Use when introducing a context or a relationship, drafting a map from
+  existing code, checking the map against the code, explaining one pattern, onboarding to a system, or as the carrier
+  of the designed map for another skill or a delivery stage.
 disable-model-invocation: false
 ---
 
 # /context-map — Strategic DDD context map
 
-Carrier of the **designed map**: patterns, subdomain types, map structure and the questions live here. A project
-description, a delivery stage, a structural question, an existing project's setup or a person calls this skill.
+Carrier of the **designed map**: patterns, subdomain types, map structure and the questions.
 
 ## Two maps, two owners
 
@@ -61,11 +56,9 @@ These three columns are the minimum; a project tracking ownership adds `Owner`.
   baseline is allowed, a rich domain model is too.
 - **Generic** — commodity; buy or adopt, integrate behind an ACL. May be qualified: `Generic (UI)`, `Generic (Ops)`.
 
-Where a decision record also declares each context's subdomain type and pattern style, map and record must agree;
-disagreement is a `validate` finding.
-
-The type decides how much is modelled, never how good the code is: rules, tests and reviews hold every context
-alike.
+A decision record that also declares each context's subdomain type and pattern style must agree with the map;
+disagreement is a `validate` finding. The type decides how much is modelled, never how good the code is: rules, tests
+and reviews hold every context alike.
 
 ### 2. Relationships
 
@@ -116,11 +109,10 @@ style tables: read `reference/mermaid.md` before writing or changing it.
 
 ## Relationships declared in code
 
-Where contexts or relationships are declared in code (annotation/attribute on a context's root package or type, a
-module descriptor, framework module metadata), **the declaration is the source** for which contexts exist and their
-dependencies: read it instead of guessing from imports; a map generated from it belongs to its generator. Subdomain
-type, reason and often the pattern name stay in the designed map. This skill never writes such declarations
-(project setup, not map craft).
+Declared in code (annotation/attribute on a context's root package or type, a module descriptor, framework module
+metadata) → **the declaration is the source** for which contexts exist and their dependencies: read it, never guess
+from imports; a map generated from it belongs to its generator. Subdomain type, reason and often the pattern name stay
+in the designed map. Never write such declarations (project setup, not map craft).
 
 ## Operations
 
@@ -131,15 +123,15 @@ First draft from the code, for a project with code and no map.
 1. Find the contexts: declarations in code; else framework module metadata (e.g. Spring Modulith
    `@ApplicationModule`); else each directory below the base package containing the layer folders (`domain/`,
    `application/`, `adapter/`; C#: `Domain/`, `Application/`, `Adapter/`, usually one project per context).
-2. Subdomain type: from the classification decision record if one exists; else ask per context with the heuristics
-   above and suggest recording the answers.
+2. Subdomain type: from the classification decision record if one exists; else ask per context (heuristics above),
+   suggest recording the answers.
 3. Per pair of contexts: collect evidence (*Detection signals*), propose a pattern.
 4. Write the three sections, mark every row as read from the code, ask for the reasons. The person confirms before
    the map counts.
 
 ### `/context-map update`
 
-When a context or relationship changes: re-scan, diff against the map, propose:
+A context or relationship changed: re-scan, diff against the map, propose:
 
 ```
 Detected changes:
@@ -172,8 +164,8 @@ Output: findings list. The fix goes either way — map or code.
 
 ### `/context-map show <pattern>`
 
-Explain one pattern (meaning, fit, cost) and list the map's relationships using it, with their translation.
-`/context-map show ACL` answers "which integrations need attention if the upstream changes its schema".
+One pattern (meaning, fit, cost) and the map's relationships using it, with their translation. `/context-map show
+ACL` answers "which integrations need attention if the upstream changes its schema".
 
 ### Onboarding
 
@@ -206,8 +198,8 @@ metadata); a custom relationship column (e.g. "SLA", "Sync/Async", "Versioning")
 
 ## Not in scope
 
-- Redesigning the architecture — records the design, proposes consistency fixes; redesign happens in workshops.
+- Redesigning the architecture — record the design, propose consistency fixes; redesign happens in workshops.
 - Answering the questions — subdomain types and reasons come from the person who decides what is built.
 - Editing a generated map.
 - Mermaid styling beyond `reference/mermaid.md`.
-- Replacing EventStorming or DDD workshops — captures their result.
+- Replacing EventStorming or DDD workshops — capture their result.

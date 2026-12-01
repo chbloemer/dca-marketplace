@@ -5,8 +5,7 @@ description: The DDD rule set, from outside any one method: aggregate design and
 
 # /review-ddd
 
-The DDD rule set (Evans, Vernon): what a change is checked against from the model's point of view. The procedure, the
-anchors and the report are the `review` skill's; a finding cites a rule here as `rule:review-ddd/<slug>`.
+Evans, Vernon. Procedure, anchors and report are `review`'s; a finding cites a rule here as `rule:review-ddd/<slug>`.
 
 ## Read first
 
@@ -19,8 +18,6 @@ anchors and the report are the `review` skill's; a finding cites a rule here as 
    cross-context import is designed or smuggled.
 
 ## Rules
-
-Cite a rule by the id beside it.
 
 **Aggregates**
 - {#review-ddd/invariant-inside} Invariants enforced inside; setters / public fields that bypass them → finding.
@@ -55,11 +52,11 @@ Cite a rule by the id beside it.
 - Store: operational / append-only data (`record`, `count`, `exists`); may look up records by id.
 - {#review-ddd/repository-for-roots} `*Repository` for a value object or non-root entity → finding (a store).
   Aggregate `save`/`delete` belongs to a repository.
-- {#review-ddd/missed-aggregate} The other direction, and the code's own marker is no answer: a concept marked a
-  value, or kept behind a store, is an aggregate when it has an identity for life, a lifecycle of domain operations,
-  an invariant that must hold on each change, and a transaction of its own. Signs: a store method that writes a whole
-  state back (`replace(x)`, `write(text)` after a read), the same concept written through two ports, the rule a change
-  must keep sitting in a use case → finding (a missed aggregate: root, repository, version). Where it lies — one file,
+- {#review-ddd/missed-aggregate} The other direction; the code's own marker is no answer: a concept marked a value,
+  or kept behind a store, is an aggregate when it has an identity for life, a lifecycle of domain operations, an
+  invariant that must hold on each change, and a transaction of its own. Signs: a store method writing a whole state
+  back (`replace(x)`, `write(text)` after a read), the same concept written through two ports, the rule a change must
+  keep sitting in a use case → finding (a missed aggregate: root, repository, version). Where it lies — one file,
   several, one row of a file — is the adapter's and decides nothing.
 
 **Domain services, factories, specifications**
@@ -82,12 +79,12 @@ Cite a rule by the id beside it.
   `domain/exception/` package is a finding. No transport concept, no framework metadata.
 - {#review-ddd/store-failure-in-application} A failure only a store can state is the application's: "no such order"
   the use case finds from the repository's answer (its own failure or a result case); "that number is taken" is
-  declared by the output port's contract, thrown by the adapter, caught by the use case. A use case constructing a
+  declared by the output port's contract, thrown by the adapter, caught by the use case. Use case constructing a
   domain failure → finding.
 - {#review-ddd/none-is-an-answer} "None" is an answer: a "which one, if any" query returns empty; "not found" is a
   refusal only when a specific thing is demanded by identity.
 - {#review-ddd/failure-caught-once} The model throws even where the context returns refusals as result cases; the use
-  case catches each concrete failure once and returns its case. Catching the domain base type turns a defect into a
+  case catches each concrete failure once, returns its case. Catching the domain base type turns a defect into a
   refusal → finding.
 - {#review-ddd/decide-then-write} Decide, then write: every refusal before the first save. One knowable only after a
   write = two aggregates in one transaction; the cut is wrong.

@@ -16,21 +16,20 @@ description: The craft of end-user browser tests — Page Object Pattern, stable
 3. **Nothing yet**: no test until there is a runner — setup mode, a stack decision with the person, never inside a
    story.
 
-Default to **Playwright** in any binding; on Cypress, Selenium or WebDriverIO adapt and say which you target.
+Default **Playwright**, any binding; on Cypress, Selenium or WebDriverIO adapt and say which you target.
 
 ## Setup mode: a browser runner where there is none
 
-Knowledge in `reference/setup.md` (Gradle, Maven, .NET, JavaScript; external-system stubs; fake clock;
-permissions; smoke test). Order:
+Read `reference/setup.md` (Gradle, Maven, .NET, JavaScript; external-system stubs; fake clock; permissions; smoke
+test). Order:
 
 1. **Confirm there is none**: browser-test source set, Playwright/Cypress/Selenium/WebDriverIO dependency,
    `playwright.config`, browser-test project. One exists → no second runner, write in its idiom; if it drives an
    app someone must start first, change only its base test to start the app itself (`reference/setup.md`, "A suite
    that needs a running application").
 2. **Agree the defaults with the person**: Playwright in the project's language, Page Objects, one selector
-   attribute (`data-test` unless the markup uses another), the project's unit-test framework. The app always starts
-   inside the test on a free port. Ask before writing anything — unless the caller hands these defaults over as
-   already agreed.
+   attribute (`data-test` unless the markup uses another), the project's unit-test framework; the app always starts
+   inside the test on a free port. Ask before writing anything — unless the caller hands them over as agreed.
 3. **Wire the build** per `reference/setup.md`: own source set or test project, browser installed by the build, one
    command that runs the suite and writes a report.
 4. **Base test**: app on a free port, fresh browser context per test, fake clock installed and paused at a fixed

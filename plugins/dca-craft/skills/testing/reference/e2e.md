@@ -1,8 +1,7 @@
 # End-to-end tests: the happy path, and its preconditions through the input ports
 
 One per story — its happy path; a `Then` only a browser observes is the exception, reason written down. Browser
-specifics (Page Objects, selectors, waits, fake clock, runner setup): the `e2e-testing` skill. This file holds for
-any e2e test.
+specifics (Page Objects, selectors, waits, fake clock, runner setup): the `e2e-testing` skill.
 
 ## The application is the test's own
 
@@ -17,8 +16,8 @@ database the application's tests already use. Never drive whatever answers on an
 
 ## Preconditions through the input ports, never through SQL
 
-The test is one more incoming adapter calling the same use cases the page calls. No SQL rows (unreachable state),
-no clicking preconditions through pages (slow, fails on pages it is not about).
+The test is one more incoming adapter calling the use cases the page calls. No SQL rows (unreachable state), no
+clicking preconditions through pages (slow, fails on pages it is not about).
 
 - Application in the test's process: take the input port from the wired application and call it.
 - Application running beside the test: the seeding entry (endpoint, command) lives in the test source set or a test

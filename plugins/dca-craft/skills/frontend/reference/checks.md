@@ -1,7 +1,6 @@
 # The checks, one per rule
 
-Section 15. stylelint rule in brackets where there is a Node toolchain; else a plain test reading stylesheet and
-render code as text.
+Section 15. stylelint rule in brackets (Node toolchain); else a plain test reading stylesheet and render code as text.
 
 | Rule | The check |
 |---|---|
