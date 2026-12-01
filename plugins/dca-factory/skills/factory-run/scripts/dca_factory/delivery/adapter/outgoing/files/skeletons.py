@@ -26,8 +26,10 @@ from .criteria_files import criteria_of
 from ....application.profile.profile_rules import BUILT_IN_PERSPECTIVES
 from .delivery_files import plan_proposals
 from .design_files import plan_invariants, read_clause_rows, read_invariant_rows, scenario_clauses
-from .decision_record_files import NOTHING
-from .brief_files import brief_line
+from .hand_over_files import carried
+from ....domain.service.stage_brief import FIELD_SAID
+from ....domain.model.stage import StageName
+from .brief_files import skeleton_head
 from .red_ledger_files import proven_digests, red_record, RED_LEDGER
 from .story_layout import file_digest
 from .snapshots import listed_files
@@ -82,14 +84,15 @@ plan — {folder}/plan.md (gate before the stage: story, epic, context map, deci
   `- adds <key>` / `- holds <key>` / `- changes <key>` as the comparison says; add `- removes <key>: <why>` for a
   criterion the story takes away and `- rule "<old>" → "<new>"` for a renamed rule (the criteria under it follow it;
   a rule `## Changed expectations` quotes that the story no longer writes needs one). The test gate reads it (`spec-delta`): a change or removal of what holds needs the story's
-  `## Changed expectations` or an answered decision — where neither says it, ask (`## needs-human`). A task's delta
+  `## Changed expectations` or an answered decision — where neither says it, ask (`needs_human:`). A task's delta
   only moves criteria (`- moves <key>: <from> → <to>`, `- adds feature <name>`; from one context to another
   `- moves <key>: <context>/<feature> → <context>/<feature>`, `- adds feature <context>/<name>`); the plan gate refuses any
   other line
 - `## Changed tests` (only when the story contradicts an existing test): `| <path from the project root> | <backing line or decision id> |`
 - `## Files`: `- <path from the project root> — <changes|read>: <why>` (the path in backticks) — the next stages open these first
 - `## Glossary proposals`: a table `| Term | Context | Definition |`, one row per term (`Context` empty for the story's own, else the context whose glossary takes it) — the document gate reads the term from its cell and checks it landed in a glossary or is named open
-- `## needs-human` only to stop: `decision: <story>-<nn>`, with the record `<story>/decisions/<nn>.md` in the story's folder
+{block_contract(stage)}
+- to stop: `needs_human:` names `<story>-<nn>`, the record `<story>/decisions/<nn>.md` in the story's folder
   (`id:`, `story:`, `stage: plan`, `asked:`; `## Question`, `## Options`, `## Recommendation`)
 - A citation is a path from the project root, `src/main/java/…/Thing.java:12`; a bare `Thing.java:12` resolves to nothing.
   A catalog node is cited by its path inside the catalog (`recipe/add-an-aggregate.md`), as the knowledge skill cites it —
@@ -98,6 +101,7 @@ plan — {folder}/plan.md (gate before the stage: story, epic, context map, deci
         return f"""{CONTRACT_HEAD}
 
 test — {folder}/tests.md (gate after the stage: tests-mapped, tests-exist, compiles, tests-red, levels, test-titles, tests-assert-then, invariants, invariant-breaks, files-listed)
+{block_contract(stage)}
 - the table, right after the marker `<!-- gate:tests -->`, one row per criterion (a criterion may have several rows):
   `| criterion | test |` then `| <key> | <selector> |`
   row pattern: {MAPPING_ROW.pattern!r}
@@ -129,6 +133,7 @@ test — {folder}/tests.md (gate after the stage: tests-mapped, tests-exist, com
         return f"""{CONTRACT_HEAD}
 
 {name} — {folder}/{stage_files()[stage]} (gate after the stage: tests-green, red-proof{', red-reproof' if stage == 'tidy' else ''}, files-listed, existing tests, architecture, lint, format)
+{block_contract(stage)}
 - `{table}`: `| File | Why |` — the first cell is a path from the project root, in backticks or bare; the other cells
   are prose. The rows' first column is the pipeline's: the gate adds a row for every file the pipeline recorded as
   changed that no row names, before `files-listed` checks — never type the list, write the rest of each row; a
@@ -136,17 +141,18 @@ test — {folder}/tests.md (gate after the stage: tests-mapped, tests-exist, com
 - a test file put back to the version the test stage saw red is a restoration, not a change to list
 - tests: every selector of the `gate:tests` table green, and its file's digest as `{RED_LEDGER}` holds it (`red-proof`)
 - {'`## Deviations from the plan`: `- <element>: <what differed and why>`, or nothing when the plan held. No `## Criteria` (the judge re-checks each one) and no `## Checks`: the gate\'s report is the evidence, and a stage edits no hand-over after the gate ran — the gate is the stage\'s test run' if stage == 'build' else '`## Left alone`: what you saw and did not change, and why. No `## Checks`: the gate\'s report is the evidence, and a stage edits no hand-over after the gate ran — the gate is the stage\'s test run'}
-- `## needs-human` only to stop, with `decision: <story>-<nn>` and the record beside the story (`stage: {name}`)
-- {'a finding whose class the stage table sends to another stage (the brief\'s `## Where a finding goes`): `back: <class>` on a line of its own, and what is wrong; a change to what a test asserts is a decision (`## needs-human`)' if stage == 'build' else 'the story\'s tests take moves that keep what each asserts — a copy lifted into the shared support, a page object instead of a raw locator, a name after its display name, a dead helper deleted —, each a row under `## Moves`; `red-reproof` runs every moved mapped test on the tree the test stage left and refuses one green there or not compiling. Never an assertion, an expected value, a selector or a scope: a defect in what a test asserts is a finding for the judge'}
+- to stop: `needs_human:` names `<story>-<nn>`, the record beside the story (`stage: {name}`)
+- {'a finding whose class the stage table sends to another stage (the brief\'s `## Where a finding goes`): `back: <class>` in the block, and what is wrong in the prose; a change to what a test asserts is a decision (`needs_human:`)' if stage == 'build' else 'the story\'s tests take moves that keep what each asserts — a copy lifted into the shared support, a page object instead of a raw locator, a name after its display name, a dead helper deleted —, each a row under `## Moves`; `red-reproof` runs every moved mapped test on the tree the test stage left and refuses one green there or not compiling. Never an assertion, an expected value, a selector or a scope: a defect in what a test asserts is a finding for the judge'}
 - no criterion key in code, a comment or a test name; no `TODO` for the criterion delivered"""
     if stage == stage_of(Role.JUDGES):
         return f"""{CONTRACT_HEAD}
 
 judge — {folder}/judge.md (the runner reads the verdict; the document gate reads `story-pass`)
-- `## Verdict`: `verdict: pass | changes-requested | story-conflict` — one line, exactly one of the three
+{block_contract(stage)}
+- `verdict:` in the block — exactly one of the three
   (pass: deliverable; changes-requested: back one round; story-conflict: a human, never build)
-- `back: <class>` under the verdict — the class of the confirmed defect whose stage comes first in the run order, where
-  it is no code defect (`weak-test`, `test-defect`); the stage table routes it, without the line a `code-defect`
+- `back:` in the block — the class of the confirmed defect whose stage comes first in the run order, where it is no
+  code defect (`weak-test`, `test-defect`); the stage table routes it, without it a `code-defect`
 - `## Perspectives covered`: `- <perspective>: reviews/<perspective>.md (<carrier>) | in-session — <why no file> | not covered — <why>`
 - `## Confirmed defects`: `| Perspective | File:line | Severity | In plain words | Defect | Fix |` — file as a path from
   the project root with its line; severity blocker | major | minor; only blocker and major prevent `pass`; `In plain
@@ -154,26 +160,25 @@ judge — {folder}/judge.md (the runner reads the verdict; the document gate rea
   the step twice"), `Defect` the reviewer's precise account
 - `## Considered and dropped`, `## Criteria re-checked`: `- <key>: met | met only nominally — <what the test does not assert>`
 - `## Previous round` in a repeat round: every defect the previous verdict confirmed — fixed (file:line) | withdrawn (why) | still open
-- a `story-conflict` names a decision record: `## needs-human` with `decision: <story>-<nn>`, the record's `stage:` is the one
+- a `story-conflict` names a decision record: `needs_human:` with `<story>-<nn>`, the record's `stage:` is the one
   that applies the answer (plan or test)"""
     if stage == stage_of(Role.DELIVERS):
         return f"""{CONTRACT_HEAD}
 
 document — {folder}/document.md (gate after the stage: story-pass, outcome, documented, glossary, architecture)
+{block_contract(stage)}
 - `## Glossary`: `| Term | Context | Added or changed | Definition source |` — the last cell names where the definition
   came from; a row without it is an unsourced claim
-- `## Documents updated`: `| File | What changed | Verified by |` — the first cell is a path from the project root that
-  exists; `Verified by` names the file read or the command run. Nothing updated: one row `| — | none | <what you read> |`
-  (`{'`, `'.join(sorted(n for n in NOTHING if n))}` read as no file). `document.md` itself is never listed
-- `## Not documented`: `- <thing>: <why, and what it waits for>` — one line each
-- every backticked path anywhere in the file resolves from the project root: `src/main/java/com/example/Thing.java:12`,
-  `{folder}/build.md:20`; a bare `Thing.java:12` or a package-relative `example/Thing.java` is refused (`documented`)
+- `documents:` in the block: each document updated as a path from the project root that exists — never a bare
+  `Thing.java` or a package-relative `example/Thing.java` (`documented`) — with the file read or the command run to
+  verify it; nothing updated: `none: <what you read>`. `document.md` itself is never listed
+- `undocumented:` in the block: each term left open with what it waits for
 - `## Paths`, when the pipeline wrote the file's skeleton (`factory-cli.py --document-skeleton <story>`): the story's
   changed files and the run's files in exactly that form — cite from there, do not retype
 - every term the plan proposed under `## Glossary proposals` is in a glossary now, or named as still open under
-  `## Not documented` (`glossary`). The skeleton pre-fills a `## Glossary` row per proposal — write the entry from it
+  `undocumented:` (`glossary`). The skeleton pre-fills a `## Glossary` row per proposal — write the entry from it
 {GLOSSARY_RULE}
-- `## needs-human` only to stop (`decision: <story>-<nn>`, record `stage: document`)"""
+- to stop: `needs_human:` names `<story>-<nn>`, record `stage: document`"""
     if stage == "review":
         return f"""{CONTRACT_HEAD}
 
@@ -200,11 +205,22 @@ glossary — how the document gate matches a proposed term (`glossary`), and the
     return None
 
 
+def block_contract(stage: str) -> str:
+    """The block the stage's hand-over begins with, as the stage table declares it — what the gate and the runner read of
+    the file, and nothing else."""
+    fields = carried(StageName(stage))
+    if not fields:
+        return "- no block: the factory reads nothing of this file"
+    return ("- the block, first in the file — front matter between two `---` lines; the factory reads these fields and no "
+            "prose, an absent field is empty, a field not listed is refused:\n"
+            + "\n".join(f"  - {FIELD_SAID[field]}" for field in fields))
+
+
 #: How `check_proposals_landed` finds a proposed term, said once for `--contract document` and `--contract glossary`.
 GLOSSARY_RULE = ("- a term is found in a glossary by any of its words: the term as written, the word before a parenthesis or "
                  "the word inside it (`Titel (title)` is found by `titel` or by `title`), case aside; the whole glossary "
-                 "file counts, a heading is the place to put it. A term not landed is named open under `## Not documented`, "
-                 "nowhere else — a pre-filled `## Glossary` row does not account for it")
+                 "file counts, a heading is the place to put it. A term not landed is named open in the block's "
+                 "`undocumented:`, nowhere else — a pre-filled `## Glossary` row does not account for it")
 
 
 #: The section each builder hand-over lists its files in, and the row shape the gate's `listed_files` reads.
@@ -268,7 +284,7 @@ def files_list(runs: str, story_id: str, stage: str, cwd: str = ".") -> int:
     os.makedirs(folder, exist_ok=True)
     if not os.path.isfile(target):
         rows = "\n".join(row.format(path=path) for path in changed)
-        write_utf8(target, brief_line(runs, story_id, stage) + FILES_SKELETONS[stage].format(story=story_id, rows=rows))
+        write_utf8(target, skeleton_head(runs, story_id, stage) + FILES_SKELETONS[stage].format(story=story_id, rows=rows))
         print(f"factory: {runs}/{story_id}/{stage_files()[stage]} — the skeleton with {len(changed)} path(s) under `{heading}`")
         return 0
     already = listed_files(target) or set()
@@ -440,7 +456,7 @@ def plan_skeleton(runs: str, story_id: str, cwd: str = ".") -> int:
         return 1
     if story_kind(read_front_matter(story_path)[0]) == "task":
         os.makedirs(folder, exist_ok=True)
-        write_utf8(target, brief_line(runs, story_id, stage_of(Role.PLANS))
+        write_utf8(target, skeleton_head(runs, story_id, stage_of(Role.PLANS))
                      + TASK_PLAN_SKELETON.format(story=story_id, source=source_word(story_path),
                                                  facts=facts_block(cwd, read_front_matter(story_path)[0])))
         print(f"factory: {runs}/{story_id}/plan.md — a task's skeleton: no criteria; a spec delta only of moves")
@@ -458,7 +474,7 @@ def plan_skeleton(runs: str, story_id: str, cwd: str = ".") -> int:
     if target_spec and not journeys_hold(front):
         delta = "\n".join([line for line in (delta,) if line] + placement_lines(story, held, feature, features))
     os.makedirs(folder, exist_ok=True)
-    write_utf8(target, brief_line(runs, story_id, stage_of(Role.PLANS))
+    write_utf8(target, skeleton_head(runs, story_id, stage_of(Role.PLANS))
                  + PLAN_SKELETON.format(story=story_id, rows=rows, delta=delta, source=source_word(story_path),
                                       facts=facts_block(cwd, front)))
     print(f"factory: {runs}/{story_id}/plan.md — the skeleton with {len(criteria)} criterion key(s) under `## Acceptance criteria`")
@@ -496,9 +512,8 @@ def document_skeleton(runs: str, story_id: str, cwd: str = ".") -> int:
         for proposal in plan_proposals(read_text(plan_file), contract_of(read_profile(resolve_profile(None, cwd)))).proposals:
             glossary_rows += f"| {proposal.term} | {proposal.context or context} | added | `{runs}/{story_id}/plan.md` `## Glossary proposals` |\n"
     os.makedirs(folder, exist_ok=True)
-    write_utf8(target, brief_line(runs, story_id, stage_of(Role.DELIVERS)) + f"# Document — {story_id}\n\n## Glossary\n| Term | Context | Added or changed | Definition source |\n"
-               f"|---|---|---|---|\n{glossary_rows}\n## Documents updated\n| File | What changed | Verified by |\n|---|---|---|\n\n"
-               "## Not documented\n\n## Paths\n"
+    write_utf8(target, skeleton_head(runs, story_id, stage_of(Role.DELIVERS)) + f"# Document — {story_id}\n\n## Glossary\n| Term | Context | Added or changed | Definition source |\n"
+               f"|---|---|---|---|\n{glossary_rows}\n## Paths\n"
                "The files this story changed and the run's files, as they resolve from the project root — cite them in "
                "exactly this form (with `:<line>` where a line matters); the pipeline wrote this list, leave it in place.\n"
                + "".join(f"- `{path}`\n" for path in paths))

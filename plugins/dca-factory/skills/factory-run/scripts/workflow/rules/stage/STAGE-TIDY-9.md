@@ -11,5 +11,5 @@ order: 30
 
 # STAGE-TIDY-9
 
-9. **Specification contradicts itself → stop**: `## needs-human` with `decision: <story>-<nn>` and `contradiction: <what
-   cannot all hold>`, record beside the story. Never edit a test or the plan to resolve it — a person decides.
+9. **Specification contradicts itself → stop**: the block's `needs_human:` naming `<story>-<nn>` and its
+   `contradiction: <what cannot all hold>`, record beside the story. Never edit a test or the plan to resolve it — a person decides.

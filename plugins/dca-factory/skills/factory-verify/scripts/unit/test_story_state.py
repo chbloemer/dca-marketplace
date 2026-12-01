@@ -5,6 +5,7 @@ import io
 import os
 import unittest
 
+import support
 from support import project, write
 from dca_factory.delivery.adapter.outgoing.files import decision_record_files as records
 from dca_factory.delivery.adapter.outgoing.files import journal_files as journal
@@ -20,7 +21,7 @@ STAGES = ("plan", "test", "build", "tidy", "judge", "document")
 def full_pass(p, story_id, upto="judge", verdict="changes-requested", at=SECOND):
     """Every hand-over up to `upto` written and journaled in the run order, all in one second."""
     for stage in STAGES[:STAGES.index(upto) + 1]:
-        p.write_and_journal(story_id, stage, f"# {stage}\nverdict: {verdict}\n" if stage == "judge" else None, at=at)
+        p.write_and_journal(story_id, stage, f"---\nverdict: {verdict}\n---\n# {stage}\n" if stage == "judge" else None, at=at)
 
 
 class Journal(unittest.TestCase):
@@ -113,7 +114,8 @@ class PassOrder(unittest.TestCase):
         with project() as p:
             p.story("S-1")
             full_pass(p, "S-1")
-            p.write_and_journal("S-1", "judge", "# judge\nverdict: changes-requested\nback: test\n", at=SECOND)
+            p.write_and_journal("S-1", "judge", "---\nverdict: changes-requested\nback: weak-test\n---\n# judge\n",
+                                at=SECOND)
             self.assertEqual(p.state_of("S-1"), ("in-progress", "test", "the judge requested changes"))
 
     def test_a_build_window_rewriting_identical_content_is_marked_same_and_moves_on(self):
@@ -227,9 +229,11 @@ class Refusals(unittest.TestCase):
     def test_needs_human_without_a_record_stops_the_story(self):
         with project() as p:
             p.story("S-1")
-            p.write_and_journal("S-1", "plan", "# plan\n## needs-human\nwhy: two readings\n")
-            self.assertEqual(p.state_of("S-1"),
-                             ("stopped", None, "plan.md ends in `## needs-human` without an open record"))
+            # only an older contract's section could ask without naming a record: a block lists ids alone
+            with support.held_to(48):
+                p.write_and_journal("S-1", "plan", "# plan\n## needs-human\nwhy: two readings\n")
+                self.assertEqual(p.state_of("S-1"),
+                                 ("stopped", None, "plan.md asks a person (`needs_human:`) without an open record"))
 
 
 class Decisions(unittest.TestCase):
@@ -248,7 +252,9 @@ class Decisions(unittest.TestCase):
             write(os.path.join(store, "01.md"), self.RECORD + "\n## Answer\nanswer: the first\nby: a person\nat: now\n")
             p.write_and_journal("S-1", "plan")
             self.assertEqual(p.state_of("S-1"), ("resumable", "plan", "decision S-1-01 answered — its stage applies it"))
-            p.write_and_journal("S-1", "plan", "# plan\napplies S-1-01\n")
+            p.write_and_journal("S-1", "plan", "---\n---\n# plan\nThe answer S-1-01 landed in the changes.\n")
+            self.assertEqual(p.state_of("S-1")[:2], ("resumable", "plan"), "an id in the prose applies nothing")
+            p.write_and_journal("S-1", "plan", "---\napplied:\n- S-1-01\n---\n# plan\n")
             self.assertEqual(p.state_of("S-1")[:2], ("in-progress", "test"))
 
     def test_a_story_edited_after_its_plan_runs_from_plan_though_an_answer_waits_at_a_later_stage(self):

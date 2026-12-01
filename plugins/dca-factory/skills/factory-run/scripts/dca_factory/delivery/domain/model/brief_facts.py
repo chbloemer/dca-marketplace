@@ -46,8 +46,8 @@ class BriefFacts(Value):
             return ()
         if self.named is None:
             return (CheckName("brief").fail(Said(
-                f"{self.place.value} names no brief — its first line, before its heading, is `brief: "
-                f"{self.given.value}`, the digest the brief you were given ends with, after reading that brief")),)
+                f"{self.place.value} names no brief — its block says `brief: {self.given.value}`, the digest the "
+                f"brief you were given ends with, after reading that brief")),)
         if self.named != self.given:
             return (CheckName("brief").fail(Said(
                 f"{self.place.value} names the brief {self.named.value}, but the stage was given "

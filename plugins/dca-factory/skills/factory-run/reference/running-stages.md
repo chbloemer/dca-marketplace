@@ -23,7 +23,7 @@ that stage's file to, in a page, from the gate's own constants — and the repor
 is in its brief: the runner writes it into the story's evidence folder — `brief/every-stage.md`, what every
 stage is told, once per window, and `brief/<stage>.md`, the stage's own — and `factory.sh brief <story>
 <stage>` prints the same text, so a stage in a session and a stage the runner started hold to the same
-words. The hand-over's first line names the brief it worked from (`brief: <digest>`), and the gate after
+words. The hand-over's block names the brief it worked from (`brief: <digest>`), and the gate after
 the stage refuses one that names another or none (`GATE-BRIEF`). A stage that runs its own gate runs it with `--brief`: what passed is one
 line, what did not stays verbatim. Before the document stage the runner writes the stage's file as a
 skeleton (`factory-cli.py --document-skeleton <story>`) with every changed path and run file
@@ -46,8 +46,7 @@ had no effect is visible, not assumed.
 
 A question is a **file**, not a sentence in a report: the stage writes
 `<story>/decisions/<nn>.md` in the story's folder from `templates/decision.md.tmpl` — the question, the
-options, its recommendation, never an answer — and names it in its `## needs-human` as
-`decision: <id>`. That is what makes the question survive the session and reach whoever answers
+options, its recommendation, never an answer — and names it by its id in its block's `needs_human:`. That is what makes the question survive the session and reach whoever answers
 it, in this session or another (see `reference/file-contracts.md`, *Decision records*). When you
 resume a story whose record is answered, run the stage it resumes at — the earlier of `stage:` in the
 record and `applies:` in the answer — with the answer in front of it; the gate checks that its new file cites the id, and stamps the record

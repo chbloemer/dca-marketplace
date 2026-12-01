@@ -1,7 +1,7 @@
-"""What the pipeline writes into a hand-over before its stage — the line naming the brief, first, and the tests'
+"""What the pipeline writes into a hand-over before its stage — the block naming the brief, first, and the tests'
 invariant rows as the plan now holds them — and the plan gate's half of the invariants.
 
-The document gate refused the factory's own skeleton for want of a `brief:` line, and the test gate refused a plan
+The document gate refused the factory's own skeleton for want of the brief it names, and the test gate refused a plan
 whose domain type had no `## Invariants` line that its own gate had passed, and a table row the plan had dropped."""
 
 import os
@@ -12,7 +12,9 @@ import support
 from support import gate_story, verdict
 
 from dca_factory.contract import CONTRACT
-from dca_factory.delivery.adapter.outgoing.files.brief_files import named_digest, write_brief
+from dca_factory.delivery.adapter.outgoing.files.brief_files import write_brief
+from dca_factory.delivery.adapter.outgoing.files.hand_over_files import hand_over_at
+from dca_factory.delivery.domain.model.stage import StageName
 from dca_factory.delivery.adapter.outgoing.files.skeletons import (document_skeleton, files_skeleton,
                                                                    invariants_skeleton, plan_skeleton)
 from dca_factory.delivery.adapter.outgoing.files.design_files import read_invariant_rows
@@ -72,28 +74,33 @@ class SkeletonsNameTheBriefTest(unittest.TestCase):
             self.assertEqual(0, document_skeleton(p.runs, "S-1", p.root))
             for stage, name in (("plan", "plan.md"), ("test", "tests.md"), ("document", "document.md")):
                 text = read(os.path.join(p.runs, "S-1", name))
-                self.assertTrue(text.startswith(f"brief: {digests[stage]}\n\n# "), text[:80])
-                self.assertEqual(digests[stage], named_digest(os.path.join(p.runs, "S-1", name)))
+                self.assertTrue(text.startswith(f"---\nbrief: {digests[stage]}\n"), text[:80])
+                for contract in (48, 49):
+                    block = hand_over_at(os.path.join(p.runs, "S-1", name), StageName(stage), "S-1",
+                                         ContractNumber(contract))
+                    self.assertEqual(Detail(digests[stage]), block.brief)
+                    self.assertEqual((), block.malformed + block.undeclared)
 
     def test_a_skeleton_written_before_the_brief_names_it_once_the_brief_is_written(self):
         with support.project() as p:
             p.story("S-1")
             self.assertEqual(0, document_skeleton(p.runs, "S-1", p.root))
             target = os.path.join(p.runs, "S-1", "document.md")
-            self.assertTrue(read(target).startswith("# Document"))
+            self.assertTrue(read(target).startswith("---\nbrief:\n"), read(target)[:80])
             kept = support.write(os.path.join(evidence_dir(p.runs, "S-1"), "document.skeleton"), read(target))
             _path, digest = write_brief(p.runs, "S-1", "document", "# the document brief")
-            self.assertTrue(read(target).startswith(f"brief: {digest}\n\n# Document"))
+            self.assertTrue(read(target).startswith(f"---\nbrief: {digest}\n"), read(target)[:80])
+            self.assertIn("\n---\n\n# Document", read(target))
             self.assertEqual(read(kept), read(target), "the untouched skeleton is still told from a written file")
-            # a brief written anew replaces the line, never adds a second
+            # a brief written anew replaces the field, never adds a second
             _path, again = write_brief(p.runs, "S-1", "document", "# the document brief, changed")
             self.assertNotEqual(digest, again)
-            self.assertTrue(read(target).startswith(f"brief: {again}\n\n# Document"))
+            self.assertTrue(read(target).startswith(f"---\nbrief: {again}\n"))
             self.assertEqual(1, read(target).count("brief: "))
 
-    def test_the_refusal_asks_for_the_first_line(self):
+    def test_the_refusal_asks_for_the_brief_in_the_block(self):
         found = BriefFacts(Place("runs/S-1/document.md"), Detail("abc123def456"), None).findings()
-        self.assertIn("first line", found[0].said.value)
+        self.assertIn("its block", found[0].said.value)
         self.assertIn("`brief: abc123def456`", found[0].said.value)
 
 

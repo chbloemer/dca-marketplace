@@ -10,5 +10,5 @@ order: 1
 
 # STAGE-FILES-9
 
-A stage that cannot finish still writes its file, with `## needs-human`; the run stops there. Two situations always
+A stage that cannot finish still writes its file, its block's `needs_human:` naming the record; the run stops there. Two situations always
 escalate, never solved:

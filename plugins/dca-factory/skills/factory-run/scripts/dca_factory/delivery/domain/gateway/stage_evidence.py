@@ -9,6 +9,7 @@ import typing
 
 from ....building_blocks import DomainGateway
 from ..model.decision_record import RecordId
+from ..model.hand_over import HandOverBlock
 from ..model.stage import StageName
 from ..model.decision_record import DecisionRecord, JudgedDefect, RoundQuestion
 from ..model.story import Story, StoryId
@@ -65,6 +66,10 @@ class StageEvidence(DomainGateway, typing.Protocol):
         """The brief <stage> was given and the one its hand-over <hand_over> names."""
         ...
 
+    def hand_over(self, story: StoryId, stage: StageName, hand_over: HandOverName) -> typing.Optional[HandOverBlock]:
+        """What <stage>'s hand-over <hand_over> says in its block — None where the stage wrote none."""
+        ...
+
     def context_map(self) -> ContextMapFacts:
         ...
 
@@ -93,7 +98,7 @@ class StageEvidence(DomainGateway, typing.Protocol):
         ...
 
     def named_causes(self, story: StoryId, stage: StageName) -> typing.Optional[Count]:
-        """How many `cause:` lines the stage's hand-over holds — None where it wrote none."""
+        """How many causes the stage's hand-over names in its block (`causes:`) — None where it wrote none."""
         ...
 
     def judge_sent_back(self, story: Story) -> bool:

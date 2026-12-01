@@ -7,6 +7,7 @@ import typing
 
 from ....building_blocks import DomainException, UseCaseException
 from ...domain.model.stage import Role, Stage, StageName, StoryKind, TESTED_KINDS, Trait
+from ...domain.model.hand_over import HAND_OVER_BLOCK_CONTRACT
 from ...domain.model.plan_facts import Amendments, HandOverName
 from ...domain.model.profile_facts import ContractNumber
 from ...domain.model.story_words import Count, Place, ScenarioKey, Selector
@@ -158,6 +159,20 @@ def _brief(run: Run) -> None:
         if stage.hand_over is not None:
             run.result.take(run.evidence.brief(StoryId(run.story_id), stage.name,
                                                HandOverName(stage.hand_over.value)).findings())
+
+
+@check("hand-over", stages=lambda stage: Trait.POST_GATED in stage.traits, rule="GATE-HAND-OVER")
+def _hand_over(run: Run) -> None:
+    """The hand-overs this gate holds to their brief hold their block to the stage table: what the factory reads of a
+    hand-over is its block, so a field it cannot take is refused here, not guessed at by a later reader."""
+    if run.contract.value < HAND_OVER_BLOCK_CONTRACT.value:
+        return
+    for stage in workflow().briefed_at(StageName(run.stage.name), StoryKind(run.kind)):
+        if stage.hand_over is None:
+            continue
+        block = run.evidence.hand_over(StoryId(run.story_id), stage.name, HandOverName(stage.hand_over.value))
+        if block is not None:
+            run.result.take(block.form_findings())
 
 
 @check("spec-delta", stages=("test",), rule="GATE-SPEC-DELTA")

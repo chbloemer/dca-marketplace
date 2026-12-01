@@ -68,7 +68,7 @@ from .....sharedkernel.adapter.outgoing.platform.processes import (
     DEVNULL, PIPE, STDOUT, Process, child_environment, run as run_process, start as start_process, which)
 from ....application.shared.run_stop import DOWN_EXIT, Stopped
 from ....domain.model.stage import RefusalClass, StageName, StageText, StoryKind, Window
-from ....domain.model.story_state import HandOverText
+from ..files.hand_over_files import story_hand_over
 from ....domain.model.story_words import Place
 from ....domain.model.reach import Reach
 from ....domain.model.story import StorySource
@@ -562,11 +562,8 @@ class Run(ProfileSource):
         """The refusal class <stage>'s hand-over names on its `back:` line — the file the stage table names for it;
         None where it names none or the stage wrote nothing."""
         self.profile()
-        hand_over = stage_files().get(stage, "")
-        path = os.path.join(place("runs"), story, hand_over)
-        if not hand_over or not os.path.isfile(path):
-            return None
-        return workflow().refusal_named(StageName(stage), HandOverText(read_text(path)))
+        block = story_hand_over(place("runs"), story, stage)
+        return workflow().refusal_named(StageName(stage), block) if block is not None else None
 
     def sent_here(self, story: str, stage: str, verdict: bool = True) -> str:
         """The hand-overs that named a refusal class the stage table routes to <stage> for <story>'s kind — a round
@@ -641,9 +638,9 @@ class Run(ProfileSource):
             return "story"
 
     def stopped_for_human(self, artefact: str, stage: str, story: str) -> int:
-        """A stage that ends with a needs-human section has stopped: name the record and the command that resumes.
-        3 when the question is a record — what a backlog run can wait on —, 1 when the section names none."""
-        err(f"factory: stage '{stage}' ends with a needs-human section — the run stops here.")
+        """A stage whose hand-over asks a person (`needs_human:`) has stopped: name the record and the command that
+        resumes. 3 when the question is a record — what a backlog run can wait on —, 1 when it names none."""
+        err(f"factory: stage '{stage}' asks a person (`needs_human:` in its hand-over) — the run stops here.")
         self.profile()
         rows = [line.split("\t") for line in needs_human_lines(artefact, story) or [] if line.strip()]
         ids = [row[0] for row in rows]
@@ -653,7 +650,7 @@ class Run(ProfileSource):
             self.journal_line(story, f"{utc()}\tcontradiction\t{stage}" + (f"\tdecision={','.join(ids)}" if ids else ""))
             err(f"factory:   the stage found the specification contradicting itself: {said}")
         if not ids:
-            err("factory:   the section names no 'decision: <id>' — the stage has to write the question as")
+            err("factory:   it names no decision record — the stage has to write the question as")
             err("factory:   <story>/decisions/<nn>.md in the story's folder; the next gate refuses a question nobody was asked.")
         for rid in ids:
             record = next((row[2] for row in rows if row[0] == rid and len(row) > 2), "")
@@ -785,15 +782,15 @@ class Run(ProfileSource):
                 f"{READ_ONCE}")
 
     def brief_lines(self, story: str, stages: typing.Sequence[str], dry: bool) -> str:
-        """The first line each stage's hand-over carries, said in the prompt itself: a session that works two stages
-        reads the second brief less carefully than the first, and the gate refuses a hand-over without its line."""
+        """The brief each stage's hand-over names in its block, said in the prompt itself: a session that works two stages
+        reads the second brief less carefully than the first, and the gate refuses a hand-over without it."""
         if dry:
             return ""
         said = [(stage, given_digest(self.runs, story, stage)) for stage in stages]
         said = [(stage, digest) for stage, digest in said if digest]
         if not said:
             return ""
-        return " The first line of each hand-over, before its heading: " + ", ".join(
+        return " The block of each hand-over names its brief: " + ", ".join(
             f"{stage} `brief: {digest}`" for stage, digest in said) + "."
 
     def fresh_sentence(self, story: str, stages: typing.Sequence[str], dry: bool) -> typing.Optional[str]:

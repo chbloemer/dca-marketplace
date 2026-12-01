@@ -161,9 +161,6 @@ def production_files(cwd: str) -> typing.List[str]:
 REVIEW_RANKS = ("must-fix", "should-fix", "nit")
 
 
-#: A markdown table row, split into its cells. The first cell names the thing, the **last**
-#: names how it was checked — the tables differ in width, so counting from the left is wrong.
-PATHLIKE = re.compile(r"`([\w./-]+\.[A-Za-z0-9]{1,6}(?::L?\d+(?:[-–:]\d+)?|#[\w.-]+)?)`")
 
 
 TEST_FILE = re.compile(

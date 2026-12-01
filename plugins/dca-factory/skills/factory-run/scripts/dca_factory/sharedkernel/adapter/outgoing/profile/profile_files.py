@@ -102,15 +102,19 @@ PLACES_REL: typing.Dict[str, str] = {}
 RELEASE: typing.Dict[str, str] = {}
 
 
+#: The contract the profile declares, read with the places — "" where it declares none.
+DECLARED: typing.Dict[str, str] = {}
+
+
 @contextlib.contextmanager
 def kept_places() -> typing.Iterator[None]:
     """The places as they are, put back afterwards: a call that sets its own (the gate's command line, run in the
     runner's process) leaves the caller's as they were."""
-    kept = dict(PLACES), dict(PLACES_REL), dict(RELEASE)
+    kept = dict(PLACES), dict(PLACES_REL), dict(RELEASE), dict(DECLARED)
     try:
         yield
     finally:
-        for table, before in zip((PLACES, PLACES_REL, RELEASE), kept):
+        for table, before in zip((PLACES, PLACES_REL, RELEASE, DECLARED), kept):
             table.clear()
             table.update(before)
 
@@ -125,12 +129,18 @@ def set_places(profile: typing.Mapping[str, typing.Any], **given: typing.Any) ->
     PLACES.clear()
     PLACES_REL.clear()
     RELEASE["release"] = str(profile.get("release") or "").strip().lower()
+    DECLARED["contract"] = str(profile.get("contract") or "").strip()
     home = factory_home() if in_worktree() else None
     for key in DEFAULTS:
         relative = paths.posix(str(given.get(key) or "").strip()) or location(profile, key)
         PLACES_REL[key] = relative
         PLACES[key] = paths.posix_join(home, relative) if home and not os.path.isabs(relative) \
             else relative
+
+
+def declared_contract() -> str:
+    """The contract the profile the places were read from declares — "" where it declares none."""
+    return DECLARED.get("contract", "")
 
 
 def place(key: str) -> str:

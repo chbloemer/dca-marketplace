@@ -49,7 +49,7 @@ class StoryRunJournal(Store, typing.Protocol):
         ...
 
     def asks_human(self, story: str, stage: str) -> bool:
-        """The stage's hand-over ends with a needs-human section."""
+        """The stage's hand-over asks a person: its block names a record under `needs_human:`."""
         ...
 
     def refusal(self, story: str, stage: StageName) -> typing.Optional[RefusalClass]:

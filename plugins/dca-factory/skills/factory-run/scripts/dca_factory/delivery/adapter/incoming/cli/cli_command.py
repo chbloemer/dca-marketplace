@@ -37,7 +37,7 @@ What factory.sh and a stage read through here instead of parsing a file itself:
     factory-cli.py --carrier-lines            those keys with their values, one `key value` per line
     factory-cli.py --model <tool> <stage>     `model.<tool>.<stage>`, else `model.<tool>`, else ""
     factory-cli.py --verdict <story>          the judge's verdict of that story, or ""
-    factory-cli.py --needs-human <file>       the decision ids a stage file's `## needs-human` names,
+    factory-cli.py --needs-human <file>       the decision ids a hand-over's block asks (`needs_human:`),
                                               `<id>\\t<stage>` per line; exit 1 when it asks nobody
     factory-cli.py --open-decisions <story>   the records that name the story and carry no answer
 

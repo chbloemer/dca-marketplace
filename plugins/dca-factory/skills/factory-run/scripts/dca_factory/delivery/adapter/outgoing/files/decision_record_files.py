@@ -154,14 +154,13 @@ def project_decisions_rel() -> str:
     return posix_join(os.path.dirname(epics) or ".", PROJECT_DECISIONS)
 
 
-#: What a table row writes when there is nothing to list: a document stage that changed nothing says
-#: so in one row and why, and that row names no file.
+#: What a plan's table row or list item writes when there is nothing to list: that row names nothing.
 NOTHING = {"", "—", "–", "-", "none", "n/a", "nothing"}
 
 
 # --- decisions: the question a stage may not answer, kept where the answer can land ------------
 #
-# A stage that cannot decide writes `## needs-human` and the run stops. The question itself lives
+# A stage that cannot decide names the record in its hand-over's `needs_human:` and the run stops. The question itself lives
 # in a record of its own in the story's folder, `<story>/decisions/<nn>.md` with `id: <story>-<nn>` —
 # markdown with front matter, committed with the project, in the people's place because the answer
 # is a person's — since the stage file has no place for an answer and no second session would find
@@ -292,29 +291,6 @@ def resume_stage(front: Front, answer: typing.Mapping[str, str]) -> typing.Optio
                                      kind_of_story(front)).value
     except NotInRoute:
         return None
-
-
-def nothing_line(line: str) -> bool:
-    """`(none)`, `- None.`, `_None._`, `—` and the like: a line that says there is nothing."""
-    text = line.strip().lstrip("-*").strip().strip("_*()").strip().rstrip(".").strip()
-    return text.lower() in NOTHING
-
-
-def needs_human_ids(text: str) -> typing.Optional[typing.List[str]]:
-    """The decision ids a `## needs-human` section names (`decision: <id>`), or [] without one;
-    None when the file has no such section at all — or only the heading, left empty or filled with
-    `(none)` from the file template: that asks nobody anything, and reading it as a stop halts a
-    finished stage."""
-    section = section_of(text, "needs-human")
-    if section is None or all(nothing_line(line) for line in section):
-        return None
-    # the id alone: a stage may go on writing after it on the same line ("decision: s-01. The browser …")
-    ids = []
-    for key, value in fields_of(section).items():
-        match = re.match(r"`?([A-Za-z0-9][\w-]*)", value) if key == "decision" and value else None
-        if match:
-            ids.append(match.group(1))
-    return ids
 
 
 def stamp_applied(path: str, stage: str, at: str) -> None:

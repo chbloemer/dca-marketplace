@@ -5,7 +5,7 @@ part: check
 reports:
 - documented
 pass: every path resolves and every line names its source
-fail: a path does not resolve, a line has no `Verified by`, or there is a `## needs-human`
+fail: a document path does not resolve, a document entry or a glossary row names no verification, or the stage asks a person (`needs_human:`)
 ---
 
 # GATE-DOCUMENTED

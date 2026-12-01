@@ -5,7 +5,7 @@ from __future__ import annotations
 import typing
 
 from ....building_blocks import Value
-from .story_state import Detail
+from .story_words import Detail
 from .story_words import Place
 from .verdict import CheckName, Findings, Said
 

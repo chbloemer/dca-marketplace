@@ -132,7 +132,7 @@ correctly after an interruption, in another session or in another tool:
 | `.story-digest` differs from the story file | the story changed after it was planned: the plan stage again, and every stage after it |
 | a stage file journaled before the one before it | it belongs to an earlier pass — a stage ran again (a re-plan, a build after `changes-requested`); that stage file and every later one count as unwritten |
 | `.rounds` at 3 | stop, escalate to the human |
-| any stage file with a `## needs-human` section | stop; the section names a decision record under `<story>/decisions/` in the story's folder — say which file and what to write into it |
+| any stage file whose block names a record under `needs_human:` | stop; the field names a decision record under `<story>/decisions/` in the story's folder — say which file and what to write into it |
 | a decision record for the story is open (no `## Answer`, or one without `by:` and `at:`) | stop — no stage runs while the story waits |
 | a decision record is answered and the stage it resumes at (the earlier of `stage:` and the answer's `applies:`) has not cited it | run that stage again; it applies the answer and cites the id (at the plan stage, the plan gate lets exactly this through) |
 
@@ -188,12 +188,12 @@ Stop the run and hand back to the human when:
   also brings the designed map in line;
 - a business term in the criteria is neither in the project's glossary nor marked as a proposal;
 - three rounds did not converge;
-- a stage wrote a `## needs-human` section;
+- a stage's block names a record under `needs_human:`;
 - the judge stage returned `story-conflict`;
 - a stage would have to add a test framework, a dependency or a build-file change to do its work.
 
 Name the decision, the file it belongs in, and who is asked. Do not decide it yourself. A question
-is a **file** — `<story>/decisions/<nn>.md`, named in the stage's `## needs-human` — never a sentence
+is a **file** — `<story>/decisions/<nn>.md`, named in the stage's `needs_human:` — never a sentence
 in a report; how it is written, answered and applied: `reference/running-stages.md`, *A question is
 a file*, and `reference/file-contracts.md`, *Decision records*.
 

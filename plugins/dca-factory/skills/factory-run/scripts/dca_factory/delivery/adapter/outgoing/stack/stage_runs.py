@@ -21,7 +21,8 @@ from ..files.journal_files import journal_append
 from ..files.kept_files import red_tree, red_tree_copy, tidy_moves
 from ..files.red_ledger_files import append_proofs, proofs_of
 from ....domain.model.test_identity import ProofKind
-from ..files.run_marks import verdict_in, write_mark
+from ..files.run_marks import write_mark
+from ..files.hand_over_files import story_hand_over
 from ..files.signals import journal_signal
 from ..files.story_layout import file_digest
 from ..files.story_record import INVARIANT_BREAKS
@@ -149,5 +150,5 @@ class StageRunFiles(StageRuns):
         return [qualify_selector(sel, by_selector, self._cwd) for sel in characterization_tests(self._runs, story)]
 
     def judge_verdict(self, story: str) -> Judged:
-        path = os.path.join(self._runs, story, "judge.md")
-        return judged_of(verdict_in(read_text(path)) if os.path.isfile(path) else "")
+        judged = story_hand_over(self._runs, story, stage_of(Role.JUDGES))
+        return judged_of(judged.verdict.value if judged is not None else "")

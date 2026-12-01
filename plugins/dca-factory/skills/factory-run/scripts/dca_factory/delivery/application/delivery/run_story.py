@@ -208,7 +208,7 @@ class RunStoryUseCase(RunStoryInputPort):
     @decides("RUN-BACK-1")
     def _after_stage(self, story: str, kind: StoryKind, stage: StageName) -> typing.Optional[Ended]:
         """After a stage's own process: the build stage named a refusal class — the round goes where the stage table
-        routes it, no person is asked —, or the stage ends with a needs-human section and has stopped."""
+        routes it, no person is asked —, or the stage's block asks a person (`needs_human:`) and it has stopped."""
         named = self._journal.refusal(story, stage) if stage == role_of(Role.BUILDS) else None
         if named is not None:
             return self._sent_back(story, kind, named)
@@ -380,7 +380,7 @@ class RunStoryUseCase(RunStoryInputPort):
                             f"back to the build stage. needs-human: read {judge}.")
             return RunOutcome.FAILED
         if judged is Judged.MISSING:
-            self._lines.err(f"factory: {judge} carries no 'verdict:' line — the judge stage is not finished.")
+            self._lines.err(f"factory: {judge} names no verdict in its block — the judge stage is not finished.")
             return RunOutcome.FAILED
         self._lines.err(f"factory: {judge} carries a verdict that is not one of pass|changes-requested|story-conflict.")
         return RunOutcome.FAILED

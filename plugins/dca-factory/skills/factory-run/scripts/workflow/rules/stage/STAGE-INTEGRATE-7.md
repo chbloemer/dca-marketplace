@@ -11,5 +11,5 @@ order: 7
 
 # STAGE-INTEGRATE-7
 
-7. Both sides cannot hold (the main line removed what the story builds on, two rules contradict) → `## needs-human` with
-   a decision record.
+7. Both sides cannot hold (the main line removed what the story builds on, two rules contradict) → a decision record,
+   named in the block's `needs_human:`.

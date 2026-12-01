@@ -41,12 +41,12 @@ order: 8
      - **Thrown or returned refusals is the project's choice, never the plan's**: the skeleton's `refusals:` line.
        None there → the context's existing use cases (closed result with refusal cases, or thrown failure types),
        named in `## Context` (`refusals: <style> — <where read>`); neither, in a story that refuses → stop once with
-       `## needs-human` (record the line in tech.md).
+       `needs_human:` (record the line in tech.md).
    - **`browser-only (<why>)`** — a `Then` only a browser observes (a countdown, a script's reaction to a click, a
      notification, anything after load). Needs a browser runner. `browser: none` → plan the next level and name what
-     it cannot show. No `browser:` line and no runner → stop once with `## needs-human` (set one up, or record
+     it cannot show. No `browser:` line and no runner → stop once with `needs_human:` (set one up, or record
      `browser: none`).
-   - **No integration source set** (no `test.<name>:`, no `integration: none`) → stop once with `## needs-human` (set one
+   - **No integration source set** (no `test.<name>:`, no `integration: none`) → stop once with `needs_human:` (set one
      up — `dca-add integration-tests` in a DCA project — or record `integration: none`); a fallback per story is a
      decision nobody took. `integration: none` → next level the project has, and say so.
    - Never a level needing a framework the project lacks (a stack decision). A level never justifies a new surface:

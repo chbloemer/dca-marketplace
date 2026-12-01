@@ -17,7 +17,7 @@ from .journal_files import append_event, fold_journal, Event, journal_path, read
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError, read_front_matter, read_text
 from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
 from ....application.status.texts import parse_time
-from .run_marks import verdict_in
+from .hand_over_files import story_hand_over
 from .signals import journal_signal, latest_signal, plan_left_open, record_judge_signal
 from .stream_records import freeze_streams, frozen_streams, STREAM_VERSION
 from .windows import freeze_windows
@@ -83,7 +83,8 @@ def record_story(runs: str, story_id: str) -> typing.Optional[typing.Dict[str, s
                            named=sum(len([n for n in r[1].split(",") if n]) for r in rows))
     if latest_signal(events, "judge") is None:
         judge = os.path.join(runs, story_id, "judge.md")
-        if os.path.isfile(judge) and verdict_in(read_text(judge)) == "pass":
+        judged = story_hand_over(runs, story_id, stage_of(Role.JUDGES))
+        if judged is not None and judged.verdict.value == "pass":
             record_judge_signal(runs, story_id, read_text(judge))
         elif any(e["kind"] == "stage-start" and e["name"] in ("judge", "verifier") for e in events):
             unknown.append("judge")

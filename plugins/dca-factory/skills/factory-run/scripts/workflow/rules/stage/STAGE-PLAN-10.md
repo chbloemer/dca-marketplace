@@ -15,4 +15,4 @@ order: 15
    operation as the term `<domain word> (<code word>)`, its definition what it does to which term. Name use cases, commands and events from
    the code word. It comes from the context's glossary (`<spec>/<context>/glossary.md` — `domain.md` holds no words) or
    the story's answered assumptions; none gives it and the word could name more than one operation (create or add,
-   delete or cancel) → `## needs-human`, not a choice. Never invent domain language silently.
+   delete or cancel) → `needs_human:`, not a choice. Never invent domain language silently.

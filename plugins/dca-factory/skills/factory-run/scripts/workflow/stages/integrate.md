@@ -18,6 +18,11 @@ commands:
 - format
 shell:
 - git show
+carries:
+- brief
+- needs_human
+- contradiction
+- applied
 ---
 
 # integrate
@@ -48,6 +53,12 @@ Make both changes true — never pick one.
 ## The integrate file
 
 ```markdown
+---
+brief: <digest>                   (the runner writes it; keep it)
+needs_human:                      (a `- <story>-<nn>` line per decision record — only when the run must stop)
+contradiction:                    (only when the specification contradicting itself is why you ask)
+applied:                          (a `- <story>-<nn>` line per answered record you applied)
+---
 # Integrate — <story id>
 
 | File | The story changed | The main line changed | How both hold |

@@ -9,4 +9,4 @@ order: 14
 
 # STAGE-COMMON-14
 
-- A stage ends in `## needs-human` → stop at once.
+- A stage's block names a record under `needs_human:` → stop at once.

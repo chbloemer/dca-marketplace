@@ -61,15 +61,27 @@ class FixCauseGate(unittest.TestCase):
         self.assertEqual(["skip"], states(self.check(False, ["major"], 0)))
         self.assertEqual(["skip"], states(self.check(True, ["minor"], 0)))
 
-    def test_the_hand_over_counts_its_cause_lines(self):
+    def test_the_hand_over_counts_the_causes_its_block_names(self):
         with project() as p:
             profiles.set_places({})
             write(os.path.join(p.runs, "S-1", "build.md"),
-                  "# build\n\ncause: two writers of the cart — one now\n- Cause: a stale read; read from the store\n"
-                  "because: not a cause line\n")
+                  "---\ncauses:\n- two writers of the cart — one now\n- a stale read; read from the store\n---\n"
+                  "# build\n\ncause: a line of prose is no cause\n")
             evidence = StageEvidenceFiles(p.root, p.runs, p.epics, {})
             self.assertEqual(Count(2), evidence.named_causes(StoryId("S-1"), StageName("build")))
             self.assertIsNone(evidence.named_causes(StoryId("S-2"), StageName("build")))
+            write(os.path.join(p.runs, "S-1", "build.md"), "---\n---\n# build\n\ncause: a line of prose\n")
+            self.assertEqual(Count(0), evidence.named_causes(StoryId("S-1"), StageName("build")))
+
+    def test_an_older_hand_over_counts_its_cause_lines(self):
+        with project() as p:
+            profiles.set_places({"contract": "48"})
+            write(os.path.join(p.runs, "S-1", "build.md"),
+                  "# build\n\ncause: two writers of the cart — one now\n- Cause: a stale read; read from the store\n"
+                  "because: not a cause line\n")
+            evidence = StageEvidenceFiles(p.root, p.runs, p.epics, {"contract": "48"})
+            self.assertEqual(Count(2), evidence.named_causes(StoryId("S-1"), StageName("build")))
+            profiles.set_places({})
 
 
 def git(root, *args):

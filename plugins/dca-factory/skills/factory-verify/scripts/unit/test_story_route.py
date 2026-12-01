@@ -12,7 +12,10 @@ from dca_factory.delivery.domain.model.jump import Jump, Next, RuleId, Target
 from dca_factory.delivery.domain.model.workflow_rule import Outcome, OutcomeState, RulePart, RuleText, WorkflowRule
 from dca_factory.delivery.domain.model.stage import RefusalClass, StageName, StoryKind, Window
 from dca_factory.delivery.domain.model.workflow import NotInRoute
-from dca_factory.delivery.domain.model.story_state import GateReport, HandOverText, Rounds
+from dca_factory.delivery.domain.model.story_state import GateReport, Rounds
+from dca_factory.delivery.adapter.outgoing.files.hand_over_files import read_hand_over
+from dca_factory.delivery.domain.model.profile_facts import ContractNumber
+from dca_factory.delivery.domain.model.story_words import Place
 from dca_factory.delivery.adapter.outgoing.files.run_marks import judged_of
 from dca_factory.delivery.application.shared.run_outcome import GateOutcome, MergeOutcome, RunOutcome
 from dca_factory.delivery.adapter.outgoing.process.outcomes import (
@@ -151,12 +154,18 @@ class Route(unittest.TestCase):
         self.assertEqual(workflow().window(StoryKind.ADOPT, Window.VERIFIER), names("judge"))
 
     def test_the_judges_back_test_sends_the_story_to_the_test_stage_anything_else_to_the_build(self):
-        back = lambda kind, text: workflow().judged_back(kind, HandOverText(text)).value
-        self.assertEqual("test", back(StoryKind.STORY, "verdict: changes-requested\nback: `test`\n"))
-        self.assertEqual("build", back(StoryKind.STORY, "verdict: changes-requested\n"))
-        self.assertEqual("build", back(StoryKind.STORY, "verdict: changes-requested\nBack: build\n"))
-        self.assertEqual("test", back(StoryKind.JOURNEY, "verdict: changes-requested\n"))
-        self.assertEqual("test", back(StoryKind.ADOPT, "verdict: changes-requested\n"))
+        def back(kind, text, contract=49):
+            block = read_hand_over(text, StageName("judge"), Place("judge.md"), "S-1", ContractNumber(contract))
+            return workflow().judged_back(kind, block).value
+        self.assertEqual("test", back(StoryKind.STORY, "---\nverdict: changes-requested\nback: weak-test\n---\n"))
+        self.assertEqual("build", back(StoryKind.STORY, "---\nverdict: changes-requested\n---\n"))
+        self.assertEqual("build", back(StoryKind.STORY, "---\nverdict: changes-requested\nback: build\n---\n"),
+                         "a stage name is no refusal class in a block")
+        self.assertEqual("test", back(StoryKind.JOURNEY, "---\nverdict: changes-requested\n---\n"))
+        self.assertEqual("test", back(StoryKind.ADOPT, "---\nverdict: changes-requested\n---\n"))
+        # a judge's hand-over of an older contract named the stage on a line of its own
+        self.assertEqual("test", back(StoryKind.STORY, "verdict: changes-requested\nback: `test`\n", 48))
+        self.assertEqual("build", back(StoryKind.STORY, "verdict: changes-requested\nBack: build\n", 48))
 
     def test_every_refusal_class_has_exactly_one_route_per_kind_in_the_stage_table(self):
         for kind in StoryKind:

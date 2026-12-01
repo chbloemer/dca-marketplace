@@ -23,7 +23,10 @@ from .diff_lines import added_texts, place_of
 from .findings_files import append_findings, confirmed_defects, findings_path, findings_rows, FindingsRow
 from .journal_files import journal_events
 from .judge_rows_files import judge_rows
-from .run_marks import judged_of, verdict_in
+from .run_marks import judged_of
+from .hand_over_files import story_hand_over
+from ..pipeline.stage_rows import stage_of
+from ....domain.model.stage import Role
 from .signals import DOMAIN_CODE, SignalItem, journal_signal, latest_signal
 from ....domain.model.judge_rows import Closure, NextSeen, outcome_of, weighed
 
@@ -72,7 +75,8 @@ def record_verdict(runs: str, story_id: str, answered_places: typing.AbstractSet
     texts = added_texts(read_text(diff_path)) if os.path.isfile(diff_path) else {}
     rows = judge_rows(runs, story_id)
     cells = confirmed_defects(text)
-    written = judged_of(verdict_in(text))
+    judged = story_hand_over(runs, story_id, stage_of(Role.JUDGES))
+    written = judged_of(judged.verdict.value if judged is not None else "")
     items: typing.List[SignalItem] = []
     for row, cell in zip(rows, cells):
         code = DOMAIN_CODE.match(cell.defect or "")

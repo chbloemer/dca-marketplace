@@ -113,6 +113,18 @@ class Project:
 
 
 @contextlib.contextmanager
+def held_to(contract):
+    """The places read from a profile that declares <contract> — a hand-over of a story held to it is read as then."""
+    kept = dict(profiles.DECLARED)
+    profiles.DECLARED["contract"] = str(contract)
+    try:
+        yield
+    finally:
+        profiles.DECLARED.clear()
+        profiles.DECLARED.update(kept)
+
+
+@contextlib.contextmanager
 def project():
     """A project, and the process working in it — the pipeline reads its places relative to the project."""
     here = os.getcwd()

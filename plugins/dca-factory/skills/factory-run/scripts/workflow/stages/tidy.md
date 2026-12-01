@@ -24,6 +24,11 @@ sizes:
 shell:
 - git rm
 - git mv
+carries:
+- brief
+- needs_human
+- contradiction
+- applied
 ---
 
 # tidy
@@ -63,6 +68,12 @@ client script.
 ## The tidy file
 
 ```markdown
+---
+brief: <digest>                   (the runner writes it; keep it)
+needs_human:                      (a `- <story>-<nn>` line per decision record — only when the run must stop)
+contradiction:                    (only when the specification contradicting itself is why you ask)
+applied:                          (a `- <story>-<nn>` line per answered record you applied)
+---
 # Tidy — <story id>
 
 ## Moves
@@ -72,10 +83,6 @@ never type the list; write the move and why for each row)
 
 ## Left alone
 - <what you saw and did not change>: <why — outside the footprint, or a design question>
-
-## needs-human                    (only when the specification contradicts itself — otherwise leave it out)
-decision: <story>-<nn>
-contradiction: <what cannot all hold>
 ```
 
 No gate outcome here; no hand-over edited after the gate ran. Nothing to improve → empty `## Moves` with the reason:

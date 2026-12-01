@@ -8,6 +8,7 @@ import typing
 from ....building_blocks import Value
 from .story_words import Detail as Detail, StatusWord as StatusWord
 from .decision_record import RecordId
+from .hand_over import HandOverBlock
 from .stage import StageName
 from .story import StoryId
 from .verdict import CheckName, Finding, Said
@@ -128,19 +129,16 @@ class StoryMarks(Value):
     claimant: typing.Optional[Claimant]
 
 
-class HandOverText(Value):
-    """A stage's file of the story's current pass, as written."""
-
-    value: str
-
-
 class HandOverFacts(Value):
-    """A current stage file: its text, its `verdict:`, and the records its `## needs-human` names (None without
-    one)."""
+    """A current stage file, as its block says it: its `verdict:` as the run reads it, and the block itself — the records
+    it asks (None where it asks nobody), the answers it applied."""
 
-    text: HandOverText
     verdict: Judged
-    asks: typing.Optional[typing.Tuple[RecordId, ...]]
+    block: HandOverBlock
+
+    @property
+    def asks(self) -> typing.Optional[typing.Tuple[RecordId, ...]]:
+        return self.block.asks
 
 
 class GateReport(Value):

@@ -74,13 +74,6 @@ def stage_open(runs: str, story_id: str, stage: str) -> bool:
     return last == "stage-start"
 
 
-def verdict_in(text: str) -> str:
-    for line in text.splitlines():
-        if line.strip().lower().startswith("verdict:"):
-            return line.split(":", 1)[1].strip().strip("`\"' ").lower()
-    return ""
-
-
 def judged_of(word: str) -> Judged:
     """What a judge's `verdict:` word means — none written is missing, a word that is none of the three unknown."""
     if not word:

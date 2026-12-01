@@ -14,7 +14,8 @@ from .reach import ShellHead
 from .route import Around, Move, REVIEWED_KINDS, RouteStep, SKIP_REASONS
 from .stage import (Elsewhere, HandOver, RefusalClass, Role, Stage, StageName, StageText, StoryKind, Trait,
                     Window)
-from .story_state import Detail, HandOverText
+from .hand_over import HandOverBlock
+from .story_state import Detail
 from .workflow_rule import Written
 
 WORKFLOW_NAME = re.compile(r"[a-z][a-z0-9-]*")
@@ -245,15 +246,11 @@ class Workflow(AggregateRoot[WorkflowName]):
             return Next(taker, rule)
         return Next(here if self.elsewhere(refusal) is Elsewhere.ROUND else None, rule)
 
-    def refusal_named(self, writer: StageName, text: HandOverText) -> typing.Optional[RefusalClass]:
-        """The refusal class <writer>'s hand-over names on its `back:` line — None where it names none. A hand-over
+    def refusal_named(self, writer: StageName, hand_over: HandOverBlock) -> typing.Optional[RefusalClass]:
+        """The refusal class <writer>'s hand-over names in its block's `back:` — None where it names none. A hand-over
         written before the classes named the stage instead (`back: test`): read as the first class the writer may
         name that the table routes to that stage for a story."""
-        named = ""
-        for line in text.value.splitlines():
-            if line.strip().lower().startswith("back:"):
-                named = line.split(":", 1)[1].strip().strip("`\"' ").lower()
-                break
+        named = hand_over.back.value if hand_over.back is not None else ""
         if not named:
             return None
         known = next((r for r in RefusalClass if r.value == named), None)
@@ -508,7 +505,7 @@ class Workflow(AggregateRoot[WorkflowName]):
                 return stage
         return refused
 
-    def judged_back(self, kind: StoryKind, judge: HandOverText) -> StageName:
+    def judged_back(self, kind: StoryKind, judge: HandOverBlock) -> StageName:
         """Where the judge's `changes-requested` sends the story: where the table routes the refusal class its `back:`
         names (a code defect where it names none) — the judge never names a stage."""
         judges = self.role(Role.JUDGES)

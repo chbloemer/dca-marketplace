@@ -49,8 +49,8 @@ Checks by stage:
            makes checks mandatory: a required check that is not declared, not run or ran nothing fails
     test, build, tidy  a test file that existed before the story (recorded by the plan gate) still
            holds every line it had; a changed or removed one needs an answered decision of stage test
-    every stage  the story's decision records in its folder (`<story>/decisions/`): a `## needs-human`
-           section names one, an open one stops the story, an answered one is applied by the
+    every stage  the story's decision records in its folder (`<story>/decisions/`): a hand-over's
+           `needs_human:` names one, an open one stops the story, an answered one is applied by the
            stage that asked and then stamped `## Applied` here
 
 Where things are — one owner per place: `product/` is the people's (the description, the epics with

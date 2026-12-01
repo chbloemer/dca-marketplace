@@ -26,6 +26,11 @@ shell:
 - git apply --check
 - git rm
 - git mv
+carries:
+- brief
+- needs_human
+- contradiction
+- applied
 ---
 
 # test
@@ -71,6 +76,12 @@ Output: the test sources and `.dca-factory/runs/<story>/tests.md`. **No** produc
 nothing else from the file:
 
 ```markdown
+---
+brief: <digest>                   (the runner writes it; keep it)
+needs_human:                      (a `- <story>-<nn>` line per decision record — only when the run must stop)
+contradiction:                    (only when the specification contradicting itself is why you ask)
+applied:                          (a `- <story>-<nn>` line per answered record you applied)
+---
 # Tests — <story id>
 
 <!-- gate:tests -->

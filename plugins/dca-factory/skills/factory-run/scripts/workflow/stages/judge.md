@@ -15,6 +15,13 @@ raises:
 - code-defect
 - weak-test
 - test-defect
+carries:
+- brief
+- needs_human
+- contradiction
+- applied
+- verdict
+- back
 ---
 
 # judge
@@ -114,7 +121,7 @@ Then converge:
 | Verdict | Means | The run goes back to |
 |---|---|---|
 | `pass` | no blocking defect left | nowhere — the story is deliverable |
-| `changes-requested` | the code deviates from the plan or is wrong — or a test asserts less than its criterion | where the stage table sends the class `back:` names — a `code-defect` where it names none |
+| `changes-requested` | the code deviates from the plan or is wrong — or a test asserts less than its criterion | where the stage table sends the class the block's `back:` names — a `code-defect` where it names none |
 | `story-conflict` | the **plan or the story itself** was wrong: a criterion contradicts another, the design cannot meet it, or meeting it would need a decision nobody took | the story — a human, never the build stage |
 
 - Only `blocker` and `major` prevent `pass`. Rank: a review that finds something everywhere is ignored; `minor` is
@@ -128,7 +135,7 @@ Then converge:
     a snapshot and its reload, a remote answer and the step that confirms it (`domain-invariant:`);
   - a result encoding three or more outcomes as flags or nullables a caller must decode, an impossible combination
     representable (`domain-concept:`) — found-or-not as one nullable is two outcomes, not this.
-- `story-conflict` is a decision record (what every stage is told): `## needs-human` names it; its `stage:` is the
+- `story-conflict` is a decision record (what every stage is told): `needs_human:` names it; its `stage:` is the
   stage that **applies** the answer — `plan` when story or plan change, `test` when an agreed expectation changes;
   `## Question` says the judge asked. The run resumes there.
 - Never resolve a `story-conflict` by quietly reinterpreting the criterion: the story then describes something the
@@ -137,11 +144,15 @@ Then converge:
 ## The judge file
 
 ```markdown
+---
+brief: <digest>                   (the runner writes it; keep it)
+needs_human:                      (a `- <story>-<nn>` line per decision record — only when the run must stop)
+contradiction:                    (only when the specification contradicting itself is why you ask)
+applied:                          (a `- <story>-<nn>` line per answered record you applied)
+verdict:                          (pass | changes-requested | story-conflict)
+back:                             (only when a confirmed defect is no code defect — see below)
+---
 # Judge — <story id>
-
-## Verdict
-verdict: <pass | changes-requested | story-conflict>
-back: <class>                     (only when a confirmed defect is no code defect — see below)
 
 ## Perspectives covered
 - <perspective>: reviews/<perspective>.md (<carrier>) | in-session — <why there was no file> | not covered — <why>
@@ -163,9 +174,9 @@ back: <class>                     (only when a confirmed defect is no code defec
 - The DDD perspective's domain-model defects start their Defect cell with `domain-concept:`, `domain-boundary:`,
   `domain-invariant:` or `domain-term:`.
 - **Where the round goes.** Each confirmed defect has a class (`## Where a finding goes`); `changes-requested` names
-  under the verdict, as `back: <class>`, the class of the one whose stage comes first in the run order — a test that
+  in the block's `back:` the class of the one whose stage comes first in the run order — a test that
   asserts less than its criterion or proves it only nominally is a `weak-test`, a test failing for its own code a
-  `test-defect`. The stages after it follow for the defects beside it. Code defects alone → no `back:` line.
+  `test-defect`. The stages after it follow for the defects beside it. Code defects alone → `back:` stays empty.
 - `## Changed tests` in the plan: each changed test's new assertion follows from its backing line and nothing else in
   it changed; expecting more or other is `major`.
 - Repeat round: account for **every** defect the previous verdict confirmed before judging anew — fixed (with the

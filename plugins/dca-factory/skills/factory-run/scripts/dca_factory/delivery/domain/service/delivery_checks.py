@@ -127,7 +127,7 @@ class DeliveryChecks(DomainService):
         if facts.unreadable is not None:
             return (DOCUMENTED.fail(Said(facts.unreadable.value)),)
         if facts.asks:
-            return (DOCUMENTED.fail(Said(f"{where}: the stage stopped with a needs-human section — read it and "
+            return (DOCUMENTED.fail(Said(f"{where}: the stage stopped with a question (`needs_human:`) — read it and "
                                          f"decide")),)
         found = []
         if facts.missing:
@@ -160,7 +160,7 @@ class DeliveryChecks(DomainService):
                                        f"no glossary")),)
         if facts.missing:
             return (GLOSSARY.fail(Said(
-                f"proposed but neither in a glossary nor named as open under `## Not documented`: "
+                f"proposed but neither in a glossary nor named as open in the document hand-over's `undocumented:`: "
                 f"{', '.join(m.value for m in facts.missing)} — a term the code uses and no glossary defines is "
                 f"private vocabulary (a term is found by the word before the parenthesis or the word inside it, case "
                 f"aside)")),)

@@ -1,5 +1,5 @@
-"""What a run reads from a project's files the way the gate does: a story's verdict, a stage file's needs-human
-section, the decision records still open beside a story."""
+"""What a run reads from a project's files the way the gate does: a story's verdict, the questions a hand-over's block
+asks, the decision records still open beside a story."""
 
 from __future__ import annotations
 
@@ -8,26 +8,38 @@ import re
 import typing
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from .....sharedkernel.adapter.outgoing.profile.profile_files import place, shown
-from .decision_record_files import decisions_store, needs_human_ids, record_path
+from .decision_record_files import decisions_store, record_path
+from .hand_over_files import hand_over_at, story_hand_over
 from .story_layout import find_story
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
-from .run_marks import verdict_in
-from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
+from ..pipeline.stage_rows import stage_files, stage_of
+from ....domain.model.hand_over import HandOverBlock
+from ....domain.model.stage import Role, StageName
+
+
+def hand_over_in(path: str, story_id: typing.Optional[str] = None) -> typing.Optional[HandOverBlock]:
+    """The hand-over at <path> — `<runs>/<story>/<file>`, the stage the one whose file it is — as the one parser reads
+    it; None where there is none or no stage writes such a file."""
+    stage = next((name for name, file in stage_files().items() if file == os.path.basename(path)), None)
+    if stage is None:
+        return None
+    return hand_over_at(path, StageName(stage), story_id or os.path.basename(os.path.dirname(path)))
 
 
 def verdict_of_story(runs: str, story_id: str) -> str:
-    path = os.path.join(runs, story_id, "judge.md")
-    return verdict_in(read_text(path)) if os.path.isfile(path) else ""
+    block = story_hand_over(runs, story_id, stage_of(Role.JUDGES))
+    return block.verdict.value if block is not None else ""
 
 
 def needs_human_lines(path: str, story_id: typing.Optional[str] = None) -> typing.Optional[typing.List[str]]:
-    """`<id>\\t<stage>\\t<record path>` for every decision the file's needs-human section names; None when it
+    """`<id>\t<stage>\t<record path>` for every decision the hand-over's block asks (`needs_human:`); None when it
     asks nobody. The record lives beside the story, so the story's id says where to look."""
-    ids = needs_human_ids(read_text(path)) if os.path.isfile(path) else None
-    if ids is None:
+    block = hand_over_in(path, story_id)
+    if block is None or block.asks is None:
         return None
     lines: typing.List[str] = []
-    for decision_id in ids:
+    for asked in block.asks:
+        decision_id = asked.value
         record, stage = "", ""
         try:
             record = record_path(story_id, decision_id) if story_id else ""
@@ -43,15 +55,9 @@ def needs_human_lines(path: str, story_id: typing.Optional[str] = None) -> typin
 
 
 def contradiction_in(path: str) -> typing.Optional[str]:
-    """What the hand-over's needs-human section says cannot all hold (`contradiction: …`) — None where it names no
-    contradiction, or has no such section."""
-    if not os.path.isfile(path):
-        return None
-    for line in section_of(read_text(path), "needs-human") or []:
-        text = line.strip()
-        if text.lower().startswith("contradiction:"):
-            return text.split(":", 1)[1].strip() or "named, not said"
-    return None
+    """What the hand-over's block says cannot all hold (`contradiction:`) — None where it names none."""
+    block = hand_over_in(path)
+    return block.contradiction.value if block is not None and block.contradiction is not None else None
 
 
 def open_decision_files(cwd: str, story_id: str) -> typing.List[str]:

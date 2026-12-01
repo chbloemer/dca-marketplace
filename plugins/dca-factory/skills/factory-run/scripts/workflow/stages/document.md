@@ -17,6 +17,13 @@ commands:
 sizes:
 - judge.md
 - document.md
+carries:
+- brief
+- needs_human
+- contradiction
+- applied
+- documents
+- undocumented
 ---
 
 # document
@@ -50,29 +57,32 @@ exactly that form, keep the section. **Checkable** statements only.
 ## The document file
 
 ```markdown
+---
+brief: <digest>                   (the runner writes it; keep it)
+needs_human:                      (a `- <story>-<nn>` line per decision record — only when the run must stop)
+contradiction:                    (only when the specification contradicting itself is why you ask)
+applied:                          (a `- <story>-<nn>` line per answered record you applied)
+documents:                        (each document updated, indented: `<path from the project root>: <how verified>`)
+undocumented:                     (each proposed term left open, indented: `<term>: <what it waits for>`)
+---
 # Document — <story id>
 
 ## Glossary
 | Term | Context | Added or changed | Definition source |
 
-## Documents updated
-| File | What changed | Verified by |
-
 ## Not documented
-- <thing>: <why, and what it waits for>           (one line each)
+- <thing>: <why, and what it waits for>           (one line each — for the reader; a term left open is in the block)
 
 ## Paths                           (written by the pipeline — the paths you may cite, in this form; keep it)
 - `<path from the project root>`
-
-## needs-human                     (only when the run must stop — otherwise leave the heading out)
 ```
 
-- Fill the tables, run the gate once, fix exactly what it refuses. A size `gate:note` is information only.
-- `Verified by`: the file read or command run; a row without it is a claim. Cite a path from the project root with
-  its line (`src/main/java/com/example/billing/domain/model/BookId.java:8`, never `BookId.java:8`) — the gate resolves
-  each one.
-- Never list `document.md` itself under `## Documents updated`.
-- Nothing to list → one row with `—` in the first column and, under `Verified by`, what you read to know it.
+- Fill the block and the table, run the gate once, fix exactly what it refuses. A size `gate:note` is information only.
+- A document entry's value is the file read or the command run; an entry without it is a claim. Its key is a path from
+  the project root (`src/main/java/com/example/billing/domain/model/BookId.java`, never `BookId.java`) — the gate
+  resolves each one.
+- Never list `document.md` itself under `documents:`.
+- Nothing updated → one entry `none: <what you read to know it>`.
 
 ## Do not
 

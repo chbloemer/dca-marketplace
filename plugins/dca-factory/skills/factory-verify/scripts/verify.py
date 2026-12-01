@@ -496,7 +496,7 @@ printf '<testsuite><testcase classname="%s" name="%s"><failure>x</failure></test
 """
 PACKAGED_PROFILE = ("compile: true\ntest: sh my.sh src/test/java\ntest.pages: sh my.sh src/test-pages/java\n"
                     "filterFlag: --select\nfilterFormat: \"{class}#{method}\"\n")
-PACKAGED_SOURCES = (("my.sh", PACKAGED_RUN), ("unrelated.txt", "a\n"), (".dca-factory/runs/STORY-1/judge.md", "verdict: pass\n"),
+PACKAGED_SOURCES = (("my.sh", PACKAGED_RUN), ("unrelated.txt", "a\n"), (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n"),
                     ("src/main/java/com/example/tasks/Widget.java", "class Widget { String s = \"shown\"; }\n"),
                     (".dca-factory/runs/STORY-1/breaks/com.example.WidgetPageTest--showsTheThing.patch", BREAK_NOTHING))
 
@@ -745,7 +745,21 @@ at: 2026-09-22T21:00:00Z
 rationale: archived is history, not inventory.
 """
 
-PLAN_ASKING = """# Plan — STORY-1
+PLAN_ASKING = """---
+needs_human:
+- STORY-1-01
+---
+# Plan — STORY-1
+
+## Context
+## Changes
+## Acceptance criteria
+
+Does an archived thing count? See the record.
+"""
+
+#: The same question as a plan of a contract before the block wrote it — read by its section (`profile: contract: 48`).
+PLAN_ASKING_OLDER = """# Plan — STORY-1
 
 ## Context
 ## Changes
@@ -756,7 +770,11 @@ decision: STORY-1-01
 Does an archived thing count? See the record.
 """
 
-PLAN_APPLIED = """# Plan — STORY-1
+PLAN_APPLIED = """---
+applied:
+- STORY-1-01
+---
+# Plan — STORY-1
 
 ## Context
 Decision STORY-1-01 answered b: archived things are hidden — the read model filters them.
@@ -768,13 +786,13 @@ Decision STORY-1-01 answered b: archived things are hidden — the read model fi
 #: A judge's story conflict whose answer lands in the test stage.
 CONFLICT = DECISION.replace("stage: plan", "stage: test").replace(
     "# Does an archived thing count?", "# May the agreed test of shows-the-thing change?")
-JUDGE_CONFLICT = """# Judge — STORY-1
-
-## Verdict
+JUDGE_CONFLICT = """---
 verdict: story-conflict
+needs_human:
+- STORY-1-01
+---
+# Judge — STORY-1
 
-## needs-human
-decision: STORY-1-01
 The judge asks whether an agreed expectation may change; the test stage applies the answer.
 """
 TECH = """# Widgets — technical decisions
@@ -829,7 +847,8 @@ No accounts; one person per installation.
 
 Sharing things with others.
 """
-TESTS_ON_DECISION = TESTS + "\nDecision STORY-1-01 answered b: the expectation of shows-the-thing changed.\n"
+TESTS_ON_DECISION = ("---\napplied:\n- STORY-1-01\n---\n" + TESTS
+                     + "\nDecision STORY-1-01 answered b: the expectation of shows-the-thing changed.\n")
 
 
 def record_file(name):
@@ -1072,19 +1091,17 @@ def schedule_of(gate, root):
     return rows, nxt, wait, listing.stdout + listing.stderr
 
 
-DOCUMENT = """# Document — STORY-1
+DOCUMENT = """---
+documents:
+  README.md: read `README.md:1`
+---
+# Document — STORY-1
 
 ## Glossary
 
 | Term | Context | Added or changed | Definition source |
 |---|---|---|---|
 | Thing | Widgets | added | `docs/context-map.md:3` — the context's own description |
-
-## Documents updated
-
-| File | What changed | Verified by |
-|---|---|---|
-| `README.md` | one sentence about the thing | read `README.md:1` |
 """
 
 
@@ -1240,7 +1257,7 @@ def build_project(root, *, epic=EPIC, story=STORY, tests=TESTS, profile=PROFILE,
     if document is not None:
         # a document stage comes after a whole pass: every stage's file, a judge's pass, the story as planned
         for name, content in (("plan.md", "# Plan\n"), ("build.md", "# Build\n"), ("tidy.md", "# Tidy\n"),
-                              ("judge.md", "## Verdict\nverdict: pass\n"), ("tests.md", TESTS)):
+                              ("judge.md", "---\nverdict: pass\n---\n"), ("tests.md", TESTS)):
             if not os.path.isfile(os.path.join(root, ".dca-factory/runs/STORY-1", name)):
                 write(".dca-factory/runs/STORY-1/" + name, content)
         if not os.path.isfile(os.path.join(root, ".dca-factory/evidence/STORY-1/.story-digest")):
@@ -1450,8 +1467,13 @@ def read_snapshot(path):
         pass
     return entries
 
+#: A stand-in sets one field of a hand-over's block, as a model does: the line added before the block's closing `---`
+#: (a later line of a key wins), the block written where the file has none. `block_field <file> "<key>: <value>"`.
+BLOCK_FIELD = r"""block_field() { if [ "$(head -n 1 "$1" 2>/dev/null)" = "---" ]; then awk -v l="$2" 'NR > 1 && !d && $0 == "---" { print l; d = 1 } { print }' "$1" > "$1.$$" && mv "$1.$$" "$1"; else { printf -- '---\n%s\n---\n' "$2"; cat "$1" 2>/dev/null; } > "$1.$$" && mv "$1.$$" "$1"; fi; }
+"""
+
 #: What a model does after reading its brief, done for a stand-in after it ran: each hand-over it wrote or changed, of
-#: the stage it stands in for (every stage of a window) the runner gave a brief, begins with the line naming it
+#: the stage it stands in for (every stage of a window) the runner gave a brief, names it in its block
 #: (`brief: <digest>`, GATE-BRIEF) — unless it names one already. `BEFORE_BRIEF` notes the hand-overs as they were.
 BEFORE_BRIEF = r"""_r="$FACTORY_RUNS/$FACTORY_STORY"; _pre=""
 for _h in "$_r"/*.md; do [ -f "$_h" ] && _pre="$_pre $(basename "$_h"):$(cksum < "$_h" | cut -d' ' -f1)"; done"""
@@ -1463,7 +1485,7 @@ for _d in "$_b"/*.digest; do
   _h="$_r/$_f"
   [ -f "$_h" ] || continue
   case " $_pre " in *" $_f:$(cksum < "$_h" | cut -d' ' -f1) "*) continue ;; esac
-  if ! grep -q '^brief:' "$_h"; then { printf 'brief: %s\n' "$(cat "$_d")"; cat "$_h"; } > "$_h.$$" && mv "$_h.$$" "$_h"; fi
+  grep -q '^brief: [0-9a-f]' "$_h" || block_field "$_h" "brief: $(cat "$_d")"
 done"""
 
 
@@ -1472,7 +1494,7 @@ def briefed(env):
     by `NAME_BRIEF`, the stand-in's exit kept; not where FIXTURE_NO_BRIEF says the stand-in reads no brief."""
     if not env or env.get("FIXTURE_NO_BRIEF"):
         return env
-    return dict(env, **{key: f"{BEFORE_BRIEF}\n( {env[key]}\n); _c=$?\n{NAME_BRIEF}\nexit $_c"
+    return dict(env, **{key: f"{BLOCK_FIELD}{BEFORE_BRIEF}\n( {env[key]}\n); _c=$?\n{NAME_BRIEF}\nexit $_c"
                         for key in ("FACTORY_TOOL_CMD", "FIXTURE_STAND_IN")
                         if env.get(key) and not (key == "FIXTURE_STAND_IN" and env[key].endswith(".sh"))})
 
@@ -1962,7 +1984,7 @@ def verify_runner(runner, verbose=False):
         '  build) printf "## Changed\\n## Deviations from the plan\\n## Files\\n"; '
         '    for s in $(cat "$FIXTURE_GREEN" 2>/dev/null); do printf -- "- green/%s\\n" "$s"; done ;; '
         '  tidy) printf "## Moves\\n## Left alone\\n## Files\\n" ;; '
-        '  judge) printf "## Verdict\\nverdict: pass\\n" ;; '
+        '  judge) printf -- "---\\nverdict: pass\\n---\\n" ;; '
         '  document) printf "## Glossary\\n" ;; '
         'esac > ".dca-factory/runs/STORY-1/$f"; '
         # red until the build stage, as a real run is: the test gate must see them fail
@@ -2154,7 +2176,7 @@ def verify_runner(runner, verbose=False):
     # 1b''. --shared-verifier: judge and document in one process, the document gate re-checked by the runner
     verifier_cmd = ('if [ "$FACTORY_STAGE" = verifier ]; then '
                     'if [ -n "${FIXTURE_VERDICT:-}" ]; then mkdir -p .dca-factory/runs/STORY-1; '
-                    'printf "## Verdict\\nverdict: %s\\n" "$FIXTURE_VERDICT" > .dca-factory/runs/STORY-1/judge.md; '
+                    'printf -- "---\\nverdict: %s\\n---\\n" "$FIXTURE_VERDICT" > .dca-factory/runs/STORY-1/judge.md; '
                     'else FACTORY_STAGE=judge sh -c "$FIXTURE_STAND_IN"; fi; '
                     'if grep -q "verdict: pass" .dca-factory/runs/STORY-1/judge.md && [ -z "${FIXTURE_NO_DOCUMENT:-}" ]; then '
                     '"$FIXTURE_PY" .agents/factory/factory-cli.py --document-skeleton STORY-1 >/dev/null; '
@@ -2234,7 +2256,7 @@ def verify_runner(runner, verbose=False):
     # 1b-back. a judge that sends the story back for a test defect: the run goes to the test stage, not the build
     back_judge = ('if [ "$FACTORY_STAGE" = judge ] || [ "$FACTORY_STAGE" = verifier ]; then '
                   'if [ ! -f judged-once ]; then : > judged-once; mkdir -p .dca-factory/runs/STORY-1; '
-                  'printf "## Verdict\\nverdict: changes-requested\\nback: test\\n" > .dca-factory/runs/STORY-1/judge.md; '
+                  'printf -- "---\\nverdict: changes-requested\\nback: weak-test\\n---\\n" > .dca-factory/runs/STORY-1/judge.md; '
                   'else was=$FACTORY_STAGE; FACTORY_STAGE=judge sh -c "$FIXTURE_STAND_IN"; '
                   'if [ "$was" = verifier ]; then FACTORY_STAGE=document sh -c "$FIXTURE_STAND_IN"; fi; fi; '
                   'else if [ "$FACTORY_STAGE" = test ]; then printf "%s\\n" "$FACTORY_PROMPT" >> prompts.txt; fi; '
@@ -2287,7 +2309,7 @@ def verify_runner(runner, verbose=False):
     # window did not run is no `same` write after the tests (WP-111)
     back_shared = ('if [ "$FACTORY_STAGE" = verifier ]; then '
                    'if [ ! -f judged-once ]; then : > judged-once; '
-                   'printf "## Verdict\\nverdict: changes-requested\\nback: test\\n" > .dca-factory/runs/STORY-1/judge.md; '
+                   'printf -- "---\\nverdict: changes-requested\\nback: weak-test\\n---\\n" > .dca-factory/runs/STORY-1/judge.md; '
                    'else FACTORY_STAGE=judge sh -c "$FIXTURE_STAND_IN"; '
                    '"$FIXTURE_PY" .agents/factory/factory-cli.py --document-skeleton STORY-1 >/dev/null; '
                    'FACTORY_STAGE=document sh -c "$FIXTURE_STAND_IN"; fi; '
@@ -2424,7 +2446,7 @@ def verify_runner(runner, verbose=False):
                    # the first pass hands over a build.md on a brief it was not given — refused; the round writes it
                    # again (a file it left unlisted the gate lists itself)
                    'if [ ! -f \"$FIXTURE_HOME/built-once\" ]; then : > \"$FIXTURE_HOME/built-once\"; mkdir -p src/main; echo "class Stray {}" > src/main/Stray.java; '
-                   'printf "brief: 000000000000\\n\\n## Changed\\n" > .dca-factory/runs/STORY-1/build.md; fi; '
+                   'printf -- "---\\nbrief: 000000000000\\n---\\n\\n## Changed\\n" > .dca-factory/runs/STORY-1/build.md; fi; '
                    'else sh -c "$FIXTURE_STAND_IN"; fi')
     for root in throwaway():
         build_project(root)
@@ -2489,14 +2511,15 @@ def verify_runner(runner, verbose=False):
 
     # 1b-buildback. the build stage finds a defect in a test's own code (not in what it asserts): it writes
     # `back: test`, and the round goes to the test stage — no human asked, the break proves the repair
-    buildback_cmd = ('if [ "$FACTORY_STAGE" = build ] && [ ! -f sent-back ]; then : > sent-back; '
-                     'sh -c "$FIXTURE_STAND_IN"; printf "\\n## Back to the test stage\\nback: test\\n'
+    buildback_cmd = (BLOCK_FIELD + 'if [ "$FACTORY_STAGE" = build ] && [ ! -f sent-back ]; then : > sent-back; '
+                     'sh -c "$FIXTURE_STAND_IN"; printf "\\n## Back to the test stage\\n'
                      'The page object cannot match any entry; what the test asserts is unchanged.\\n" >> .dca-factory/runs/STORY-1/build.md; '
+                     'block_field .dca-factory/runs/STORY-1/build.md "back: test-defect"; '
                      'elif [ "$FACTORY_STAGE" = builder ]; then '
                      'for s in plan test build tidy; do case "$FACTORY_PROMPT" in *"brief/$s.md"*) '
                      'FACTORY_STAGE=$s sh -c "$FIXTURE_STAND_IN"; '
                      'if [ "$s" = test ]; then "$FIXTURE_PY" .agents/factory/story-gate.py --story STORY-1 --stage test >/dev/null; fi ;; esac; done; '
-                     'if [ ! -f sent-back ]; then : > sent-back; printf "\\nback: test\\n" >> .dca-factory/runs/STORY-1/build.md; fi; '
+                     'if [ ! -f sent-back ]; then : > sent-back; block_field .dca-factory/runs/STORY-1/build.md "back: test-defect"; fi; '
                      'else if [ "$FACTORY_STAGE" = test ]; then printf "%s\\n" "$FACTORY_PROMPT" >> test-prompts.txt; fi; '
                      'sh -c "$FIXTURE_STAND_IN"; fi')
     for _ in one_shard():
@@ -2551,11 +2574,11 @@ def verify_runner(runner, verbose=False):
         # — build.md still carries the finding's `back: test`; its test gate ran after its build gate. That round
         # converged; sending the story back again would find nothing to do, three times, and end in needs-human (bench
         # 2026-10-01).
-        resolved_cmd = ('if [ "$FACTORY_STAGE" = builder ]; then '
+        resolved_cmd = (BLOCK_FIELD + 'if [ "$FACTORY_STAGE" = builder ]; then '
                         'for s in plan test build; do case "$FACTORY_PROMPT" in *"brief/$s.md"*) '
                         'FACTORY_STAGE=$s sh -c "$FIXTURE_STAND_IN"; '
                         'if [ "$s" = test ]; then "$FIXTURE_PY" .agents/factory/story-gate.py --story STORY-1 --stage test >/dev/null; fi; '
-                        'if [ "$s" = build ]; then printf "\\n## Back to the test stage\\nback: test\\n" >> .dca-factory/runs/STORY-1/build.md; '
+                        'if [ "$s" = build ]; then block_field .dca-factory/runs/STORY-1/build.md "back: test-defect"; '
                         '"$FIXTURE_PY" .agents/factory/story-gate.py --story STORY-1 --stage build >/dev/null; '
                         '"$FIXTURE_PY" .agents/factory/story-gate.py --story STORY-1 --stage test >/dev/null; '
                         '"$FIXTURE_PY" .agents/factory/story-gate.py --story STORY-1 --stage build >/dev/null; fi ;; '
@@ -2655,7 +2678,7 @@ def verify_runner(runner, verbose=False):
         digest = read_or_empty(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "brief", "plan.digest")).strip()
         plan = read_or_empty(os.path.join(root, ".dca-factory", "runs", "STORY-1", "plan.md"))
         check("brief: a skeleton the stage filled in begins with the brief the stage was given, and its gate holds it",
-              bool(digest) and plan.startswith(f"brief: {digest}\n\n# Plan") and "plan.md names no brief" not in output
+              bool(digest) and plan.startswith(f"---\nbrief: {digest}\n") and "plan.md names no brief" not in output
               and "tests.md names no brief" in output,
               [plan[:80]] + [l for l in output.splitlines() if "brief" in l][:3])
 
@@ -2695,14 +2718,14 @@ def verify_runner(runner, verbose=False):
     for root in throwaway():
         build_project(root)
         copy_scripts(runner, root)
-        escalating = ('mkdir -p .dca-factory/runs/STORY-1; printf "## Context\\n## Changes\\n'
-                      '## Acceptance criteria\\n## needs-human\\nSomeone must decide.\\n" '
+        escalating = ('mkdir -p .dca-factory/runs/STORY-1; printf -- "---\\nneeds_human:\\n- STORY-1-01\\n---\\n'
+                      '## Context\\n## Changes\\n## Acceptance criteria\\nSomeone must decide.\\n" '
                       '> .dca-factory/runs/STORY-1/plan.md')
         code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--tool", "stand-in",
                                   env={"FACTORY_TOOL_CMD": escalating})
         stages = [line.split()[2] for line in output.splitlines() if line.startswith("── stage ")]
-        check("runner: a stage that ends with needs-human stops the run",
-              code != 0 and stages == ["plan"] and "needs-human" in output,
+        check("runner: a stage whose block asks a person (`needs_human:`) stops the run",
+              code != 0 and stages == ["plan"] and "needs_human:" in output,
               f"stages that ran: {stages}, exit {code}")
 
     # 1d1. a bare needs-human heading from the template is not an escalation
@@ -2715,14 +2738,22 @@ def verify_runner(runner, verbose=False):
                                   env={"FACTORY_TOOL_CMD": bare})
         stages = [line.split()[2] for line in output.splitlines() if line.startswith("── stage ")]
         check("runner: an empty needs-human heading does not stop the run",
-              stages[:2] == ["plan", "test"] and "ends with a needs-human section" not in output,
+              stages[:2] == ["plan", "test"] and "asks a person" not in output,
               f"stages that ran: {stages}")
         bare = bare.replace("(none)", "None.")
         code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in",
                                   env={"FACTORY_TOOL_CMD": bare})
         stages = [line.split()[2] for line in output.splitlines() if line.startswith("── stage ")]
         check("runner: a needs-human heading that says `None.` does not stop the run",
-              stages[:2] == ["plan", "test"] and "ends with a needs-human section" not in output,
+              stages[:2] == ["plan", "test"] and "asks a person" not in output,
+              f"stages that ran: {stages}")
+        blocked = ('mkdir -p .dca-factory/runs/STORY-1; printf -- "---\\nneeds_human: None.\\n---\\n## Context\\n'
+                   '## Changes\\n## Acceptance criteria\\n" > .dca-factory/runs/STORY-1/plan.md')
+        code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in",
+                                  env={"FACTORY_TOOL_CMD": blocked})
+        stages = [line.split()[2] for line in output.splitlines() if line.startswith("── stage ")]
+        check("runner: a block whose `needs_human:` holds `None.` names no record and stops nothing",
+              stages[:2] == ["plan", "test"] and "asks a person" not in output,
               f"stages that ran: {stages}")
 
     # 1d3. `run --story` without --from starts where the story's files say, never at plan by default
@@ -2987,7 +3018,7 @@ case "$FACTORY_STAGE" in
   test) cat fixture/tests.md > "$d/tests.md" ;;
   build) printf '## Changed\\n\\n## Files\\n' > "$d/build.md" ;;
   tidy) printf '## Moves\\n\\n## Files\\n' > "$d/tidy.md" ;;
-  judge) printf '## Verdict\\nverdict: pass\\n' > "$d/judge.md" ;;
+  judge) printf -- '---\\nverdict: pass\\n---\\n' > "$d/judge.md" ;;
   document) printf '## Glossary\\n' > "$d/document.md" ;;
 esac
 [ -n "${FIXTURE_USAGE:-}" ] && printf '%s' "$FIXTURE_USAGE"
@@ -3084,9 +3115,9 @@ exit 0
             "  build) printf '## Changed\\n\\n## Files\\n' > \"$d/build.md\" ;;",
             "  build) mkdir -p product/epics/sample/STORY-2/decisions; printf -- '---\\nid: STORY-2-01\\nstory: "
             "STORY-2\\nstage: build\\n---\\n\\n# Which holds?\\n\\n## Question\\nThe test and the "
-            "criterion disagree.\\n' > product/epics/sample/STORY-2/decisions/01.md; printf '## Changed\\n\\n"
-            "## needs-human\\ndecision: STORY-2-01\\ncontradiction: the criterion shows three, its test "
-            "expects two\\n' > \"$d/build.md\" ;;")
+            "criterion disagree.\\n' > product/epics/sample/STORY-2/decisions/01.md; printf -- '---\\nneeds_human:\\n"
+            "- STORY-2-01\\ncontradiction: the criterion shows three, its test expects two\\n---\\n## Changed\\n' "
+            "> \"$d/build.md\" ;;")
         with open(os.path.join(root, "stand-in.sh"), "w", encoding="utf-8", newline="\n") as handle:
             handle.write(stand_in)
         code, output = run_runner(runner, root, "run", "--story", "STORY-2", "--separate-stages", env=env)
@@ -3222,10 +3253,10 @@ exit 0
     for root in throwaway():
         env = backlog_fixture(root)
         stand_in = open(os.path.join(root, "stand-in.sh"), encoding="utf-8").read().replace(
-            "  judge) printf '## Verdict\\nverdict: pass\\n' > \"$d/judge.md\" ;;",
+            "  judge) printf -- '---\\nverdict: pass\\n---\\n' > \"$d/judge.md\" ;;",
             "  judge) echo \"$FACTORY_PROMPT\" >> judge-prompts.log; "
-            "if [ -f \"$d/.judge-previous.md\" ]; then printf '## Verdict\\nverdict: pass\\n' > \"$d/judge.md\"; "
-            "else printf '## Verdict\\nverdict: changes-requested\\n' > \"$d/judge.md\"; fi ;;")
+            "if [ -f \"$d/.judge-previous.md\" ]; then printf -- '---\\nverdict: pass\\n---\\n' > \"$d/judge.md\"; "
+            "else printf -- '---\\nverdict: changes-requested\\n---\\n' > \"$d/judge.md\"; fi ;;")
         with open(os.path.join(root, "stand-in.sh"), "w", encoding="utf-8", newline="\n") as handle:
             handle.write(stand_in)
         code, output = run_runner(runner, root, "run", "--story", "STORY-2", "--tool", "stand-in", env=env)
@@ -3245,7 +3276,7 @@ exit 0
         with open(os.path.join(root, "fixture", "conflict.md"), "w", encoding="utf-8") as handle:
             handle.write(CONFLICT.replace("STORY-1", "STORY-2"))
         stand_in = open(os.path.join(root, "stand-in.sh"), encoding="utf-8").read().replace(
-            "  judge) printf '## Verdict\\nverdict: pass\\n' > \"$d/judge.md\" ;;",
+            "  judge) printf -- '---\\nverdict: pass\\n---\\n' > \"$d/judge.md\" ;;",
             "  judge) mkdir -p product/epics/sample/STORY-2/decisions; cat fixture/conflict.md > product/epics/sample/STORY-2/decisions/01.md; "
             "cat fixture/judge-conflict.md > \"$d/judge.md\" ;;")
         with open(os.path.join(root, "stand-in.sh"), "w", encoding="utf-8", newline="\n") as handle:
@@ -3656,7 +3687,7 @@ exit 0
             handle.write("class Added {}\n")
         os.remove(os.path.join(root, "README.md"))
         run_runner(runner, root, "run", "--story", "STORY-1", "--tool", "stand-in", "--from", "judge",
-                   env={"FACTORY_TOOL_CMD": 'mkdir -p .dca-factory/runs/STORY-1; printf "## Verdict\\nverdict: pass\\n" '
+                   env={"FACTORY_TOOL_CMD": 'mkdir -p .dca-factory/runs/STORY-1; printf -- "---\\nverdict: pass\\n---\\n" '
                                             '> .dca-factory/runs/STORY-1/judge.md'})
         snap = read_snapshot(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "tree-before-judge.txt"))
         check("snapshot: a file inside a directory this run added is hashed, not skipped",
@@ -3673,7 +3704,7 @@ exit 0
         code, output = run_runner(
             runner, root, "run", "--story", "STORY-1", "--tool", "stand-in", "--from", "judge",
             env={"FACTORY_SHA256": "none",
-                 "FACTORY_TOOL_CMD": 'mkdir -p .dca-factory/runs/STORY-1; printf "## Verdict\\nverdict: pass\\n" '
+                 "FACTORY_TOOL_CMD": 'mkdir -p .dca-factory/runs/STORY-1; printf -- "---\\nverdict: pass\\n---\\n" '
                                      '> .dca-factory/runs/STORY-1/judge.md'})
         tree = os.path.join(root, ".dca-factory", "evidence", "STORY-1", "tree-before-judge.txt")
         first = open(tree, encoding="utf-8").readline().strip() if os.path.isfile(tree) else ""
@@ -3772,7 +3803,7 @@ exit 0
         for root in throwaway():
             os.makedirs(os.path.join(root, ".dca-factory", "runs", "STORY-1"))
             with open(os.path.join(root, ".dca-factory", "runs", "STORY-1", "judge.md"), "w", encoding="utf-8") as handle:
-                handle.write(f"# Judge\n\n## Verdict\nverdict: {verdict}\n")
+                handle.write(f"---\nverdict: {verdict}\n---\n# Judge\n\n")
             code, output = run_runner(
                 runner, root, "run", "--story", "STORY-1", "--tool", "claude", "--dry-run",
                 env={"FACTORY_VERIFY_VERDICT": "1"})
@@ -5136,9 +5167,9 @@ def verify_setup(runner, verbose=False):
               and cli(root, "--model", "claude", "tidy")[1] == "haiku" and cli(root, "--model", "claude", "build")[1] == "sonnet"
               and cli(root, "--model", "codex", "build")[1] == "",
               f"{heads}; {cli(root, '--carriers')[1]!r}; {cli(root, '--model', 'claude', 'tidy')[1]!r}")
-        write_file(root, ".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: `changes-requested`\n")
-        write_file(root, ".dca-factory/runs/STORY-1/build.md", "# Build\n\n## needs-human\n- decision: STORY-1-01. The browser…\n")
-        write_file(root, ".dca-factory/runs/STORY-1/tidy.md", "# Tidy\n\n## needs-human\n(none)\n")
+        write_file(root, ".dca-factory/runs/STORY-1/judge.md", "---\nverdict: `changes-requested`\n---\n")
+        write_file(root, ".dca-factory/runs/STORY-1/build.md", "---\nneeds_human:\n- STORY-1-01\n---\n# Build\n\nThe browser…\n")
+        write_file(root, ".dca-factory/runs/STORY-1/tidy.md", "---\nneeds_human:\n---\n# Tidy\n\n## needs-human\ndecision: STORY-1-01\n")
         write_file(root, "product/epics/sample/STORY-1/decisions/01.md", "---\nid: STORY-1-01\nstory: STORY-1\nstage: build\n---\n\n# Q?\n")
         write_file(root, "product/epics/sample/STORY-1/decisions/02.md",
                    "---\nid: STORY-1-02\nstory: STORY-1\nstage: plan\n---\n\n# Q?\n\n## Answer\nanswer: yes\nby: x\nat: y\n")
@@ -5147,7 +5178,7 @@ def verify_setup(runner, verbose=False):
                              "pkg.needs_human_lines('.dca-factory/runs/STORY-1/build.md', 'STORY-1'), "
                              "pkg.needs_human_lines('.dca-factory/runs/STORY-1/tidy.md'), run.open_decisions('STORY-1')]))",
                              cwd=root)
-        check("runner: reads the verdict, a stage's needs-human and the open records as the gate does",
+        check("runner: reads the verdict, a stage's `needs_human:` — never its prose — and the open records as the gate does",
               json.loads(read or "[]") == ["changes-requested", "", ["STORY-1-01\tbuild\tproduct/epics/sample/STORY-1/decisions/01.md"],
                                            None, "product/epics/sample/STORY-1/decisions/01.md"], read)
         # the project's own runner copy runs with the cli and the package beside its gate: two entry points of one
@@ -5346,7 +5377,7 @@ def old_layout(root, delivered="2026-09-20T10:00:00Z"):
                "asked: 2026-09-20T09:00:00Z\ndigest: none\n---\n\n# Accept STORY-1?\n\n## Answer\n"
                "answer: accepted\nby: a-human\nat: 2026-09-20T09:30:00Z\n")
     for name, text in (("plan.md", PLAN_APPLIED), ("tests.md", TESTS), ("build.md", "# Build\n"), ("tidy.md", "# Tidy\n"),
-                       ("judge.md", "## Verdict\nverdict: pass\n"), ("document.md", DOCUMENT),
+                       ("judge.md", "---\nverdict: pass\n---\n"), ("document.md", DOCUMENT),
                        (".delivered", delivered + "\n"), (".story-digest", "0" * 64 + "\n"),
                        (".verify/journal.tsv", "2026-09-20T09:00:00Z\tgate\tdocument\texit=0\n")):
         write_file(root, f"tasks/STORY-1/{name}", text)
@@ -5551,7 +5582,7 @@ def verify_places(args):
     for root in throwaway():
         backlog_project(root, extra_sources=(
             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Open assumptions\n- the order\n- none\n"),
-            (".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: pass\n\n## Confirmed defects\n"
+            (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n\n## Confirmed defects\n"
                                                    "| Perspective | File:line | Severity | In plain words | Defect | Fix |\n"
                                                    "|---|---|---|---|---|---|\n"
                                                    "| ddd | a.java:1 | minor | w | domain-term: says Item | rename |\n"),
@@ -6351,38 +6382,38 @@ def run_groups(args):
         (Case("adopt: every scenario on a green existing test and a judge's pass adopts the story — one end state: "
               "`status: delivered`, `delivered_by: gate`", "adopt", 0,
               must_pass=("tests-green", "adopt-judged", "delivered"), must_skip=("break-proof",)),
-         dict(story=ADOPTED, green=both_green, extra_sources=((".dca-factory/runs/STORY-1/judge.md", "# Judge\n\nverdict: pass\n"),),
+         dict(story=ADOPTED, green=both_green, extra_sources=((".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n# Judge\n"),),
               after=lambda root: [] if re.search(r"^status: delivered\ndelivered: \S+\ndelivered_by: gate$", open(
                   os.path.join(root, "product/epics/sample/STORY-1/story.md"), encoding="utf-8").read(), re.M)
               else ["the adopted story does not read `status: delivered` … `delivered_by: gate`"])),
         (Case("adopt: without a judge's pass nothing is adopted", "adopt", 1, must_fail=("adopt-judged",)),
          dict(story=ADOPTED, green=both_green)),
         (Case("adopt: a red test is not adopted", "adopt", 1, must_fail=("tests-green",)),
-         dict(story=ADOPTED, green=both_green[:1], extra_sources=((".dca-factory/runs/STORY-1/judge.md", "verdict: pass\n"),))),
+         dict(story=ADOPTED, green=both_green[:1], extra_sources=((".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n"),))),
         (Case("adopt: a characterization test without its break is refused", "adopt", 1, must_fail=("break-proof",),
               text=("no break at",)),
          dict(story=ADOPTED, green=both_green, tests=TESTS + CHARACTERIZED,
-              extra_sources=((".dca-factory/runs/STORY-1/judge.md", "verdict: pass\n"),))),
+              extra_sources=((".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n"),))),
         (Case("adopt: a characterization test red under its break passes, on a scratch copy", "adopt", 0,
               must_pass=("break-proof",), text=("red under its break",)),
          dict(story=ADOPTED, green=both_green, tests=TESTS + CHARACTERIZED,
-              extra_sources=((".dca-factory/runs/STORY-1/judge.md", "verdict: pass\n"),
+              extra_sources=((".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n"),
                              (".dca-factory/runs/STORY-1/breaks/com.example.WidgetPageTest--showsTheThing.patch", BREAK_THE_THING)))),
         (Case("adopt: a characterization test named by its simple class is found and broken as the table's", "adopt", 0,
               must_pass=("break-proof",), text=("com.example.WidgetPageTest#showsTheThing (shows-the-thing): red",)),
          dict(story=ADOPTED, green=both_green, tests=TESTS + "\n## Characterization\n- WidgetPageTest#showsTheThing\n",
-              extra_sources=((".dca-factory/runs/STORY-1/judge.md", "verdict: pass\n"),
+              extra_sources=((".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n"),
                              (".dca-factory/runs/STORY-1/breaks/WidgetPageTest--showsTheThing.patch", BREAK_THE_THING)))),
         (Case("adopt: a break written with Windows line endings still applies", "adopt", 0,
               must_pass=("break-proof",), text=("red under its break",)),
          dict(story=ADOPTED, green=both_green, tests=TESTS + CHARACTERIZED,
-              extra_sources=((".dca-factory/runs/STORY-1/judge.md", "verdict: pass\n"),
+              extra_sources=((".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n"),
                              (".dca-factory/runs/STORY-1/breaks/com.example.WidgetPageTest--showsTheThing.patch",
                               BREAK_THE_THING.replace("\n", "\r\n"))))),
         (Case("adopt: a break that leaves the test green is refused and names it", "adopt", 1,
               must_fail=("break-proof",), text=("stays green under its break",)),
          dict(story=ADOPTED, green=both_green, tests=TESTS + CHARACTERIZED,
-              extra_sources=((".dca-factory/runs/STORY-1/judge.md", "verdict: pass\n"), ("unrelated.txt", "a\n"),
+              extra_sources=((".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n"), ("unrelated.txt", "a\n"),
                              (".dca-factory/runs/STORY-1/breaks/com.example.WidgetPageTest--showsTheThing.patch", BREAK_NOTHING)))),
         (Case("adopt: a break that changes nothing is refused where the code sits in a package named `tasks`",
               "adopt", 1, must_fail=("break-proof",), text=("stays green under its break",)),
@@ -6413,18 +6444,18 @@ def run_groups(args):
               text=("WidgetNameTest",)),
          dict(story=ADOPTED, green=both_green, tests=TESTS + INVARIANT_TABLE,
               extra_sources=((".dca-factory/runs/STORY-1/plan.md", ADOPT_PLAN + INVARIANT_LINE + "\n"), INVARIANT_TEST_FILE,
-                             (".dca-factory/runs/STORY-1/judge.md", "verdict: pass\n")))),
+                             (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n")))),
         (Case("adopt: every rule on a green unit test of its own adopts the story", "adopt", 0,
               must_pass=("invariants", "tests-green", "delivered")),
          dict(story=ADOPTED, green=both_green + INVARIANT_TESTS, tests=TESTS + INVARIANT_TABLE,
               extra_sources=((".dca-factory/runs/STORY-1/plan.md", ADOPT_PLAN + INVARIANT_LINE + "\n"), INVARIANT_TEST_FILE,
-                             (".dca-factory/runs/STORY-1/judge.md", "verdict: pass\n")))),
+                             (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n")))),
         (Case("adopt: a characterization test written for an invariant needs its break", "adopt", 1,
               must_fail=("break-proof",), text=("WidgetNameTest#refusesLong", "no break at")),
          dict(story=ADOPTED, green=both_green + INVARIANT_TESTS,
               tests=TESTS + INVARIANT_TABLE + "\n## Characterization\n- com.example.WidgetNameTest#refusesLong\n",
               extra_sources=((".dca-factory/runs/STORY-1/plan.md", ADOPT_PLAN + INVARIANT_LINE + "\n"), INVARIANT_TEST_FILE,
-                             (".dca-factory/runs/STORY-1/judge.md", "verdict: pass\n")))),
+                             (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n")))),
         (Case("test: a journey's test is green at its gate, the inverse of a story", "test", 0,
               must_pass=("tests-green",)),
          dict(story=STORY.replace("status: approved\n", "status: approved\nkind: journey\n")
@@ -6915,9 +6946,9 @@ def run_groups(args):
         # The question a stage may not answer is a file of its own, so an answer has a place to
         # land and a second session finds it. The gate reads the state off the file: open blocks,
         # a draft is still open, an answer is applied by the stage that asked and stamped here.
-        (Case("decisions: a needs-human section without a record has asked nobody", "test", 1,
-              must_fail=("decisions",), text=("names no `decision: <id>`",)),
-         with_decisions(plan=PLAN_ASKING.replace("decision: STORY-1-01\n", ""))),
+        (Case("decisions: an older needs-human section without a record has asked nobody", "test", 1,
+              must_fail=("decisions",), text=("names no decision record",)),
+         with_decisions(plan=PLAN_ASKING_OLDER.replace("decision: STORY-1-01\n", ""), profile=PROFILE + "contract: 48\n")),
         (Case("decisions: a needs-human section naming a record that does not exist is refused", "test", 1,
               must_fail=("decisions",), text=("does not exist or names another story",)),
          with_decisions(plan=PLAN_ASKING)),
@@ -6935,20 +6966,35 @@ def run_groups(args):
         (Case("decisions: a tagged open question is refused for being open alone", "test", 1,
               must_fail=("decisions",), text=("STORY-1-01 is open",), absent=("`tag:",)),
          with_decisions(("STORY-1-01", DECISION), plan=PLAN_ASKING)),
-        (Case("decisions: a stage that writes on after the id on its decision line still names that record", "test", 1,
-              must_fail=("decisions",), text=("STORY-1-01 is open",)),
-         with_decisions(("STORY-1-01", DECISION),
-                        plan=PLAN_ASKING.replace("decision: STORY-1-01\n", "decision: STORY-1-01. The archive is open.\n"))),
+        (Case("decisions: an older stage that writes on after the id on its decision line still names that record",
+              "test", 1, must_fail=("decisions",), text=("STORY-1-01 is open",)),
+         with_decisions(("STORY-1-01", DECISION), profile=PROFILE + "contract: 48\n",
+                        plan=PLAN_ASKING_OLDER.replace("decision: STORY-1-01\n",
+                                                       "decision: STORY-1-01. The archive is open.\n"))),
+        (Case("decisions: a record id in a block's prose asks nobody — only `needs_human:` does", "test", 0,
+              text=("no decision record for this story",), absent=("STORY-1-01",)),
+         with_decisions(plan=PLAN_ASKING.replace("needs_human:\n- STORY-1-01\n", "needs_human:\n")
+                        + "\n## needs-human\ndecision: STORY-1-01\n")),
+        # GATE-HAND-OVER holds from the contract that brought the block: an entry no field takes is refused at the gate
+        # — never a question nobody asked, never a stop of a finished stage
+        *([(Case("hand-over: `None.` where a record id belongs is refused at the gate, and asks nobody", "test", 1,
+                 must_fail=("hand-over",), text=("is no record id of STORY-1",)),
+            with_decisions(plan=PLAN_ASKING.replace("- STORY-1-01\n", "- None.\n"))),
+           (Case("hand-over: a field the stage does not carry is refused at the gate", "test", 1,
+                 must_fail=("hand-over",), text=("`verdict:` is no field of the plan stage's block",)),
+            with_decisions(plan=PLAN_ASKING.replace("needs_human:\n- STORY-1-01\n", "verdict: pass\n")))]
+          if GATE_CONTRACT >= 49 else []),
         (Case("decisions: an answer without a name and a time is a draft, and a draft unblocks nothing",
               "test", 1, must_fail=("decisions",), text=("not confirmed", "`by:`")),
          with_decisions(("STORY-1-01", DECISION + "\n## Answer\nanswer: b\n"), plan=PLAN_ASKING)),
         (Case("decisions: an answered record whose stage still asks says which stage to re-run", "test", 1,
               must_fail=("decisions",), text=("re-run that stage", "--from plan")),
          with_decisions(("STORY-1-01", DECISION + ANSWER), plan=PLAN_ASKING)),
-        (Case("decisions: a stage that ran again without citing the answer is refused", "test", 1,
-              must_fail=("decisions",), text=("does not cite STORY-1-01",)),
+        (Case("decisions: a stage that ran again without listing the answer under `applied:` is refused — its prose "
+              "naming the id cites nothing", "test", 1,
+              must_fail=("decisions",), text=("does not list STORY-1-01 under `applied:`",)),
          with_decisions(("STORY-1-01", DECISION + ANSWER),
-                        plan=PLAN_APPLIED.replace("STORY-1-01", "the decision"))),
+                        plan=PLAN_APPLIED.replace("applied:\n- STORY-1-01\n", "applied:\n"))),
         (Case("decisions: an applied answer passes and is stamped in the record", "test", 0,
               must_pass=("decisions",), text=("applied by stage plan", "'b' by the-expert")),
          with_decisions(("STORY-1-01", DECISION + ANSWER), plan=PLAN_APPLIED)),
@@ -6968,19 +7014,28 @@ def run_groups(args):
               "plan", 0, text=("the plan stage runs next and applies it",)),
          dict(extra_sources=(("product/epics/sample/STORY-1/decisions/01.md",
                               CONFLICT.replace("stage: test", "stage: plan") + ANSWER),
-                             (".dca-factory/runs/STORY-1/plan.md", PLAN_APPLIED.replace("Decision STORY-1-01 answered b: ", "")),
+                             (".dca-factory/runs/STORY-1/plan.md", PLAN_APPLIED.replace("applied:\n- STORY-1-01\n", "applied:\n")),
                              (".dca-factory/runs/STORY-1/judge.md", JUDGE_CONFLICT)))),
         (Case("decisions: an open plan question still stops the plan gate", "plan", 1,
               must_fail=("decisions",), text=("STORY-1-01 is open",)),
          with_decisions(("STORY-1-01", DECISION), plan=PLAN_ASKING)),
-        (Case("document: a row saying nothing was updated names no file, and says how that was checked",
+        (Case("document: an entry saying nothing was updated names no file, and says how that was checked",
               "document", 0, must_pass=("documented",)),
-         dict(document=DOCUMENT.replace("| `README.md` | one sentence about the thing | read `README.md:1` |",
-                                        "| — | none | `docs/context-map.md:3` still describes the context |"))),
-        (Case("document: a nothing-row without `Verified by` is still a claim", "document", 1,
-              must_fail=("documented",), text=("the row saying nothing was updated",)),
-         dict(document=DOCUMENT.replace("| `README.md` | one sentence about the thing | read `README.md:1` |",
-                                        "| — | none | |"))),
+         dict(document=DOCUMENT.replace("  README.md: read `README.md:1`",
+                                        "  none: `docs/context-map.md:3` still describes the context"))),
+        (Case("document: a nothing-entry without its verification is still a claim", "document", 1,
+              must_fail=("documented",), text=("the entry saying nothing was updated",)),
+         dict(document=DOCUMENT.replace("  README.md: read `README.md:1`", "  none:"))),
+        (Case("document: a `—` row, a leading `/` and a stray path in the prose name no document — the block does",
+              "document", 0, must_pass=("documented",)),
+         dict(document=DOCUMENT + "\n## Documents updated\n| File | What changed | Verified by |\n|---|---|---|\n"
+                                  "| — | none | |\n| `/rule/hexagonal/dca-hex-007.md` | cited | |\n\n"
+                                  "See `example/Thing.java:3`.\n")),
+        (Case("document: an older document's `—` row names no file, and a stray path in its prose must resolve",
+              "document", 1, must_fail=("documented",), text=("example/Thing.java:3",)),
+         dict(profile=PROFILE + "contract: 48\n",
+              document="# Document — STORY-1\n\n## Documents updated\n| File | What changed | Verified by |\n"
+                       "|---|---|---|\n| — | none | `docs/context-map.md:3` |\n\nSee `example/Thing.java:3`.\n")),
         # WP-79 A1: one process per test command. Every selector a command covers goes into one run and is
         # read from that run's report by name; a runner that drops a joined filter costs a process, never a
         # verdict; a required command runs whole once and that run is the mapped tests' evidence too.
@@ -7039,11 +7094,11 @@ def run_groups(args):
         (Case("minor-question: a round's question citing only a place the judge ranked minor is refused", "build", 1,
               must_fail=("minor-question",), text=("STORY-1-01", "01")),
          dict(tests=UNIT_TESTS, green=unit_two, ledger=unit_two, profile=PROFILE + "contract: 36\n",
-              extra_sources=(UNIT_TWO, (".dca-factory/runs/STORY-1/judge.md", "# Judge\n\n## Verdict\nverdict: changes-requested\nback: build\n\n## Confirmed defects\n| Perspective | File:line | Severity | Defect |\n|---|---|---|---|\n| ddd | `src/main/java/com/example/WidgetStore.java:38` | minor | no version on save |\n| test | `src/test/java/com/example/WidgetUnitTest.java:12` | major | reads its stub back |\n"), ("product/epics/sample/STORY-1/decisions/01.md", "---\nid: STORY-1-01\nstory: STORY-1\nstage: build\nasked: 2026-11-15T00:00:00Z\ntag: persistence\n---\n\n# Should the widget carry a version?\n\n## Question\nThe judge confirmed a defect at `WidgetStore.java:38`.\n\n## Options\n- a: no\n- b: yes\n\n## Recommendation\na\n")))),
+              extra_sources=(UNIT_TWO, (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: changes-requested\n---\n# Judge\n\n\n## Confirmed defects\n| Perspective | File:line | Severity | Defect |\n|---|---|---|---|\n| ddd | `src/main/java/com/example/WidgetStore.java:38` | minor | no version on save |\n| test | `src/test/java/com/example/WidgetUnitTest.java:12` | major | reads its stub back |\n"), ("product/epics/sample/STORY-1/decisions/01.md", "---\nid: STORY-1-01\nstory: STORY-1\nstage: build\nasked: 2026-11-15T00:00:00Z\ntag: persistence\n---\n\n# Should the widget carry a version?\n\n## Question\nThe judge confirmed a defect at `WidgetStore.java:38`.\n\n## Options\n- a: no\n- b: yes\n\n## Recommendation\na\n")))),
         (Case("minor-question: a round's question citing a place the judge ranked major is a person's", "build", 1,
               must_pass=("minor-question",), must_fail=("decisions",)),
          dict(tests=UNIT_TESTS, green=unit_two, ledger=unit_two, profile=PROFILE + "contract: 36\n",
-              extra_sources=(UNIT_TWO, (".dca-factory/runs/STORY-1/judge.md", "# Judge\n\n## Verdict\nverdict: changes-requested\nback: build\n\n## Confirmed defects\n| Perspective | File:line | Severity | Defect |\n|---|---|---|---|\n| ddd | `src/main/java/com/example/WidgetStore.java:38` | minor | no version on save |\n| test | `src/test/java/com/example/WidgetUnitTest.java:12` | major | reads its stub back |\n"), ("product/epics/sample/STORY-1/decisions/01.md", "---\nid: STORY-1-01\nstory: STORY-1\nstage: build\nasked: 2026-11-15T00:00:00Z\ntag: persistence\n---\n\n# Should the widget carry a version?\n\n## Question\nThe judge confirmed a defect at `src/test/java/com/example/WidgetUnitTest.java:12`.\n\n## Options\n- a: no\n- b: yes\n\n## Recommendation\na\n")))),
+              extra_sources=(UNIT_TWO, (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: changes-requested\n---\n# Judge\n\n\n## Confirmed defects\n| Perspective | File:line | Severity | Defect |\n|---|---|---|---|\n| ddd | `src/main/java/com/example/WidgetStore.java:38` | minor | no version on save |\n| test | `src/test/java/com/example/WidgetUnitTest.java:12` | major | reads its stub back |\n"), ("product/epics/sample/STORY-1/decisions/01.md", "---\nid: STORY-1-01\nstory: STORY-1\nstage: build\nasked: 2026-11-15T00:00:00Z\ntag: persistence\n---\n\n# Should the widget carry a version?\n\n## Question\nThe judge confirmed a defect at `src/test/java/com/example/WidgetUnitTest.java:12`.\n\n## Options\n- a: no\n- b: yes\n\n## Recommendation\na\n")))),
         (Case("build: a runner that drops a joined filter costs one process per selector, not a verdict", "build", 0,
               must_pass=("tests-green",), text=("run alone",)),
          dict(tests=UNIT_TESTS, green=unit_two, ledger=unit_two,
@@ -7150,7 +7205,7 @@ def run_groups(args):
          dict(document=DOCUMENT + "\n## needs-human\n- None.\n_None._\n")),
         (Case("document: a judge who asked for changes delivers nothing", "document", 1,
               must_fail=("story-pass",), text=("verdict: changes-requested",)),
-         dict(document=DOCUMENT, extra_sources=((".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: changes-requested\n"),))),
+         dict(document=DOCUMENT, extra_sources=((".dca-factory/runs/STORY-1/judge.md", "---\nverdict: changes-requested\n---\n"),))),
         (Case("document: a judge's file without a verdict delivers nothing", "document", 1,
               must_fail=("story-pass",), text=("`verdict: none`",)),
          dict(document=DOCUMENT, extra_sources=((".dca-factory/runs/STORY-1/judge.md", ""),))),
@@ -7402,30 +7457,31 @@ def run_groups(args):
                                 "1 beyond; beyond: src/main/Other.java")),
          dict(green=both_green, ledger=both_green, extra_sources=(
              ("src/main/Thing.java", "class Thing {}\n"), ("src/main/Other.java", "class Other {}\n"),
-             (".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: `changes-requested`\n\n## Confirmed defects\n"
+             (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: `changes-requested`\n---\n\n## Confirmed defects\n"
               "| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n"
               "| ddd | src/main/Thing.java:1 | major | w | domain-term: says Item | rename |\n"),
              (".dca-factory/evidence/STORY-1/changed-build.txt",
               "modified\tsrc/main/Thing.java\nmodified\tsrc/main/Other.java\n"),
-             (".dca-factory/runs/STORY-1/build.md", "## Files\n\n- `src/main/Thing.java` — the term\n"
-              "- `src/main/Other.java` — beside it\n\ncause: the term was taken from the request, not the glossary\n")))),
-        (Case("fix-cause: a round whose build hand-over names no cause is refused", "build", 1,
-              must_fail=("fix-cause",), text=("names no cause",)),
+             (".dca-factory/runs/STORY-1/build.md", "---\ncauses:\n- the term was taken from the request, not the glossary\n"
+              "---\n## Files\n\n- `src/main/Thing.java` — the term\n- `src/main/Other.java` — beside it\n")))),
+        (Case("fix-cause: a round whose build hand-over's block names no cause is refused — a `cause:` in its prose is none",
+              "build", 1, must_fail=("fix-cause",), text=("names no cause",)),
          dict(green=both_green, ledger=both_green, extra_sources=(
              ("src/main/Thing.java", "class Thing {}\n"),
-             (".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: `changes-requested`\n\n## Confirmed defects\n"
+             (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: `changes-requested`\n---\n\n## Confirmed defects\n"
               "| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n"
               "| ddd | src/main/Thing.java:1 | major | w | domain-term: says Item | rename |\n"),
-             (".dca-factory/runs/STORY-1/build.md", "## Files\n\n- `src/main/Thing.java` — the term\n")))),
+             (".dca-factory/runs/STORY-1/build.md", "---\ncauses:\n---\n## Files\n\n- `src/main/Thing.java` — the term\n\n"
+              "cause: the term was taken from the request, not the glossary\n")))),
         (Case("fix-cause: a round whose build hand-over names its cause passes", "build", 0,
               text=("gate:pass fix-cause",)),
          dict(green=both_green, ledger=both_green, extra_sources=(
              ("src/main/Thing.java", "class Thing {}\n"),
-             (".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: `changes-requested`\n\n## Confirmed defects\n"
+             (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: `changes-requested`\n---\n\n## Confirmed defects\n"
               "| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n"
               "| ddd | src/main/Thing.java:1 | major | w | domain-term: says Item | rename |\n"),
-             (".dca-factory/runs/STORY-1/build.md", "## Files\n\n- `src/main/Thing.java` — the term\n\n"
-              "cause: the term was taken from the request, not the glossary\n")))),
+             (".dca-factory/runs/STORY-1/build.md", "---\ncauses:\n- the term was taken from the request, not the glossary\n"
+              "---\n## Files\n\n- `src/main/Thing.java` — the term\n")))),
         (Case("round-scope: outside a round the check is skipped", "build", 0, must_skip=("round-scope",)),
          dict(green=both_green, ledger=both_green)),
         # WP-243 #33: what a later stage takes back stands in the amendments; plan.md stays as its gate passed it
@@ -7666,14 +7722,14 @@ def run_groups(args):
         (Case("document: a path with its line number resolves", "document", 0,
               must_pass=("documented",)),
          dict(green=both_green, ledger=both_green, document=DOCUMENT)),
-        (Case("document: a bare file name with a line is a citation — it resolves from the project root or is refused",
-              "document", 1, must_fail=("documented",), text=("WidgetUnitTest.java:1",)),
+        (Case("document: a document named by its bare file name resolves from the project root or is refused",
+              "document", 1, must_fail=("documented",), text=("WidgetUnitTest.java",)),
          dict(green=both_green, ledger=both_green,
-              document=DOCUMENT.replace("read `README.md:1`", "read `WidgetUnitTest.java:1`"))),
-        (Case("document: the same citation written from the project root resolves", "document", 0,
+              document=DOCUMENT.replace("  README.md: read", "  WidgetUnitTest.java: read"))),
+        (Case("document: the same document named from the project root resolves", "document", 0,
               must_pass=("documented",)),
          dict(green=both_green, ledger=both_green,
-              document=DOCUMENT.replace("read `README.md:1`", "read `src/test/java/com/example/WidgetUnitTest.java:1`"))),
+              document=DOCUMENT.replace("  README.md: read", "  src/test/java/com/example/WidgetUnitTest.java: read"))),
         (Case("test: a test red on an action's timeout, with no expectation, is red and noted as such", "test", 0,
               must_pass=("tests-red",), text=("red on a timeout, not on an assertion",)),
          dict(timeouts=("com.example.WidgetPageTest#showsTheThing",))),
@@ -7682,7 +7738,7 @@ def run_groups(args):
          dict()),
         (Case("document: an invented path is refused", "document", 1, must_fail=("documented",)),
          dict(green=both_green, ledger=both_green,
-              document=DOCUMENT.replace("`README.md`", "`docs/invented.md`"))),
+              document=DOCUMENT.replace("  README.md: read", "  docs/invented.md: read"))),
         (Case("document: a glossary row without a source is refused", "document", 1,
               must_fail=("documented",)),
          dict(green=both_green, ledger=both_green,
@@ -7692,7 +7748,7 @@ def run_groups(args):
               must_pass=("delivered", "findings"), text=("2 confirmed finding(s) kept in", "2 open there",
                                                          "`delivered_by: gate`")),
          dict(green=both_green, ledger=both_green, document=DOCUMENT,
-              extra_sources=((".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: pass\n\n## Confirmed defects\n| Perspective | File:line | Severity | Defect | Fix |\n|---|---|---|---|---|\n| clean-code | src/main/Thing.java:3 | minor | a name that says nothing | rename it |\n| ddd | src/main/Thing.java:9 | minor | an event in the present tense | past tense |\n"),),
+              extra_sources=((".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n\n## Confirmed defects\n| Perspective | File:line | Severity | Defect | Fix |\n|---|---|---|---|---|\n| clean-code | src/main/Thing.java:3 | minor | a name that says nothing | rename it |\n| ddd | src/main/Thing.java:9 | minor | an event in the present tense | past tense |\n"),),
               after=lambda root: [] if os.path.isfile(os.path.join(root, "product/epics/sample/STORY-1/findings.md"))
               and open(os.path.join(root, "product/epics/sample/STORY-1/findings.md"), encoding="utf-8").read().count("| open |") == 2
               else ["no STORY-1/findings.md with two open rows in the story's folder"])),
@@ -7701,7 +7757,7 @@ def run_groups(args):
               "document", 0, must_pass=("delivered", "findings"), text=("1 confirmed finding(s) kept in",),
               absent=("without `In plain words`",)),
          dict(green=both_green, ledger=both_green, document=DOCUMENT,
-              extra_sources=((".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: pass\n\n## Confirmed defects\n"
+              extra_sources=((".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n\n## Confirmed defects\n"
                               "| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n"
                               "| clean-code | src/main/Thing.java:3 | minor | the page checks the step twice | repeats `Page`'s guard (`:3`–`:9`) | call the guard once |\n"),),
               after=lambda root: [] if "| 1 | clean-code | src/main/Thing.java:3 | minor |  |  | the page checks the step twice | "
@@ -7714,11 +7770,11 @@ def run_groups(args):
         (Case("story-pass: a judge's pass with a major on a line the story added is no pass", "document", 1,
               must_fail=("story-pass",), text=("major at src/main/Thing.java:2",)),
          dict(green=both_green, ledger=both_green, document=DOCUMENT,
-              extra_sources=((".dca-factory/evidence/STORY-1/story.diff", "diff --git a/src/main/Thing.java b/src/main/Thing.java\n--- a/src/main/Thing.java\n+++ b/src/main/Thing.java\n@@ -1,2 +1,4 @@\n class Thing {\n+  int a;\n+  int b;\n }\n"), (".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: pass\n\n## Confirmed defects\n| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n| ddd | src/main/Thing.java:2 | major | the thing guards nothing | no guard | add the guard |\n")))),
+              extra_sources=((".dca-factory/evidence/STORY-1/story.diff", "diff --git a/src/main/Thing.java b/src/main/Thing.java\n--- a/src/main/Thing.java\n+++ b/src/main/Thing.java\n@@ -1,2 +1,4 @@\n class Thing {\n+  int a;\n+  int b;\n }\n"), (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n\n## Confirmed defects\n| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n| ddd | src/main/Thing.java:2 | major | the thing guards nothing | no guard | add the guard |\n")))),
         (Case("story-pass: changes-requested whose only major lies on code the story did not write is delivered, the row "
               "kept as pre-existing", "document", 0, must_pass=("delivered",)),
          dict(green=both_green, ledger=both_green, document=DOCUMENT,
-              extra_sources=((".dca-factory/evidence/STORY-1/story.diff", "diff --git a/src/main/Thing.java b/src/main/Thing.java\n--- a/src/main/Thing.java\n+++ b/src/main/Thing.java\n@@ -1,2 +1,4 @@\n class Thing {\n+  int a;\n+  int b;\n }\n"), (".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: changes-requested\n\n## Confirmed defects\n| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n| ddd | src/main/Thing.java:40 | major | the thing guards nothing | no guard | add the guard |\n")),
+              extra_sources=((".dca-factory/evidence/STORY-1/story.diff", "diff --git a/src/main/Thing.java b/src/main/Thing.java\n--- a/src/main/Thing.java\n+++ b/src/main/Thing.java\n@@ -1,2 +1,4 @@\n class Thing {\n+  int a;\n+  int b;\n }\n"), (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: changes-requested\n---\n\n## Confirmed defects\n| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n| ddd | src/main/Thing.java:40 | major | the thing guards nothing | no guard | add the guard |\n")),
               after=lambda root: [] if "| src/main/Thing.java:40 | major | pre-existing |" in open(
                   os.path.join(root, "product/epics/sample/STORY-1/findings.md"), encoding="utf-8").read()
               else ["findings.md has no pre-existing major row"])),
@@ -7726,7 +7782,7 @@ def run_groups(args):
         (Case("findings: a major an earlier verdict raised is kept at delivery with what became of it", "document", 0,
               must_pass=("delivered",), text=("1 blocking finding(s) of an earlier round kept in",)),
          dict(green=both_green, ledger=both_green, document=DOCUMENT,
-              extra_sources=((".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: pass\n\n## Confirmed defects\n"
+              extra_sources=((".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n\n## Confirmed defects\n"
                               "| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n"),
                              (".dca-factory/evidence/STORY-1/journal.tsv",
                               "2026-11-15T10:00:00Z\tsignal\tjudge\trun=r1\tsha=0000000000000000\tfindings=1\tverdict=changes-requested\tweighed=changes-requested\tseq=1\n"
@@ -7739,12 +7795,12 @@ def run_groups(args):
         (Case("story-pass: changes-requested with a major the story introduced still delivers nothing", "document", 1,
               must_fail=("story-pass",)),
          dict(green=both_green, ledger=both_green, document=DOCUMENT,
-              extra_sources=((".dca-factory/evidence/STORY-1/story.diff", "diff --git a/src/main/Thing.java b/src/main/Thing.java\n--- a/src/main/Thing.java\n+++ b/src/main/Thing.java\n@@ -1,2 +1,4 @@\n class Thing {\n+  int a;\n+  int b;\n }\n"), (".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: changes-requested\n\n## Confirmed defects\n| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n| ddd | src/main/Thing.java:3 | major | the thing guards nothing | no guard | add the guard |\n")))),
+              extra_sources=((".dca-factory/evidence/STORY-1/story.diff", "diff --git a/src/main/Thing.java b/src/main/Thing.java\n--- a/src/main/Thing.java\n+++ b/src/main/Thing.java\n@@ -1,2 +1,4 @@\n class Thing {\n+  int a;\n+  int b;\n }\n"), (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: changes-requested\n---\n\n## Confirmed defects\n| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n| ddd | src/main/Thing.java:3 | major | the thing guards nothing | no guard | add the guard |\n")))),
         (Case("document: a judge table from before contract 23 is still kept, its rows noted for the missing sentence",
               "document", 0, must_pass=("delivered", "findings"),
               text=("2 confirmed finding(s) kept in", "gate:note findings — 2 confirmed defect(s) in judge.md without `In plain words`")),
          dict(green=both_green, ledger=both_green, document=DOCUMENT,
-              extra_sources=((".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: pass\n\n## Confirmed defects\n| Perspective | File:line | Severity | Defect | Fix |\n|---|---|---|---|---|\n| clean-code | src/main/Thing.java:3 | minor | a name that says nothing | rename it |\n| ddd | src/main/Thing.java:9 | minor | an event in the present tense | past tense |\n"),),
+              extra_sources=((".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n\n## Confirmed defects\n| Perspective | File:line | Severity | Defect | Fix |\n|---|---|---|---|---|\n| clean-code | src/main/Thing.java:3 | minor | a name that says nothing | rename it |\n| ddd | src/main/Thing.java:9 | minor | an event in the present tense | past tense |\n"),),
               after=lambda root: [] if "| 2 | ddd | src/main/Thing.java:9 | minor |  |  |  | an event in the present tense | past tense | open |"
               in open(os.path.join(root, "product/epics/sample/STORY-1/findings.md"), encoding="utf-8").read()
               else ["an old judge row is not kept with an empty plain-words cell"])),
@@ -7755,7 +7811,7 @@ def run_groups(args):
                               "---\nstory: STORY-1\n---\n\n# Findings — STORY-1\n\n"
                               "| # | Perspective | File:line | Severity | Defect | Fix | Status |\n|---|---|---|---|---|---|---|\n"
                               "| 1 | ddd | src/main/Old.java:1 | minor | an old defect | old fix | open |\n"),
-                             (".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: pass\n\n## Confirmed defects\n"
+                             (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n\n## Confirmed defects\n"
                               "| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n"
                               "| hexagonal | src/main/Thing.java:5 | minor | the shop asks the database from the page | adapter call in the controller | go through the port |\n")),
               after=lambda root: (lambda text: [] if
@@ -7785,14 +7841,14 @@ def run_groups(args):
         (Case("document: a confirmed finding under a perspective the profile does not know is a note", "document", 0,
               text=("gate:note judge-perspective — a confirmed finding names a perspective the profile does not know: plan",)),
          dict(green=both_green, ledger=both_green, document=DOCUMENT, extra_sources=(
-             (".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: pass\n\n## Confirmed defects\n"
+             (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n\n## Confirmed defects\n"
               "| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n"
               "| plan | src/main/Thing.java:5 | minor | the plan named no test | a criterion untested | name it |\n"
               "| ddd | src/main/Thing.java:9 | minor | a name not from the glossary | a synonym | the glossary's word |\n"),))),
         (Case("document: confirmed findings under the profile's perspectives say nothing of their perspective", "document", 0,
               absent=("judge-perspective",)),
          dict(green=both_green, ledger=both_green, document=DOCUMENT, extra_sources=(
-             (".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: pass\n\n## Confirmed defects\n"
+             (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n\n## Confirmed defects\n"
               "| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n"
               "| clean-code | src/main/Thing.java:5 | minor | a name that says nothing | a vague name | rename it |\n"),))),
         # WP-221: a confirmed finding names its target, type and qualifier — experimental, a note; a listed class passes.
@@ -7800,7 +7856,7 @@ def run_groups(args):
               text=("gate:note judge-class — 1 confirmed finding(s) without a listed target, type and qualifier: "
                     "src/main/Thing.java:5",)),
          dict(green=both_green, ledger=both_green, document=DOCUMENT, extra_sources=(
-             (".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: pass\n\n## Confirmed defects\n"
+             (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n\n## Confirmed defects\n"
               "| Perspective | File:line | Severity | Target | Type | Qualifier | In plain words | Defect | Fix |\n"
               "|---|---|---|---|---|---|---|---|---|\n"
               "| clean-code | src/main/Thing.java:5 | minor | tests | copy | extra | a fixture copied | duplicate | lift it |\n"
@@ -7809,7 +7865,7 @@ def run_groups(args):
         (Case("document: confirmed findings with a listed class pass the class check", "document", 0,
               text=("gate:pass judge-class — 1 confirmed finding(s), each with its class",)),
          dict(green=both_green, ledger=both_green, document=DOCUMENT, extra_sources=(
-             (".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: pass\n\n## Confirmed defects\n"
+             (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n\n## Confirmed defects\n"
               "| Perspective | File:line | Severity | Target | Type | Qualifier | In plain words | Defect | Fix |\n"
               "|---|---|---|---|---|---|---|---|---|\n"
               "| clean-code | src/main/Thing.java:9 | minor | Test | `duplication` | extraneous | a fixture copied "
@@ -7829,7 +7885,14 @@ def run_groups(args):
               must_pass=("documented",), text=("gate:note size — document.md is", "of the stage's own text", "never a reason to edit")),
          dict(green=both_green, ledger=both_green,
               document=DOCUMENT + "\n## Not documented\n" + ("- a sentence restated once more for nobody at all\n" * 60))),
-        # WP-80 B: a proposed term is found by any of its words; open only under `## Not documented`.
+        # WP-80 B: a proposed term is found by any of its words; open only in the document hand-over's `undocumented:`.
+        (Case("document: a proposed term named open only in the prose under Not documented is refused — the block names "
+              "what is open", "document", 1, must_fail=("glossary",)),
+         dict(green=both_green, ledger=both_green,
+              document=DOCUMENT + "\n## Not documented\n- Titel (title): the domain contact has to define it\n",
+              extra_sources=(
+             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Glossary proposals\n| Term | Context | Definition |\n|---|---|---|\n| Titel (title) | | the text of a task |\n"),
+             ("src/main/java/com/example/glossary.md", "# Glossary\n\n### Thing\n\n**Definition:** a thing.\n\n**Type:** Entity\n")))),
         (Case("document: a proposed term is found in the glossary by its code word", "document", 0,
               must_pass=("glossary",)),
          dict(green=both_green, ledger=both_green, document=DOCUMENT, extra_sources=(
@@ -7840,15 +7903,16 @@ def run_groups(args):
          dict(green=both_green, ledger=both_green, document=DOCUMENT, extra_sources=(
              (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Glossary proposals\n| Term | Context | Definition |\n|---|---|---|\n| Titel (title) | | the text of a task |\n"),
              ("src/main/java/com/example/glossary.md", "# Glossary\n\n### TITEL (TaskTitle)\n\n**Definition:** the text.\n\n**Type:** Value Object\n")))),
-        (Case("document: a proposed term named open under Not documented is accounted for", "document", 0,
+        (Case("document: a proposed term named open in the block's `undocumented:` is accounted for", "document", 0,
               must_pass=("glossary",)),
          dict(green=both_green, ledger=both_green,
-              document=DOCUMENT + "\n## Not documented\n- Titel (title): the domain contact has to define it\n",
+              document=DOCUMENT.replace("---\n# Document", "undocumented:\n  Titel (title): the domain contact has to define it\n"
+                                                           "---\n# Document"),
               extra_sources=(
              (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Glossary proposals\n| Term | Context | Definition |\n|---|---|---|\n| Titel (title) | | the text of a task |\n"),
              ("src/main/java/com/example/glossary.md", "# Glossary\n\n### Thing\n\n**Definition:** a thing.\n\n**Type:** Entity\n")))),
         (Case("document: a proposed term only in a pre-filled Glossary row is refused", "document", 1,
-              must_fail=("glossary",), text=("named as open under `## Not documented`",)),
+              must_fail=("glossary",), text=("named as open in the document hand-over's `undocumented:`",)),
          dict(green=both_green, ledger=both_green,
               document=DOCUMENT.replace("| Thing | Widgets | added | `docs/context-map.md:3` — the context's own description |",
                                         "| Thing | Widgets | added | `docs/context-map.md:3` — the context's own description |\n"
@@ -7856,10 +7920,11 @@ def run_groups(args):
               extra_sources=(
              (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Glossary proposals\n| Term | Context | Definition |\n|---|---|---|\n| Titel (title) | | the text of a task |\n"),
              ("src/main/java/com/example/glossary.md", "# Glossary\n\n### Thing\n\n**Definition:** a thing.\n\n**Type:** Entity\n")))),
-        (Case("document: a needs-human section stops the run", "document", 1,
+        (Case("document: a block that asks a person stops the run", "document", 1,
               must_fail=("documented",)),
          dict(green=both_green, ledger=both_green,
-              document=DOCUMENT + "\n## needs-human\n\nSomeone has to decide.\n")),
+              document=DOCUMENT.replace("---\n# Document", "needs_human:\n- STORY-1-01\n---\n# Document")
+                       + "\nSomeone has to decide.\n")),
     ]
 
     # --- the second shape, on a real runner ----------------------------------
@@ -9069,20 +9134,20 @@ def run_groups(args):
         def back_to(text):
             write_file(root, ".dca-factory/runs/STORY-1/judge.md", text)
             return back_of()
-        write_file(root, ".dca-factory/runs/STORY-1/build.md", "## Criteria\n\n## Back to the test stage\nback: test\n")
+        write_file(root, ".dca-factory/runs/STORY-1/build.md", "---\nback: test-defect\n---\n## Criteria\n\nback: weak-test\n")
         from_build = back_of("build")
         write_file(root, ".dca-factory/runs/STORY-1/build.md", "## Criteria\n")
         none_from_build = back_of("build")
-        expectations.append(("back-to: build.md names its refusal class — a `back: test` written before the classes is "
-                             "the build's test-defect —, else nothing to go back to",
+        expectations.append(("back-to: build.md's block names its refusal class — a `back:` in its prose names none —, "
+                             "else nothing to go back to",
                              from_build == "test-defect" and none_from_build == "", (from_build, none_from_build)))
-        answers = (back_to("## Verdict\nverdict: changes-requested\nback: test\n"),
-                   back_to("## Verdict\nverdict: changes-requested\n"),
-                   back_to("## Verdict\nverdict: changes-requested\nback: `build`\n"),
-                   back_to("## Verdict\nverdict: changes-requested\nback: test-defect\n"))
-        expectations.append(("back-to: the judge names a refusal class — a stage named before the classes is read as the "
-                             "judge's class the table routes there; none named is none",
-                             answers == ("weak-test", "", "code-defect", "test-defect"), answers))
+        answers = (back_to("---\nverdict: changes-requested\nback: weak-test\n---\n"),
+                   back_to("---\nverdict: changes-requested\n---\n"),
+                   back_to("---\nverdict: changes-requested\nback: build\n---\n"),
+                   back_to("---\nverdict: changes-requested\nback: test-defect\n---\n"))
+        expectations.append(("back-to: the judge's block names a refusal class; a stage's name is no class and names none; "
+                             "none named is none",
+                             answers == ("weak-test", "", "", "test-defect"), answers))
     # A shared builder runs its own gates inside its open window, before its end is observed. The gate reads the
     # window's start against the tree as it is, so the builder sees an unlisted file while it can still list it —
     # not only the runner, afterwards.
@@ -9186,24 +9251,24 @@ def run_groups(args):
         expectations.append(("contract: --contract glossary says how a proposed term is found and the entry's shape; "
                              "--contract document says the same rule and names no `## Checks` for build",
                              code_g == 0 and "found by `titel` or by `title`" in text_g and "**Definition:**" in text_g
-                             and "found by `titel` or by `title`" in text_d and "## Not documented" in text_d
+                             and "found by `titel` or by `title`" in text_d and "`undocumented:`" in text_d
                              and "## Checks" not in contract("build")[1].split("no `## Checks`")[0],
                              (text_g[:200], text_d[-400:])))
         expectations.append(("contract: --contract test prints the table marker, the selector pattern the gate matches and the "
                              "Files section", code_t == 0 and "<!-- gate:tests -->" in text_t
                              and repr(gate_names.SELECTOR.pattern) in text_t and repr(gate_names.MAPPING_ROW.pattern) in text_t
-                             and "## Files" in text_t and ".tests-red" in text_t and len(text_t) < 3500,   # contract 15's clauses row, contract 19's moved tests, contract 25's breaks
+                             and "## Files" in text_t and ".tests-red" in text_t and len(text_t) < 4200,   # contract 15's clauses row, contract 19's moved tests, contract 25's breaks, contract 49's block
                              text_t[:300]))
         expectations.append(("contract: plan, judge and document print their shapes; an unknown stage is refused",
                              code_p == 0 and "level: e2e | integration | browser-only" in text_p
                              and code_j == 0 and "verdict: pass | changes-requested | story-conflict" in text_j
-                             and code_d == 0 and "## Paths" in text_d and "Verified by" in text_d
+                             and code_d == 0 and "## Paths" in text_d and "`documents:`" in text_d
                              and code_x == 2 and "--contract takes one of" in text_x,
                              (text_p[:120], text_j[:120], text_d[:120], text_x[:120])))
     # 0.54.0: a second delivery adds no row twice; the findings file is no story; --findings lists the open rows
     for root in throwaway():
         build_project(root, green=both_green, ledger=both_green, document=DOCUMENT, extra_sources=(
-            (".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: pass\n\n## Confirmed defects\n| Perspective | File:line | Severity | Defect | Fix |\n|---|---|---|---|---|\n| clean-code | src/main/Thing.java:3 | minor | a name that says nothing | rename it |\n| ddd | src/main/Thing.java:9 | minor | an event in the present tense | past tense |\n"),))
+            (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n\n## Confirmed defects\n| Perspective | File:line | Severity | Defect | Fix |\n|---|---|---|---|---|\n| clean-code | src/main/Thing.java:3 | minor | a name that says nothing | rename it |\n| ddd | src/main/Thing.java:9 | minor | an event in the present tense | past tense |\n"),))
         run_gate(args.gate, root, "document")
         write_file(root, "product/epics/sample/STORY-1/story.md",
                    open(os.path.join(root, "product/epics/sample/STORY-1/story.md"), encoding="utf-8").read()
@@ -9235,7 +9300,7 @@ def run_groups(args):
                              "the story's context, and the plan as the source",
                              done.returncode == 0 and "| Titel (title) | Widgets | added | `.dca-factory/runs/STORY-1/plan.md`" in text
                              and "| Liste | Widgets | added |" in text and "2 proposed term(s)" in done.stdout
-                             and text.index("| Titel (title) |") < text.index("## Documents updated"),
+                             and text.index("| Titel (title) |") < text.index("## Paths"),
                              (done.stdout.strip()[:160], text[:400])))
     # The document skeleton: every changed path and run file under `## Paths`, root-relative; a skeleton the stage
     # fills passes the document gate; a bare name typed beside it is still refused.
@@ -9258,7 +9323,7 @@ def run_groups(args):
                              "project root, and a second call keeps the file",
                              code_s == 0 and "## Paths" in text_s and "- `src/main/Thing.java`" in text_s
                              and "- `.dca-factory/runs/STORY-1/plan.md`" in text_s and "- `.dca-factory/runs/STORY-1/judge.md`" in text_s
-                             and "Gone.java" not in text_s and "## Documents updated" in text_s
+                             and "Gone.java" not in text_s and "\ndocuments:\n" in text_s
                              and text_2 == text_s and "2 path(s)" not in out_s and "skeleton with" in out_s,
                              (out_s.strip(), text_s[-300:])))
         paths_section = text_s[text_s.index("## Paths"):] if "## Paths" in text_s else "## Paths\n"
@@ -9268,10 +9333,10 @@ def run_groups(args):
                              code == 0 and "documented" in checks_by_verdict(output)["pass"],
                              [l for l in output.splitlines() if "documented" in l]))
         write_file(root, ".dca-factory/runs/STORY-1/document.md",
-                   DOCUMENT.replace("read `README.md:1`", "read `WidgetUnitTest.java:1`") + "\n" + paths_section)
+                   DOCUMENT.replace("  README.md: read", "  WidgetUnitTest.java: read") + "\n" + paths_section)
         code, output = run_gate(args.gate, root, "document")
         expectations.append(("document-skeleton: a bare name typed beside the skeleton's paths is still refused",
-                             code == 1 and "documented" in checks_by_verdict(output)["fail"] and "WidgetUnitTest.java:1" in output,
+                             code == 1 and "documented" in checks_by_verdict(output)["fail"] and "WidgetUnitTest.java" in output,
                              [l for l in output.splitlines() if "documented" in l]))
     expectations += verify_places(args)
     for name, ok, detail in drain(expectations):
@@ -10472,7 +10537,7 @@ def run_groups(args):
         # in the working tree, so an independent story may not start on top of them.
         backlog_project(root, ("STORY-2", []),
                         extra_sources=((".dca-factory/runs/STORY-1/plan.md", PLAN_APPLIED),
-                                       (".dca-factory/runs/STORY-1/tests.md", TESTS + "\n## needs-human\ndecision: STORY-1-01\n"),
+                                       (".dca-factory/runs/STORY-1/tests.md", "---\nneeds_human:\n- STORY-1-01\n---\n" + TESTS),
                                        ("product/epics/sample/STORY-1/decisions/01.md",
                                         DECISION.replace("stage: plan", "stage: test"))))
         rows, nxt, wait, output = schedule_of(args.gate, root)
@@ -10509,7 +10574,7 @@ def run_groups(args):
                                              (".dca-factory/runs/STORY-1/tests.md", TESTS),
                                              (".dca-factory/runs/STORY-1/build.md", "# Build\n"),
                                              (".dca-factory/runs/STORY-1/tidy.md", "# Tidy\n"),
-                                             (".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: pass\n"),
+                                             (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n"),
                                              (".dca-factory/runs/STORY-1/document.md", DOCUMENT)))
         rows, nxt, wait, output = schedule_of(args.gate, root)
         expectations.append(("schedule: a document file without its gate's mark is not delivered",
@@ -10691,7 +10756,7 @@ def run_groups(args):
                                                        (".dca-factory/runs/STORY-1/tests.md", TESTS),
                                                        (".dca-factory/runs/STORY-1/build.md", "# Build\n"),
                                                        (".dca-factory/runs/STORY-1/tidy.md", "# Tidy\n"),
-                                                       (".dca-factory/runs/STORY-1/judge.md", "## Verdict\nverdict: pass\n"),
+                                                       (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n"),
                                                        (".dca-factory/runs/STORY-1/document.md", DOCUMENT)) + tuple(extra))
         with open(os.path.join(root, "dca-factory.profile.yaml"), "a", encoding="utf-8") as h:
             h.write(profile_lines)
@@ -11341,7 +11406,7 @@ def run_groups(args):
                              os.path.isfile(diff) and "no diff" in open(diff, encoding="utf-8").read(), ""))
 
     for root in throwaway():
-        write_file(root, ".dca-factory/runs/S-1/judge.md", "## Verdict\nverdict: changes-requested\n")
+        write_file(root, ".dca-factory/runs/S-1/judge.md", "---\nverdict: changes-requested\n---\n")
         started = subprocess.run([sys.executable, args.cli, "--stage-start", "judge", "--story", "S-1"], cwd=root,
                                  capture_output=True, text=True, encoding="utf-8",
                                  env=dict(os.environ, FACTORY_SESSION_USAGE="off"))
@@ -11411,7 +11476,7 @@ def run_groups(args):
         first = subprocess.run([sys.executable, args.cli, "--status", "--part", "backlog"], cwd=root,
                                capture_output=True, text=True, encoding="utf-8").stdout
         rows, _n, _w, listing = schedule_of(args.gate, root)
-        write_file(root, ".dca-factory/runs/STORY-1/judge.md", "verdict: pass\n")
+        write_file(root, ".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n")
         judged = schedule_of(args.gate, root)[0]
         mark_delivered(root, "STORY-1")
         after = subprocess.run([sys.executable, args.cli, "--status", "--part", "backlog"], cwd=root,
@@ -11461,8 +11526,8 @@ def run_groups(args):
              ("plan.md", "tests.md", "tidy.md", "judge.md"), ("build.md",), "tidy")):
         for root in throwaway():
             files = {"plan.md": "# Plan\n", "tests.md": TESTS, "build.md": "# Build\n", "tidy.md": "# Tidy\n",
-                     "judge.md": "## Verdict\nverdict: " + ("changes-requested" if "judge.md" in newer
-                                                             or "changes" in label else "pass") + "\n",
+                     "judge.md": "---\nverdict: " + ("changes-requested" if "judge.md" in newer
+                                                      or "changes" in label else "pass") + "\n---\n",
                      "document.md": "# Document\n"}
             backlog_project(root, extra_sources=tuple((f".dca-factory/runs/STORY-1/{n}", files[n]) for n in older + newer))
             ordered_journal(root, [(1000 + n, "wrote", name) for n, name in enumerate(older + newer)])
@@ -11473,7 +11538,7 @@ def run_groups(args):
         # the document gate refused for `story-pass`: build.md is an earlier pass's, so the story runs on from the
         # build — running the document stage again changes nothing it could fix (bench 2026-10-02)
         files = (("plan.md", "# Plan\n", 1000), ("build.md", "# Build\n", 1100), ("tests.md", TESTS, 1200),
-                 ("tidy.md", "# Tidy\n", 1300), ("judge.md", "## Verdict\nverdict: pass\n", 1400),
+                 ("tidy.md", "# Tidy\n", 1300), ("judge.md", "---\nverdict: pass\n---\n", 1400),
                  ("document.md", "# Document\n", 1500), (".gate-document.txt", "gate:fail story-pass\n", 1600))
         backlog_project(root, extra_sources=tuple((f".dca-factory/runs/STORY-1/{n}", c) for n, c, _a in files))
         ordered_journal(root, [(at, "wrote", name) for name, _content, at in files if not name.startswith(".")])
@@ -11484,7 +11549,7 @@ def run_groups(args):
     for root in throwaway():
         # WP-84 V1: the document gate found no outcome event in the code — the build adds it, not the document stage
         files = (("plan.md", "# Plan\n", 1000), ("tests.md", TESTS, 1100), ("build.md", "# Build\n", 1200),
-                 ("tidy.md", "# Tidy\n", 1300), ("judge.md", "## Verdict\nverdict: pass\n", 1400),
+                 ("tidy.md", "# Tidy\n", 1300), ("judge.md", "---\nverdict: pass\n---\n", 1400),
                  ("document.md", "# Document\n", 1500),
                  (".gate-document.txt", "gate:fail outcome — no type `SomethingHappened`\n", 1600))
         backlog_project(root, extra_sources=tuple((f".dca-factory/runs/STORY-1/{n}", c) for n, c, _a in files))
@@ -11495,7 +11560,7 @@ def run_groups(args):
                              "start: build" in start, start))
     # WP-94 step 2: the pass order is the journal's sequence, never the files' times
     stage_files = {"plan.md": "# Plan\n", "tests.md": TESTS, "build.md": "# Build\n", "tidy.md": "# Tidy\n",
-                   "judge.md": "## Verdict\nverdict: pass\n", "document.md": "# Document\n"}
+                   "judge.md": "---\nverdict: pass\n---\n", "document.md": "# Document\n"}
     order = ("plan.md", "tests.md", "build.md", "tidy.md", "judge.md", "document.md")
 
     def journal_of(root, lines):
@@ -11607,7 +11672,7 @@ def run_groups(args):
         # in a story's worktree a tracked folder is a link to the checkout's own: the index still lists the files
         # below it, and the scratch copy takes the link alone
         build_project(root, story=ADOPTED, green=both_green, tests=TESTS + CHARACTERIZED,
-                      extra_sources=((".dca-factory/runs/STORY-1/judge.md", "verdict: pass\n"),
+                      extra_sources=((".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n"),
                                      (".dca-factory/runs/STORY-1/breaks/com.example.WidgetPageTest--showsTheThing.patch",
                                       BREAK_THE_THING), ("tools/lib.txt", "a\n")))
         subprocess.run(["git", "init", "-q"], cwd=root, capture_output=True)
@@ -11660,7 +11725,7 @@ def run_groups(args):
         # an answer that changes a test resumes at the test stage, whichever stage asked
         backlog_project(root, extra_sources=(
             (".dca-factory/runs/STORY-1/plan.md", PLAN_APPLIED), (".dca-factory/runs/STORY-1/tests.md", TESTS),
-            (".dca-factory/runs/STORY-1/build.md", "# Build\n\n## needs-human\ndecision: STORY-1-01\n"),
+            (".dca-factory/runs/STORY-1/build.md", "---\nneeds_human:\n- STORY-1-01\n---\n# Build\n"),
             ("product/epics/sample/STORY-1/decisions/01.md", CONFLICT.replace("stage: test", "stage: build")
              + ANSWER.replace("answer: b\n", "answer: b\napplies: test\n"))))
         rows = schedule_of(args.gate, root)[0]
@@ -11848,12 +11913,15 @@ case "$FACTORY_STAGE" in
     if [ "$FACTORY_STORY" = "${FIXTURE_ASKS:-}" ] && [ ! -f "$rec" ]; then
       mkdir -p "$(dirname "$rec")"
       sed "s/STORY-1/$FACTORY_STORY/g; s/stage: plan/stage: build/" "$FIXTURE_DIR/decision.md" > "$rec"
-      printf '\\n## needs-human\\ndecision: %s-01\\n' "$FACTORY_STORY" >> "$d/build.md"
+      { printf -- '---\\nneeds_human:\\n- %s-01\\n---\\n' "$FACTORY_STORY"; cat "$d/build.md"; } > "$d/build.md.t"
+      mv "$d/build.md.t" "$d/build.md"
     elif [ -f "$rec" ]; then
+      { printf -- '---\\napplied:\\n- %s-01\\n---\\n' "$FACTORY_STORY"; cat "$d/build.md"; } > "$d/build.md.t"
+      mv "$d/build.md.t" "$d/build.md"
       printf '\\nDecision %s-01 answered b: archived things are hidden.\\n' "$FACTORY_STORY" >> "$d/build.md"
     fi ;;
   tidy) printf '## Moves\\n\\n## Files\\n' > "$d/tidy.md" ;;
-  judge) printf '## Verdict\\nverdict: pass\\n' > "$d/judge.md" ;;
+  judge) printf -- '---\\nverdict: pass\\n---\\n' > "$d/judge.md" ;;
   document) printf '## Glossary\\n' > "$d/document.md" ;;
   integrate)
     for f in $(cat "$e/conflicts"); do

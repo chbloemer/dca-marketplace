@@ -9,6 +9,6 @@ order: 16
 
 # STAGE-COMMON-16
 
-- Judge and document: write `judge.md` with its verdict first. Only on `verdict: pass` run the document skeleton, fill
-  its tables, cite paths from `## Paths` exactly, run the document gate and fix what it names (at most three
+- Judge and document: write `judge.md` with its block's verdict first. Only on `verdict: pass` run the document skeleton,
+  fill its block and table, cite paths from `## Paths` exactly, run the document gate and fix what it names (at most three
   attempts). Any other verdict: stop after `judge.md`, no `document.md`. No code change.

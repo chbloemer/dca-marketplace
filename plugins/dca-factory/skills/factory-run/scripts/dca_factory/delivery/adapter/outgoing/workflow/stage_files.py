@@ -23,6 +23,10 @@ with it as `.agents/factory/workflow/`. The front matter holds what the factory 
     - test-defect
     shell:
     - git rm
+    carries:
+    - brief
+    - needs_human
+    - back
     ---
 
     # build
@@ -31,7 +35,8 @@ with it as `.agents/factory/workflow/`. The front matter holds what the factory 
 
 `order` places the stage in the workflow; the run order's steps come first, the steps after it (adopt, integrate) last.
 `takes` routes a refusal class to the stage for the kinds named, `raises` the classes its hand-over may name
-(`back: <class>`), `shell` the commands its shell has beyond every stage's. What holds for every stage — the shell all
+(`back: <class>`), `shell` the commands its shell has beyond every stage's, `carries` the fields of its hand-over's
+block — the facts the factory reads of the hand-over, its prose never. What holds for every stage — the shell all
 of them have, the classes routed to no stage (`routes:`, `person` or `round`) and what each class means
 (`classes:`) — is the front matter of `every-stage.md` beside the folder.
 The repository's adapter for now — another one (a project's folder, a database) can take its place."""
@@ -42,8 +47,8 @@ import os
 import typing
 
 from ....domain.model.reach import ShellHead
-from ....domain.model.stage import (Elsewhere, HandOver, RefusalClass, StageCommandKey, Role, Stage, StageName,
-                                    StageText, StoryKind, Taken, Trait, Window)
+from ....domain.model.stage import (Elsewhere, HandOver, HandOverField, RefusalClass, StageCommandKey, Role, Stage,
+                                    StageName, StageText, StoryKind, Taken, Trait, Window)
 from ....domain.model.workflow import DELIVERY, Meaning, Routed, Routing, Workflow, WorkflowName
 from ....domain.model.workflow_rule import Written
 from ....application.shared.workflow_repository import WorkflowRepository
@@ -142,7 +147,8 @@ class StageFiles(WorkflowRepository):
             tuple(Taken(RefusalClass(refusal), frozenset(StoryKind(k) for k in str(kinds).replace(",", " ").split()))
                   for refusal, kinds in mapped(front.get("takes"), path, "takes").items()),
             tuple(RefusalClass(r) for r in listed(front.get("raises"))),
-            tuple(ShellHead(h) for h in listed(front.get("shell"))))
+            tuple(ShellHead(h) for h in listed(front.get("shell"))),
+            tuple(HandOverField(f) for f in listed(front.get("carries"))))
 
     @staticmethod
     def text(stage: Stage, place: int) -> str:
@@ -162,7 +168,8 @@ class StageFiles(WorkflowRepository):
         if stage.takes:
             lines += ["takes:"] + [f"  {t.refusal.value}: {' '.join(k.value for k in StoryKind if k in t.kinds)}"
                                    for t in stage.takes]
-        for key, values in (("raises", [r.value for r in stage.raises]), ("shell", [h.value for h in stage.shell])):
+        for key, values in (("raises", [r.value for r in stage.raises]), ("shell", [h.value for h in stage.shell]),
+                            ("carries", [f.value for f in stage.carries])):
             if values:
                 lines += [f"{key}:"] + [f"- {v}" for v in values]
         lines += ["---", "", f"# {stage.name.value}", ""]

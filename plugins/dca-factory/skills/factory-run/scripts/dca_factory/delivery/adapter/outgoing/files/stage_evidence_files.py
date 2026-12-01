@@ -58,20 +58,21 @@ from ....domain.model.test_facts import (
     RenamedTest, SpecDelta, SpecShape, SpecTests, SymbolName, TestChange, TestDiff, TestEdit, TestSource)
 from ....domain.gateway.stage_evidence import StageEvidence
 from ....domain.model.story import StoryContent, StoryId, StorySource
-from ....domain.model.story_state import Detail, HandOverText, Rounds, StatusWord
+from ....domain.model.story_state import Detail, Rounds, StatusWord
+from ....domain.model.hand_over import HandOverBlock
 from ....domain.service.backlog_checks import EPIC_FIELDS, normal_name
-from .brief_files import given_digest, named_digest
+from .brief_files import given_digest
+from .hand_over_files import (
+    hand_over_at, hand_over_contract, leaves_open, older_document_citations, read_hand_over)
 from ....domain.model.decision_record import DecisionRecord, JudgedDefect, RoundQuestion
 from .decision_record_files import (
     record_of,
-    decisions_store, needs_human_ids, read_decisions, record_path)
+    decisions_store, read_decisions, record_path)
 from .epic_files import epic_dependency_problem
 from .findings_files import confirmed_defects, findings_path, FindingsRow, findings_rows, project_findings_path
 from .owned_files import owned_changes, regard_gate_line
 from .delivery_files import (
-    glossary_files, IMPORT_LINE, PATHLIKE, PIPELINE_DIR, plan_proposals, production_files,
-    proposal_words, REVIEW_RANKS)
-from .decision_record_files import NOTHING
+    glossary_files, IMPORT_LINE, PIPELINE_DIR, plan_proposals, production_files, proposal_words, REVIEW_RANKS)
 from .kept_files import bare_path, row_cells
 from .plan_stamp import plan_origin
 from .plan_fact_files import declared_suffixes, plan_changes, plan_context, rendered_facts
@@ -79,7 +80,7 @@ from ....domain.model.plan_facts import ChangeRow, DeclaredSuffix, PlanFactsHeld
 from .judge_rows_files import judge_rows
 from .round_questions import cited_places, judge_sent_back, judged_defects
 from .domain_types import changed_domain_types
-from .run_marks import current_stage_files, STORY_DIGEST, judged_of, verdict_in
+from .run_marks import current_stage_files, STORY_DIGEST, judged_of
 from .story_layout import depends_on, journeys_hold, story_digest
 from ..claims.remote_claims import claim_config_here
 from ..git.integration import (
@@ -235,6 +236,24 @@ def source_of(front: Front) -> typing.Optional[StorySource]:
     return next((s for s in StorySource if s.value == word), None)
 
 
+def glossary_rows_unsourced(text: str) -> typing.List[str]:
+    """The terms of the document hand-over's `## Glossary` table whose last cell — where the definition came from — is
+    empty."""
+    section: typing.Optional[str] = None
+    found = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("## "):
+            section = stripped[3:].strip().lower()
+            continue
+        cells = row_cells(stripped)
+        if section != "glossary" or len(cells) < 3 or cells[0].lower() == "term" or set(cells[0]) <= {"-", " "}:
+            continue
+        if not cells[-1]:
+            found.append(cells[0].strip("`"))
+    return found
+
+
 def spec_front(story: Story) -> typing.Dict[str, typing.Any]:
     """The fields of the story's front matter that place it in the spec."""
     content = story.content
@@ -243,9 +262,6 @@ def spec_front(story: Story) -> typing.Dict[str, typing.Any]:
             "kind": story.kind.value if story.kind in (StoryKind.JOURNEY, StoryKind.TASK) else ""}
 
 
-
-#: A line that names a fix's cause: `cause: …`, bulleted or not, any case.
-CAUSE_LINE = re.compile(r"^\s*(?:[-*]\s+)?cause:\s*\S", re.IGNORECASE)
 
 class StageEvidenceFiles(StageEvidence):
     """The evidence of the project <cwd> with its run folder <runs>, its epics under <epics> and its profile, read
@@ -297,8 +313,19 @@ class StageEvidenceFiles(StageEvidence):
 
     def brief(self, story: StoryId, stage: StageName, hand_over: HandOverName) -> BriefFacts:
         place = os.path.join(self._runs, story.value, hand_over.value)
-        given, named = given_digest(self._runs, story.value, stage.value), named_digest(place)
-        return BriefFacts(Place(place), Detail(given) if given else None, Detail(named) if named else None)
+        given, block = given_digest(self._runs, story.value, stage.value), self._hand_over(story, stage, place)
+        return BriefFacts(Place(place), Detail(given) if given else None, block.brief if block is not None else None)
+
+    def hand_over(self, story: StoryId, stage: StageName, hand_over: HandOverName) -> typing.Optional[HandOverBlock]:
+        return self._hand_over(story, stage, os.path.join(self._runs, story.value, hand_over.value))
+
+    def _contract(self, story: StoryId) -> ContractNumber:
+        """The contract the story's hand-overs are read under: the profile's, never a later one than its plan's."""
+        return hand_over_contract(self._runs, story.value, ContractNumber(contract_of(self._profile)))
+
+    def _hand_over(self, story: StoryId, stage: StageName, path: str) -> typing.Optional[HandOverBlock]:
+        """<stage>'s hand-over at <path>, as the one parser reads it — None where there is none."""
+        return hand_over_at(path, stage, story.value, self._contract(story))
 
     def context_map(self) -> ContextMapFacts:
         """The designed map (`domain:`) is read first, so a story for a context that is designed but not built yet
@@ -355,11 +382,9 @@ class StageEvidenceFiles(StageEvidence):
         hand_overs = []
         for stage_name, name in stage_files().items():
             path = os.path.join(self._runs, story_id, name)
-            if os.path.isfile(path):
-                text = read_text(path)
-                ids = needs_human_ids(text)
-                hand_overs.append(HandOverAsk(StageName(stage_name), Place(path), HandOverText(text),
-                                              tuple(RecordId(i) for i in ids) if ids is not None else None))
+            block = self._hand_over(story.id, StageName(stage_name), path)
+            if block is not None:
+                hand_overs.append(HandOverAsk(StageName(stage_name), Place(path), block))
         return DecisionsFacts(Place(shown(store)), tuple(hand_overs))
 
     def round_questions(self, story: Story) -> typing.Tuple[RoundQuestion, ...]:
@@ -378,10 +403,8 @@ class StageEvidenceFiles(StageEvidence):
                      for where, severity in judged_defects(self._runs, story.id.value))
 
     def named_causes(self, story: StoryId, stage: StageName) -> typing.Optional[Count]:
-        text = self._run_file(story, stage_files()[stage.value])
-        if text is None:
-            return None
-        return Count(sum(1 for line in text.splitlines() if CAUSE_LINE.match(line)))
+        block = self._hand_over(story, stage, os.path.join(self._runs, story.value, stage_files()[stage.value]))
+        return Count(len(block.causes)) if block is not None else None
 
     def judge_sent_back(self, story: Story) -> bool:
         return judge_sent_back(self._runs, story.id.value)
@@ -828,8 +851,10 @@ class StageEvidenceFiles(StageEvidence):
         planned = os.path.join(evidence_dir(runs, story_id), STORY_DIGEST)
         digest = PlannedDigest.MISSING if not os.path.isfile(planned) else \
             PlannedDigest.SAME if read_text(planned).strip() == story_digest(self.place_of(story.id).value) else PlannedDigest.CHANGED
-        return StoryPass(gaps, judged_of(verdict_in(texts[stage_of(Role.JUDGES)]) if stage_of(Role.JUDGES) in texts else ""), digest,
-                         judge_rows(runs, story_id))
+        judges = stage_of(Role.JUDGES)
+        judged = read_hand_over(texts[judges], StageName(judges), Place(os.path.join(folder, stage_files()[judges])),
+                                story_id, self._contract(story.id)).verdict.value if judges in texts else ""
+        return StoryPass(gaps, judged_of(judged), digest, judge_rows(runs, story_id))
 
     def outcome(self, story: Story) -> OutcomeFacts:
         cwd = self._cwd
@@ -862,44 +887,34 @@ class StageEvidenceFiles(StageEvidence):
         return OutcomeFacts(tuple(events), changed)
 
     def document(self, story: StoryId) -> DocumentFacts:
-        path = os.path.join(self._runs, story.value, "document.md")
+        path = os.path.join(self._runs, story.value, stage_files()[stage_of(Role.DELIVERS)])
         try:
-            text = read_text(path)
+            read_text(path)
         except GateError as error:
             return DocumentFacts(Place(path), Detail(str(error)), False, Count(0), (), ())
-        if needs_human_ids(text) is not None:
+        block = self._hand_over(story, StageName(stage_of(Role.DELIVERS)), path)
+        assert block is not None
+        if block.asks is not None:
             return DocumentFacts(Place(path), None, True, Count(0), (), ())
-        section: typing.Optional[str] = None
         missing: typing.List[str] = []
         unsourced: typing.List[str] = []
         files = 0
-        for line in text.splitlines():
-            stripped = line.strip()
-            if stripped.startswith("## "):
-                section = stripped[3:].strip().lower()
+        for claim in block.documents:
+            if claim.place is None:
+                if not claim.verified_by.value:
+                    unsourced.append("the entry saying nothing was updated (no verification)")
                 continue
-            cells = row_cells(stripped)
-            if len(cells) < 3 or cells[0].lower() in ("term", "file") or set(cells[0]) <= {"-", " "}:
-                continue
-            name, source = cells[0].strip("`"), cells[-1]
-            if section == "documents updated" and name.strip().lower() in NOTHING:
-                if not source:
-                    unsourced.append("the row saying nothing was updated (no `Verified by`)")
-                continue
-            if section == "documents updated":
-                files += 1
-                target = bare_path(name)
-                if target and not os.path.exists(os.path.join(self._cwd, target)):
-                    missing.append(name)
-                if not source:
-                    unsourced.append(f"{name} (no `Verified by`)")
-            elif section == "glossary" and not source:
-                unsourced.append(f"glossary term {name!r}")
-        for name in PATHLIKE.findall(text):
-            target = bare_path(name)
-            # A path, or a bare file name with a line (`BookId.java:8`) — that is a citation, and a citation resolves
-            # from the project root or sends the reader nowhere.
-            if ("/" in target or target != name) and not os.path.exists(os.path.join(self._cwd, target)):
+            files += 1
+            target = bare_path(claim.place.value)
+            if target and not os.path.exists(os.path.join(self._cwd, target)):
+                missing.append(claim.place.value)
+            if not claim.verified_by.value:
+                unsourced.append(f"{claim.place.value} (no verification)")
+        for line in glossary_rows_unsourced(read_text(path)):
+            unsourced.append(f"glossary term {line!r}")
+        # an older hand-over cited paths anywhere in its text, and each had to resolve from the project root
+        for name in older_document_citations(block.said.value) if block.said is not None else ():
+            if not os.path.exists(os.path.join(self._cwd, bare_path(name))):
                 missing.append(name)
         return DocumentFacts(Place(path), None, False, Count(files), tuple(Detail(m) for m in missing),
                              tuple(Detail(u) for u in unsourced))
@@ -915,20 +930,14 @@ class StageEvidenceFiles(StageEvidence):
         if not files:
             return ProposalFacts(Count(len(proposals)), False, (), unread)
         corpus = "\n".join(read_text(f).lower() for f in files)
-        # a term is named open only under `## Not documented` of document.md — a row the pipeline pre-filled under
+        # a term is named open only in the document hand-over's `undocumented:` — a row the pipeline pre-filled under
         # `## Glossary` names it, it does not account for it
-        open_section = ""
-        document = self._run_file(story, "document.md")
-        collecting = False
-        for line in (document or "").splitlines():
-            if line.startswith("## "):
-                collecting = line[3:].strip().lower() == "not documented"
-                continue
-            if collecting:
-                open_section += line.lower() + "\n"
+        delivers = stage_of(Role.DELIVERS)
+        document = self._hand_over(story, StageName(delivers), os.path.join(self._runs, story.value,
+                                                                              stage_files()[delivers]))
         missing = [term for term in proposals
                    if not any(word in corpus for word in proposal_words(term))
-                   and not any(word in open_section for word in proposal_words(term))]
+                   and not (document is not None and leaves_open(document, term))]
         return ProposalFacts(Count(len(proposals)), True, tuple(Detail(m) for m in missing), unread)
 
     def reviews(self, story: StoryId) -> PerspectiveReports:

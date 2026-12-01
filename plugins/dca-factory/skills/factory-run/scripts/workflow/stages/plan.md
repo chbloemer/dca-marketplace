@@ -12,6 +12,11 @@ kinds:
 traits:
 - gated
 - in_order
+carries:
+- brief
+- needs_human
+- contradiction
+- applied
 ---
 
 # plan
@@ -73,6 +78,12 @@ Output: `.dca-factory/runs/<story>/plan.md` only. No test, no production code, n
 ## The plan file
 
 ```markdown
+---
+brief: <digest>                   (the runner writes it; keep it)
+needs_human:                      (a `- <story>-<nn>` line per decision record — only when the run must stop)
+contradiction:                    (only when the specification contradicting itself is why you ask)
+applied:                          (a `- <story>-<nn>` line per answered record you applied)
+---
 # Plan — <story id>: <title> · source: <the story's `source:` — person where it names none>
 
 ## Context
@@ -115,13 +126,10 @@ refusals: thrown | returned — <where it was read>   (only where a criterion re
 
 ## Open assumptions
 - <assumption from the story that the plan rests on>   (a known gap it defers stays a gap: the judge keeps it as a finding)
-
-## needs-human                    (only when the run must stop — otherwise leave the heading out)
-decision: <story>-<nn>
-<one line saying what is asked>
 ```
 
-`## needs-human` names a decision record with `stage: plan` (shape: what every stage is told).
+`needs_human:` names a decision record with `stage: plan` (shape: what every stage is told). The block is the
+skeleton's; the factory reads it and nothing of the prose.
 
 ## Do not
 

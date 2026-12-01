@@ -30,6 +30,13 @@ raises:
 shell:
 - git rm
 - git mv
+carries:
+- brief
+- needs_human
+- contradiction
+- applied
+- back
+- causes
 ---
 
 # build
@@ -70,6 +77,14 @@ client script.
 ## The build file
 
 ```markdown
+---
+brief: <digest>                   (the runner writes it; keep it)
+needs_human:                      (a `- <story>-<nn>` line per decision record — only when the run must stop)
+contradiction:                    (only when the specification contradicting itself is why you ask)
+applied:                          (a `- <story>-<nn>` line per answered record you applied)
+back:                             (a refusal class the stage table sends elsewhere — `## Where a finding goes`)
+causes:                           (a `- <why the failure could happen, and where it is fixed>` line per fix of a round)
+---
 # Build — <story id>
 
 ## Changed
@@ -81,10 +96,6 @@ before it checks the table — never type the list; write the why for each row)
 ## Deviations from the plan
 - <element>: <what differed and why>        (omit when there were none — "the plan held" is one word,
                                              not a restatement of its design notes)
-
-## needs-human                    (only when the specification contradicts itself — otherwise leave it out)
-decision: <story>-<nn>
-contradiction: <the criterion, the plan line and the test that cannot all hold>
 ```
 
 That is the whole file: no criteria restated, no gate outcome; no hand-over edited after the gate ran.

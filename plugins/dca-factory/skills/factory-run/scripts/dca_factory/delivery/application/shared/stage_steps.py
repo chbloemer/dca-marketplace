@@ -30,7 +30,7 @@ class StageSteps(OutputPort, typing.Protocol):
         ...
 
     def stopped_for_human(self, story: str, stage: str) -> RunOutcome:
-        """The records the needs-human section names, said with how to resume: waits for a person where it names
+        """The records the hand-over's `needs_human:` names, said with how to resume: waits for a person where it names
         one, else failed."""
         ...
 

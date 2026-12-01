@@ -44,7 +44,7 @@ stderr, exit 1, and nothing written — show it as it is. `bash .agents/factory/
    gate is not installed, read the directory yourself and say that you did.
 2. **Explain one from its files, not from memory.** Read the record: the question, the options,
    the evidence the stage cited, its recommendation. Read the story it names and the stage file
-   that asked (`.dca-factory/runs/<story>/<stage file>`, ending in `## needs-human`). Say what is asked, why
+   that asked (`.dca-factory/runs/<story>/<stage file>`, its block naming the record under `needs_human:`). Say what is asked, why
    the stage could not decide it, what each option costs, and what the stage recommended —
    **marked as the stage's recommendation**, never blended into your own reading. Where the record
    cites a file and line, read it before you repeat the claim.

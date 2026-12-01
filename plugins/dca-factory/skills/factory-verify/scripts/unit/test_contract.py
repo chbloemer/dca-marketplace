@@ -178,12 +178,20 @@ class Decisions(unittest.TestCase):
     def test_an_applied_section_wins(self):
         self.assertEqual(records.decision_state("## Answer\nanswer: a\n\n## Applied\nstage: plan\n")[0], "applied")
 
-    def test_needs_human_names_the_ids_and_nothing_for_an_empty_section(self):
-        self.assertIsNone(records.needs_human_ids("# plan\n"))
-        self.assertIsNone(records.needs_human_ids("## needs-human\n(none)\n"))
-        self.assertIsNone(records.needs_human_ids("## needs-human\n- None.\n"))
-        self.assertEqual(records.needs_human_ids("## needs-human\ndecision: `S-1-01`. The browser …\n"), ["S-1-01"])
-        self.assertEqual(records.needs_human_ids("## needs-human\nwhy: nobody can say\n"), [])
+    def test_an_older_needs_human_section_names_the_ids_and_nothing_for_an_empty_section(self):
+        from dca_factory.delivery.adapter.outgoing.files.hand_over_files import read_hand_over
+        from dca_factory.delivery.domain.model.profile_facts import ContractNumber
+        from dca_factory.delivery.domain.model.stage import StageName
+        from dca_factory.delivery.domain.model.story_words import Place
+
+        def asks(text):
+            found = read_hand_over(text, StageName("plan"), Place("plan.md"), "S-1", ContractNumber(48)).asks
+            return None if found is None else [a.value for a in found]
+        self.assertIsNone(asks("# plan\n"))
+        self.assertIsNone(asks("## needs-human\n(none)\n"))
+        self.assertIsNone(asks("## needs-human\n- None.\n"))
+        self.assertEqual(asks("## needs-human\ndecision: `S-1-01`. The browser …\n"), ["S-1-01"])
+        self.assertEqual(asks("## needs-human\nwhy: nobody can say\n"), [])
 
     def test_a_record_lies_beside_its_own_story_under_its_own_name(self):
         with project() as p:

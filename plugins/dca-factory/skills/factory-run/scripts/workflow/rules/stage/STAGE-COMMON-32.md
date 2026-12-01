@@ -9,6 +9,6 @@ order: 32
 
 # STAGE-COMMON-32
 
-Running again on an answered record (asked by your stage, or `applies: <your stage>`): apply the answer and cite the id
-where it landed (`Decision <id> answered <option>: …`) — the gate refuses a file without the citation and a
-`## needs-human` without a record (`GATE-DECISIONS`).
+Running again on an answered record (asked by your stage, or `applies: <your stage>`): apply the answer, list the id under
+the block's `applied:` and say in your file where it landed — the gate refuses a file whose block does not list it and a
+`needs_human:` without a record (`GATE-DECISIONS`).

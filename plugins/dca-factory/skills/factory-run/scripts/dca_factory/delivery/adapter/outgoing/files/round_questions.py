@@ -10,11 +10,12 @@ import typing
 
 from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
+from .hand_over_files import story_hand_over
+from ..pipeline.stage_rows import stage_of
+from ....domain.model.stage import Role
 
 #: A cited place: a file with an extension, a colon, a line.
 CITED = re.compile(r"([\w./\\-]+\.[A-Za-z]\w*):(\d+)")
-#: The judge's verdict line.
-VERDICT = re.compile(r"^\s*verdict:\s*`?([\w-]+)", re.M)
 
 
 def place_key(text: str) -> str:
@@ -25,11 +26,8 @@ def place_key(text: str) -> str:
 
 def judge_sent_back(runs: str, story_id: str) -> bool:
     """Whether the judge's last verdict sent the story back."""
-    path = os.path.join(runs, story_id, "judge.md")
-    if not os.path.isfile(path):
-        return False
-    found = VERDICT.search(read_text(path))
-    return found is not None and found.group(1).lower() != "pass"
+    judged = story_hand_over(runs, story_id, stage_of(Role.JUDGES))
+    return judged is not None and judged.verdict.value not in ("", "pass")
 
 
 def judged_defects(runs: str, story_id: str) -> typing.List[typing.Tuple[str, str]]:

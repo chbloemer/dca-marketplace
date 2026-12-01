@@ -153,7 +153,7 @@ nothing rewrites it. A line without `seq=` takes its position in the file.
 | `stop` | the stage whose fresh restart was refused as before | `rule=RUN-ROUNDS-4` | the runner |
 | `mutation` | `-` | `exit=<n>` and `score=<percent>` where the tool's output states one; `skipped=no-key` (the profile names no `mutation:`) or `skipped=no-files` (the story changed no production file) | the runner, after the judge passed the story — a measure, never a refusal |
 | `suite` | the test command's key (`test`, `test.integration`, `e2eTest`, …) | `executed=<n>` — the cases its reports show ran | a gate, for each whole run of a test command it judges for the story; once the story is delivered, a level with a run that executed a test is tested — before the first such story, a required level that runs no test is `gate:skip … no test of this level yet` |
-| `contradiction` | the stage that stopped because the story, the plan and the tests cannot all hold | `decision=<id>,…` | the runner, when the stage's `## needs-human` carries a `contradiction:` line |
+| `contradiction` | the stage that stopped because the story, the plan and the tests cannot all hold | `decision=<id>,…` | the runner, when the stage's block carries `contradiction:` |
 | `pipeline-changed` | the stage before whose gate the installed pipeline differed | — | the runner |
 | `owned-confirmed` | the parts a person confirmed, comma-separated | — | `confirm-owned` |
 | `part` | a stage a shared process carried | `process=<window>`, `stream=<file>`, `seconds=`, `input=`, `cache_read=`, `cache_write=`, `output=`; `cost=` — the process's cost split by the parts' weight, an estimate — where the stream reports one | the runner after the process's `usage` line; `keep_streams` for a stream a stopped runner left |
@@ -402,16 +402,41 @@ open row there, written by the delivering gate and committed with its delivery; 
 (`findings`, with `row` and `project`), and the inbox hands a row to the backlog skill by that name. A story's own
 id wins where a story is named like such a file. The folder is linked into a story's worktree like the epics.
 
+## A hand-over's block
+
+Every hand-over begins with its block — front matter between two `---` lines — and the block is all the gate and the
+runner read of it. Which fields a stage's block carries is the stage table's (`carries:` in the stage file); the skeleton
+the runner writes holds them empty, and the brief says each one (`## Your hand-over's block`). One parser reads them
+(`hand_over_files.read_hand_over`): an absent field is empty, a field the stage does not carry and an entry no field
+takes (a word where a record id belongs, an unknown refusal class) are refused at the gate (`GATE-HAND-OVER`).
+
+| Field | Holds | Read by |
+|---|---|---|
+| `brief:` | the digest of the brief the stage worked from | `GATE-BRIEF` |
+| `needs_human:` | the ids of the decision records the stage stops for, `- <story>-<nn>` each | the runner's stop, `GATE-DECISIONS`, status |
+| `contradiction:` | what in the specification cannot all hold, where that is why the stage asks | the journal's `contradiction` |
+| `applied:` | the ids of the answered records the stage applied | `GATE-DECISIONS`, status |
+| `back:` | the refusal class of a finding the stage table sends elsewhere | the runner's route |
+| `verdict:` | the judge's `pass`, `changes-requested` or `story-conflict` | the runner, `GATE-STORY-PASS` |
+| `causes:` | why each fix of a round could happen, and where it is fixed | `GATE-FIX-CAUSE` |
+| `documents:` | each document updated, `<path>: <how verified>`; `none: <what was read>` where nothing needed it | `GATE-DOCUMENTED` |
+| `undocumented:` | each proposed term left open, `<term>: <what it waits for>` | `GATE-GLOSSARY` |
+
+The prose below the block is the stage's account to a person; nothing the factory decides is read from it. A story
+whose plan came about under a contract before 49 has its hand-overs read by their block where they have one, else as
+they were written then (`## needs-human` with `decision:` lines, the `verdict:`, `back:`, `brief:` and `cause:` lines,
+the `## Documents updated` table, `## Not documented`).
+
 ## Escalation
 
-A stage that cannot finish writes its file anyway, with a `## needs-human` section, and the
+A stage that cannot finish writes its file anyway, its block's `needs_human:` naming the record, and the
 orchestrator stops the run at that point. Two situations always escalate rather than being solved:
 
 - the plan would need a new bounded context or a new relationship between contexts;
 - three build/judge rounds in a row did not converge.
 
-The section names the question as a **decision record** (below): `decision: <id>` on its own
-line. A `## needs-human` without one has asked nobody, and the next gate refuses it.
+The field names the question as a **decision record** (below) by its id; an entry that is no record id of the story
+asks nobody, and the next gate refuses it.
 
 ## Decision records — `<story>/decisions/<nn>.md`, in the story's folder
 
@@ -491,8 +516,8 @@ rationale: <optional>
   which a skill runs on their explicit confirmation; the verb writes `## Answer`, commits the record alone and lands
   the event. A recommendation, a timeout, a preselected option or an unconfirmed draft is not
   an answer.
-- The stage the story resumes at (the earlier of `stage:` and `applies:`) **applies** the answer when it runs again: its new file no longer ends in
-  `## needs-human` and cites the id where the answer landed (`Decision US-3-01 answered b: …`).
+- The stage the story resumes at (the earlier of `stage:` and `applies:`) **applies** the answer when it runs again: its new file's block no longer
+  names it under `needs_human:` and lists it under `applied:`, the prose saying where the answer landed.
   The gate then stamps `## Applied` into the record. Applied means the plan carries the answer,
   not that the story is delivered.
 - The gate checks the store on **every** stage: an open record blocks the story wherever it

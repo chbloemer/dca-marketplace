@@ -12,7 +12,7 @@ order: 10
 # STAGE-JUDGE-6
 
 6. Each criterion met by behaviour, not just a green test? A test asserting too little is a **test** defect
-   (`back: weak-test`). Before a criterion counts, ask of its assertion: **could it fail** with the behaviour absent (the
+   (the block's `back: weak-test`). Before a criterion counts, ask of its assertion: **could it fail** with the behaviour absent (the
    button still there, the message still shown)? Green whatever the code does = a test defect, not a proof:
    - an assertion on a mechanism the code does not use, a count of something never written, an absence that held before
      the story;

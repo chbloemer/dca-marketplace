@@ -26,7 +26,7 @@ CONTRACT = {
     "tests.md": ("gate:tests",),
     "build.md": ("Changed", "Criteria", "Checks"),
     "tidy.md": ("Moves", "Checks"),
-    "judge.md": ("Verdict",),
+    "judge.md": (),
     "document.md": ("Glossary",),
 }
 BACKTICKED = re.compile(r"`([^`\n]{2,120})`")
@@ -45,6 +45,8 @@ from dca_factory.delivery.adapter.outgoing.files import hand_over_patterns as _p
 from dca_factory.sharedkernel.adapter.outgoing.profile import profile_files as _profile  # noqa: E402
 from dca_factory.sharedkernel.adapter.outgoing.markdown import front_matter as _markdown  # noqa: E402
 from dca_factory.delivery.adapter.outgoing.files import story_layout as _layout  # noqa: E402
+from dca_factory.delivery.adapter.outgoing.files import hand_over_files as _hand_overs  # noqa: E402
+from dca_factory.infrastructure.workflow import load_workflow as _load_workflow  # noqa: E402
 CRITERION, MAPPING_ROW, SELECTOR = _patterns.CRITERION, _patterns.MAPPING_ROW, _patterns.SELECTOR
 GateError = _markdown.GateError
 
@@ -67,6 +69,13 @@ def table_paths(text):
             if match and not set(match.group(1)) <= set("-:"):
                 found.append(match.group(1))
     return found
+def _hand_over_stage(name):
+    """The stage whose hand-over is the file <name>, as the stage table says."""
+    from dca_factory.delivery.adapter.outgoing.pipeline.stage_rows import stage_files
+    from dca_factory.delivery.domain.model.stage import StageName
+    return StageName(next((stage for stage, file in stage_files().items() if file == name), name))
+
+
 PROFILE_KEYS = ("compile", "test", "e2eTest", "architecture", "format")
 
 
@@ -376,18 +385,9 @@ def observe(project, runs, epics, story_id):
     if actual is None and not os.path.isdir(os.path.join(project, ".git")):
         report.blind("claims", "not a git repository — a stage's claim about changed files cannot be checked")
     if actual is not None and present.get("build.md"):
-        # A table row or list item under `## Changed` is a path by position, as the gate reads it.
+        # A table row or list item under `## Changed` is a path by position, as the gate reads it; the prose around
+        # it names no file the build claims.
         claimed = {path for path in table_paths(present["build.md"]) if "/" in path}
-        for token in BACKTICKED.findall(present["build.md"]):
-            candidate = re.sub(r"[:#][0-9,\-]+$", "", token).strip()
-            # A path has no spaces in it, and its extension is short: `dotnet test tests/Foo.Bar`
-            # is a command whose last segment merely looks like one, and reading it as a file
-            # produces a finding about nothing.
-            extension = os.path.splitext(candidate)[1]
-            # A leading `/` is a citation (a knowledge-catalog node), not a file of the project.
-            if (" " not in candidate and "/" in candidate and not candidate.startswith("/")
-                    and re.fullmatch(r"\.[A-Za-z0-9]{1,6}", extension)):
-                claimed.add(candidate)
         code_changes = {f for f in actual
                         if not f.startswith((runs + "/", epics + "/", ".agents/", ".claude/", ".codex/", ".opencode/"))
                         and not f.endswith(".md")}
@@ -464,18 +464,19 @@ def observe(project, runs, epics, story_id):
     for name, text in present.items():
         if not text:
             continue
-        if "## needs-human" in text:
-            report.finding("escalation", f"{name} ends with a needs-human section",
+        block = _hand_overs.hand_over_at(os.path.join(run_dir, name), _hand_over_stage(name), story_id)
+        if block is not None and block.asks is not None:
+            report.finding("escalation", f"{name} asks a person (`needs_human:`)",
                            "the run stopped for a decision; it is not a delivered story")
         for line in text.splitlines():
             if "not available here" in line or "in-session" in line.lower():
                 report.blind("fall-back", f"{name}: {line.strip()[:140]}")
     verdict = ""
     if present.get("judge.md"):
-        match = re.search(r"^verdict:\s*(\S+)", present["judge.md"], re.M)
-        verdict = match.group(1) if match else ""
+        judged = _hand_overs.hand_over_at(os.path.join(run_dir, "judge.md"), _hand_over_stage("judge.md"), story_id)
+        verdict = judged.verdict.value if judged is not None else ""
         if not verdict:
-            report.finding("verdict", "judge.md carries no verdict line")
+            report.finding("verdict", "judge.md names no verdict in its block")
         elif verdict != "pass":
             report.finding("verdict", f"the judge returned '{verdict}'",
                            "the story is not delivered while that stands")
@@ -507,6 +508,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     project = os.path.abspath(args.root)
+    _load_workflow()
     # the places as the gate resolves them — the profile's keys with their defaults, a flag winning
     _profile.set_places(_profile.read_profile(_profile.resolve_profile(None, project)), epics=args.epics, runs=args.runs)
     report = observe(project, _profile.place("runs"), _profile.place("epics"), args.story)

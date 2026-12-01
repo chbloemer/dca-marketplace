@@ -501,7 +501,7 @@ folder, the knowledge skill's catalog, the reports of an earlier round — and `
 <stage>`: the exact shape the gate holds that stage's file to, in a page, from the gate's own constants,
 so a stage reads that and never the gate's source. Nothing else: what a session does with those paths
 is in its brief — `brief/every-stage.md` and `brief/<stage>.md` in the story's evidence folder, built from the
-workflow's frames and rule files (`factory.sh brief <story> <stage>` prints it); the hand-over's first line names
+workflow's frames and rule files (`factory.sh brief <story> <stage>` prints it); the hand-over's block names
 it (`brief: <digest>`) and the gate after the stage compares (`GATE-BRIEF`).
 A stage that runs its own gate runs it with `--brief` (what passed is one line, what did not stays
 verbatim). Before the document stage the runner writes the stage's file as a skeleton
@@ -729,7 +729,7 @@ yet moved into a context (contract, state, gate, runner, cli). It
 and the file contract. Everything that *shows or coordinates* — status, help, usage and cost, the
 session logs, the checkout claim, the schedule, `--resolve` — is `factory-cli.py` beside it, the
 package's other entry point, which reads every project file through the same readers. The runner calls those
-readers in its own process for a profile value, a verdict, a needs-human section or an open record, and
+readers in its own process for a profile value, a hand-over's block or an open record, and
 `factory.sh` asks the cli for them; neither parses the file itself, so one file has one reader. A flag that moved is handed over by the gate, so an older hook or
 instruction file still gets its answer:
 
@@ -746,7 +746,7 @@ python3 .agents/factory/story-gate.py --story <id> --stage <plan|test|build|tidy
 | build, tidy, integrate | a required suite red in a test the story did not write, change or name in its table runs that test again on its own, once, by the profile's `filterFlag:`/`filterFormat:` — green there, the gate passes with `flaky <test>` in the report and the journal (`flaky=`) and no round is counted; red again, the suite fails and the report names the test as outside the story. A story's own test is never run again, nor anything when more than three tests are red or the profile names no filter. `status` shows the notes per story; a test noted flaky in two stories becomes an open finding of the project's own, a row of `product/findings/flaky.md` (`flaky#<n>`), for a task |
 | `document` | every file, path and identifier the document stage claims **exists**; every claim names how it was checked; every term the plan proposed has landed in a glossary or is named as open |
 | test, build, tidy | a test that existed before the story still expects what it did — added cases pass, and so does a change around its assertions that keeps every assertion with its words and literals in order (a type the test builds gained a field; a note), and so does a test that follows a type or a method the story renamed (the old declaration gone, the new one present; a note); any other changed or removed line passes only when the plan lists it under `## Changed tests`, backed by the story's `## Changed expectations` or by an answered decision (`tests-kept`, from the plan gate's git baseline) |
-| every stage | the story's **decision records** (`<story>/decisions/` in each story's folder): a `## needs-human` names one; an open one blocks the story and says where to answer; an answered one is applied by the stage that asked and stamped `## Applied` |
+| every stage | the story's **decision records** (`<story>/decisions/` in each story's folder): a hand-over's `needs_human:` names one; an open one blocks the story and says where to answer; an answered one is applied by the stage that asked and stamped `## Applied` |
 
 A command the stack profile does not declare is skipped and named in the report — never failed,
 unless the profile's `required:` names it (below).

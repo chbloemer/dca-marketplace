@@ -10,6 +10,7 @@ import time
 import typing
 
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
+from .hand_over_files import prose_of
 from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
 from ....domain.model.refusal_history import FreshRestart, GateRefusal, RefusalHistory
@@ -50,12 +51,13 @@ def refusal_history(runs: str, story_id: str) -> RefusalHistory:
 
 
 def account(hand_over: str) -> str:
-    """The one line a hand-over gives of itself: its first line of prose — no heading, table, list, field or fence."""
+    """The one line a hand-over gives of itself, to a person: the first line of its prose after its block — no heading,
+    table, list or fence."""
     if not os.path.isfile(hand_over):
         return ""
-    for line in read_text(hand_over).splitlines():
+    for line in prose_of(read_text(hand_over)).splitlines():
         text = line.strip()
-        if not text or text.startswith(("#", "|", "-", "*", "```", ">", "<!--")) or text.lower().startswith("brief:"):
+        if not text or text.startswith(("#", "|", "-", "*", "```", ">", "<!--")):
             continue
         return text[:200]
     return ""

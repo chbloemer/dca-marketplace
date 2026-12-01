@@ -36,7 +36,7 @@ class Readers(unittest.TestCase):
     def test_in_a_worktree_the_places_are_the_main_checkouts_and_back_home_they_are_relative_again(self):
         with project() as p, tempfile.TemporaryDirectory() as tree:
             write(os.path.join(p.root, profiles.PROFILE_FILE), "carrier.guard: the-guard\ncarrier.frontend: the-frontend\n")
-            p.run_file("S-1", "judge.md", "## Verdict\nverdict: `approved`\n")
+            p.run_file("S-1", "judge.md", "---\nverdict: `approved`\n---\n# Judge\n")
             run = a_run(p)
             os.chdir(tree)
             os.environ["FACTORY_HOME"] = p.root
@@ -65,16 +65,20 @@ class Readers(unittest.TestCase):
             self.assertFalse(run.delivered("S-9"))
             self.assertIsNone(run.refusal_of("S-2", "judge"))
             self.assertIsNone(run.refusal_of("S-2", "build"))
-            asks = p.handover("S-2", "build", "# build\n\n## needs-human\n- decision: S-2-01. Which one?\n")
-            calm = p.handover("S-2", "tidy", "# tidy\n\n## needs-human\n(none)\n")
+            asks = p.handover("S-2", "build", "---\nneeds_human:\n- S-2-01\n---\n# build\nWhich one?\n")
+            calm = p.handover("S-2", "tidy", "---\nneeds_human:\n---\n# tidy\n\n## needs-human\ndecision: S-2-01\n")
             self.assertTrue(run.asks_human(asks))
             self.assertFalse(run.asks_human(calm))
             self.assertEqual(run.verdict_of("S-2"), "")
             self.assertEqual(run.open_decisions("S-2"), "")
             self.assertEqual(run.used_tokens("S-2"), 0)
-            # a hand-over names a refusal class; one written before the classes named the stage, read by the writer's
-            p.handover("S-2", "build", "# build\n\nback: test-defect\n")
+            # a hand-over's block names a refusal class; one written before the classes named the stage, read by the
+            # writer's, under a contract before the block
+            p.handover("S-2", "build", "---\nback: test-defect\n---\n# build\n")
             self.assertIs(run.refusal_of("S-2", "build"), RefusalClass.TEST_DEFECT)
+            p.handover("S-2", "build", "---\n---\n# build\n\nback: test-defect\n")
+            self.assertIsNone(run.refusal_of("S-2", "build"), "a `back:` in the prose routes nothing")
+            write(os.path.join(p.root, profiles.PROFILE_FILE), "contract: 48\n")
             p.handover("S-2", "build", "# build\n\nback: test\n")
             self.assertIs(run.refusal_of("S-2", "build"), RefusalClass.TEST_DEFECT)
             p.handover("S-2", "judge", "# judge\n\nverdict: changes-requested\nback: `test`\n")

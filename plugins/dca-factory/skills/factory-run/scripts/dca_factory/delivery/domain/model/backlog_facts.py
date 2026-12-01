@@ -9,7 +9,8 @@ from .decision_record import RecordId
 from .epic import EpicId
 from .profile_facts import ProfileText
 from .stage import StageName
-from .story_state import Detail, HandOverText
+from .hand_over import HandOverBlock
+from .story_state import Detail
 from .story_words import Count, EventName, Place
 
 
@@ -61,13 +62,16 @@ class EpicFacts(Value):
 
 
 class HandOverAsk(Value):
-    """A stage's hand-over as the decisions check reads it: its text, and the records its `## needs-human` names —
-    None where it escalates nothing, none where it escalates without naming one."""
+    """A stage's hand-over as the decisions check reads it: its block — the records it asks (None where it asks
+    nobody, none where an older hand-over's question named no record), the answers it applied."""
 
     stage: StageName
     place: Place
-    text: HandOverText
-    asks: typing.Optional[typing.Tuple[RecordId, ...]]
+    block: HandOverBlock
+
+    @property
+    def asks(self) -> typing.Optional[typing.Tuple[RecordId, ...]]:
+        return self.block.asks
 
 
 class DecisionsFacts(Value):

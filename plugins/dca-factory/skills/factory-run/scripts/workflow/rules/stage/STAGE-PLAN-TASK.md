@@ -25,4 +25,4 @@ file with `changes: follows the renamed <old> → <new>`; the gate reads the ren
 row no longer there → `## Rows already fixed` (`- <row>: <what is there now>`), nothing changed for it; a row whose fix
 would change a word an actor sees (a command's output, a journal word, a gate's text) → `## Rows left open`
 (`- <row>: <the word>`), left as it is — the delivery keeps that row open, a story takes it. Behaviour would change after all (an answer, a page, a stored value) →
-`## needs-human`: it is a story.
+`needs_human:`: it is a story.

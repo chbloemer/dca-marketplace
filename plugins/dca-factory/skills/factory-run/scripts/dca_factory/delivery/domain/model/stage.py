@@ -129,6 +129,20 @@ class RefusalClass(enum.Enum):
     DECISION = "decision"           # a choice only a person may make
 
 
+class HandOverField(enum.Enum):
+    """A field of a hand-over's block — what a stage file declares its hand-over carries."""
+
+    BRIEF = "brief"                 # the digest of the brief the stage worked from
+    NEEDS_HUMAN = "needs_human"     # the ids of the decision records the stage asks — the stage has stopped
+    CONTRADICTION = "contradiction"  # what in the specification cannot all hold, where that is why it asks
+    APPLIED = "applied"             # the ids of the answered records the stage applied
+    BACK = "back"                   # the refusal class of what the stage found, routed by the stage table
+    VERDICT = "verdict"             # the judge's verdict word
+    CAUSES = "causes"               # why each fixed failure could happen, and where it is fixed
+    DOCUMENTS = "documents"         # the documents updated, each with how it was verified
+    UNDOCUMENTED = "undocumented"   # the terms left open, each with what it waits for
+
+
 class Elsewhere(enum.Enum):
     """A route that is no stage: a person decides, or the round stays at the stage that found it."""
 
@@ -174,6 +188,8 @@ class Stage(Value):
     raises: typing.Tuple[RefusalClass, ...] = ()
     #: the commands its shell has beyond what every stage's has — offered in its prompt and brief, allowed to its tool
     shell: typing.Tuple[ShellHead, ...] = ()
+    #: the fields its hand-over's block carries — what the factory reads of the hand-over, and nothing else
+    carries: typing.Tuple[HandOverField, ...] = ()
 
     def taking(self, refusal: RefusalClass, kind: StoryKind) -> bool:
         """Whether a story of <kind> goes to this stage when a stage names <refusal>."""
