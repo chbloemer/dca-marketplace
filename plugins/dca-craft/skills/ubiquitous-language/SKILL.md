@@ -39,7 +39,9 @@ disable-model-invocation: false
 - {#ubiquitous-language/one-place-per-word} **Words of a context found in another document** (an older project
   description's table of terms): move them into the context's file — a word the file already names stays as the file
   says it, every other row joins the table of words not yet confirmed — and remove them from that document: moved,
-  not copied, one place per word. A word the file defines under another code is shown to the user, never chosen.
+  not copied, one place per word. A word the file defines under another code is shown to the user, never chosen. An accepted ADR is exempt: it is a
+  historical record and never edited (`rule:adr/accepted-immutable`); the glossary is the current word, and an ADR that
+  defines a term differently is superseded by a new ADR when the difference matters.
 
 ## Glossary entry format
 
