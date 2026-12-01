@@ -27,7 +27,7 @@ generated maps) goes to `docs/`. Not yet built → `product/`; the code could sh
    six, domain's contexts and relationships; each context's glossary in its own file); `reference/questions.md` holds each
    heading's question word for word, with options and default. Look every heading up; ask **only the open ones —
    all at once, in catalogue order, word for word**; write answers in the person's words.
-   - DESC-REFUSALS offers both styles as equals, never recommends one.
+   - {#dca-describe/refusal-styles-equal} DESC-REFUSALS offers both styles as equals, never recommends one.
    - **Never invent an answer**: an invented look gets built, and a placeholder passes a heading-count check.
    - Nothing to decide → one honest line.
    - Called with answers given (`dca-new` asks the catalogue in its one pass) → write those, ask only the rest.
@@ -102,24 +102,27 @@ would read, write on yes; ask only what it leaves open; name other headings it t
 `domain.md — Glossary …` included). No argument → look up every heading, ask the open ones. Exception: a capability's line under
 `## Stack` is written by `dca-add`.
 
-A story needing a surface not listed, a persistence the tech excludes, or a context the map lacks is a question
-about the description: change it first, through this skill with the person; the story follows. No build stage
-edits these files.
+- {#dca-describe/description-changed-first} A story needing a surface not listed, a persistence the tech excludes, or
+  a context the map lacks is a question about the description: change it first, through this skill with the person;
+  the story follows. No build stage edits these files.
 
 ## Without a person in the session
 
 A delivery pipeline may run this skill for a written request; its prompt says so, names the person and where a
 question goes. The request is the yes: write the change as given, without showing it. Never guess or ask in chat
-what it leaves open: write one decision record where the prompt names — question, options `- a: …` with what
+what it leaves open (`dca-describe/open-question-recorded`): write one decision record where the prompt names — question, options `- a: …` with what
 each means for the description, a recommendation, the front matter the prompt asks — and end, description
 unchanged where the answer is missing. Rerun with the answer, write what it settles. Never start a pipeline or
 commit.
 
 ## Do not
 
-- Write a story, epic, plan or code.
-- Fill a heading the person did not answer, or keep an answer taken back.
-- Create a second designed map beside the one the instructions name.
-- Write a glossary, a term table or a code word into `domain.md` — a context's words are in its glossary file.
-- Read a delivery pipeline's configuration for the places — they come from `dca.profile.yaml` (step 1). Treat the
-  `AGENTS.md` section as the source — it points to `product/`, which is.
+- {#dca-describe/no-story-or-code} Write a story, epic, plan or code.
+- {#dca-describe/person-answers-only} Fill a heading the person did not answer, or keep an answer taken back.
+- {#dca-describe/open-question-recorded} Without a person, guess an answer or ask it in chat — it is one decision
+  record, and the description stays unchanged where the answer is missing.
+- {#dca-describe/one-designed-map} Create a second designed map beside the one the instructions name.
+- Write a glossary, a term table or a code word into `domain.md` — a context's words are in its glossary file
+  (`rule:ubiquitous-language/one-place-per-word`).
+- {#dca-describe/places-from-profile} Read a delivery pipeline's configuration for the places — they come from
+  `dca.profile.yaml` (step 1). Treat the `AGENTS.md` section as the source — it points to `product/`, which is.

@@ -44,7 +44,7 @@ memory.
    ``- configuration: `dca.profile.yaml` ``) — flat `key: value` lines where this skill records; missing →
    create with the first line. No build file → stop, point to `dca-new`.
 2. **Already there?** Report what is there, stop.
-3. **Never overwrite a file.** Edit in place (only the lines needed); impossible → user picks *overwrite /
+3. {#dca-add/never-overwrite} **Never overwrite a file.** Edit in place (only the lines needed); impossible → user picks *overwrite /
    skip / abort* (default skip).
 
 ## `rules <set>`
@@ -123,7 +123,7 @@ JaCoCo (Gradle, Maven), coverlet + ReportGenerator (.NET).
 1. **Already there?** JaCoCo plugin, or `coverlet` collector with a report step → report, stop.
 2. **Every suite** (unit, integration, end-user — the browser suite runs in the test's process), together and per
    suite.
-3. **No threshold**, never a failing check. An uncovered branch in an aggregate, entity or value object goes back
+3. {#dca-add/coverage-without-threshold} **No threshold**, never a failing check. An uncovered branch in an aggregate, entity or value object goes back
    as an invariant with a unit test. The report task joins neither `check` nor any test command a pipeline
    profile names (`test:`, `test.<name>:`, `e2eTest:`).
 4. **Shown to work**: domain types in the report with covered lines; comment out one guard's unit test, branch
@@ -172,8 +172,9 @@ that profile and does not depend on the pipeline.
 
 ## Don't
 
-- add a capability not on the list.
-- use a formatter ratchet, or mix the formatting run with any other change.
-- delete a failing rule to get green — `warn`, `freeze`, `ignore`, `off` keep it visible.
-- freeze without committing the store.
-- take a plugin or package version from memory.
+- {#dca-add/listed-capabilities-only} add a capability not on the list.
+- {#dca-add/formatting-commit-alone} use a formatter ratchet, or mix the formatting run with any other change.
+- {#dca-add/failing-rule-kept-visible} delete a failing rule to get green — `warn`, `freeze`, `ignore`, `off` keep it
+  visible.
+- {#dca-add/freeze-store-committed} freeze without committing the store.
+- {#dca-add/versions-looked-up} take a plugin or package version from memory.

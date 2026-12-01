@@ -7,11 +7,11 @@ description: |
   translation, cross-context boundaries, naming consistency — and says which rules of the suite the project
   could switch on next. The brownfield entry beside `dca-init`. Use when the user asks to "review my DCA code",
   "is this DCA-compliant", "audit this project / this context for DCA", "/dca-review" (the former name), "where does this code stand against the
-  method", "/dca-review" (the former name), or "/dca-audit [<scope>]". The answer leads with the standing in two
+  method", or "/dca-audit [<scope>]". The answer leads with the standing in two
   blocks per bounded context — the rule suite set by set, opened to the failing rule, and the review checklist
   section by section — then the findings and the rules to switch on next.
   Default scope is the whole project; `diff`, a path or a context name narrows it. A person runs it; a delivery
-  pipeline's judge does not load it by default.
+  pipeline's review checks its checklist only where a stage that writes the change carries it.
 ---
 
 # dca-audit
@@ -23,17 +23,21 @@ a change before commit.
 - Conventions: the project's `DcaLayout` (architecture test) and `dca.profile.yaml` at the root (the `AGENTS.md`
   line ``- configuration: `dca.profile.yaml` `` points at it); absent file or key → DCA defaults.
 - Java and C# against the same checklist; `reference/naming-conventions.md` maps the languages.
-- Where a checklist item cites a rule id (incl. the semantic ones `DCA-USE-015/016/017`, `DCA-HEX-012`,
+- Where a checklist item cites a suite rule (incl. the semantic ones `DCA-USE-015/016/017`, `DCA-HEX-012`,
   `DCA-TAC-021`, `DCA-MAP-008`), confirm only what that rule cannot see — never repeat it.
+- {#dca-audit/finding-names-its-rule} Every must-fix or should-fix names the rule beside its check — `DCA-…`,
+  `rule:<skill>/<slug>` or the audit's own `dca-audit/<slug>`; a check with nothing beside it yields a nit at most.
 
 ## The method's view beside the general ones
 
-- This is the one DCA reviewer: use-case shape, port hierarchy, marker contracts, failure-translation site,
-  context isolation, naming. Its checklist is its own.
-- `review-ddd`, `review-hexagonal`, `review-clean-code` (dca-craft) give the outside view without markers or
-  rules. Overlap is intended: where the two views disagree on the same code, report it as a finding.
-- A person runs it. Not a judge perspective and not a pipeline default: the judge runs the three general
-  perspectives and the rule suite on every story.
+- This is the one DCA audit: use-case shape, port hierarchy, marker contracts, failure-translation site,
+  context isolation, naming. Its checklist cites each rule by the id it has — the suite's, the method's skills', a
+  craft rule set's — and carries its own ids only for what no other source states.
+- `review` (dca-craft) checks a change against the project's rule sets — the skills with rule ids its writing
+  stages carry: `dca-modelling`, `dca-discipline`, `review-ddd`, `review-hexagonal`, `clean-code`, … Where the
+  audit and a rule set disagree on the same code, report it as a finding.
+- A person runs it, on a project, a context or a diff. A delivery pipeline's review checks it only where a stage
+  that writes the change carries it.
 
 ## Workflow
 
@@ -149,7 +153,8 @@ block's standing. Never stretch a checklist section to hold them.
 
 Where the project has a twin (same system, second language or stack), review a behaviour change with its
 counterpart: same use case, same event contracts (`events/` schemas, wire JSON), same ubiquitous language. An
-intentional difference needs a recorded compatibility note; never let the two fork silently. No twin → skip.
+intentional difference needs a recorded compatibility note; never let the two fork silently
+(`reference/checklist.md`, `dca-audit/twin-reviewed-together`). No twin → skip.
 
 ## Reference
 

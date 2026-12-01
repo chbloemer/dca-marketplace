@@ -141,7 +141,7 @@ interfaces are aliased to the library ones or kept and declared through `DcaLayo
 
 | Change elsewhere | Update here |
 |---|---|
-| Rule added/changed in `dca-java` / `dca-dotnet` (`rules.json`) | `python3 scripts/render-rule-catalog.py`; `dca-audit/reference/checklist.md` if the rule has a semantic counterpart; `dca-discipline/SKILL.md` layer table if it names rules |
+| Rule added/changed in `dca-java` / `dca-dotnet` (`rules.json`) | `python3 scripts/render-rule-catalog.py`; `dca-audit/reference/checklist.md` if the rule has a semantic counterpart; `dca-discipline/SKILL.md` layer table if it names rules; a dca-core skill line stating the same rule names the `DCA-…` id beside it — one rule, one id: a `{#<skill>/<slug>}` stays only for what the rule cannot check (an id is never renamed or reused) |
 | Consumer API of the libraries (`DcaLayout` options, `DcaArchitectureTest`, `dca-archunit.properties` keys, package coordinates) | `dca-init/SKILL.md`, its templates and `reference/*`; `dca-add` for the rule modules and freezing |
 | Building-block marker added/renamed | `dca-new` templates, `dca-modelling`, `dca-discipline`, `dca-audit` (both language examples) — never the dca-craft skills |
 | Naming convention or package/namespace structure in the guide | `dca-audit/reference/naming-conventions.md`, `dca-new/SKILL.md` + templates, `dca-discipline/SKILL.md` |

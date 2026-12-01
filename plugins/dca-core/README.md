@@ -2,7 +2,7 @@
 
 The **Domain-Centric Architecture** method as skills, for Java/Spring and .NET/C#. For the craft
 around it that holds in any architecture style — testing (TDD, BDD), Clean Code, ADRs, end-user tests, the glossary,
-the context map and three general review perspectives — see the companion plugin
+the context map and the review with its general rule sets — see the companion plugin
 [dca-craft](../dca-craft/).
 
 ## Start here
@@ -43,18 +43,28 @@ Formatter, Browser runner, Proof, Git, Open — with every field present and `�
 | `/dca-add` | One capability into an existing setup: another rule set, freezing existing violations, a formatter (formatted once, whole), a browser runner, an integration level, an HTTP stub, test coverage over every suite, an outbox for transactional event listeners | A capability the project gains later |
 | `/dca-modelling` | The tactical-modelling craft: aggregates, entities, values, ids, domain and integration events, domain services, factories, specifications, repositories and stores, in both language spellings; a new term goes through `/ubiquitous-language`; ends with a report | Designing or implementing a domain concept |
 | `/dca-discipline` | The invariants, in one place: framework-free domain, dependency inversion, bounded-context isolation, event hygiene, named failures | Editing `domain/`, `application/`, `adapter/` |
-| `/dca-audit [project \| <context> \| <path> \| diff]` | The method's audit: the standing per bounded context in two blocks — the rule suite set by set, opened to the failing rule, and the review checklist section by section — then the findings the rules cannot catch (aggregate design, use-case granularity, port semantics, result shape, event hygiene, declarations against the map), and the rules of the suite to switch on next — the brownfield entry beside `/dca-init`; a delivery pipeline's judge loads it only where a profile adds the `dca` perspective (adoption work) | Auditing a project, a context or a diff for DCA compliance |
+| `/dca-audit [project \| <context> \| <path> \| diff]` | The method's audit: the standing per bounded context in two blocks — the rule suite set by set, opened to the failing rule, and the review checklist section by section — then the findings the rules cannot catch (aggregate design, use-case granularity, port semantics, result shape, event hygiene, declarations against the map), and the rules of the suite to switch on next — the brownfield entry beside `/dca-init`; a delivery pipeline's review checks it only where a stage that writes the change carries it | Auditing a project, a context or a diff for DCA compliance |
 | `/dca-knowledge` | Grounded Q&A + recipe-driven **build loop** over the OKF knowledge catalog — traverses marker↔rule↔ADR↔section links, cites the node path it read, and `save` proposes a new node to the catalog's owner — the shipped copy stays read-only | Asking what DCA says about X, or constructing DCA code from recipes + rule checklists |
 
 dca-core has no agents. A long modelling session may run in a subagent where the tool has them; the
-reviewer agents live in dca-craft beside the perspectives they apply.
+reviewer agent lives in dca-craft beside the `review` skill it applies.
+
+## Rule ids
+
+Every rule of `dca-modelling`, `dca-discipline`, `dca-audit`'s checklist, `dca-describe`, `dca-new`, `dca-init` and
+`dca-add` whose breach is a defect is citable: a rule only that skill states carries `{#<skill>/<slug>}` first on
+its line; a rule the architecture suite checks names its rule (`DCA-TAC-006`); a rule a craft rule set already states
+names that id (`rule:review-hexagonal/one-refusal-style`) — one rule, one id. A finding cites `rule:<id>`. So
+`dca-modelling` and `dca-discipline` are rule sets: the `review` skill checks a change against them wherever a
+delivery stage that writes the change carries them (`carrier.build`, `carrier.guard`), or a person loads them beside
+it.
 
 ## Recommended companion
 
 Install [dca-craft](../dca-craft/) alongside: `/ubiquitous-language` and `/context-map` keep the
 glossary and the designed map the method's skills write through, `/e2e-testing` carries the browser
-runner `/dca-add browser` sets up, and `/review-ddd`, `/review-hexagonal`, `/review-clean-code` give
-the outside view beside `/dca-audit`.
+runner `/dca-add browser` sets up, and `/review` with the rule sets (`/review-ddd`, `/review-hexagonal`,
+`/clean-code`, and `dca-modelling` / `dca-discipline` from here) checks a change beside `/dca-audit`.
 
 ## Configuration: `dca.profile.yaml`
 
@@ -103,7 +113,7 @@ over the vendored snapshot.
 ## What this plugin deliberately does NOT include
 
 - **Craft independent of the architecture style** (testing with TDD and BDD, Clean Code, ADRs, end-user tests, glossary,
-  context map, the general review perspectives) — see dca-craft.
+  context map, the review and its general rule sets) — see dca-craft.
 - **Event Storming / Discovery workshops** — those are facilitated activities,
   not tooling. The skills use Event Storming's grammar (event, command, aggregate,
   read model, policy, hot spot) to ask for the domain's words; the workshop itself

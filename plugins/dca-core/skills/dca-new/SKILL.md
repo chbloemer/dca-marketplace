@@ -29,7 +29,7 @@ Six modes, Java (Spring) and C# (.NET); templates are twins `*.java.tmpl` / `*.c
 - Unclear mode → ask (structured question tool where the harness has one, else prose).
 - Code modes lay out files and wiring only. Domain types (invariants, behaviour, events at the transition) are
   `dca-modelling`'s; editing invariants are `dca-discipline`'s.
-- **Never overwrite an existing file.** Target exists → ask "{path} already exists. Overwrite / skip / abort?",
+- {#dca-new/never-overwrite} **Never overwrite an existing file.** Target exists → ask "{path} already exists. Overwrite / skip / abort?",
   default skip.
 
 ---
@@ -183,12 +183,14 @@ Next:
 
 ## Anti-patterns
 
-- No business logic — `dca-modelling` and the user fill it.
-- No imposed conventions: project uses `*ApplicationService` → create `*ApplicationService`.
-- Repository methods only `findById`/`save`; finders are project decisions.
-- Domain framework-free: no `@Component`; C# no `[Table]`, ASP.NET or EF Core attribute in `Domain/`.
-- `package-info.java` only at the context root; C# one `{Context}Context` marker per context, never per layer.
-- C# domain synchronous: ports are `Task`-based; aggregates, value objects, domain services not (a .NET rule
-  enforces it).
-- A domain service takes the aggregate, never values pulled out of it.
-- No skeleton from memory while a generator is reachable; no version from memory at all.
+- {#dca-new/no-business-logic} No business logic — `dca-modelling` and the user fill it.
+- No imposed conventions: project uses `*ApplicationService` → create `*ApplicationService`
+  (`rule:dca-modelling/conventions-from-project`).
+- {#dca-new/repository-starts-minimal} Repository methods only `findById`/`save`; finders are project decisions.
+- Domain framework-free: no `@Component`; C# no `[Table]`, ASP.NET or EF Core attribute in `Domain/` (`DCA-ONI-003`).
+- {#dca-new/one-context-declaration} `package-info.java` only at the context root; C# one `{Context}Context` marker
+  per context, never per layer.
+- C# domain synchronous: ports are `Task`-based; aggregates, value objects, domain services not (`DCA-NET-001`).
+- A domain service takes the aggregate, never values pulled out of it (`DCA-ADV-020`).
+- {#dca-new/generator-not-memory} No skeleton from memory while a generator is reachable; no version from memory at
+  all.
