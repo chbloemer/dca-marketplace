@@ -14,9 +14,10 @@ or says `none` there. Nothing else of the file is read — no other section, no 
 the project holds it: a non-blank line of a project document (the agent instructions, a conventions document, a
 decision record, a glossary, a node of the project's knowledge catalog — never a line of a tool's skill folder beside
 it), the id of a rule the project's rule suites name (the catalog's rule nodes, a `rules.json` in the project) or one
-an installed skill names beside its rule (`{#<skill>/<slug>}`, in any tool's skill folder of the project — a published
-rule set or the project's own, read alike), a term a
-glossary of the project heads. A skill's rule is cited by its id, never by its line: any line of a skill would anchor
+a rule set of the profile's `rule_sets:` names beside its rule (`{#<skill>/<slug>}`, the skill installed in any tool's
+skill folder of the project — a published rule set or the project's own, read alike), a term a glossary of the project
+heads. A rule of an installed skill the profile does not name is a rule this project does not hold: the finding goes
+with `rule-set-not-named`. A skill's rule is cited by its id, never by its line: any line of a skill would anchor
 anything, a named rule only what breaks it. No branch per language, per tool or per project: every source is found the
 same way in every project."""
 
@@ -31,6 +32,7 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import MarkdownErr
 from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
 from .....sharedkernel.adapter.outgoing.platform.paths import below, posix
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
+from ....application.profile.profile_rules import rule_sets_of
 from ....application.shared.review_reports import ReviewReports
 from ....domain.model.review_report import (
     REVIEW_REPORT, AnchorStanding, PlaceStanding, ReportForm, ReviewFinding, ReviewReport, ReviewSift, WeighedFinding)
@@ -73,8 +75,8 @@ REVIEW_RULES = """\
   - `<file>:<line>` — a non-blank line of a project document from the project root: the agent instructions, a
     conventions document, a decision record, a glossary, a node of the knowledge catalog; never a skill's own file;
   - `rule:<id>` — a rule the project's rule suites name: the knowledge catalog's rule nodes, a `rules.json`; or a rule
-    a skill the project has installed names beside it as `{#<id>}` (`rule:clean-code/decision-once`) — a skill's rule
-    is cited by its id, never by its line;
+    one of the rule sets you check against names beside it as `{#<id>}` (`rule:clean-code/decision-once`) — a skill's
+    rule is cited by its id, never by its line, and a skill outside those rule sets anchors nothing;
   - `term:<word>` — a term a glossary of the project heads (`term:<glossary file>#<word>` names the glossary).
 - severity: must-fix or should-fix. A nit is no finding: style no anchor names is left out.
 - No other section is read — no strengths, no summary, no follow-ups. A report not in this form goes back to the
@@ -159,12 +161,15 @@ def term_forms(text: str) -> typing.Set[str]:
 
 
 class ProjectAnchors:
-    """What an anchor may name in the project at <cwd>, read once per sift and only where an anchor asks for it."""
+    """What an anchor may name in the project at <cwd>, read once per sift and only where an anchor asks for it: the
+    project's own rules, and the rules of the rule sets the profile names (`rule_sets:`) — no other skill's."""
 
     def __init__(self, cwd: str, profile: typing.Mapping[str, typing.Any]) -> None:
         self._cwd = cwd
         self._profile = profile
+        self._named = set(rule_sets_of(profile))
         self._rule_ids: typing.Optional[typing.Set[str]] = None
+        self._skill_rules: typing.Optional[typing.Dict[str, typing.Set[str]]] = None
         self._terms: typing.Dict[str, typing.Set[str]] = {}
 
     def catalog(self) -> typing.Optional[str]:
@@ -176,11 +181,17 @@ class ProjectAnchors:
                      for path in [os.path.join(self._cwd, folder, knowledge[0], "catalog")] if os.path.isdir(path)),
                     None)
 
+    def skill_rules(self) -> typing.Dict[str, typing.Set[str]]:
+        """The rules each installed skill names (`skill_rules`), read once."""
+        if self._skill_rules is None:
+            self._skill_rules = skill_rules(self._cwd)
+        return self._skill_rules
+
     def rule_ids(self) -> typing.Set[str]:
-        """Every rule id the project names: a catalog node of `type: Rule` with its `id:`, an entry of a `rules.json`'s
-        `rules` list with its `id`, a rule an installed skill names (`skill_rule_ids`)."""
+        """Every rule id the project names itself: a catalog node of `type: Rule` with its `id:`, an entry of a
+        `rules.json`'s `rules` list with its `id`."""
         if self._rule_ids is None:
-            self._rule_ids = skill_rule_ids(self._cwd)
+            self._rule_ids = set()
             for root, dirs, files in os.walk(self._cwd):
                 dirs[:] = [d for d in dirs if d not in SKIPPED]
                 if "rules.json" in files:
@@ -223,16 +234,27 @@ class ProjectAnchors:
             return AnchorStanding.ABSENT, ""
         kind, _, named = text.partition(":")
         if kind.strip().lower() == "rule":
-            rule = named.strip()
-            if rule in self.rule_ids():
-                return AnchorStanding.RESOLVES, ""
-            return AnchorStanding.UNRESOLVED, f"no rule suite and no installed skill of the project names {rule}"
+            return self.rule(named.strip())
         if kind.strip().lower() == "term":
             return self.term(named.strip())
         line = PLACE.match(text)
         if line:
             return self.line(posix(line.group(1)), int(line.group(2)))
         return AnchorStanding.UNRESOLVED, "an anchor is `<file>:<line>`, `rule:<id>` or `term:<word>`"
+
+    def rule(self, rule: str) -> typing.Tuple[AnchorStanding, str]:
+        """A rule the project's rule suites name, or one a rule set of `rule_sets:` names — a rule of an installed skill
+        the profile does not name is no rule of this project."""
+        if rule in self.rule_ids():
+            return AnchorStanding.RESOLVES, ""
+        skill = rule.partition("/")[0]
+        if rule in self.skill_rules().get(skill, set()):
+            if skill in self._named:
+                return AnchorStanding.RESOLVES, ""
+            return AnchorStanding.NOT_NAMED, f"{skill} is installed but not in the profile's `rule_sets:`"
+        if skill in self._named:
+            return AnchorStanding.UNRESOLVED, f"the rule set {skill} names no rule {rule} where the project installs it"
+        return AnchorStanding.UNRESOLVED, f"no rule suite and no rule set of the project names {rule}"
 
     def line(self, rel: str, number: int) -> typing.Tuple[AnchorStanding, str]:
         """A line of a project document: inside the project, no tool's skill folder unless it is the catalog, a
@@ -278,23 +300,33 @@ class ProjectAnchors:
                 f"an anchor as `<its path>:<line>`, a rule its rule nodes name as `rule:<id>`.")
 
 
-def skill_rule_ids(cwd: str) -> typing.Set[str]:
-    """The rule ids the skills installed in the project at <cwd> name: in every tool's skill folder, each skill — a
+def skill_rules(cwd: str) -> typing.Dict[str, typing.Set[str]]:
+    """The rule ids each skill installed in the project at <cwd> names: in every tool's skill folder, each skill — a
     folder or a link to one — with the ids its Markdown files declare under its own name (`{#<skill>/<slug>}`, <skill>
-    the folder's name). An id declared under another skill's name names nothing here."""
-    found: typing.Set[str] = set()
+    the folder's name); a skill that names none is not listed. An id declared under another skill's name names nothing
+    here."""
+    found: typing.Dict[str, typing.Set[str]] = {}
     for folder in SKILL_FOLDERS:
-        base = os.path.join(cwd, folder)
-        for name in sorted(os.listdir(base)) if os.path.isdir(base) else ():
-            skill = os.path.join(base, name)
-            for root, dirs, files in os.walk(skill):
-                dirs.sort()
-                for file in sorted(f for f in files if f.endswith(".md")):
-                    try:
-                        text = read_text(os.path.join(root, file))
-                    except UnicodeDecodeError:
-                        continue
-                    found |= {f"{m.group(1)}/{m.group(2)}" for m in SKILL_RULE_ID.finditer(text) if m.group(1) == name}
+        for name, ids in folder_rules(os.path.join(cwd, folder)).items():
+            found.setdefault(name, set()).update(ids)
+    return found
+
+
+def folder_rules(base: str) -> typing.Dict[str, typing.Set[str]]:
+    """The rule ids each skill of one skill folder <base> names under its own name (`skill_rules`)."""
+    found: typing.Dict[str, typing.Set[str]] = {}
+    for name in sorted(os.listdir(base)) if os.path.isdir(base) else ():
+        skill = os.path.join(base, name)
+        for root, dirs, files in os.walk(skill):
+            dirs.sort()
+            for file in sorted(f for f in files if f.endswith(".md")):
+                try:
+                    text = read_text(os.path.join(root, file))
+                except UnicodeDecodeError:
+                    continue
+                ids = {f"{m.group(1)}/{m.group(2)}" for m in SKILL_RULE_ID.finditer(text) if m.group(1) == name}
+                if ids:
+                    found.setdefault(name, set()).update(ids)
     return found
 
 

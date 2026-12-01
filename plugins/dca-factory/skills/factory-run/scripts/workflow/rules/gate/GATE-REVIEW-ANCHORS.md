@@ -6,7 +6,7 @@ reports:
 - review-anchors
 pass: the report is in the review skill's format — its findings that hold are kept in `reviews.md`, each with the rule set its anchor names, `none` keeps none
 fail: the report is not in the review skill's format — it goes back to the reviewer (`RUN-REVIEWS-1`)
-note: a finding is dropped — its severity is no must-fix or should-fix, it names no defect, its anchor is missing or does not resolve, or its place is no line the story's diff adds or changes; the reason is journaled (`signal reviews`). Or the review left no report — the judge runs its passes itself
+note: a finding is dropped — its severity is no must-fix or should-fix, it names no defect, its anchor is missing or does not resolve, it cites a rule of an installed skill the profile's `rule_sets:` does not name (`rule-set-not-named`), or its place is no line the story's diff adds or changes; the reason is journaled (`signal reviews`). Or the review left no report — the judge runs its passes itself
 ---
 
 # GATE-REVIEW-ANCHORS
@@ -16,7 +16,10 @@ note: a finding is dropped — its severity is no must-fix or should-fix, it nam
 **Why:** a finding that cites no rule the project holds is taste, and one on a line the story did not write is not the
 story's; told to leave both out, the reviewers followed their own skills' format and wrote them anyway, and tidy and
 the judge spent their sessions on them (WP-235). The gate keeps the findings whose anchor resolves — a line of a project
-document, a rule the project's rule suites name or an installed skill names by its id (never a skill's line, which would
-anchor anything; a rule set the profile names is such a skill, published or the project's own), a glossary term — on a
+document, a rule the project's rule suites name or a rule set of the profile's `rule_sets:` names by its id (never a
+skill's line, which would anchor anything; a rule set is such a skill, published or the project's own), a glossary
+term — on a
 line the story's diff adds or changes, writes them to `reviews.md` for tidy and the judge, and journals every finding
-kept or dropped with its reason and its rule set, so the figures count both
+kept or dropped with its reason and its rule set, so the figures count both. A rule of a skill installed in the project but not named in `rule_sets:` is no rule this project holds: the builder
+never loaded it, so a finding citing it is dropped as `rule-set-not-named` — the list the review checks against is the
+list the builder wrote by.

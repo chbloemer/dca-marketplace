@@ -318,7 +318,7 @@ PROFILE_KEYS = frozenset((
     # the layout hint
     *DEFAULTS, "contextMap", "glossary", "backlog",
     # what the stages read and how the runner starts them
-    "knowledge", "knowledge.read", "reviews", "stages", "parallel", "stageTimeout", "sessionUsage", "contract",
+    "knowledge", "knowledge.read", "rule_sets", "stages", "parallel", "stageTimeout", "sessionUsage", "contract",
     # how long a delivered story's raw streams and snapshots are kept (WP-150)
     "evidence.keepDays",
     # `model` alone is refused by the model check, which names the right form
@@ -345,8 +345,10 @@ RETIRED_KEYS = {
              "test's source; delete the line",
     "title.": "since contract 50 a test's title is what the runner's report names it — the gate reads no title from "
               "the test's source; delete the line",
-    "review.": "since contract 51 one review process loads the rule sets `reviews:` names — `factory.sh update` writes "
-               "the skill this line names into `reviews:` and removes the line",
+    "review.": "since contract 51 one review process loads the rule sets `rule_sets:` names — `factory.sh update` "
+               "writes the skill this line names into `rule_sets:` and removes the line",
+    "reviews": "since contract 51 the rule sets are `rule_sets:` — what plan, build and tidy load, the review checks "
+               "against and a finding's anchor resolves in; `factory.sh update` renames the line",
 }
 
 

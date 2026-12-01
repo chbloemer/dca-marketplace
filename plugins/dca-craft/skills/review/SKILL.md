@@ -26,6 +26,8 @@ Static review of a change — a diff, a branch, a file list. Report; never fix, 
 - A finding the project already records as open is not written again.
 - Cite a skill's rule by its id, never by a line of the skill. A skill's rule without an id is judgement: a finding on
   it needs an anchor of the project's own.
+- Only the rule sets loaded under 1 anchor a finding: where the caller names them, another installed skill's rule is
+  not one this change is checked by — leave it out.
 - Several rule sets may name one defect: write it once, under the anchor that states it most exactly.
 
 ## Report

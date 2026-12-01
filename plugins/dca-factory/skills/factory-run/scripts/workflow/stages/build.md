@@ -14,6 +14,7 @@ traits:
 - lists
 - guarded
 - suite
+- ruled
 - in_order
 commands:
 - architecture
@@ -70,6 +71,8 @@ Output: the production code and `.dca-factory/runs/<story>/build.md`.
 `carrier.build: <name>`: use that skill or agent; none in this tool → do the stage as written here and say so in your
 file. `carrier.guard:` applies to every file you write; `carrier.frontend:` to every page, template, stylesheet and
 client script.
+`rule_sets:` — every rule set it names is listed under *The skills you load*: the rules the review checks this
+change against, loaded so you write by them.
 
 ## The build file
 

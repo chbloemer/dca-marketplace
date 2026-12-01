@@ -52,11 +52,11 @@ The project names the rule sets:
 
 | Profile key | Meaning |
 |---|---|
-| `reviews: review-ddd, review-hexagonal, clean-code, team-conventions` | the rule sets the one review loads — skills whose rules carry ids, published or the project's own. `review-ddd`, `review-hexagonal` and `clean-code` carry the three built-in passes; any other is a pass of its own name. Default: none |
+| `rule_sets: review-ddd, review-hexagonal, clean-code, team-conventions` | the project's rule sets — skills whose rules carry ids, published or the project's own; plan, build and tidy load them and the one review checks against them. `review-ddd`, `review-hexagonal` and `clean-code` carry the three built-in passes; any other is a pass of its own name. Default: none |
 
 <!-- rule: STAGE-JUDGE-2 -->
 
-1. its rule set in `reviews:` — load it with the `review` skill, run its pass;
+1. its rule set in `rule_sets:` — load it with the `review` skill, run its pass;
 2. else a project skill whose description covers that pass — match on what the description says it covers, never on
    the name alone;
 3. else, for the three built-ins, the question below — a fallback, never a shortcut where a rule set is installed.
@@ -71,7 +71,7 @@ Say which of the three it was. A rule set that is not installed leaves a built-i
 3. **clean-code** — is it readable? (`clean-code`: names, one level of abstraction, no
    duplication that carries a decision twice, no dead code, no comment on history.)
 
-Each pass is described once — in the rule set named in parentheses (in `reviews:`, installed by `factory.sh
+Each pass is described once — in the rule set named in parentheses (in `rule_sets:`, installed by `factory.sh
 setup`). Installed → load it; the question alone only without it, and `## Perspectives covered` says so.
 
 **Major findings — check each, whatever a reviewer said:**
@@ -92,7 +92,7 @@ Against the story: a scenario is covered only when its test arranges the `Given`
 every `Then` and `And` with the scenario's values. Behaviour under the story's `## Out of scope` or the product's
 `## Not part of the product` that the change delivers anyway is a finding.
 
-Another rule set = one more pass with its own rows; adding one is a word in `reviews:` plus its skill, never an
+Another rule set = one more pass with its own rows; adding one is a word in `rule_sets:` plus its skill, never an
 edit here.
 
 Then converge:

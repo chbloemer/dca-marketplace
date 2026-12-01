@@ -1,7 +1,9 @@
 """The review's report as the factory reads it, and what the gate keeps of it (WP-235): one block per finding — its
 place on the story's change, the anchor it breaks, its severity and the defect in one sentence — or `none`. One review
-process writes it, against every rule set the profile names; a finding's rule set is read off its anchor. A finding without an anchor that resolves, or on a line the story did not write, is taste or someone else's:
-it is dropped, with the reason, before tidy and the judge read the findings."""
+process writes it, against every rule set the profile names; a finding's rule set is read off its anchor. A finding
+without an anchor that resolves, citing a rule set the profile does not name, or on a line the story did not write, is
+taste, a rule this project does not hold or someone else's: it is dropped, with the reason, before tidy and the judge
+read the findings."""
 
 from __future__ import annotations
 
@@ -46,6 +48,7 @@ class AnchorStanding(enum.Enum):
 
     RESOLVES = "resolves"
     UNRESOLVED = "unresolved"
+    NOT_NAMED = "not-named"        # a rule an installed skill names, but the profile's `rule_sets:` does not name it
     ABSENT = "absent"
 
 
@@ -56,6 +59,7 @@ class Dropped(enum.Enum):
     NO_DEFECT = "no-defect"
     NO_ANCHOR = "no-anchor"
     UNRESOLVED = "unresolved-anchor"
+    RULE_SET_NOT_NAMED = "rule-set-not-named"
     NO_PLACE = "no-place"
     NO_CHANGE = "no-change"
     OFF_CHANGE = "off-change"
@@ -67,6 +71,7 @@ DROPPED_SAID = {
     Dropped.NO_DEFECT: "it names no defect",
     Dropped.NO_ANCHOR: "it cites no anchor",
     Dropped.UNRESOLVED: "its anchor does not resolve",
+    Dropped.RULE_SET_NOT_NAMED: "it cites a rule set the profile's `rule_sets:` does not name",
     Dropped.NO_PLACE: "its place is no `<path>:<line>`",
     Dropped.NO_CHANGE: "the story's change is not recorded",
     Dropped.OFF_CHANGE: "its line is not one the story's diff adds or changes",
@@ -107,6 +112,8 @@ class WeighedFinding(Value):
             return Dropped.NO_ANCHOR
         if self.anchor is AnchorStanding.UNRESOLVED:
             return Dropped.UNRESOLVED
+        if self.anchor is AnchorStanding.NOT_NAMED:
+            return Dropped.RULE_SET_NOT_NAMED
         return {PlaceStanding.UNREADABLE: Dropped.NO_PLACE, PlaceStanding.UNRECORDED: Dropped.NO_CHANGE,
                 PlaceStanding.OFF_CHANGE: Dropped.OFF_CHANGE}.get(self.place)
 
@@ -115,7 +122,8 @@ class WeighedFinding(Value):
         reason = self.dropped()
         if reason is None:
             return Detail("")
-        extra = f" ({self.said.value})" if reason is Dropped.UNRESOLVED and self.said.value else ""
+        extra = f" ({self.said.value})" if reason in (Dropped.UNRESOLVED, Dropped.RULE_SET_NOT_NAMED) \
+            and self.said.value else ""
         return Detail(DROPPED_SAID[reason] + extra)
 
 

@@ -32,8 +32,8 @@ pipeline, say so and hand over to it. What it runs:
    off after the second red run.
 3. Adding a capability later means one more line in the profile, not an edit to any stage: a
    formatter under `format:` and `formatFix:`, a rule suite under `architecture:`, the linters under
-   `lint:` (all run by the build gate), a further rule set for the one review under `reviews:` (a skill whose rules
-   carry ids — the project's own as well), or the skill that carries
+   `lint:` (all run by the build gate), a further rule set under `rule_sets:` (a skill whose rules carry ids — the
+   project's own as well; plan, build and tidy load it and the review checks against it), or the skill that carries
    a stage's craft under `carrier.<stage>:` (read by that stage). Where the project set the
    capability up since — a browser runner, a formatter —
    `bash .agents/factory/factory.sh setup --check` names the lines detection would add, and

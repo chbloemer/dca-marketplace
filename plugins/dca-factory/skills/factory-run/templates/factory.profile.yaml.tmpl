@@ -221,13 +221,17 @@
 #              separated — `<stage>:<section>` (`plan:Do not`), `every:<section>` for what every stage is told.
 #              A group whose removal changes neither verdict, rounds, review counts nor cost beyond the bench's
 #              spread is a bet the model no longer needs
-# reviews      the rule sets the one review process per story loads beside the `review` skill, comma-separated:
-#              skills whose rules carry ids `{#<skill>/<slug>}` — a published craft skill or the project's own in
-#              its skill folder. A finding cites a rule of one as `rule:<skill>/<slug>`; the project's documents,
-#              its rule suites and its glossaries are anchors without a line here. Each one named, and `review`,
-#              must be installed in the project (`factory.sh update` links them). Unset: the review checks the
-#              project's written rules alone. Before contract 51 it named perspectives beside `review.<p>:` lines;
-#              `factory.sh update` writes those into it
+# rule_sets    the rule sets of the project, comma-separated: skills whose rules carry ids `{#<skill>/<slug>}` —
+#              a published craft skill or the project's own in its skill folder. The one list of the rules this
+#              project writes and is checked by: plan, build and tidy load them beside their carriers, the one
+#              review process per story checks the change against them (beside the `review` skill), and a
+#              finding's `rule:<skill>/<slug>` resolves in them alone — a skill installed but not named here
+#              anchors nothing (`rule-set-not-named`). The project's documents, its rule suites and its
+#              glossaries are anchors without a line here. Each one named, and `review`, must be installed in
+#              the project (`factory.sh update` links them); `setup --check` asks about a skill of the project's
+#              own with rule ids that is not named, and never writes it. Unset: the stages load none and the
+#              review checks the project's written rules alone. `factory.sh update` writes the older forms —
+#              `reviews:`, `review.<p>:` lines — into it
 
 # Which gate file contract this profile is written for. The gate refuses a run when the number is
 # higher than the gate it is asked to run against — the project would be relying on keys that copy
@@ -266,9 +270,10 @@ formatFix: {{FORMAT_FIX_COMMAND}}
 #carrier.glossary: <the skill that keeps the glossary>
 #carrier.domain: <the skill that keeps the designed context map>
 #carrier.discover: <the skill that carries product discovery>
-# The rule sets the one review loads. `factory.sh setup` names those installed beside the pipeline and links them
-# into the project, so every review checks against the same ones; a project's own skill with rule ids joins the list.
-#reviews: review-ddd, review-hexagonal, clean-code
+# The rule sets of the project — what plan, build and tidy load and the review checks against. `factory.sh setup`
+# names those installed beside the pipeline and links them into the project; a project's own skill with rule ids
+# joins the list on the person's word.
+#rule_sets: review-ddd, review-hexagonal, clean-code
 # Which stages can run on a cheaper model without the judge finding more: fill in only what the
 # project has measured (factory.sh status --story <story> shows the model and the cost per stage).
 #model.claude.tidy: <model>

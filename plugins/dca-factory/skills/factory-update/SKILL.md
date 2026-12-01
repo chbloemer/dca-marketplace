@@ -67,8 +67,9 @@ a report of what changed. You commit nothing; the human reviews and commits.
    copy under an old name that is byte for byte the old plugin's own and keeps one the project
    edited; it names each profile line that still uses an old name with its new form. Show those
    lines — the profile is the human's to change, and a run stops on an old name until it is. One move the update
-   writes itself: the review lines from before contract 51 (`review.<perspective>:`, perspectives in `reviews:`)
-   become the rule sets of the one review in `reviews:`; it says each line it changed.
+   writes itself: the review lines of earlier forms (`review.<perspective>:`, perspectives or rule sets in
+   `reviews:`) become the one `rule_sets:` line — the rule sets plan, build and tidy load and the review checks
+   against; it says each line it changed.
 7. **End with what the project gained since.** Run `bash .agents/factory/factory.sh setup --check`
    and show its lines: detected keys the profile lacks, values that differ from detection, and — where
    the method's conventions file names a `verify_command:` — whether the profile's `architecture:` still

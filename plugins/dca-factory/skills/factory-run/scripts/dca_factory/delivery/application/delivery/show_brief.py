@@ -17,6 +17,7 @@ from ..shared.story_repository import StoryRepository
 from .check_stage import judging
 from .pipeline_rules import RULES
 from ..shared.pipeline_workflow import workflow
+from ..profile.profile_rules import stack_profile
 
 
 @dataclasses.dataclass(frozen=True)
@@ -63,20 +64,27 @@ class ShowBriefUseCase(ShowBriefInputPort):
 
     def _carriers(self, stage: StageName) -> typing.List[Carrier]:
         """The skills the profile names for the stage: its craft, the guard and the frontend craft where it writes
-        production code, the method's knowledge."""
+        production code, every rule set of the project where it decides or writes the change — the ones the review
+        checks it against —, the method's knowledge. Each skill once, under the first role that names it."""
         profile = self._profile.profile()
         row = workflow().stage(stage)
         wanted = [(CarrierRole.CRAFT, f"carrier.{stage.value}")]
         if row is not None and Trait.GUARDED in row.traits:
             wanted.append((CarrierRole.GUARD, "carrier.guard"))
             wanted.append((CarrierRole.FRONTEND, "carrier.frontend"))
-        wanted.append((CarrierRole.KNOWLEDGE, "knowledge"))
-        found = []
+        found: typing.List[Carrier] = []
         for role, key in wanted:
             words = (profile.get(key) or "").split()
             if words:
                 found.append(Carrier(role, SkillName(words[0])))
-        return found
+        if row is not None and Trait.RULED in row.traits:
+            found += [Carrier(CarrierRole.RULES, SkillName(word.value))
+                      for word in stack_profile(profile).rule_set_words()]
+        words = (profile.get("knowledge") or "").split()
+        if words:
+            found.append(Carrier(CarrierRole.KNOWLEDGE, SkillName(words[0])))
+        return [carrier for i, carrier in enumerate(found)
+                if bare(carrier) not in [bare(earlier) for earlier in found[:i]]]
 
 
 class ShowEveryStageInputPort(UseCase[None, StageText], typing.Protocol):
@@ -95,3 +103,9 @@ class ShowProcessBriefInputPort(UseCase[ProcessName, StageText], typing.Protocol
 class ShowProcessBriefUseCase(ShowProcessBriefInputPort):
     def execute(self, query: ProcessName) -> StageText:
         return StageBrief(workflow()).told_to(query, list(RULES.values()))
+
+
+def bare(carrier: Carrier) -> str:
+    """The skill a carrier names, without a `plugin:` prefix — one skill named twice is loaded once."""
+    return carrier.skill.value.rsplit(":", 1)[-1]
+

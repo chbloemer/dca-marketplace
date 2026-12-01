@@ -1018,9 +1018,9 @@ class Run(ProfileSource):
                 f"{self.brief_lines(story, stages, dry)} {READ_ONCE}")
 
     def run_reviews(self, story: str, tool: str, dry: bool) -> int:
-        """One review process per story: the review skill with every rule set the profile names loaded beside it,
-        writing reviews/review.md in the skill's format; the gate then keeps the findings that hold in reviews.md, which
-        tidy and the judge read."""
+        """One review process per story: the review skill with every rule set the profile's `rule_sets:` names loaded
+        beside it — the ones plan, build and tidy loaded —, writing reviews/review.md in the skill's format; the gate then
+        keeps the findings that hold in reviews.md, which tidy and the judge read."""
         self.profile()
         profile = read_profile(resolve_profile(None, os.getcwd()))
         sets = rule_sets_of(profile)
@@ -1037,7 +1037,8 @@ class Run(ProfileSource):
         if not dry:
             write_file(every, self.cases.told_to(self, REVIEW_PROCESS).value.rstrip() + "\n")
         loaded = (f"with the rule sets {', '.join(f'`{s}`' for s in sets)} loaded beside it — check the change against "
-                  f"each, a finding citing its rule as `rule:<skill>/<slug>`" if sets
+                  f"each, a finding citing its rule as `rule:<skill>/<slug>`; another skill's rule anchors nothing here"
+                  if sets
                   else "with no rule set named — check the change against the project's written rules")
         prompt = (f"Review the change of backlog story {story}: apply the `{REVIEW_SKILL.value}` skill, {loaded}, to the "
                   f"diff {self.evidence(story)}/story.diff, as *A review the runner started* in {every} says; the "

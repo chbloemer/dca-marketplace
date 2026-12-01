@@ -282,16 +282,19 @@ a run is decided here.
 ### Perspective (Perspective)
 
 **Definition:** One way the judge looks at a story — the three built-ins `ddd`, `hexagonal`, `clean-code`, each with
-the rule set that carries it where the profile's `reviews:` names it, and every other rule set named there as a pass of
+the rule set that carries it where the profile's `rule_sets:` names it, and every other rule set named there as a pass of
 its own name.
 
 **Type:** Value Object
 
 ### Rule set
 
-**Definition:** A skill whose rules carry ids (`{#<skill>/<slug>}`), named in the profile's `reviews:` — a published
-craft skill or the project's own. The one review process of a story loads every rule set beside the review skill; a
-finding cites a rule of one as `rule:<skill>/<slug>`.
+**Definition:** A skill whose rules carry ids (`{#<skill>/<slug>}`), named in the profile's `rule_sets:` — a published
+craft skill or the project's own. `rule_sets:` is the one list of the rules the project writes and is checked by: the
+stages that decide or write the change (plan, build, tidy — `ruled`) load every rule set beside their carriers, the one
+review process of a story loads them beside the review skill, and a finding's `rule:<skill>/<slug>` resolves in them
+alone — a rule of an installed skill the list does not name is dropped (`rule-set-not-named`). A skill of the project's
+own joins the list only on the person's word: `setup --check` asks, it never writes it.
 
 **Type:** Value Object
 

@@ -25,6 +25,7 @@ class CarrierRole(enum.Enum):
     CRAFT = "craft"          # the stage's craft (`carrier.<stage>`)
     GUARD = "guard"          # the guard over production code (`carrier.guard`)
     FRONTEND = "frontend"    # the frontend craft over pages, templates, stylesheets and client scripts (`carrier.frontend`)
+    RULES = "rules"          # a rule set the project writes and is checked by — the review's (`rule_sets:`)
     KNOWLEDGE = "knowledge"  # the method's knowledge, asked where in doubt (`knowledge`)
 
 

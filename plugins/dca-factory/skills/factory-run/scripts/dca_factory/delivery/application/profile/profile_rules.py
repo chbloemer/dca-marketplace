@@ -50,7 +50,8 @@ def perspectives_of(profile: Profile) -> typing.List[typing.Tuple[str, str]]:
 
 
 def rule_sets_of(profile: Profile) -> typing.List[str]:
-    """The rule sets the one review loads beside the review skill, in the profile's order."""
+    """The project's rule sets (`rule_sets:`), without a plugin prefix, in the profile's order — what the stages that
+    write the change and the one review load, and the only skills a finding's `rule:<skill>/<slug>` resolves in."""
     return [skill.value for skill in stack_profile(profile).rule_sets()]
 
 

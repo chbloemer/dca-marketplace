@@ -1,5 +1,6 @@
 """A stage's brief: what it is told for one story, decided over the workflow and the rules."""
 
+import types
 import unittest
 
 import support  # noqa: F401 — puts the package on the path
@@ -11,7 +12,10 @@ from dca_factory.delivery.application.shared.pipeline_workflow import workflow
 from dca_factory.delivery.adapter.incoming.cli.brief_view import brief_model, markdown
 from dca_factory.delivery.domain.model.jump import RuleId
 from dca_factory.delivery.domain.model.stack_profile import SkillName
-from dca_factory.delivery.domain.model.stage import StageName, StoryKind
+from dca_factory.delivery.application.delivery.show_brief import ShowBriefQuery, ShowBriefUseCase
+from dca_factory.delivery.application.profile.profile_rules import stack_profile
+from dca_factory.delivery.domain.model.stage import StageName, StoryKind, Trait
+from dca_factory.delivery.domain.model.story import StoryId
 from dca_factory.delivery.domain.model.workflow_rule import RulePart, RuleText, WorkflowRule, Written
 from dca_factory.delivery.domain.model.brief_facts import BriefFacts
 from dca_factory.delivery.domain.model.story_words import Place
@@ -111,6 +115,54 @@ class StageBriefTest(unittest.TestCase):
         self.assertIn("`brief/every-stage.md`", alone)
         self.assertNotIn(RULES["STAGE-COMMON-1"].told.value, alone)
 
+
+
+class Stories:
+    def get(self, _story):
+        return types.SimpleNamespace(kind=StoryKind.STORY)
+
+
+class Profile:
+    def __init__(self, pairs):
+        self.pairs = pairs
+
+    def profile(self):
+        return self.pairs
+
+
+class RuleSetCarrierTest(unittest.TestCase):
+    """The profile's `rule_sets:` is the one list of the rules the project writes and is checked by: every stage that
+    decides or writes the change (`ruled` — plan, build, tidy) loads each rule set the review checks against, beside its
+    own carriers and without naming a skill twice; a stage that writes no change loads none."""
+
+    PAIRS = {"carrier.plan": "dca-modelling", "carrier.build": "dca-core:dca-modelling", "carrier.tidy": "clean-code",
+             "knowledge": "dca-knowledge", "rule_sets": "review-ddd, dca-craft:clean-code, team-conventions"}
+
+    def carriers(self, stage, pairs=None):
+        said = ShowBriefUseCase(Stories(), Profile(self.PAIRS if pairs is None else pairs)).execute(
+            ShowBriefQuery(StoryId("S-1"), StageName(stage)))
+        return [(c.role, c.skill.value) for c in said.carriers]
+
+    def test_the_stages_that_write_the_change_load_every_rule_set_the_review_checks(self):
+        ruled = [s.name.value for s in workflow().stages if Trait.RULED in s.traits]
+        self.assertEqual(["plan", "build", "tidy"], ruled)
+        review = [s.value for s in stack_profile(self.PAIRS).rule_sets()]
+        for stage in ruled:
+            loaded = [skill.rsplit(":", 1)[-1] for _role, skill in self.carriers(stage)]
+            self.assertEqual([], [r for r in review if r not in loaded], stage)
+            self.assertEqual(len(loaded), len(set(loaded)), stage)          # one skill, loaded once
+        self.assertEqual([(CarrierRole.CRAFT, "clean-code"), (CarrierRole.RULES, "review-ddd"),
+                          (CarrierRole.RULES, "team-conventions"), (CarrierRole.KNOWLEDGE, "dca-knowledge")],
+                         self.carriers("tidy"))
+        self.assertEqual([(CarrierRole.CRAFT, "dca-core:dca-modelling"), (CarrierRole.RULES, "review-ddd"),
+                          (CarrierRole.RULES, "dca-craft:clean-code"), (CarrierRole.RULES, "team-conventions"),
+                          (CarrierRole.KNOWLEDGE, "dca-knowledge")], self.carriers("build"))
+
+    def test_a_stage_that_writes_no_change_and_a_profile_without_rule_sets_load_none(self):
+        for stage in ("test", "judge", "document"):
+            self.assertNotIn(CarrierRole.RULES, [role for role, _skill in self.carriers(stage)], stage)
+        self.assertNotIn(CarrierRole.RULES, [role for role, _skill in self.carriers(
+            "build", {k: v for k, v in self.PAIRS.items() if k != "rule_sets"})])
 
 
 class BriefedTest(unittest.TestCase):

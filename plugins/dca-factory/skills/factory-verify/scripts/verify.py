@@ -1578,7 +1578,7 @@ def verify_runner(runner, verbose=False):
                                                        for l in output.splitlines()),
               [l[:200] for l in output.splitlines() if "would run (review)" in l][:1])
         with open(os.path.join(root, "dca-factory.profile.yaml"), "a", encoding="utf-8") as handle:
-            handle.write("reviews: review-ddd, review-hexagonal, clean-code, team-conventions\n")
+            handle.write("rule_sets: review-ddd, review-hexagonal, clean-code, team-conventions\n")
         for skill in ("review", "review-ddd", "review-hexagonal", "clean-code", "team-conventions"):
             write_file(root, f".claude/skills/{skill}/SKILL.md", f"---\nname: {skill}\ndescription: x\n---\n")
         _code, named = run_runner(runner, root, "run", "--story", "STORY-1", "--tool", "claude", "--dry-run")
@@ -4501,6 +4501,38 @@ def verify_setup(runner, verbose=False):
                   f"({extra.splitlines()[0]} · {extra.splitlines()[1]})",
                   ("? e2eTest in required" in checked) == want, checked.strip()[-400:])
 
+    # `rule_sets:` is the person's list: a skill of the project's own that declares rule ids is proposed, never written
+    for root in throwaway():
+        fixture(root, PRESET_FIXTURES["gradle"])
+        run_setup(runner, root, "--tool", "none", "--from", lone)
+        write_file(root, ".claude/skills/team-conventions/SKILL.md",
+                   "# Team conventions\n\n- {#team-conventions/money-is-a-value} Money.\n"
+                   "- {#team-conventions/no-null} No null.\n")
+        write_file(root, ".codex/skills/team-conventions/reference/more.md", "- {#team-conventions/ids-typed} Ids.\n")
+        write_file(root, ".claude/skills/notes/SKILL.md", "# Notes without rule ids\n")
+        before = tree_digest(root)
+        code, checked = run_setup(runner, root, "--check")
+        check("setup: --check proposes a skill of the project's own with rule ids that `rule_sets:` lacks, and writes "
+              "nothing",
+              "`team-conventions` declares 3 rule ids and is not in rule_sets: — add?" in checked.replace(
+                  "? team-conventions   declares", "`team-conventions` declares")
+              and "notes" not in checked and tree_digest(root) == before,
+              f"exit {code}; {checked.strip()[-500:]}")
+        _code, brief = run_runner(project_runner(root), root, "status", "--brief")
+        check("setup: the status line names the unlisted rule set as a question",
+              "`team-conventions` declares 3 rule ids and is not in rule_sets: — add?" in brief, brief.strip()[-300:])
+        run_setup(runner, root, "--write")
+        check("setup: --write never writes a rule set of the project's own — the person adds it",
+              not any(l.startswith("rule_sets:") and "team-conventions" in l
+                      for l in active_lines(profile_of(root)) or []), active_lines(profile_of(root)))
+        text = open(profile_of(root), encoding="utf-8").read()
+        with open(profile_of(root), "w", encoding="utf-8") as handle:
+            handle.write(re.sub(r"(?m)^rule_sets:(.*)$", r"rule_sets:\1, team-conventions", text)
+                         if re.search(r"(?m)^rule_sets:", text) else text + "rule_sets: team-conventions\n")
+        checked = run_setup(runner, root, "--check")[1]
+        check("setup: --check asks no more once `rule_sets:` names it",
+              "? team-conventions" not in checked and "declares 3 rule ids" not in checked, checked.strip()[-300:])
+
     # item 4: a new stack is one file — a made-up one in FACTORY_STACKS_DIR, no change to the script
     for root, stacks in throwaway(2):
         write_file(stacks, "cargo.preset", "kind: stack\norder: 10\ndetect.exists: Cargo.toml\n"
@@ -4821,7 +4853,7 @@ def verify_setup(runner, verbose=False):
         lines = active_lines(profile_of(root)) or []
         code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--tool", "claude", "--dry-run")
         check("carriers: with only the pipeline installed no carrier line is active, and the first run does not "
-              "stop", not any(l.startswith(("carrier.", "review.", "reviews:")) for l in lines) and code == 0,
+              "stop", not any(l.startswith(("carrier.", "review.", "reviews:", "rule_sets:")) for l in lines) and code == 0,
               f"{[l for l in lines if 'carrier' in l or 'review' in l]}; exit {code}; {output.strip()[-160:]}")
     plugins_dir = os.path.dirname(os.path.dirname(source))
     installed = {name for plugin in os.listdir(plugins_dir) if plugin != "dca-factory"
@@ -4846,7 +4878,7 @@ def verify_setup(runner, verbose=False):
                   if skill in installed]
         rule_sets = [s for s in ("review-ddd", "review-hexagonal", "clean-code") if s in installed]
         if rule_sets:
-            wanted.append(f"reviews: {', '.join(rule_sets)}")
+            wanted.append(f"rule_sets: {', '.join(rule_sets)}")
         code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--tool", "claude", "--dry-run")
         check("carriers: with the method plugins beside it, a line for every installed carrier, and the first run "
               "passes the carrier check", wanted and all(w in lines for w in wanted) and code == 0,
@@ -4868,17 +4900,18 @@ def verify_setup(runner, verbose=False):
                   "carrier.discover: product-discovery" in (active_lines(profile_of(root)) or [])
                   and os.path.isfile(os.path.join(root, ".claude", "skills", "product-discovery", "SKILL.md")) and again == 0,
                   f"exit {again}; {written.strip()[-200:]} {after.strip()[-200:]}")
-        check("carriers: the method's audit skill is no rule set of the review — setup never names it in `reviews:`; "
-              "an adoption opts in by hand",
-              not any(l.startswith("review.") or (l.startswith("reviews:") and "dca-audit" in l) for l in lines),
-              [l for l in lines if l.startswith(("review", "reviews"))])
-        check("carriers: setup names the rule sets of the built-in passes in `reviews:` and links them with the review "
-              "skill — every review loads the same ones",
+        check("carriers: the method's audit skill is no rule set of the review — setup never names it in "
+              "`rule_sets:`; an adoption opts in by hand",
+              not any(l.startswith(("review.", "reviews:")) or (l.startswith("rule_sets:") and "dca-audit" in l)
+                      for l in lines),
+              [l for l in lines if l.startswith(("review", "rule_sets"))])
+        check("carriers: setup names the rule sets of the built-in passes in `rule_sets:` and links them with the "
+              "review skill — every review loads the same ones",
               "review" not in installed or (
-                  "reviews: review-ddd, review-hexagonal, clean-code" in lines
+                  "rule_sets: review-ddd, review-hexagonal, clean-code" in lines
                   and all(os.path.isfile(os.path.join(root, ".claude", "skills", n, "SKILL.md"))
                           for n in ("review", "review-ddd", "review-hexagonal", "clean-code"))),
-              [l for l in lines if l.startswith(("review", "reviews"))])
+              [l for l in lines if l.startswith(("review", "rule_sets"))])
     # WP-182: the frontend craft is the project's where it has a browser surface — with rules of its own as well, which
     # the craft then follows
     if "frontend" in installed:
@@ -4913,11 +4946,11 @@ def verify_setup(runner, verbose=False):
               "product/overview.md" not in agents.split("<!-- dca-factory: start -->")[1], agents[-400:])
     # WP-63 7a: renamed skills — the run stops on an old name, update removes an unedited old copy
     for root in throwaway():
-        build_project(root, profile=PROFILE + "carrier.build: ddd-modelling\nreviews: review-ddd, review-clean-code\n")
+        build_project(root, profile=PROFILE + "carrier.build: ddd-modelling\nrule_sets: review-ddd, review-clean-code\n")
         code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--tool", "claude", "--dry-run")
         check("renames: a profile naming a renamed skill stops the run, with the new line for each",
               code == 2 and "carrier.build: ddd-modelling → carrier.build: dca-modelling" in output
-              and "reviews: review-clean-code → reviews: clean-code" in output and "── stage" not in output,
+              and "rule_sets: review-clean-code → rule_sets: clean-code" in output and "── stage" not in output,
               output.strip().splitlines()[-5:])
     for root, home in throwaway(2):
         cache = os.path.join(home, ".claude", "plugins", "cache", "m")
@@ -4946,8 +4979,9 @@ def verify_setup(runner, verbose=False):
         check("renames: update names the old profile key with its new form and writes nothing into the profile",
               "carrier.build: ddd-modelling → carrier.build: dca-modelling" in output
               and "carrier.build: ddd-modelling" in open(profile_of(root), encoding="utf-8").read(), output.strip()[-300:])
-    # contract 51: one review process loads the rule sets `reviews:` names; update writes a profile's old review lines
-    # — the perspectives `reviews:` added, the skill each `review.<perspective>:` named, a reviewer's unit key — into it
+    # contract 51: `rule_sets:` names the project's rule sets; update writes a profile's old review lines — the
+    # perspectives `reviews:` added, the skill each `review.<perspective>:` named, a reviewer's unit key, and the
+    # `reviews:` that named rule sets — into it, once
     for root in throwaway():
         build_project(root)
         run_setup(runner, root, "--tool", "none", "--from", source)
@@ -4958,12 +4992,13 @@ def verify_setup(runner, verbose=False):
         text = open(profile_of(root), encoding="utf-8").read()
         again, second = run_runner(project_runner(root), root, "update", "--from", source)
         check("reviews: update migrates a profile's old `reviews: [ddd, hexagonal, clean-code]` and its `review.<p>:` "
-              "lines into the rule sets of the one review, once",
-              code == 0 and "\nreviews: dca-craft:review-ddd, review-hexagonal, clean-code\n" in text
+              "lines into the one `rule_sets:` line, once",
+              code == 0 and "\nrule_sets: dca-craft:review-ddd, review-hexagonal, clean-code\n" in text
+              and "\nreviews:" not in text
               and "review.ddd:" not in text and "review.clean-code:" not in text
               and "\ntool.review: claude\n" in text and "tool.review.ddd" not in text
-              and "→ `reviews: dca-craft:review-ddd, review-hexagonal, clean-code`" in output
-              and again == 0 and "→ `reviews:" not in second
+              and "→ `rule_sets: dca-craft:review-ddd, review-hexagonal, clean-code`" in output
+              and again == 0 and "→ `rule_sets:" not in second
               and open(profile_of(root), encoding="utf-8").read() == text,
               (code, [l for l in text.splitlines() if "review" in l], [l for l in output.splitlines() if "review" in l]))
     for home in throwaway():
@@ -5223,7 +5258,7 @@ def verify_setup(runner, verbose=False):
 
     for root in throwaway():
         build_project(root, profile=PROFILE + 'model.claude.tidy: "haiku"\nmodel.claude: sonnet\n'
-                                             "carrier.build: dca-core:dca-modelling\nreviews: review-ddd\n")
+                                             "carrier.build: dca-core:dca-modelling\nrule_sets: review-ddd\n")
         run_setup(runner, root, "--tool", "none", "--from", source)
         heads = cli(root, "--command-heads")[1].split()
         check("cli: --get, --command-heads, --carriers, --carrier-lines and --model read the profile as the gate does",
@@ -7973,10 +8008,10 @@ def run_groups(args):
               "|---|---|---|---|---|---|---|---|---|\n"
               "| clean-code | src/main/Thing.java:9 | minor | Test | `duplication` | extraneous | a fixture copied "
               "| duplicate | lift it |\n"),))),
-        (Case("document: a rule set `reviews:` names is a perspective of the judge's, and still one review file",
+        (Case("document: a rule set `rule_sets:` names is a perspective of the judge's, and still one review file",
               "document", 0, must_pass=("reviews",), absent=("judge-perspective",)),
          dict(green=both_green, ledger=both_green, document=DOCUMENT,
-              profile=PROFILE + "reviews: clean-code, team-conventions\n", extra_sources=(
+              profile=PROFILE + "rule_sets: clean-code, team-conventions\n", extra_sources=(
              (".dca-factory/runs/STORY-1/reviews/review.md", "# Review\n\n## Findings\n\nnone\n"),
              (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n\n## Confirmed defects\n"
               "| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n"
@@ -8921,9 +8956,10 @@ def run_groups(args):
                              and journaled.count("\treview\tproject\t") == 3 and "\tdropped=no-anchor\t" in journaled,
                              [l for l in journaled.splitlines() if "review" in l][:5]))
         # a rule set's rule anchors a finding by the id the installed skill names beside it, never by the skill's line —
-        # a published craft skill and the project's own skill named in `reviews:` alike
+        # a published craft skill and the project's own skill named in `rule_sets:` alike; an installed skill the
+        # profile does not name anchors nothing
         with open(os.path.join(root, "dca-factory.profile.yaml"), "a", encoding="utf-8") as handle:
-            handle.write("reviews: clean-code, team-conventions\n")
+            handle.write("rule_sets: clean-code, team-conventions\n")
         write_file(root, ".opencode/skills/clean-code/SKILL.md",
                    "# /clean-code\n\n- {#clean-code/decision-once} One decision in one place.\n")
         write_file(root, ".claude/skills/team-conventions/SKILL.md",
@@ -8936,13 +8972,17 @@ def run_groups(args):
                    + block.format(place="src/main/Thing.java:1", anchor=".opencode/skills/clean-code/SKILL.md:3",
                                   severity="should-fix", defect="anchored to the skill's line")
                    + block.format(place="src/main/Thing.java:1", anchor="rule:clean-code/no-such-rule",
-                                  severity="should-fix", defect="an id no installed skill names"))
+                                  severity="should-fix", defect="an id no installed skill names")
+                   + block.format(place="src/main/Thing.java:2", anchor="rule:testing/seen-red",
+                                  severity="should-fix", defect="a rule set the profile does not name"))
+        write_file(root, ".claude/skills/testing/SKILL.md", "# /testing\n\n- {#testing/seen-red} Seen red first.\n")
         by_id = subprocess.run([sys.executable, args.gate, "--reviews", "--story", "STORY-1"], cwd=root,
                                capture_output=True, text=True, encoding="utf-8", errors="replace")
         kept = read_or_empty(kept_path)
         expectations.append(("reviews: a finding anchored to a named rule set's id is kept under that rule set — a "
                              "project's own skill as much as a published one; one citing the skill's line or an id no "
-                             "installed skill names is dropped",
+                             "installed skill names is dropped, and one citing an installed skill `rule_sets:` does "
+                             "not name goes as rule-set-not-named",
                              by_id.returncode == 0
                              and "| clean-code | src/main/Thing.java:2 | should-fix | rule:clean-code/decision-once |"
                              in kept
@@ -8950,9 +8990,14 @@ def run_groups(args):
                                  "rule:team-conventions/counts-are-values |" in kept
                              and "src/main/Thing.java:1 " not in kept
                              and "dropped src/main/Thing.java:1 (project) — its anchor does not resolve" in by_id.stdout
-                             and "dropped src/main/Thing.java:1 (clean-code) — its anchor does not resolve (no rule "
-                                 "suite and no installed skill of the project names clean-code/no-such-rule)"
-                             in by_id.stdout,
+                             and "dropped src/main/Thing.java:1 (clean-code) — its anchor does not resolve (the rule "
+                                 "set clean-code names no rule clean-code/no-such-rule where the project installs it)"
+                             in by_id.stdout
+                             and "dropped src/main/Thing.java:2 (testing) — it cites a rule set the profile's "
+                                 "`rule_sets:` does not name (testing is installed but not in the profile's "
+                                 "`rule_sets:`)" in by_id.stdout
+                             and "\tdropped=rule-set-not-named\t" in read_or_empty(live_journal(os.path.join(
+                                 root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))),
                              by_id.stdout.strip()[-700:] + "\n" + kept[-400:]))
         write_file(root, ".dca-factory/runs/STORY-1/reviews/review.md",
                    "# Clean Code Review\n\n## Findings\n\n### must-fix (0)\n\nNothing found.\n\n### nits (1)\n\n"
@@ -9428,14 +9473,14 @@ def run_groups(args):
         code_r, text_r = contract("review")
         code_x, text_x = contract("verify")
         expectations.append(("contract: --contract review says the one review process writes reviews/review.md with "
-                             "the rule sets of `reviews:`, in the review skill's format — a block per finding with its "
+                             "the rule sets of `rule_sets:`, in the review skill's format — a block per finding with its "
                              "anchor, no nits —, and that tidy and the judge read the kept findings in reviews.md",
                              code_r == 0 and "reviews/review.md (one review process per story)" in text_r
-                             and "every rule set the profile's `reviews:` names" in text_r and "- place: " in text_r
+                             and "every rule set the profile's `rule_sets:` names" in text_r and "- place: " in text_r
                              and "  anchor: " in text_r and "severity: must-fix | should-fix" in text_r
                              and "### must-fix" not in text_r and "read reviews.md alone" in text_r, text_r[:200]))
         with open(os.path.join(root, "dca-factory.profile.yaml"), "a", encoding="utf-8") as handle:
-            handle.write("reviews: dca-craft:review-ddd, clean-code, team-conventions\n")
+            handle.write("rule_sets: dca-craft:review-ddd, clean-code, team-conventions\n")
         listed = subprocess.run([sys.executable, args.cli, "--perspectives"], cwd=root, capture_output=True, text=True,
                                 encoding="utf-8", errors="replace").stdout.splitlines()
         expectations.append(("perspectives: the three built-ins first, each with the rule set the profile names for it "

@@ -13,7 +13,7 @@ PROFILE = {
     "format": "{{format}}", "architecture": "make arch",
     "model.claude": "claude-opus-5-5", "model.claude.tidy": "haiku extra words",
     "carrier.build": "dca-core:dca-modelling", "knowledge": "dca-knowledge",
-    "reviews": "dca-craft:review-ddd, clean-code, team-conventions",
+    "rule_sets": "dca-craft:review-ddd, clean-code, team-conventions",
 }
 
 
@@ -46,7 +46,7 @@ class StackProfileTest(unittest.TestCase):
     def test_the_command_heads_are_the_declared_programs_once_each_without_a_placeholder(self):
         self.assertEqual(["./gradlew", "make"], [h.value for h in self.profile.command_heads()])
 
-    def test_the_rule_sets_are_the_skills_reviews_names_without_their_plugin_a_projects_own_alike(self):
+    def test_the_rule_sets_are_the_skills_rule_sets_names_without_their_plugin_a_projects_own_alike(self):
         self.assertEqual(("review-ddd", "clean-code", "team-conventions"),
                          tuple(s.value for s in self.profile.rule_sets()))
         self.assertEqual((), stack_profile({}).rule_sets())

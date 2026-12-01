@@ -1,5 +1,5 @@
 """The stack profile as delivery reads it: which model a tool runs a stage on, which commands a stage may run, which
-skills carry the stages, the rule sets the one review loads, and the judge's perspectives. The profile's file is the project's; what its
+skills carry the stages, the rule sets the project writes and is checked by, and the judge's perspectives. The profile's file is the project's; what its
 keys mean for a run is decided here, once."""
 
 from __future__ import annotations
@@ -15,19 +15,21 @@ from .usage import ModelName
 COMMAND_KEYS = ("compile", "test", "e2eTest", "architecture", "lint", "format", "formatFix")
 
 #: The judge's own passes — part of the method, never switched off — and the rule set that carries each where the
-#: profile names it. The one list of names: `factory.sh update` writes a profile's old perspectives into `reviews:` by
+#: profile names it. The one list of names: `factory.sh update` writes a profile's old perspectives into `rule_sets:` by
 #: it, and setup proposes these rule sets where they are installed. Any other rule set is a pass of its own name.
 PERSPECTIVE_RULE_SETS = (("ddd", "review-ddd"), ("hexagonal", "review-hexagonal"), ("clean-code", "clean-code"))
 BUILT_IN_PERSPECTIVES = tuple(perspective for perspective, _rule_set in PERSPECTIVE_RULE_SETS)
 
 #: The keys that name one skill: a stage's carrier, the knowledge skill.
 CARRIER_KEY = re.compile(r"^(carrier\.[a-z]+|knowledge)$")
-#: The key that names the rule sets — skills whose rules carry ids — the one review process loads.
-RULE_SETS_KEY = "reviews"
+#: The key that names the rule sets — skills whose rules carry ids — this project writes and is checked by: the stages
+#: that write the change load them, the one review process checks against them, and a finding's `rule:<skill>/<slug>`
+#: resolves in them alone.
+RULE_SETS_KEY = "rule_sets"
 
 
 class ProfileKey(Value):
-    """A key of the profile as the project wrote it — `model.claude.build`, `test.integration`, `reviews`."""
+    """A key of the profile as the project wrote it — `model.claude.build`, `test.integration`, `rule_sets`."""
 
     value: str
 
@@ -129,7 +131,7 @@ class StackProfile(Value):
 
     def carrier_entries(self) -> typing.Tuple[typing.Tuple[ProfileKey, ProfileValue], ...]:
         """Every key that names a skill, with the skill as written (a `plugin:` prefix kept): a stage's carrier, the
-        knowledge skill, each rule set under `reviews:` — and the review skill beside them where one is named."""
+        knowledge skill, each rule set under `rule_sets:` — and the review skill beside them where one is named."""
         found = [(key, value.head()) for key, value in self.entries
                  if CARRIER_KEY.match(key.value) and value.head().value]
         named = self.rule_set_words()
@@ -144,15 +146,16 @@ class StackProfile(Value):
                                                          for _key, value in self.carrier_entries()}))
 
     def rule_set_words(self) -> typing.Tuple[ProfileValue, ...]:
-        """The rule sets `reviews:` names, as written (a `plugin:` prefix kept), once each, in its order — a comma list,
-        brackets around it or not."""
+        """The rule sets `rule_sets:` names, as written (a `plugin:` prefix kept), once each, in its order — a comma
+        list, brackets around it or not."""
         words = [word for word in re.split(r"[,\s\[\]]+", self.get(ProfileKey(RULE_SETS_KEY)).value) if word]
         return tuple(ProfileValue(word) for word in dict.fromkeys(words))
 
     def rule_sets(self) -> typing.Tuple[SkillName, ...]:
-        """The rule sets the one review loads beside the review skill: the skills `reviews:` names, without a `plugin:`
-        prefix, in its order — none where it names none, and the review checks against the project's written rules
-        alone."""
+        """The rule sets of the project: the skills `rule_sets:` names, without a `plugin:` prefix, in its order — what
+        the stages that write the change load, what the one review loads beside the review skill and the only skills a
+        finding's `rule:<skill>/<slug>` resolves in. None where it names none: the review checks against the project's
+        written rules alone."""
         return tuple(dict.fromkeys(SkillName(word.value.rsplit(":", 1)[-1]) for word in self.rule_set_words()))
 
     def perspectives(self) -> typing.Tuple[Perspective, ...]:
