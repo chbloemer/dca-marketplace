@@ -92,10 +92,10 @@ without it a project stops at its first plan.
 
 Done when all three hold — show each:
 
-- **It starts.** `./gradlew bootRun` / `mvn spring-boot:run` / `dotnet run --project src/<Name>.Web`, one request to
+- **It starts.** `./gradlew bootRun` / `./mvnw spring-boot:run` (`rule:dca-init/build-command`) / `dotnet run --project src/<Name>.Web`, one request to
   `/` answers, then stop it.
 - **Every suite is green.** `./gradlew build` (runs `check`, `test-architecture` and `test-integration` included) and
-  the browser suite (`./gradlew test-e2e`, `mvn verify`); `dotnet build` and `dotnet test` (Debug). The expected
+  the browser suite (`./gradlew test-e2e`, `./mvnw verify`); `dotnet build` and `dotnet test` (Debug). The expected
   entries of a project without domain code — `DCA-STR-012` on `warn`, a freshly generated context map — are named,
   not hidden.
 - **The browser smoke test can fail.** Empty the start page's `<title>`, run the browser suite, see it red, restore

@@ -15,7 +15,7 @@
 | `{{sharedKernelNamespace}}` | detected shared kernel (.NET) | `Acme.Shop.SharedKernel` |
 | `{{productionProjects}}`, `{{assemblyAnchors}}` | detected (.NET) | `../../src/Acme.Shop.Cart/Acme.Shop.Cart.csproj`, `Cart.CartContext` |
 | `{{contextMapPath}}` | decision F | `docs/architecture/context-map.md` |
-| `{{verifyCommand}}` | build system | `./gradlew test-architecture` |
+| `{{verifyCommand}}` | build system, `rule:dca-init/build-command` | `./gradlew test-architecture` |
 | `{{build}}`, `{{guard}}`, `{{glossary}}`, `{{map}}`, `{{browserTests}}`, `{{review}}`, `{{audit}}`, `{{reviewRuleSets}}` | Phase 1 item 7 | `true`; `` `dca-modelling`, `dca-discipline`, `review-ddd`, `clean-code` `` |
 | `{{catalogPath}}` | decision G (`live catalog`) | `~/…/dca-knowledge-catalog/bundle` |
 | `{{catalogPathLine}}` | decision G: `catalog_path: {{catalogPath}}` with a live catalog, else empty | `catalog_path: ~/…/bundle` |

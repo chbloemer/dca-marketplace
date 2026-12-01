@@ -26,7 +26,7 @@ so the project must implement those (retrofit path: decision A).
 | Layout | `DcaLayout.forBasePackage(..)` | `DcaLayout.ForRootNamespace(..)` |
 | Context declaration | `@BoundedContext` on `package-info.java` | `[BoundedContext]` on a marker class in the context root namespace |
 | Rule selection | `dca-archunit.properties` on the test class path | `dca-archunit.properties` copied next to the test assembly |
-| Run | `./gradlew test-architecture` / `./mvnw test` | `dotnet test` (Debug) |
+| Run (`rule:dca-init/build-command`) | `./gradlew test-architecture` / `./mvnw test` | `dotnet test` (Debug) |
 
 Read each phase's reference when the phase comes, not before.
 
@@ -43,7 +43,8 @@ No build file (`build.gradle(.kts)`, `pom.xml`, `*.sln`, `*.slnx`, `*.csproj`), 
 
 Read `reference/inspection.md`. Determine, in order:
 
-1. Language and build system — branch, versions, Spring Modulith, test framework, git.
+1. Language and build system — branch, versions, Spring Modulith, test framework, git, the build command
+   (`rule:dca-init/build-command`).
 2. Versions — look up every DCA package version (Maven Central, NuGet.org), never recall; re-verify per project.
 3. Source layout — source root, base package / root namespace, multi-module; a start-up module named like a
    layer is INIT-EXCLUDE.
@@ -98,6 +99,8 @@ abort* (default skip). No build-file change outside the DCA part.
   read these lines — keep their form.
 
 ### Phase 4 — Verification
+
+With the build command inspection found (`rule:dca-init/build-command`):
 
 ```bash
 ./gradlew test-architecture          # Java, Gradle
@@ -162,6 +165,9 @@ filling annotation/import placeholders; `none` = explicit constructor wiring, no
 ## Don't
 
 - {#dca-init/inspect-first} write templates without inspecting the project.
+- {#dca-init/build-command} assume the build command: the wrapper where present (`./mvnw`, `./gradlew`), else
+  `mvn` / `gradle`. Inspection records which; every command this and every other skill shows for the project uses
+  it — `./mvnw` and `./gradlew` in the skills' examples stand for it.
 - {#dca-init/never-overwrite} overwrite an existing file silently — occupied target → ask.
 - {#dca-init/versions-looked-up} hardcode package versions from memory.
 - {#dca-init/dca-part-only} create a build, repository or stack, a browser runner or formatter (→ `dca-new`,
