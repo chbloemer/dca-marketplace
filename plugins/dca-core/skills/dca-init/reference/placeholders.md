@@ -1,7 +1,5 @@
 # Template placeholders
 
-The templates' placeholders, their source, an example.
-
 | Placeholder | Source | Example |
 |---|---|---|
 | `{{basePackage}}` / `{{basePackagePath}}` | detected | `com.acme.shop` / `com/acme/shop` |

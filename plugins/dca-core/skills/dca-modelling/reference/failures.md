@@ -1,7 +1,7 @@
 # Failures — building the types
 
-The invariants are `dca-discipline`'s (invariant 6); this is how the types are built. A rule another rule set or the
-suite states names it beside the line.
+How the types are built; the invariants are `dca-discipline`'s (invariant 6). Beside a line: the rule another rule
+set or the suite states.
 
 - Building blocks, all abstract, no code, no status: `DomainException` (domain, `DCA-ERR-001`); under
   `PortException` — `UseCaseException` (under `InputPortException`; concrete ones never extend `InputPortException`

@@ -1,8 +1,7 @@
 # DCA Naming Conventions Reference
 
-Quick lookup for the review skill. Default DCA conventions; if a project consistently uses
-different names (and the team has decided so), respect them — don't flag consistent
-deviations as findings.
+DCA defaults. A project that consistently uses other names (and the team decided so): respect them — a consistent
+deviation is no finding.
 
 ## Application layer
 
@@ -21,20 +20,20 @@ deviations as findings.
 | `*DataPort` | output port for cross-context data fetch | `ArticleDataPort` |
 | `*EventPublisher` | output port for integration events | `OrderEventPublisher` |
 
-**Use-case names come from the glossary:** the operation's code word plus the term (`PlaceOrder`), the same
-word in the command, the result and the domain event (`OrderPlaced`). A use case whose verb the context's glossary
-does not carry is a finding: the word was translated, not decided.
+**Use-case names come from the glossary:** the operation's code word plus the term (`PlaceOrder`), the same word in
+the command, the result and the domain event (`OrderPlaced`). A use-case verb the context's glossary does not carry
+is a finding: the word was translated, not decided.
 
 **Use-case folder names:** lowercase, no separator (`placeorder`, `getorderbyid`, not `placeOrder` or `place-order`).
 
 **Feature folder names** (optional group of use cases, `application/{feature}/{usecasename}/`): lowercase terms of
 the ubiquitous language (`ordering`, `cartrecovery`, `checkoutcompletion`) — never technical buckets (`commands`,
-`queries`, `handlers`, `services`, `utils`) and never delivery mechanisms (`web`, `api`). A context is flat or
-grouped, never both.
+`queries`, `handlers`, `services`, `utils`), never delivery mechanisms (`web`, `api`). A context is flat or grouped,
+never both.
 
 ## Java ↔ C# mapping
 
-The conventions are one set; the two languages spell them differently. Review either against the same checklist.
+One set of conventions, two spellings; review either against the same checklist.
 
 | Concept | Java (Spring) | C# (.NET) |
 |---|---|---|
@@ -75,8 +74,9 @@ The conventions are one set; the two languages spell them differently. Review ei
 `OccurredOn`) — the marker's contract. An integration event's type name and schema version live in
 `@IntegrationEventType(name, version)`, not in a field.
 
-**Avoid:** `*Helper`, `*Util`, `*Impl`, `*Implementation` in the domain (`DCA-NAM-010`) — these are vague names.
-`*Handler` is a review prompt: usually an application concern, not a domain one.
+**Avoid:** only `*Helper`, `*Util`, `*Impl`, `*Implementation` are forbidden domain suffixes (`DCA-NAM-010`); a term
+of the ubiquitous language such as `PortfolioManager` passes. `*Handler` is a review prompt: usually an application
+concern, not a domain one.
 
 **Packages:** package by domain concept (`domain/model/`, `domain/event/`, `domain/service/`, `domain/gateway/`,
 `domain/readmodel/`) — never technical buckets like `entities/`, `valueobjects/`, `helpers/`, `util/` (`DCA-NAM-009`).
@@ -134,12 +134,10 @@ The conventions are one set; the two languages spell them differently. Review ei
 | `application/{usecasename}/` — or `application/{feature}/{usecasename}/` once grouped | `application/service/` (flat) + `application/port/in/` + `application/port/out/` |
 | `sharedkernel/` | `shared/`, `common/`, `core/` |
 
-Only `Helper`, `Util`, `Impl` and `Implementation` are forbidden domain suffixes (`DCA-NAM-010`); a term of the
-ubiquitous language such as `PortfolioManager` passes. Operation implementations are discovered by InputPort
-assignability or the configured use-case suffix — the one `dca.profile.yaml` records as `use_case_suffix:`
-(with `input_port_suffix:`, `repository_suffix:`, `controller_suffix:`, `rest_controller_suffix:` beside it),
-the same values the `DcaLayout` holds. Optional organisational segments
-are configured with `withOperationContainers(...)` / `WithOperationContainers(...)`
-and removed before measuring flat/grouped operation depth. Supporting subfolders do
-not define operations. One context must still use one depth. A Repository or Store
-used by one use case may live with it; `application/shared` is the reuse default.
+- Operation implementations are discovered by InputPort assignability or the configured use-case suffix — the one
+  `dca.profile.yaml` records as `use_case_suffix:` (with `input_port_suffix:`, `repository_suffix:`,
+  `controller_suffix:`, `rest_controller_suffix:` beside it), the same values the `DcaLayout` holds.
+- Optional organisational segments are configured with `withOperationContainers(...)` /
+  `WithOperationContainers(...)` and removed before measuring flat/grouped operation depth; one context still uses
+  one depth. Supporting subfolders do not define operations.
+- A Repository or Store used by one use case may live with it; `application/shared` is the reuse default.

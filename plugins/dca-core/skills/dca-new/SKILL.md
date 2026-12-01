@@ -3,14 +3,13 @@ name: dca-new
 disable-model-invocation: true
 description: |
   Creates new Domain-Centric Architecture (DCA) code in Java/Spring or .NET/C#, in six modes: `project` (an
-  empty directory becomes a runnable DCA project — skeleton from Spring Initializr or `dotnet new`, git,
-  then dca-init and dca-add), `context` (a bounded context), `usecase` (Command/Query + InputPort + Result +
-  implementation), `aggregate` (aggregate root with Id, Repository and Created event), `store` (an
-  operational store port) and `domainservice` (a domain service on the DomainService marker). Use when the
-  user asks to "start a new DCA project", "create a new bounded context", "scaffold a use case", "add an
-  aggregate root", "add a domain service", or "/dca-new". Adapts to existing project conventions: reads the
-  project's DcaLayout (architecture test) and `dca.profile.yaml`, plus existing code style. Never overwrites
-  files.
+  empty directory becomes a runnable DCA project — skeleton from Spring Initializr or `dotnet new`, git, then
+  dca-init and dca-add), `context` (a bounded context), `usecase` (Command/Query + InputPort + Result +
+  implementation), `aggregate` (aggregate root with Id, Repository and Created event), `store` (an operational
+  store port) and `domainservice` (a domain service on the DomainService marker). Use when the user asks to
+  "start a new DCA project", "create a new bounded context", "scaffold a use case", "add an aggregate root", "add a
+  domain service", or "/dca-new". Adapts to the project's conventions: its DcaLayout (architecture test),
+  `dca.profile.yaml` and existing code style. Never overwrites files.
 ---
 
 # dca-new
@@ -29,15 +28,15 @@ Six modes, Java (Spring) and C# (.NET); templates are twins `*.java.tmpl` / `*.c
 - Unclear mode → ask (structured question tool where the harness has one, else prose).
 - Code modes lay out files and wiring only. Domain types (invariants, behaviour, events at the transition) are
   `dca-modelling`'s; editing invariants are `dca-discipline`'s.
-- {#dca-new/never-overwrite} **Never overwrite an existing file.** Target exists → ask "{path} already exists. Overwrite / skip / abort?",
-  default skip.
+- {#dca-new/never-overwrite} **Never overwrite an existing file.** Target exists → ask "{path} already exists.
+  Overwrite / skip / abort?", default skip.
 
 ---
 
 ## Mode project
 
-Only for a directory without a build file (`build.gradle(.kts)`, `pom.xml`, `*.sln`, `*.slnx`, `*.csproj`); it may
-hold a description, `AGENTS.md` or `.git`. Build file present → point to `dca-init`.
+Only a directory without a build file (`build.gradle(.kts)`, `pom.xml`, `*.sln`, `*.slnx`, `*.csproj`); it may hold
+a description, `AGENTS.md` or `.git`. Build file present → point to `dca-init`.
 
 Read `reference/project-mode.md` before step 1 (every step in full) and `reference/questions.md` (the catalogue).
 
@@ -99,7 +98,8 @@ Ask for what is missing: context, name (lowerCamelCase), Command or Query, outpu
 none). Per `reference/element-modes.md` § Mode usecase:
 
 1. **Refusal style** — `Refusals (<context>): …`, else `Refusals: …` in the technical description, else the
-   context's existing use cases; neither → ask (returned preferred, thrown allowed) and write the line via `dca-describe`.
+   context's existing use cases; neither → ask (returned preferred, thrown allowed), write the line via
+   `dca-describe`.
 2. **Placement: flat or feature-grouped context** — inspect `{context}/application/` first; never mix
    (`DCA-USE-014`); `application/shared/` stays context-wide; a vertical slice is not a feature.
 3. **Generated files** — input port, command/query, result (values only, `DCA-USE-015`; closed with one `Refusal`
@@ -168,8 +168,8 @@ filling one.
 dotnet test tests/*.ArchitectureTests   # .NET (Debug build — ArchUnitNET needs it)
 ```
 
-If this run created the first `domain`, `application` or `adapter` package and `dca-archunit.properties` has
-`dca-init`'s `dca.rules.warn = DCA-STR-012` entry, remove that entry and its comment block before the run. Leave
+This run created the first `domain`, `application` or `adapter` package and `dca-archunit.properties` has
+`dca-init`'s `dca.rules.warn = DCA-STR-012` entry → remove that entry and its comment block before the run; leave
 other `warn` entries. Failures are findings, not skill bugs. Print:
 ```
 ✓ Created {N} files for {mode}

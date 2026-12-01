@@ -1,9 +1,7 @@
 # formatter
 
-The procedure for `dca-add formatter`.
-
 One formatting run over the whole code base at setup, then the two commands. **No ratchet** (no `ratchetFrom`):
-after the one run the formatter only touches what the last change wrote, so a stage limited to its own files can
+after the one run the formatter touches only what the last change wrote, so a stage limited to its own files can
 run the fix command.
 
 1. **Pick with the user.** Existing config (`.editorconfig`, IDE profile, checkstyle) decides the style; a style
@@ -16,7 +14,7 @@ run the fix command.
    - .NET: `dotnet format` (SDK), rules from `.editorconfig`; none → `dotnet new editorconfig`, review its
      severities with the user (they decide what `--verify-no-changes` reports).
 2. **Format everything once**, before any other change: `./gradlew spotlessApply` / `./mvnw spotless:apply` /
-   `dotnet format`. Build and run every suite (no behaviour change). One commit with only formatting (the person
+   `dotnet format`. Build, run every suite (no behaviour change). One commit with only formatting (the person
    commits); add it to `.git-blame-ignore-revs` where that file exists.
 3. **Commands**, recorded in `dca.profile.yaml` as `format:` and `formatFix:` (a pipeline profile carries the
    same keys: gate and hook run the check, code-writing stages the fix):

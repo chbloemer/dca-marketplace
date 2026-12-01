@@ -1,11 +1,10 @@
 # dca-describe — the questions
 
-One entry per heading of the three templates, and one for the contexts' glossaries, in the order they are asked. The skill looks each
-answer up first and asks **only the open ones — all at once, in this order, word for word**. The
-answer goes under the heading the entry names, in the person's words; an entry whose answer is
-already there is not asked again.
+One entry per heading of the three templates, and one for the contexts' glossaries, in asking order. Look each
+answer up first; ask **only the open ones — all at once, in this order, word for word**. The answer goes under the
+entry's heading, in the person's words; an entry already answered is not asked again.
 
-Each entry has the same fields:
+Fields per entry:
 
 - **look up** — where the answer already is; found there, the question is not asked;
 - **asked** — when the question is put at all;
@@ -14,15 +13,14 @@ Each entry has the same fields:
 - **default** — offered as the first choice where a convention exists; `—` where there is none;
 - **answer goes to** — the file and heading.
 
-A question that depends on an answer still open in the same pass is asked with its condition in front
-("Where the product has pages: …"); its answer is dropped where the condition turns out false.
+A question depending on an answer still open in the same pass is asked with its condition in front ("Where the
+product has pages: …"); its answer is dropped where the condition turns out false.
 
-"Open" means the heading is missing, empty, or holds only the template's comment or a `{{…}}`
-placeholder; a context's glossary is open while its file holds no word. A heading drafted — from existing code, or from what the person said with the call — counts
-as open until the person confirms it: its question is asked word for word all the same, with the draft
-offered as the first option. The
-paths are the defaults; `dca.profile.yaml` (`root:`, `overview:`, `tech:`, `domain:`, `spec:`) holds the places a
-project uses where they differ.
+"Open": the heading is missing, empty, or holds only the template's comment or a `{{…}}` placeholder; a context's
+glossary is open while its file holds no word. A drafted heading — from existing code, or from what the person
+said with the call — counts as open until the person confirms it: its question is asked word for word all the
+same, with the draft offered as the first option. The paths are the defaults; `dca.profile.yaml` (`root:`,
+`overview:`, `tech:`, `domain:`, `spec:`) holds the places a project uses where they differ.
 
 ## Product — `product/overview.md`
 

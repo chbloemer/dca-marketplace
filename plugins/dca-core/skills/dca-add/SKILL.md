@@ -1,26 +1,26 @@
 ---
 name: dca-add
 description: |
-  Adds one capability to an existing Domain-Centric Architecture (DCA) project, at any time and as often as
-  needed: `rules <set>` (one more rule set of the DCA catalog), `freeze` (accept today's violations as a
-  baseline so only new ones fail), `formatter` (Spotless for Gradle or Maven, or `dotnet format`, with one
-  formatting run over the whole code base) and `browser` (a browser runner and a smoke test, through
-  `e2e-testing`), `integration-tests` (an integration source set or test project with its own command and
-  one smoke test), `http-stub` (WireMock or WireMock.Net, for integration tests against an external
-  system stubbed at the protocol), `coverage` (JaCoCo or coverlet, one report over every suite, no
-  threshold) and `event-delivery` (an outbox for transactional listeners — Spring Modulith's event publication
-  registry, an outbox table with a worker, or Wolverine — and one test shown to fail). Use when the user asks to "add the tactical rules", "freeze the existing
-  violations", "set up a formatter", "add Playwright", "add browser tests", "add WireMock", "stub the
-  payment provider in tests", "add an integration test level", "add test coverage", "add JaCoCo", "add an outbox", "make event reactions durable", or "/dca-add <capability>". Java (Gradle, Maven)
-  and .NET. Changes only what the capability needs, never overwrites a file, and records the capability as one
-  line of the technical description.
+  Adds one capability to an existing Domain-Centric Architecture (DCA) project, any time, as often as needed:
+  `rules <set>` (one more rule set of the DCA catalog), `freeze` (accept today's violations as a baseline so only
+  new ones fail), `formatter` (Spotless for Gradle or Maven, or `dotnet format`, with one formatting run over the
+  whole code base), `browser` (a browser runner and a smoke test, through `e2e-testing`), `integration-tests` (an
+  integration source set or test project with its own command and one smoke test), `http-stub` (WireMock or
+  WireMock.Net, for integration tests against an external system stubbed at the protocol), `coverage` (JaCoCo or
+  coverlet, one report over every suite, no threshold) and `event-delivery` (an outbox for transactional
+  listeners — Spring Modulith's event publication registry, an outbox table with a worker, or Wolverine — and one
+  test shown to fail). Use when the user asks to "add the tactical rules", "freeze the existing violations", "set
+  up a formatter", "add Playwright", "add browser tests", "add WireMock", "stub the payment provider in tests",
+  "add an integration test level", "add test coverage", "add JaCoCo", "add an outbox", "make event reactions
+  durable", or "/dca-add <capability>". Java (Gradle, Maven) and .NET. Changes only what the capability needs,
+  never overwrites a file, and records the capability as one line of the technical description.
 ---
 
 # dca-add
 
-One capability per run, into a project that builds (usually set up by `dca-init`; `dca-new` calls this). The
-list holds only capabilities with knowledge beyond the tool's docs or that a delivery pipeline needs; anything
-else is ordinary work — do it, don't add it here.
+One capability per run, into a project that builds (usually set up by `dca-init`; `dca-new` calls this). Listed:
+only capabilities with knowledge beyond the tool's docs or that a delivery pipeline needs; anything else is
+ordinary work — do it, don't add it here.
 
 | Capability | Does | Knowledge in |
 |---|---|---|
@@ -52,9 +52,9 @@ memory.
 1. Read `dca.rules.sets`. No key → whole catalog already runs; say so. Valid names (unknown fails the run):
    `cycles`, `layered`, `onion`, `hexagonal`, `naming`, `tactical`, `strategic`, `contextmap`, `advanced`,
    `usecase`, `errors`; .NET `dotnet` (always on).
-2. Check the prerequisite in `module-selection-guide.md` ("Common reasons to leave a set out", "Order of
-   strictness") — the one place for it. Typical: `tactical` needs classes implementing the markers;
-   `strategic`/`contextmap` more than one declared context; `naming` the suffixes configured in `DcaLayout`.
+2. Prerequisite: `module-selection-guide.md` ("Common reasons to leave a set out", "Order of strictness") — the one
+   place for it. Typical: `tactical` needs classes implementing the markers; `strategic`/`contextmap` more than one
+   declared context; `naming` the suffixes configured in `DcaLayout`.
 3. Append the set; run `./gradlew test-architecture` / `mvn test -Dtest='ArchitectureTest'` /
    `dotnet test tests/<Solution>.ArchitectureTests` (Debug).
 4. Violations are findings, not a failed step. User picks per rule: fix now, `dca.rules.warn` (or
@@ -92,9 +92,8 @@ Check afterwards:
 
 ## `integration-tests`
 
-Port tests (use case through its input port, wired app, real outgoing adapters, external systems stubbed at the
-protocol) and adapter tests (incoming adapter against a stubbed input port). A pipeline puts every scenario but
-the happy path here; without it the first story's plan stops.
+Port tests and adapter tests (shapes: `reference/integration-tests.md`). A pipeline puts every scenario but the
+happy path here; without it the first story's plan stops.
 
 1. **Already there?** `src/test-integration` or `*.IntegrationTests` → report, stop. A context test in the unit
    source set is not one; it stays.
@@ -108,13 +107,12 @@ the happy path here; without it the first story's plan stops.
 Stub external systems **at the protocol** (real HTTP server, free port) — never mock the port whose adapter is
 under test, never a shared or real instance. WireMock (Java), WireMock.Net (.NET).
 
-1. Dependency in the integration source set/project; none → `integration-tests` first.
-2. Version looked up (Maven Central, NuGet), latest stable, no beta.
-3. **One smoke test**: stub on a free port, one arranged answer, one call, assert. Green; change the arranged
+1. Dependency in the integration source set/project (version: the reference); none → `integration-tests` first.
+2. **One smoke test**: stub on a free port, one arranged answer, one call, assert. Green; change the arranged
    answer, red; restore, green.
-4. Adapter base URL from configuration (`@DynamicPropertySource` / `WebApplicationFactory` configuration). No
+3. Adapter base URL from configuration (`@DynamicPropertySource` / `WebApplicationFactory` configuration). No
    adapter written here.
-5. **Record**: `http.stub: wiremock` / `wiremock-net` in `dca.profile.yaml`.
+4. **Record**: `http.stub: wiremock` / `wiremock-net` in `dca.profile.yaml`.
 
 ## `coverage`
 
@@ -139,9 +137,8 @@ own transaction, from a publication captured in the publishing transaction. The 
    local queues → report it and which parts it lacks (staleness monitor, bounded retry), stop.
 2. **Form, the person's choice:** Spring Modulith where Spring is the framework (default); else outbox table +
    worker; .NET Wolverine or own outbox. In-memory outbox = sample stand-in; say so when there is no database.
-3. **Two listener kinds.** Synchronous: in the publishing transaction, output ports only. Transactional: drives an
-   input port, delivered from the outbox. Move listeners that drive an input port to transactional; translators
-   stay synchronous. Ask before moving one a test expects inside the transaction.
+3. **Two listener kinds** (defined in the reference): move listeners that drive an input port to transactional;
+   translators stay synchronous. Ask before moving one a test expects inside the transaction.
 4. **Rule roles** (`DCA-HEX-017`, experimental): Spring nothing; other Java framework
    `withTransactionalEventListener(...)`; .NET `EventListenerTypes` and `TransactionalEventListenerTypes`. Switch
    on by id or with the experimental rules.

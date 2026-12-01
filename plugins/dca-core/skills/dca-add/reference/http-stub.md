@@ -1,7 +1,7 @@
 # An HTTP stub for integration tests
 
-A real HTTP server on a free port answering what the test arranges; the adapter's translation (request, status,
-body, timeout) is what the test proves.
+A real HTTP server on a free port answering what the test arranges; the test proves the adapter's translation
+(request, status, body, timeout).
 
 Versions looked up (Maven Central `org.wiremock:wiremock-standalone`, NuGet `WireMock.Net`), latest stable, no
 beta. Use the standalone artifact: it shades its Jetty, no clash with the application's web server.
@@ -49,8 +49,8 @@ class HttpStubSmokeTest {
 Imports: `com.github.tomakehurst.wiremock.junit5.WireMockExtension`,
 `com.github.tomakehurst.wiremock.client.WireMock.*`, `com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig`.
 
-An integration test of an adapter points the application at the stub through configuration — the base
-URL is a property, never a constant:
+An adapter's integration test points the application at the stub through configuration — the base URL is a
+property, never a constant:
 
 ```java
 @SpringBootTest
@@ -70,10 +70,9 @@ class ProviderAdapterIntegrationTest {
 A refusal is an arranged status (`aResponse().withStatus(402)`), a timeout an arranged delay longer than the
 adapter's (`withFixedDelay(...)`).
 
-Arrange the answer for the request the contract describes, not for any request: match the body's shape,
-field types included, so an adapter that sends the wrong type gets no answer instead of a green test.
-`equalToJson` with placeholders checks a type that a JSON-path regex cannot see (the regex reads a number as
-text):
+Arrange the answer for the request the contract describes, not for any request: match the body's shape, field
+types included, so an adapter sending the wrong type gets no answer instead of a green test. `equalToJson` with
+placeholders checks a type a JSON-path regex cannot see (the regex reads a number as text):
 
 ```json
 "bodyPatterns": [{ "equalToJson": { "amount": "${json-unit.regex}^[0-9]+\\.[0-9]{2}$" }, "enablePlaceholders": true }]
@@ -112,7 +111,7 @@ public sealed class HttpStubSmokeTest : IDisposable
 
 Namespaces: `WireMock.Server`, `WireMock.RequestBuilders`, `WireMock.ResponseBuilders`.
 
-An integration test of an adapter sets the base URL in the host's configuration:
+An adapter's integration test sets the base URL in the host's configuration:
 
 ```csharp
 var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>

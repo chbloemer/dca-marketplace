@@ -1,7 +1,7 @@
 # Event delivery: an outbox for transactional listeners
 
 The building blocks name the `DomainEventPublisher` port, the rules check the listener's kind, the outbox is the
-project's. Every form has these parts; the setup is done when each is there:
+project's. Every form has these parts; setup is done when each is there:
 
 | Part | What it means |
 |---|---|
@@ -65,7 +65,7 @@ class EventPublicationRecovery {
 ```
 
 The registry records the event's class name and the listener's method: moving an event class or renaming a listener
-method breaks pending publications. Deploy such a change on a drained registry.
+method breaks pending publications — deploy such a change on a drained registry.
 
 ## Java — without Spring Modulith: an outbox table and a worker
 
@@ -83,9 +83,9 @@ CREATE TABLE event_outbox (
 );
 ```
 
-- The project's `DomainEventPublisher` implementation calls the synchronous listeners and inserts one row per
-  transactional listener that listens to the event — inside the use case's transaction, so a rollback removes it —
-  and registers an after-commit callback that wakes the worker.
+- The project's `DomainEventPublisher` calls the synchronous listeners and inserts one row per transactional
+  listener of the event — inside the use case's transaction, so a rollback removes it — and registers an
+  after-commit callback that wakes the worker.
 - The worker (`@Scheduled` poll plus the wakeup) claims rows with `UPDATE … SET status='PROCESSING', claimed_at=now
   WHERE status IN ('PUBLISHED') OR (status='PROCESSING' AND claimed_at < :stale) … RETURNING` (or `SELECT … FOR UPDATE
   SKIP LOCKED`), calls the listener in a new transaction, and marks the row completed, due again with backoff, or
@@ -93,7 +93,7 @@ CREATE TABLE event_outbox (
 
 ## .NET — Wolverine
 
-Wolverine's durable local queues with its EF Core (or Marten) outbox carry the parts above; a handler wrapped by its
+Durable local queues with Wolverine's EF Core (or Marten) outbox carry the parts above; a handler wrapped by its
 transactional middleware is the transactional listener. Configuration: `opts.Policies.UseDurableLocalQueues()` and
 `opts.Policies.AutoApplyTransactions()`; publish domain events through the outbox inside the use case's transaction
 (`IMessageBus` behind the project's `IDomainEventPublisher`). Buffered queues lose messages on a stop — they are the
@@ -121,8 +121,8 @@ status machine but loses everything on a stop — a stand-in for a sample, not f
 
 ## The rule
 
-`DCA-HEX-017` (experimental, from `dca-archunit` / `DomainCentric.ArchRules` 0.10.0) checks that a listener that
-drives an input port is of the transactional kind. Switch it on with `dca.rules.experimental = true` or by id.
+`DCA-HEX-017` (experimental, from `dca-archunit` / `DomainCentric.ArchRules` 0.10.0): a listener that drives an
+input port is of the transactional kind. Switch on with `dca.rules.experimental = true` or by id.
 
 - Java: the Spring preset names `@TransactionalEventListener` in the `transactionalEventListener` role;
   `@ApplicationModuleListener` carries it. A listener that drives an input port also needs the transactional role on
@@ -140,6 +140,6 @@ DcaLayout.ForRootNamespace("MyApp").WithFrameworkTypes(FrameworkTypes.AspNetCore
 ## The test, shown to fail
 
 One integration test in the integration source set: a use case raises a domain event and commits; a transactional
-listener records the event; assert that it is not called before the commit, is called once after it, and never after a
-rollback. With a durable store, also: stop the worker before the commit, start it after, and the reaction still arrives.
-Make the listener synchronous — `@EventListener`, or a plain `IEventListener` — and see the test red; restore it.
+listener records it; assert not called before the commit, called once after, never after a rollback. With a durable
+store also: stop the worker before the commit, start it after — the reaction still arrives. Make the listener
+synchronous (`@EventListener`, or a plain `IEventListener`): red; restore.

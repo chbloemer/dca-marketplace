@@ -12,11 +12,11 @@ disable-model-invocation: false
 
 # /dca-discipline — DCA invariants while writing code
 
-Write-time guards, not a review. Never rewrite silently past a violation. Unsure what DCA says → `/dca-knowledge`.
+Write-time guards, not a review. Unsure what DCA says → `/dca-knowledge`. The design of a type (event, value,
+failure) is `dca-modelling`'s.
 
-An invariant the rule suite checks names its rule (`DCA-…`); one a craft rule set states names that rule
-(`rule:review-hexagonal/…`); one only this skill states carries its own id `{#dca-discipline/…}`. A finding cites
-whichever stands beside the line. The design of a type (event, value, failure) is `dca-modelling`'s.
+Beside an invariant: `DCA-…` when the rule suite checks it, `rule:<skill>/…` when a craft rule set states it,
+`{#dca-discipline/…}` when only this skill does. A finding cites whichever stands beside the line.
 
 ## The six invariants
 
@@ -63,8 +63,8 @@ No import of `{basePackage}.contextA.domain.*` or `.application.*` from `{basePa
 | Integration event | downstream consumes upstream event | Checkout listens to `OrderPlacedEvent` |
 | Shared kernel value objects | both import `sharedkernel/` | `Money`, `ProductId` |
 
-Seen a cross-context import → offer: (1) call the OHS (read-time data), (2) consume an integration event and
-project locally (react to changes), (3) move the type to the shared kernel (rare, truly universal).
+Cross-context import seen → offer: (1) call the OHS (read-time data), (2) consume an integration event and project
+locally (react to changes), (3) move the type to the shared kernel (rare, truly universal).
 
 ### 4. Domain-event hygiene
 
@@ -120,10 +120,10 @@ The types themselves (hierarchy, refusal case, name, placement) → `dca-modelli
 - {#dca-discipline/searcher-owns-not-found} Whoever searches owns "not found": aggregate by id via repository → the
   use case's refusal, never a `DomainException`; a part by local id inside the aggregate → the model's
   `DomainException`, caught and answered by the use case.
-- Expected refusal thrown or returned, uniformly per context — style from the technical description, else the
-  context's use cases (`rule:review-hexagonal/one-refusal-style`). Returned: the model still throws, the use case
-  catches each concrete exception once and returns its case (`rule:review-ddd/failure-caught-once`); a sealed result
-  of successes only carries no `Refusal` (`DCA-ERR-008` lists those for confirmation).
+- Expected refusal thrown or returned, uniformly per context — style as in Project configuration below
+  (`rule:review-hexagonal/one-refusal-style`). Returned: the model still throws, the use case catches each concrete
+  exception once and returns its case (`rule:review-ddd/failure-caught-once`); a sealed result of successes only
+  carries no `Refusal` (`DCA-ERR-008` lists those for confirmation).
 - Decide, then write: every refusal before the first write; rollback of a returned `Refusal` is only a net
   (`rule:review-ddd/decide-then-write`).
 - Argument guard or named failure → `rule:review-ddd/guard-or-failure`.
@@ -168,9 +168,10 @@ the invariant's options.
 | `adapter/outgoing/` | 2 (`dca-discipline/outgoing-adapter-no-decision`), 3; `@Transactional` allowed on persistence adapters |
 | `infrastructure/` | — (framework code belongs here; C#: DI registration `Add{Context}Context()`) |
 
-C# PascalCase folders (`Domain/`, `Application/{UseCase}/`, `Adapter/Incoming/`…) take the same rules. Operation boundaries (`DCA-USE-016`, `DCA-USE-017`, `DCA-NET-003`), ACL
-evidence (`DCA-MAP-008`) and modelling edge cases → `reference/events-and-rules.md`, read when editing a use case's
-public surface, a coordinator, an ACL adapter, or when one of those rules fails.
+C# PascalCase folders (`Domain/`, `Application/{UseCase}/`, `Adapter/Incoming/`…) take the same rules. Operation
+boundaries (`DCA-USE-016`, `DCA-USE-017`, `DCA-NET-003`), ACL evidence (`DCA-MAP-008`) and modelling edge cases →
+`reference/events-and-rules.md`, read when editing a use case's public surface, a coordinator, an ACL adapter, or
+when one of those rules fails.
 
 ## Project configuration
 
@@ -184,8 +185,8 @@ key optional:
 - project exceptions (e.g. Bean Validation allowed in domain)
 
 Refusal style per context: technical description (`tech:`, `product/tech.md`) line
-`Refusals (<context>): thrown | returned`, else `Refusals: …`; neither line nor use case → ask.
-Missing file or key → the guide's DCA defaults (`dca-knowledge` cites them).
+`Refusals (<context>): thrown | returned`, else `Refusals: …`, else the context's use cases; neither line nor use
+case → ask. Missing file or key → the guide's DCA defaults (`dca-knowledge` cites them).
 
 Experimental rules (`maturity: experimental` in the catalog node) bind only with `withExperimental()` /
 `WithExperimental()` in the architecture test or `dca.rules.experimental = true` in `dca-archunit.properties`.

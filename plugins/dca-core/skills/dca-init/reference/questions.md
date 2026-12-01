@@ -1,19 +1,17 @@
 # dca-init — the questions
 
-Every decision `dca-init` may need, in the order it asks them. After the inspection (Phase 1) the skill
-looks each answer up and asks **only the open ones — all at once, in this order, word for word**; a
-question with a placeholder (`<type>`) is asked once per thing found, in the order the inspection found
-them. An answer goes where the entry says.
+Every decision `dca-init` may need, in asking order. After Phase 1, look each answer up and ask **only the open ones
+— all at once, in this order, word for word**; a question with a placeholder (`<type>`) is asked once per thing
+found, in the order the inspection found them. An answer goes where the entry says.
 
-Each entry has the same fields: **look up** (where the answer already is — found there, the question is
-not asked), **asked** (when the question is put at all), **question** (word for word), **options**,
-**default** (the first choice offered, `—` where there is none) and **answer goes to**. An entry marked
-*never asked* is decided by its rule; the report names the result, and the person changes it afterwards
-where they want another.
+Fields: **look up** (where the answer already is — found there, the question is not asked), **asked** (when the
+question is put at all), **question** (word for word), **options**, **default** (the first choice offered, `—` where
+there is none), **answer goes to**. *never asked*: decided by its rule; the report names the result, the person
+changes it afterwards where they want another.
 
-What detection settles is not a question: a layout that maps onto `DcaLayout` (`adapter/in`, other contract
-package names, a framework preset) becomes builder calls, and a single consistent suffix becomes a suffix
-call. The summary before the questions names them.
+What detection settles is not a question: a layout that maps onto `DcaLayout` (`adapter/in`, other contract package
+names, a framework preset) becomes builder calls, a single consistent suffix a suffix call. The summary before the
+questions names them.
 
 ### INIT-MARKERS
 - look up: Phase 1 item 6 — the marker-like types

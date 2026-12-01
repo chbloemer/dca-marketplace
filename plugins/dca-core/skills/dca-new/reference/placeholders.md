@@ -1,13 +1,12 @@
 # Template placeholders
 
-Part of the `dca-new` skill: the placeholders its templates carry and what fills each.
-
 - `{{basePackage}}`, `{{context}}` — base package + bounded context name (Java, lowercase)
 - `{{rootNamespace}}`, `{{Context}}`, `{{contextDisplayName}}` — root namespace + PascalCase context segment + the
   display name in `[BoundedContext("…")]` (C#)
 - `{{FeatureSegment}}`, `{{IncomingSegment}}`, `{{OutgoingSegment}}` — PascalCase twins of the Java segments (C#)
 - `{{usecasename}}` (lowercase, no separator) — for use case folder
-- `{{featureSegment}}` — empty in a flat context, `{feature}.` in a grouped one (so the package reads `application.{{featureSegment}}{{usecasename}}`)
+- `{{featureSegment}}` — empty in a flat context, `{feature}.` in a grouped one (so the package reads
+  `application.{{featureSegment}}{{usecasename}}`)
 - `{{Name}}` — PascalCase name (e.g. `PlaceOrder`, `Order`, `TransferPolicy`)
 - `{{commandOrQuery}}` — `Command` or `Query`
 - `{{useCaseImplSuffix}}` — `UseCase` (default) or `ApplicationService` etc.

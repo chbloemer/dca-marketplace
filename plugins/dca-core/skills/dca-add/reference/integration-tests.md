@@ -10,9 +10,9 @@ path). Versions looked up (Maven Central, NuGet).
 
 ## Java — Gradle
 
-A source set beside `src/test`, and a task of its own — in `build.gradle`, or where the project keeps its other
-test levels (a `gradle/plugins/test-e2e.gradle` applied from `build.gradle`: then a `test-integration.gradle`
-beside it, in the same style):
+A source set beside `src/test` and its own task — in `build.gradle`, or where the project keeps its other test
+levels (a `gradle/plugins/test-e2e.gradle` applied from `build.gradle`: then a `test-integration.gradle` beside it,
+same style):
 
 ```groovy
 sourceSets {
@@ -40,12 +40,12 @@ tasks.register('test-integration', Test) {
 tasks.named('check') { dependsOn 'test-integration' }
 ```
 
-`extendsFrom(testImplementation)` gives the source set the unit tests' dependencies, test slices included.
-A slice only the integration level needs goes into `testIntegrationImplementation` — with Spring Boot 4 the
-starter per slice (`spring-boot-starter-webmvc-test` for a web application), not the old catch-all
-`spring-boot-starter-test`; take the ids from the generator's metadata or the build `dca-new` wrote.
+`extendsFrom(testImplementation)` gives the source set the unit tests' dependencies, test slices included. A
+slice only the integration level needs goes into `testIntegrationImplementation` — with Spring Boot 4 the starter
+per slice (`spring-boot-starter-webmvc-test` for a web application), not the old catch-all
+`spring-boot-starter-test`; ids from the generator's metadata or the build `dca-new` wrote.
 
-The command is `./gradlew test-integration`; compiling it is `./gradlew testIntegrationClasses`.
+Command `./gradlew test-integration`; compile `./gradlew testIntegrationClasses`.
 
 ## Java — Maven
 
@@ -68,9 +68,9 @@ The same directory, added as a test source by `build-helper-maven-plugin`:
 </plugin>
 ```
 
-Surefire then runs both directories, so the command is `./mvnw test` and a single test is still selected
-with `-Dtest=<Class>#<method>`. A Failsafe run of its own selects with `-Dit.test` instead — a project that
-wants one says so in its profile, with the flag.
+Surefire then runs both directories: command `./mvnw test`, a single test still selected with
+`-Dtest=<Class>#<method>`. A Failsafe run of its own selects with `-Dit.test` instead — a project that wants one
+says so in its profile, with the flag.
 
 ## The smoke test (Java)
 
@@ -90,18 +90,17 @@ class ApplicationIntegrationTest {
 ```
 
 Shown to fail once: create `src/test-integration/resources/application.yml` with the line
-`spring.main.sources: does.not.Exist`, run the command, see it red because the context cannot start, delete
-the file, see it green. Use `.yml` even where the application keeps `application.properties`: a test
-`application.properties` would replace the main one, a `.yml` is read beside it.
+`spring.main.sources: does.not.Exist`, run the command — red, the context cannot start — delete the file, green.
+`.yml` even where the application keeps `application.properties`: a test `application.properties` would replace
+the main one, a `.yml` is read beside it.
 
-The generator's `@SpringBootTest` context test in the unit source set stays where it is: on a fresh
-skeleton it is the unit suite's only test, and a unit command that runs none fails a check that requires it.
+The generator's `@SpringBootTest` context test in the unit source set stays: on a fresh skeleton it is the unit
+suite's only test, and a unit command that runs none fails a check that requires it.
 
 ## Starting clean — the project's reset convention (Java)
 
-Integration tests share one application context and one test database, so each test starts by emptying
-what it writes — a `@BeforeEach` that deletes the rows, in the test class or a small base class the
-level's tests extend:
+Integration tests share one application context and one test database, so each test starts by emptying what it
+writes — a `@BeforeEach` deleting the rows, in the test class or a small base class the level's tests extend:
 
 ```java
 @SpringBootTest
@@ -117,14 +116,14 @@ abstract class IntegrationTest {
 }
 ```
 
-**Not** `@DirtiesContext` per test method (rebuilds the context per test), not a random schema per test.
-Write the convention into the skeleton with the smoke test, even before there is a table — a test stage follows
-the layout it finds.
+**Not** `@DirtiesContext` per test method (rebuilds the context per test), not a random schema per test. Write
+the convention into the skeleton with the smoke test, even before there is a table — a test stage follows the
+layout it finds.
 
 ## The two shapes (Java, Spring)
 
-The port test takes the input port from the wired application and asserts the outcome on what the use case
-returns and what persistence holds — no request, no page:
+Port test: the input port from the wired application; assert on what the use case returns and what persistence
+holds — no request, no page:
 
 ```java
 class AddTaskIntegrationTest extends IntegrationTest {
@@ -139,8 +138,8 @@ class AddTaskIntegrationTest extends IntegrationTest {
 }
 ```
 
-The adapter test runs the controller in the web slice with the input port stubbed, and asserts what only the
-page shows — the result's and each refusal's translation:
+Adapter test: the controller in the web slice, input port stubbed; assert what only the page shows — the
+result's and each refusal's translation:
 
 ```java
 @WebMvcTest(TaskController.class)
@@ -160,11 +159,11 @@ class TaskControllerIntegrationTest {
 ```
 
 The `IntegrationTest` base class below is the port tests' (the wired application, the reset); an adapter test
-starts only its slice and needs no reset, because it writes nothing.
+starts only its slice and needs no reset — it writes nothing.
 
 ## .NET
 
-A test project of its own, named `<Solution>.IntegrationTests`, that hosts the application in memory:
+Own test project `<Solution>.IntegrationTests`, hosting the application in memory:
 
 ```bash
 dotnet new xunit -n <Name>.IntegrationTests -o tests/<Name>.IntegrationTests
@@ -173,8 +172,8 @@ dotnet add tests/<Name>.IntegrationTests reference src/<Name>.Web
 dotnet add tests/<Name>.IntegrationTests package Microsoft.AspNetCore.Mvc.Testing
 ```
 
-`WebApplicationFactory<Program>` needs the host's `Program` to be visible: a line `public partial class
-Program;` at the end of `Program.cs`. The smoke test:
+`WebApplicationFactory<Program>` needs the host's `Program` visible: `public partial class Program;` at the end
+of `Program.cs`. The smoke test:
 
 ```csharp
 public class ApplicationTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
@@ -189,24 +188,23 @@ public class ApplicationTests(WebApplicationFactory<Program> factory) : IClassFi
 ```
 
 Shown to fail once: change `"/"` to a path the application does not serve, run
-`dotnet test tests/<Name>.IntegrationTests`, see it red, restore it, see it green. A project with no page
-at `/` asks for an endpoint it has instead.
+`dotnet test tests/<Name>.IntegrationTests`: red; restore: green. No page at `/` → ask for an endpoint it has.
 
 **The two shapes (.NET):** the port test resolves the input port from the factory's services
 (`factory.Services.CreateScope().ServiceProvider.GetRequiredService<IAddTask>()`) and asserts on its result and
 the store; the adapter test replaces the port in the host (`factory.WithWebHostBuilder(b =>
 b.ConfigureTestServices(s => s.AddSingleton<IAddTask>(stub)))`) and asserts on the response's status and body.
 
-**Starting clean (.NET):** one `WebApplicationFactory<Program>` per class (`IClassFixture`), and a reset of
-what the tests write before each test — a `DELETE` through the host's connection, or the in-memory
-store's `Clear()` resolved from the factory's services — in the test's constructor or a shared base
-class. Not a new factory per test method: that is the same context rebuild the Java note warns about.
+**Starting clean (.NET):** one `WebApplicationFactory<Program>` per class (`IClassFixture`), and a reset of what
+the tests write before each test — a `DELETE` through the host's connection, or the in-memory store's `Clear()`
+resolved from the factory's services — in the test's constructor or a shared base class. Not a new factory per
+test method: the same context rebuild the Java note warns about.
 
 ## Recorded
 
-Three lines in `dca.profile.yaml` at the project root — the source set, the command and the reset
-convention: `integration: src/test-integration`, `integrationTest: ./gradlew test-integration`
-(Maven: `./mvnw test`; .NET: `integration: tests/<Name>.IntegrationTests`, `integrationTest: dotnet test
-tests/<Name>.IntegrationTests`) and `reset: each test empties the tables it writes in @BeforeEach
-(IntegrationTest base class); never a context per test`. A delivery pipeline's setup detects the task, the added test source or the project
-and proposes its `test.integration:` line.
+Three lines in `dca.profile.yaml` at the project root — source set, command, reset convention:
+`integration: src/test-integration`, `integrationTest: ./gradlew test-integration` (Maven: `./mvnw test`; .NET:
+`integration: tests/<Name>.IntegrationTests`, `integrationTest: dotnet test tests/<Name>.IntegrationTests`) and
+`reset: each test empties the tables it writes in @BeforeEach (IntegrationTest base class); never a context per
+test`. A delivery pipeline's setup detects the task, the added test source or the project and proposes its
+`test.integration:` line.

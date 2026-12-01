@@ -1,16 +1,16 @@
 # Test coverage over every suite
 
-**No threshold**, no `violationRules`; the report task joins neither `check` nor any test command of a pipeline
-profile. An uncovered branch in an aggregate, entity or value object (a `null` guard, an untrimmed value, a
-range) goes back as an invariant with a unit test, never a test written to colour the line.
+**No threshold**, no `violationRules` (SKILL step 3). An uncovered branch in an aggregate, entity or value object
+(a `null` guard, an untrimmed value, a range) goes back as an invariant with a unit test, never a test written to
+colour the line.
 
 Versions looked up (Maven Central `org.jacoco`, NuGet `coverlet.collector`, `dotnet-reportgenerator-globaltool`),
 latest stable. JaCoCo must know the JDK's class file version (Java 25 needs 0.8.14+), else every test fails.
 
 ## Java — Gradle (JaCoCo)
 
-The plugin, and one report per suite plus one over all of them — beside the test tasks, in `build.gradle` or
-in the file that holds the other test levels (`gradle/plugins/coverage.gradle` applied from `build.gradle`):
+One report per suite plus one over all — in `build.gradle`, or beside the other test levels
+(`gradle/plugins/coverage.gradle` applied from `build.gradle`):
 
 ```groovy
 apply plugin: 'jacoco'
@@ -33,9 +33,8 @@ suites.each { coverageReport("coverage-${it}", [it]) }
 coverageReport('coverage', suites)
 ```
 
-Each `Test` task writes `build/jacoco/<task>.exec` once the plugin is applied; a task named in `suites` that
-the project does not have is left out. The command is `./gradlew test test-integration test-e2e coverage`; the
-report is `build/reports/jacoco/coverage/html/index.html`.
+Each `Test` task writes `build/jacoco/<task>.exec`; a task in `suites` the project lacks is left out. Command
+`./gradlew test test-integration test-e2e coverage`; report `build/reports/jacoco/coverage/html/index.html`.
 
 ## Java — Maven (JaCoCo)
 
@@ -52,14 +51,14 @@ report is `build/reports/jacoco/coverage/html/index.html`.
 ```
 
 With the integration tests added as a test source (`integration-tests`), Surefire runs every suite in one
-execution and one `jacoco.exec` holds them all; the report is `target/site/jacoco/index.html` after
-`./mvnw verify`. A Failsafe run of its own needs `prepare-agent-integration` and `report-integration` beside
-them, and `merge` for the one report over both.
+execution, one `jacoco.exec` holds them all; report `target/site/jacoco/index.html` after `./mvnw verify`. A
+Failsafe run of its own needs `prepare-agent-integration` and `report-integration` beside them, and `merge` for
+the one report over both.
 
 ## .NET (coverlet, ReportGenerator)
 
-`coverlet.collector` is in the xUnit template already; a test project without it gets the package. Each test
-project writes a Cobertura file, and ReportGenerator, as a local tool, merges them:
+`coverlet.collector` is in the xUnit template; a test project without it gets the package. Each test project
+writes a Cobertura file; ReportGenerator, a local tool, merges them:
 
 ```bash
 dotnet new tool-manifest            # where the repository has none
@@ -68,14 +67,14 @@ dotnet test --collect:"XPlat Code Coverage" --results-directory TestResults/cove
 dotnet reportgenerator -reports:"TestResults/coverage/**/coverage.cobertura.xml" -targetdir:TestResults/coverage/report -reporttypes:"Html;TextSummary"
 ```
 
-The architecture test project is left out of the merge (`-assemblyfilters:-*.ArchitectureTests`): it loads the
-assemblies to read them, it does not run them. The report is `TestResults/coverage/report/index.html`, the
-numbers in `Summary.txt`.
+Leave the architecture test project out of the merge (`-assemblyfilters:-*.ArchitectureTests`): it loads the
+assemblies to read them, does not run them. Report `TestResults/coverage/report/index.html`, numbers in
+`Summary.txt`.
 
 ## Shown to work
 
-Run once; the domain's types appear with covered lines. Comment out one unit test of a value object's guard, run
-again, that branch is missed. Restore.
+Run once: the domain's types appear with covered lines. Comment out one unit test of a value object's guard, run
+again: that branch is missed. Restore.
 
 ## Recorded
 

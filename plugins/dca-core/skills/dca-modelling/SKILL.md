@@ -5,14 +5,12 @@ description: The craft of building tactical DDD types — aggregates, entities, 
 
 # /dca-modelling — building the domain types
 
-Design and implement one domain concept at a time; write code, do not review (a change is reviewed by `review` with
-the project's rule sets, this skill among them). The write-time invariants (framework-free domain, dependency
-inversion, context isolation, event hygiene, named failures answered once per context) are `dca-discipline`'s —
-apply it alongside. A long session may run in a subagent so the main conversation keeps only the closing report.
+One domain concept at a time; write code, never review. `dca-discipline` holds the write-time invariants (prevention)
+— apply it alongside. A long session may run in a subagent so the main conversation keeps only the closing report.
 Unsure what DCA says → `/dca-knowledge`.
 
-A rule the suite checks names its rule (`DCA-…`); one another rule set states names that rule (`rule:<skill>/<slug>`);
-one only this skill states carries its own id `{#dca-modelling/…}`. A finding cites whichever stands beside the line.
+Beside a rule: `DCA-…` when the suite checks it, `rule:<skill>/<slug>` when another rule set states it,
+`{#dca-modelling/…}` when only this skill does. A finding cites whichever stands beside the line.
 
 ## How you read the project (mandatory first step)
 
@@ -106,11 +104,11 @@ one only this skill states carries its own id `{#dca-modelling/…}`. A finding 
   before the code): a domain event of the context where the outcome happens, named exactly as the measure names it —
   no synonym, no translation. The aggregate raises it at the transition completing the flow; the use case publishes
   it (`DCA-USE-009`).
-- {#dca-modelling/outcome-event-published-in-test} The use case's test proves the outcome event **published** —
-  observed where the project observes published events in tests (a recorder of the application's events, a listener
-  the test registers, the outbox, the receiving system's stub), with its values — never only the aggregate's
-  registered `domainEvents()`, which stays green when the use case does not publish (`rule:testing/can-turn-red`,
-  the general form). The aggregate's unit test asserts the registration; it is not this proof.
+- {#dca-modelling/outcome-event-published-in-test} The use case's test proves the outcome event **published**, with
+  its values, observed where the project observes published events in tests (a recorder of the application's events,
+  a listener the test registers, the outbox, the receiving system's stub) — never only the aggregate's registered
+  `domainEvents()`, green also when the use case does not publish (`rule:testing/can-turn-red`, the general form).
+  The aggregate's unit test asserts the registration; it is not this proof.
 
 ### Integration Events
 - `IntegrationEvent` — a hierarchy of its own, not a `DomainEvent`; past tense + `Event` (`OrderPlacedEvent`);
@@ -183,14 +181,12 @@ port it sits behind (`rule:review-ddd/missed-aggregate`).
 ## Workflow
 
 1. Identify the bounded context; unclear → ask (wrong context outweighs wrong field names).
-2. Consult its glossary; missing term → `ubiquitous-language`, proposed to the user where the definition is theirs,
-   never invented.
+2. Glossary (first step, 3); a missing term's definition is proposed to the user where it is theirs, never invented.
 3. Read 1–2 similar artifacts to match style.
-4. Implement, adapted to project convention. Behaviour on an aggregate: failing test first, one unit test per
-   invariant (`rule:testing/invariant-unit-test`); static structure needs none.
+4. Implement in the project's convention. Behaviour on an aggregate: failing test first (`/testing`), one unit test
+   per invariant (`rule:testing/invariant-unit-test`); static structure needs none.
 5. Run architecture tests (`./gradlew test-architecture`, or `dotnet test tests/*.ArchitectureTests` — Debug build).
-6. Close with the report. Follow-ups are named, not generated (new aggregate → Repository, `*Created` event, a use
-   case).
+6. Close with the report.
 
 ## Closing report
 
@@ -209,13 +205,10 @@ Verification
 
 ## Relationship to the other skills
 
-- `review` — checks a change against the project's rule sets — this skill, `dca-discipline`, `review-ddd`,
-  `review-hexagonal`, `clean-code` where a stage carries them — citing the ids beside the rules; `dca-audit` audits a
+- `review` — checks a change against the project's rule sets (this skill, `dca-discipline`, `review-ddd`,
+  `review-hexagonal`, `clean-code` where a stage carries them), citing the ids beside the rules; `dca-audit` audits a
   project's DCA conformance.
-- `dca-discipline` — the invariants while editing (prevention); this skill implements.
-- `ubiquitous-language` — every new term goes through it first; the report names it.
 - `dca-new` — lays out the files of an aggregate or domain service, calls this skill for the types.
-- `/testing` — test first for aggregate behaviour.
 - `/adr` — a design choice beyond the task (domain service vs one aggregate) gets an ADR.
 
 ## What you do NOT do

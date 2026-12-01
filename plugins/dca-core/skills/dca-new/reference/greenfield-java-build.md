@@ -1,20 +1,18 @@
 # Greenfield Java build: Spring Boot 4 on Gradle
 
-What a fresh Spring Boot 4 build needs before the DCA packages go in. Training data knows Boot 3
-builds; several of those habits fail or mislead on Boot 4. Every coordinate below was checked
-against Maven Central for Boot `4.0.x` — re-check the version every time, as always, the
-artifact names are stable within the 4.x line.
+Training data knows Boot 3 builds; several of those habits fail or mislead on Boot 4. Every coordinate below was
+checked against Maven Central for Boot `4.0.x` — re-check the version every time; the artifact names are stable
+within the 4.x line.
 
 ## Plugins
 
-`org.springframework.boot` is the only Gradle plugin a Boot 4 build needs. Both it and
-`io.spring.dependency-management` are resolved by `plugins { id ... version ... }` through Gradle's
-plugin marker artifacts, which Spring publishes to the Gradle Plugin Portal **and** to Maven Central —
-either repository in `pluginManagement { repositories { ... } }` works, the default (Plugin Portal)
-included. Do not add them as `buildscript` classpath dependencies.
+`org.springframework.boot` is the only Gradle plugin a Boot 4 build needs. It and `io.spring.dependency-management`
+resolve via `plugins { id ... version ... }` through plugin marker artifacts, published to the Gradle Plugin Portal
+**and** Maven Central — either repository in `pluginManagement { repositories { ... } }` works, the default (Plugin
+Portal) included. Not as `buildscript` classpath dependencies.
 
-Prefer to leave the dependency-management plugin out and import Boot's BOM as a Gradle platform
-instead — one plugin less, plain Gradle dependency semantics, and the BOM version follows the plugin:
+Prefer leaving the dependency-management plugin out and importing Boot's BOM as a Gradle platform — one plugin less,
+plain Gradle dependency semantics, the BOM version follows the plugin:
 
 ```groovy
 // build.gradle (Groovy DSL)
@@ -46,13 +44,13 @@ dependencies {
 }
 ```
 
-A project that already uses `io.spring.dependency-management` keeps it — it is not wrong, just not
-required. Do not install both mechanisms.
+A project already using `io.spring.dependency-management` keeps it — not wrong, just not required. Never both
+mechanisms.
 
-With the platform on `implementation`, every configuration that extends it inherits the managed
-versions. The `test-architecture.gradle` template's `testArchitectureImplementation` does
-(`extendsFrom(implementation)`), so `org.junit.jupiter:junit-jupiter` may be declared **without**
-`{{junitVersion}}` there; keep the explicit version only when no Boot BOM is in play.
+With the platform on `implementation`, every configuration extending it inherits the managed versions. The
+`test-architecture.gradle` template's `testArchitectureImplementation` does (`extendsFrom(implementation)`), so
+`org.junit.jupiter:junit-jupiter` may be declared **without** `{{junitVersion}}` there; keep the explicit version only
+when no Boot BOM is in play.
 
 ## Starters that Boot 4 renamed or split
 
@@ -69,7 +67,7 @@ The pattern: one `spring-boot-starter-<technology>-test` per slice, on top of `s
 
 ## Slice annotations moved packages
 
-The technology-specific test annotations now live under the technology's own package, not under
+Technology-specific test annotations live under the technology's own package, not
 `org.springframework.boot.test.autoconfigure.*`:
 
 | Annotation | Boot 3 package | Boot 4 package |
@@ -80,7 +78,7 @@ The technology-specific test annotations now live under the technology's own pac
 | `@DataJpaTest` | `org.springframework.boot.test.autoconfigure.orm.jpa` | `org.springframework.boot.data.jpa.test.autoconfigure` |
 | `@MockitoBean` (replaces `@MockBean`) | — | `org.springframework.test.context.bean.override.mockito` (Spring Framework) |
 
-A controller slice test for a server-rendered page controller, Boot 4 imports:
+Slice test for a server-rendered page controller, Boot 4 imports:
 
 ```java
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -95,9 +93,9 @@ class TaskPageTest {
 }
 ```
 
-The `@WebMvcTest` slice needs a view resolver only when a view is rendered; a controller returning a
-view name whose path equals the request path fails with a circular-view-path `ServletException` — name
-views by content (`task-list`), not by URL.
+The `@WebMvcTest` slice needs a view resolver only when a view is rendered; a controller returning a view name whose
+path equals the request path fails with a circular-view-path `ServletException` — name views by content
+(`task-list`), not by URL.
 
 ## Minimal greenfield `build.gradle` with DCA
 
@@ -133,7 +131,6 @@ dependencies {
 tasks.withType(Test).configureEach { useJUnitPlatform() }
 ```
 
-`dca-archunit` enters through the `test-architecture.gradle` template, not here. This exact build,
-with one bounded context (aggregate, use case, repository port and in-memory adapter, page controller
-named `*Page` and `withControllerSuffix("Page")` in the layout), runs the full catalog green and the
-`@WebMvcTest` slice test with it.
+`dca-archunit` enters through the `test-architecture.gradle` template, not here. This exact build, with one bounded
+context (aggregate, use case, repository port and in-memory adapter, page controller named `*Page` and
+`withControllerSuffix("Page")` in the layout), runs the full catalog green and the `@WebMvcTest` slice test with it.

@@ -1,7 +1,7 @@
 {
   "name": "dca-core",
   "description": "The Domain-Centric Architecture method as skills, for Java/Spring and .NET/C#: dca-describe writes the project description (product, technical decisions, designed domain) under product/; dca-new starts a project from a generator and lays out contexts, use cases, aggregates, stores and domain services; dca-init adds the published dca-building-blocks/dca-archunit or DomainCentric.BuildingBlocks/ArchRules packages, one architecture test and the method's section in AGENTS.md; dca-add brings in one capability (a rule set, freeze, formatter, browser runner, integration tests, HTTP stub, coverage) and records each as one line of the technical description; dca-modelling carries the tactical-modelling craft, dca-discipline the invariants, dca-audit the DCA conformance review, dca-knowledge the cited knowledge catalog. Pairs with dca-craft.",
-  "version": "0.35.0",
+  "version": "0.35.1",
   "license": "MIT",
   "author": {
     "name": "Christoph Bloemer"

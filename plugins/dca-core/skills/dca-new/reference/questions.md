@@ -1,24 +1,22 @@
 # dca-new project — the questions
 
-Every decision `dca-new project` needs, in the order it asks them. Before the generator runs, the skill
-looks each answer up and asks **only the open ones — all at once, in this order, word for word**; nothing
-is asked later in the run. An answer goes where the entry says, never into this run alone.
+Every decision `dca-new project` needs, in asking order. Before the generator runs, look each answer up and ask
+**only the open ones — all at once, in this order, word for word**; nothing is asked later in the run. An answer goes
+where the entry says, never into this run alone.
 
-The pass has three parts, asked together:
+One pass, three parts:
 
-1. **The description's open entries** — `dca-describe`'s catalogue (`dca-describe/reference/questions.md`),
-   every entry that is open, in its order; where no description exists, all of them. `dca-describe` writes
-   the description from these answers afterwards. `dca-new` needs DESC-STACK, DESC-FRONTEND, DESC-SURFACES
-   and DESC-PERSISTENCE before the skeleton.
+1. **The description's open entries** — `dca-describe`'s catalogue (`dca-describe/reference/questions.md`), every
+   open entry, in its order; no description → all of them. `dca-describe` writes the description from these answers
+   afterwards. `dca-new` needs DESC-STACK, DESC-FRONTEND, DESC-SURFACES and DESC-PERSISTENCE before the skeleton.
 2. **This catalogue's entries** below, in their order.
-3. **`dca-init`'s entries that apply to an empty project** — its catalogue
-   (`dca-init/reference/questions.md`); on a directory without code only INIT-RULES is asked.
+3. **`dca-init`'s entries that apply to an empty project** — its catalogue (`dca-init/reference/questions.md`); on a
+   directory without code only INIT-RULES is asked.
 
-Each entry has the same fields: **look up** (where the answer already is — found there, the question is
-not asked), **asked** (when the question is put at all), **question** (word for word), **options**,
-**default** (the first choice offered, `—` where there is none) and **answer goes to**. A question that
-depends on an answer still open in the same pass is asked with its condition in front ("Where the product
-has pages: …") and its answer is dropped where the condition turns out false.
+Entry fields: **look up** (where the answer already is — found there, not asked), **asked** (when it is put at all),
+**question** (word for word), **options**, **default** (the first choice offered, `—` where there is none), **answer
+goes to**. A question depending on an answer still open in the same pass is asked with its condition in front
+("Where the product has pages: …"); its answer is dropped where the condition turns out false.
 
 ### NEW-BASE
 - look up: `product/tech.md → ## Stack` naming a base package or root namespace

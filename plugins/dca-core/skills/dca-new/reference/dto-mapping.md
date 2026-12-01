@@ -1,7 +1,5 @@
 # DTO mapping at the adapter boundary
 
-`dca-new` mode `usecase`: who maps what at the adapter boundary, inline or with a converter.
-
 ## Responsibility ownership
 
 | Direction | Adapter type | Maps | Lives in |
@@ -53,8 +51,8 @@ record PlaceOrderResponse(UUID orderId, Instant placedAt, BigDecimal totalAmount
 ```
 
 Throwing style: the call maps the success, the context's exception handler answers each refusal. Returning style:
-switch over the closed result without a `default`, map only the success case; each refusal arm returns the answer
-the context writes once (`reference/element-modes.md` § Refusals: thrown or returned).
+switch over the closed result without a `default`, map only the success case; each refusal arm returns the answer the
+context writes once (`reference/element-modes.md` § Refusals: thrown or returned).
 
 ## Example: outbound (repository implementation)
 
@@ -90,7 +88,9 @@ class OrderEntity { /* JPA fields, accessors, @Id, @Column ... */ }
 - **Mapping in the use case** (building a `*Request` or `*Response`) — mappers belong in `adapter/`.
 - **One `*Dto` for request *and* persistence** — two records, explicit mapping.
 - **A mapper in `application/` or `domain/`**.
-- **A domain event as the Kafka payload** — domain events stay inside the context. Across contexts it is an `*IntegrationEvent` (schema version in `IntegrationEventType`; a business `version` stays allowed), mapped in the `adapter/outgoing/event/` publisher.
+- **A domain event as the Kafka payload** — domain events stay inside the context. Across contexts it is an
+  `*IntegrationEvent` (schema version in `IntegrationEventType`; a business `version` stays allowed), mapped in the
+  `adapter/outgoing/event/` publisher.
 
-The complete wiring picture is `dca-audit`'s reference `use-case-pattern.md` (section 4, "Adapter wiring: who calls
-what?"), the adapter naming table its `naming-conventions.md` (section "Adapter layer").
+Full wiring picture: `dca-audit`'s reference `use-case-pattern.md` (section 4, "Adapter wiring: who calls what?");
+adapter naming table: its `naming-conventions.md` (section "Adapter layer").

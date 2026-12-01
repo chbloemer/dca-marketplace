@@ -31,7 +31,6 @@ so the project must implement those (retrofit path: decision A).
 Read each phase's reference when the phase comes, not before.
 
 **Adapt, don't overwrite.** Inspect, then ask about deviations. `templates/` are skeletons with placeholders.
-Never overwrite an existing file: occupied target → ask.
 
 ## Workflow
 
@@ -46,22 +45,22 @@ Read `reference/inspection.md`. Determine, in order:
 
 1. Language and build system — branch, versions, Spring Modulith, test framework, git.
 2. Versions — look up every DCA package version (Maven Central, NuGet.org), never recall; re-verify per project.
-3. Source layout — source root, base package / root namespace, multi-module. Both loaders refuse a run that
-   imported nothing; a start-up module named like a layer is INIT-EXCLUDE.
+3. Source layout — source root, base package / root namespace, multi-module; a start-up module named like a
+   layer is INIT-EXCLUDE.
 4. Existing architecture tests — already extends `DcaArchitectureTest` → refresh, no second test.
 5. Structure conventions — layer-like folders, records vs Lombok, existing context declarations (reuse, never
    duplicate), the designed domain (`domain:` in `dca.profile.yaml`).
-6. Marker-like interfaces and annotations (critical) — each hit becomes an alias/role/migrate decision; keep
-   scanning after the first.
+6. Marker-like interfaces and annotations (critical) — each hit an alias/role/migrate decision; keep scanning
+   after the first.
 7. Installed skills — those the `AGENTS.md` section names by role; one not installed is left out, never named.
 8. Summarize to the user before asking, in the reference's shape.
 
 ### Phase 2 — Decisions (ask the user)
 
-`reference/questions.md` holds every question, with where its answer is looked up first and when it is asked.
-Look every answer up; ask **only the open ones — all at once, in catalogue order, word for word**, with its
-options and default; structured question tool where available, else prose. Ask nothing it does not list.
-Called by `dca-new`: take the answers it hands over.
+`reference/questions.md`: every question, where its answer is looked up first, when it is asked. Look every
+answer up; ask **only the open ones — all at once, in catalogue order, word for word**, with its options and
+default; structured question tool where available, else prose. Ask nothing it does not list. Called by `dca-new`:
+take the answers it hands over.
 
 Read `reference/decisions.md` (what each decision means) before asking:
 
@@ -128,8 +127,8 @@ add only this line after it:
 Next: run the architecture test for the baseline and tune dca-archunit.properties, never delete a rule silently — /dca-new for new code, /dca-audit to triage existing violations.
 ```
 
-Where the in-memory placeholder was added (Phase 3, Java step 1), say so in one sentence before the report — the
-report cannot read it back.
+In-memory placeholder added (Phase 3, Java step 1) → say so in one sentence before the report; the report
+cannot read it back.
 
 Hint, never do, for what Open names:
 

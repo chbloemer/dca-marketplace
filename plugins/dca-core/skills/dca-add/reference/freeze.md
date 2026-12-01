@@ -1,6 +1,6 @@
 # freeze
 
-The procedure for `dca-add freeze`. For late adopters; a new project has nothing to freeze.
+For late adopters; a new project has nothing to freeze.
 
 1. Run the architecture test; list failing rules with violation counts.
 2. Per rule, with the user: freeze, ignore by pattern, `warn`, or fix now. Record why in `dca.rule.<id>.reason`.
@@ -14,8 +14,8 @@ The procedure for `dca-add freeze`. For late adopters; a new project has nothing
    ```
 
    First run records current violations and passes; later runs fail only on violations not in the store; a fixed
-   one leaves it. **Commit the store** — otherwise the next checkout records a new baseline and hides
-   everything. Code form (file form preferred, the report shows it):
+   one leaves it. **Commit the store** — else the next checkout records a new baseline and hides everything. Code
+   form (file form preferred, the report shows it):
    `DcaRuleSelection.all().frozen(...).withFreezeStore(Path.of(...))` in `additionalSelection()` (C#:
    `.Frozen(...).WithFreezeStore(...)`). Store per language: Java ArchUnit's text store, .NET `FrozenRules.json`
    — both stacks keep two. Only rules with `"freezable": true` in `rules.json` (same ids in both): the

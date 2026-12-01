@@ -2,23 +2,21 @@
 name: dca-audit
 description: |
   Audits Java/Spring or .NET/C# code against Domain-Centric Architecture (DCA) conventions — a whole project,
-  one bounded context, or a diff. Complements ArchUnit by checking semantic aspects that static rules can't:
+  one bounded context, or a diff. Complements ArchUnit by checking semantic aspects static rules can't:
   aggregate-design quality, use-case granularity, port semantics, domain-event hygiene, failure types and their
   translation, cross-context boundaries, naming consistency — and says which rules of the suite the project
   could switch on next. The brownfield entry beside `dca-init`. Use when the user asks to "review my DCA code",
-  "is this DCA-compliant", "audit this project / this context for DCA", "/dca-review" (the former name), "where does this code stand against the
-  method", or "/dca-audit [<scope>]". The answer leads with the standing in two
+  "is this DCA-compliant", "audit this project / this context for DCA", "/dca-review" (the former name), "where
+  does this code stand against the method", or "/dca-audit [<scope>]". The answer leads with the standing in two
   blocks per bounded context — the rule suite set by set, opened to the failing rule, and the review checklist
-  section by section — then the findings and the rules to switch on next.
-  Default scope is the whole project; `diff`, a path or a context name narrows it. A person runs it; a delivery
-  pipeline's review checks its checklist only where a stage that writes the change carries it.
+  section by section — then the findings and the rules to switch on next. Default scope is the whole project;
+  `diff`, a path or a context name narrows it. A person runs it; a delivery pipeline's review checks its
+  checklist only where a stage that writes the change carries it.
 ---
 
 # dca-audit
 
-The method's audit, run by a person: a diff, a context or the whole project — the semantic issues ArchUnit
-cannot see, and the rules the project could enforce next. Brownfield entry after `dca-init`; also the reader of
-a change before commit.
+Brownfield entry after `dca-init`; also the reader of a change before commit.
 
 - Conventions: the project's `DcaLayout` (architecture test) and `dca.profile.yaml` at the root (the `AGENTS.md`
   line ``- configuration: `dca.profile.yaml` `` points at it); absent file or key → DCA defaults.
@@ -30,14 +28,12 @@ a change before commit.
 
 ## The method's view beside the general ones
 
-- This is the one DCA audit: use-case shape, port hierarchy, marker contracts, failure-translation site,
-  context isolation, naming. Its checklist cites each rule by the id it has — the suite's, the method's skills', a
-  craft rule set's — and carries its own ids only for what no other source states.
+- The one DCA audit: use-case shape, port hierarchy, marker contracts, failure-translation site, context
+  isolation, naming. The checklist cites each rule by the id it has — the suite's, the method's skills', a craft
+  rule set's — and carries its own ids only for what no other source states.
 - `review` (dca-craft) checks a change against the project's rule sets — the skills with rule ids its writing
   stages carry: `dca-modelling`, `dca-discipline`, `review-ddd`, `review-hexagonal`, `clean-code`, … Where the
   audit and a rule set disagree on the same code, report it as a finding.
-- A person runs it, on a project, a context or a diff. A delivery pipeline's review checks it only where a stage
-  that writes the change carries it.
 
 ## Workflow
 
@@ -58,8 +54,8 @@ doctrine), then each phase in full.
 4. **Phase 4: The structure, rule by rule** — Block A against `reference/archunit-rule-catalog.md`, installed or
    not: read against each rule's *Selects*/*Checks*, or from the suite's last report if younger than the newest
    source file; never run the build. The suite's configuration decides what counts (`off`, `warn`, frozen,
-   experimental only with opt-in); a set opens to its failing rules. Then the two lists: rules not yet enforced
-   that could be, patterns the suite has no rule for.
+   experimental only with opt-in); a set opens to its failing rules. Then two lists: rules not yet enforced that
+   could be, patterns the suite has no rule for.
 5. **Phase 5: Output** — the report below.
 
 ## Phase 5: Output — the shape of the answer
@@ -152,9 +148,8 @@ block's standing. Never stretch a checklist section to hold them.
 ## Twin implementation checkpoint
 
 Where the project has a twin (same system, second language or stack), review a behaviour change with its
-counterpart: same use case, same event contracts (`events/` schemas, wire JSON), same ubiquitous language. An
-intentional difference needs a recorded compatibility note; never let the two fork silently
-(`reference/checklist.md`, `dca-audit/twin-reviewed-together`). No twin → skip.
+counterpart (`reference/checklist.md`, `dca-audit/twin-reviewed-together`), in the same ubiquitous language; never
+let the two fork silently. No twin → skip.
 
 ## Reference
 
