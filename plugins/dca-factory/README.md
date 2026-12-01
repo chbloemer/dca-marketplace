@@ -945,7 +945,8 @@ is one — that stage writes by it, the review checks the change against exactly
 with rule ids is a rule set like a published one once it is named as the carrier of the stage it applies to. A first
 setup writes testing in test, the modelling craft, the DDD and hexagonal rule sets, clean-code and frontend in build,
 clean-code in tidy, the same for every tool; any other skill with rule ids installed in the project, published or its
-own, joins a carrier line on the person's word: `setup --check` proposes the line, it never writes it. A
+own, joins a carrier line on the person's word: `setup --check` proposes the line — `dca-discipline` as
+`carrier.guard:`, `dca-audit` as none —, it never writes it. A
 skill named there works in every tool; an agent only where a tool has agents, and a carrier this tool cannot offer falls back to the stage's own description
 with that fact in the report.
 

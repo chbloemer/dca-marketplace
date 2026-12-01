@@ -4535,6 +4535,8 @@ def verify_setup(runner, verbose=False):
                    "- {#team-conventions/no-null} No null.\n")
         write_file(root, ".codex/skills/team-conventions/reference/more.md", "- {#team-conventions/ids-typed} Ids.\n")
         write_file(root, ".claude/skills/notes/SKILL.md", "# Notes without rule ids\n")
+        write_file(root, ".claude/skills/dca-discipline/SKILL.md", "# /dca-discipline\n\n- {#dca-discipline/one} One.\n")
+        write_file(root, ".claude/skills/dca-audit/SKILL.md", "# /dca-audit\n\n- {#dca-audit/one} One.\n")
         before = tree_digest(root)
         code, checked = run_setup(runner, root, "--check")
         optional = " (not selected for this project)"
@@ -4553,6 +4555,11 @@ def verify_setup(runner, verbose=False):
                       for l in lines)
               and "notes" not in checked and tree_digest(root) == before,
               f"exit {code}; {checked.strip()[-900:]}")
+        check("setup: --check proposes the guard skill as the guard, and the method's audit for no stage",
+              "carrier.guard: dca-discipline" in lines and not any("dca-discipline" in l for l in lines
+                                                                   if not l.startswith("carrier.guard:"))
+              and "dca-audit" not in checked,
+              f"exit {code}; {checked.strip()[-900:]}")
         _code, brief = run_runner(project_runner(root), root, "status", "--brief")
         check("setup: the status line names the uncarried rule skills in one question, with the lines to paste",
               sum("no stage carries them — add" in l for l in brief.splitlines()) == 1
@@ -4560,7 +4567,7 @@ def verify_setup(runner, verbose=False):
               brief.strip()[-600:])
         run_setup(runner, root, "--write")
         check("setup: --write never adds a proposed rule skill to a carrier line — the person names it",
-              [l for l in active_lines(profile_of(root)) or [] if l.startswith("carrier.build:")]
+              [l for l in active_lines(profile_of(root)) or [] if l.startswith(("carrier.build:", "carrier.guard:"))]
               == ["carrier.build: clean-code"], active_lines(profile_of(root)))
         text = open(profile_of(root), encoding="utf-8").read()
         with open(profile_of(root), "w", encoding="utf-8") as handle:
@@ -4994,14 +5001,14 @@ def verify_setup(runner, verbose=False):
                                     env={"FACTORY_PLUGIN_DIR": source})
         carried = {w.strip() for l in other_lines if l.startswith(("carrier.", "knowledge:"))
                    for w in l.split(":", 1)[1].split(",") if w.strip()}
-        unselected = [n for n in sorted(rule_skills) if n not in carried
+        unselected = [n for n in sorted(rule_skills) if n not in carried and n != "dca-audit"
                       and os.path.isdir(os.path.join(other, ".codex", "skills", n))]
         check("carriers: --check proposes the installed craft skills with rule ids no carrier line names, each marked "
-              "as not selected, and writes nothing",
+              "as not selected — the method's audit, which no stage carries, not —, and writes nothing",
               "review" not in installed or not unselected or (
                   checked.count("? rule sets") == 1
                   and all(f"`{n}` (not selected for this project)" in checked for n in unselected)
-                  and tree_digest(other) == before),
+                  and "dca-audit" not in checked and tree_digest(other) == before),
               f"{unselected}; {checked.strip()[-600:]}")
         # update never changes an existing carrier line
         text = open(profile_of(other), encoding="utf-8").read()

@@ -28,15 +28,16 @@ Values = typing.Dict[str, str]
 
 #: The roles a method skill fills, and what the role needs: the architecture governance a preset detects
 #: (`governance`), a browser surface (`frontend`), a browser runner (`browser`), skills the project writes itself
-#: (`skills`), or nothing (`-`). A key may list several skills (`carrier.build: dca-modelling, clean-code`); a skill may
+#: (`skills`), nothing (`-`), or the person's choice alone (`chosen`: `setup --check` proposes the line, setup never
+#: writes it). A key may list several skills (`carrier.build: dca-modelling, clean-code`); a skill may
 #: carry several stages (clean-code in build and tidy). A line is written only where the skill is installed beside the
 #: pipeline — a named carrier that is missing stops a run — and stays commented out otherwise, so resolution by
 #: description applies. Of the skills the stages that write the change carry (plan, test, build, tidy), those that
 #: declare rule ids (`{#<skill>/<slug>}`, read from their files) are the project's rule sets: no list of them is kept.
 #: This table is also where a skill belongs when the profile does not carry it — `setup --check`'s proposal and
-#: `factory.sh update`'s dissolving of the retired `rule_sets:` and `reviews:` read it (`carrier_keys_of`). No guard:
-#: the rule suite holds the invariants at the gate, and a skill read on every build costs more than what it adds there;
-#: a project that wants one names `carrier.guard:` itself. A first profile names the frontend craft in build whatever
+#: `factory.sh update`'s dissolving of the retired `rule_sets:` and `reviews:` read it (`carrier_keys_of`). No guard
+#: written: the rule suite holds the invariants at the gate, and a skill read on every build costs more than what it
+#: adds there; the guard is proposed where installed, and a project that wants one names `carrier.guard:` itself. A first profile names the frontend craft in build whatever
 #: detection finds (`Detection.first`): a new project has no page yet to detect.
 CARRIERS = (
     ("knowledge", "dca-knowledge", "governance"),
@@ -50,17 +51,24 @@ CARRIERS = (
     ("carrier.build", "frontend", "frontend"),
     ("carrier.build", "skill-writing", "skills"),
     ("carrier.tidy", "clean-code", "-"),
+    ("carrier.guard", "dca-discipline", "chosen"),
     ("carrier.glossary", "ubiquitous-language", "-"),
     ("carrier.domain", "context-map", "-"),
     ("carrier.discover", "product-discovery", "-"),
 )
 #: Where a skill with rule ids belongs that `CARRIERS` does not place: the stage that writes production code.
 DEFAULT_CARRIER = "carrier.build"
+#: Skills with rule ids that are no stage's carrier: a person runs them over a project, a context or a diff — never
+#: proposed for a carrier line, never placed by the migration.
+NO_CARRIER = ("dca-audit",)
 
 
 def carrier_keys_of(skill: str) -> typing.List[str]:
-    """The carrier keys <skill> (a `plugin:` prefix allowed) belongs under — its rows in `CARRIERS`, else build."""
+    """The carrier keys <skill> (a `plugin:` prefix allowed) belongs under — its rows in `CARRIERS`, none for a skill
+    in `NO_CARRIER`, else build."""
     name = skill.rsplit(":", 1)[-1]
+    if name in NO_CARRIER:
+        return []
     return list(dict.fromkeys(key for key, carried, _needs in CARRIERS if carried == name)) or [DEFAULT_CARRIER]
 
 
@@ -457,14 +465,16 @@ def uncarried_rule_skills(profile: Values, values: Values, installed: typing.Seq
                           rule_skills: typing.Collection[str]) -> typing.List[str]:
     """The skills with rule ids no carrier key of <profile> names: those detection selects for this project (<values>'
     carrier keys), then every other one installed in the project's skill folders (<installed>) — once each, in that
-    order. One a key the profile lacks altogether would carry is left to that key: `setup --write` adds it."""
+    order. One a key the profile lacks altogether would carry is left to that key: `setup --write` adds it. A skill in
+    `NO_CARRIER` is never one."""
     have = carried_by(profile)
     adding = {word.rsplit(":", 1)[-1] for key, value in values.items() if CARRIER_KEY.match(key) and key not in profile
               for word in list_words(value)}
     selected = [word.rsplit(":", 1)[-1] for key, value in values.items() if CARRIER_KEY.match(key)
                 for word in list_words(value)]
     candidates = [name for name in selected if name in rule_skills or name in installed] + list(installed)
-    return [name for name in dict.fromkeys(candidates) if name not in have and name not in adding]
+    return [name for name in dict.fromkeys(candidates)
+            if name not in have and name not in adding and name not in NO_CARRIER]
 
 
 def carrier_proposals(profile: Values, skills: typing.Sequence[str]) -> typing.List[str]:

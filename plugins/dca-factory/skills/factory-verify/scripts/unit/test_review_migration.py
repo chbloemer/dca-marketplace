@@ -30,6 +30,8 @@ class ReviewMigrationTest(unittest.TestCase):
         for skill in ("review-ddd", "review-hexagonal", "frontend", "team-conventions", "adr"):
             self.assertEqual(["carrier.build"], carrier_keys_of(skill), skill)
         self.assertEqual(["carrier.discover"], carrier_keys_of("product-discovery"))
+        self.assertEqual(["carrier.guard"], carrier_keys_of("dca-core:dca-discipline"))
+        self.assertEqual([], carrier_keys_of("dca-audit"))     # a person runs it; no stage carries it
 
     def test_old_perspective_names_in_reviews_become_carriers(self):
         self.assert_migrates("contract: 50\nreviews: [ddd, hexagonal, clean-code]\n",

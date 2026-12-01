@@ -85,8 +85,8 @@ docs/                      what exists and why — written after the code, some 
    the lines are the person's. Where a skill with rule ids is installed in any of the project's skill folders —
    published or the project's own (team-conventions) — and no carrier line names it, `setup --check` names them all
    in one proposal (*`<skill>`, `<skill>` (not selected for this project) declare rule ids and no stage carries
-   them — add?*) with the carrier line to paste, for the stage each belongs to (build where nothing says
-   otherwise). Ask the person; on their word write that line — `setup --write` and `factory.sh update` never add a
+   them — add?*) with the carrier line to paste, for the stage each belongs to (the guard skill `dca-discipline` as
+   `carrier.guard:`, build where nothing says otherwise; the method's audit `dca-audit` never — a person runs it). Ask the person; on their word write that line — `setup --write` and `factory.sh update` never add a
    skill to an existing carrier line. A skill of a stage that writes no code (product discovery, the glossary, the
    context map) is no rule set.
 4b. **Acceptance.** Where the product description's `## Surfaces` names web pages and the profile
