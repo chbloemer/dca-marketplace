@@ -40,7 +40,8 @@ class, two of two runs; 2 KB saved, a judge round lost.
 - {#skill-writing/check-over-prose} What a check can enforce belongs in the check; the skill keeps what no check can
   (judgement).
 - {#skill-writing/most-important-first} **Most important first.** Defect classes a reviewer or judge keeps finding go
-  on top as a checklist: one row per class, ordered by frequency, a yes/no question and its fix. Say when to run it
+  on top as a checklist: one row per class, ordered by how often the review's or judge's findings records show it
+  (counted, never guessed), a yes/no question and its fix. Say when to run it
   (when the thing is planned, before it is handed over).
 
 ## Rule ids

@@ -23,7 +23,8 @@ Static review of a change — a diff, a branch, a file list. Report; never fix, 
 - A finding names the rule it breaks — an anchor below — or it is taste and is not written.
 - No nits: style no anchor names, formatting (the formatter's), a choice the rules leave open.
 - None is a good result; no number of findings is expected. No praise, no strengths, no summary, no follow-ups.
-- A finding the project already records as open is not written again.
+- A finding the project already records as open is not written again: the record is the findings list the caller
+  names, else the one the project's agent instructions name; neither named, every finding is written.
 - Cite a skill's rule by its id, never by a line of the skill. A skill's rule without an id is judgement: a finding on
   it needs an anchor of the project's own.
 - Only the rule sets loaded under 1 anchor a finding: where the caller names them, another installed skill's rule is

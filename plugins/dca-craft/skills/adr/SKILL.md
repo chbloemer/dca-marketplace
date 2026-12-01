@@ -62,7 +62,7 @@ Optional. Kurz die ernsthaft erwogenen Alternativen und warum verworfen.
 
 ### `/adr new "Titel"`
 
-1. No ADRs yet → offer the meta-ADR first (`reference/first-adr.md`).
+1. No ADRs yet → offer the meta-ADR first (`reference/first-adr.md`), written as `Proposed` like every new ADR.
 2. Number: highest existing NNNN + 1; kebab-case filename from the title.
 3. Surface existing ADRs with related tags/keywords ("ADR-0003 also tagged 'persistence', wert zu verlinken?").
    An active ADR on the same topic → warn; usually `supersede` is right.
@@ -84,8 +84,8 @@ Optional. Kurz die ernsthaft erwogenen Alternativen und warum verworfen.
 1. Old ADR must be `Accepted` (not `Proposed`, not `Deprecated`).
 2. New ADR via `new`, with `References` linking back to NNNN and a `Supersedes NNNN (`NNNN-...md`)` note in
    `Context`.
-3. Old ADR: Status `Accepted` → `Superseded by NNNN+k (`NNNN+k-...md`)` — the only change permitted on an
-   accepted ADR.
+3. Old ADR: Status `Accepted` → `Superseded by NNNN+k (`NNNN+k-...md`)` — nothing else; the status line is all
+   that `supersede` and `deprecate` change on an accepted ADR.
 4. Update the index.
 
 ### `/adr deprecate NNNN`

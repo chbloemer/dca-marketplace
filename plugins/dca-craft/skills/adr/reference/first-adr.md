@@ -1,13 +1,15 @@
 # First ADR: record the practice itself
 
-Read when `/adr new` runs in a repository with no ADRs: offer this meta-ADR as `0001` first.
+Read when `/adr new` runs in a repository with no ADRs: offer this meta-ADR as `0001` first. It starts `Proposed`
+like every new ADR; the user accepts it with `/adr accept 0001`.
 
-```
+```markdown
 # 0001. Record architecture decisions
 
-- Status: Accepted
-- Date: <today>
-- Tags: meta, process
+- **Status:** Proposed
+- **Date:** <today>
+- **Deciders:** <names or roles>
+- **Tags:** meta, process
 
 ## Context
 Wir treffen regelmäßig architektonische Entscheidungen ohne strukturierte

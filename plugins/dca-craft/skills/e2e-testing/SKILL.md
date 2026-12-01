@@ -161,8 +161,9 @@ A test "fixed" three times in a month with no production change hides something.
 
 ## Running
 
-The project's own commands. Locally: start the app, run the suite. CI: the app starts inside the test lifecycle
-(containers, in-process web host, the runner's web-server config). Selector-based Page Objects can drive two
+The project's own commands, the same locally and in CI: run the suite — the app starts inside the test lifecycle
+(containers, in-process web host, the runner's web-server config); nothing is started by hand. Only a base-URL property
+points it at an app running elsewhere (a deployment). Selector-based Page Objects can drive two
 implementations of the same application.
 
 ## Boundaries

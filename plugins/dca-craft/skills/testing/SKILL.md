@@ -23,7 +23,7 @@ The ways a test lies, most frequent first. Any "yes": fix as the right column sa
 
 | # | Ask of the test | Fix |
 |---|---|---|
-| {#testing/action-proven} C1 | Delete the action under test: does it stay green? | It proves nothing about the action. Assert the action's own outcome — or, in an adapter test whose stub answers with the outcome, name it after the state it shows. |
+| {#testing/action-proven} C1 | Delete the action under test: does it stay green? | It proves nothing about the action. Assert the action's own outcome — or, in an adapter test whose stub answers with the outcome, name the test after the state the stub returns. |
 | {#testing/adapter-test-named-by-state} C2 | Does an adapter test's name tell a sequence — `after…`, `when…`, `…AfterClearing`, `…AfterAFreshStart`, a verb of the action? | Its stub answered with the outcome; the test shows a state, never the change that led there. Name the state (`showsZeroTasksAndNoMessage`). The sequence is the port test's. |
 | {#testing/stub-not-asserted} C3 | Does it assert what a stub or mock was arranged to return? | That is the stub, not the code. Assert what the code under test made of it, or drop the assertion. |
 | {#testing/arrangement-asserted} C4 | Does a call that only arranges the precondition (a use case, an endpoint, a builder that can refuse) drop its result? | A refused arrangement leaves the test green on the wrong state. Assert the arrangement's result (`Created`, `Completed`), or assert the state on the page before the action. |
@@ -62,6 +62,10 @@ The ways a test lies, most frequent first. Any "yes": fix as the right column sa
   never with output ports mocked: a mocked output port proves the mock, and the adapter behind it is the thing most
   likely to be wrong. Real outgoing adapters and the project's own database; an external system stubbed at the
   protocol, never mocked at the port, never called for real.
+- {#testing/published-event-asserted} **An event the use case publishes — domain or integration — is proven where the
+  application publishes it**, with its values: a recorder of the published events, a listener the test registers, the
+  outbox, the receiving system's stub. Never by the list of events the aggregate registered: it stays green when the
+  use case never publishes. That list is the aggregate's unit test.
 - {#testing/adapter-test-where-adapter-produces} **Adapter test only where the adapter itself produces what the `Then`
   says** (quoted text, status, redirect, mark). A value the use case computes (trimmed, counted, sorted) and the page
   shows gets the port test alone: an adapter test of it either repeats the port test or claims a computation its stub

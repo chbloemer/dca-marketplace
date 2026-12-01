@@ -17,7 +17,8 @@ protocol. Asserts what is stored, refused, published, returned.
   adapter test of the same criterion stubs exactly that.
 - **A helper running a use case to arrange a state asserts it succeeded.**
 - **An event or a message to an unmanaged system** is the one interaction asserted — via the stub's received
-  requests or the published event, not a mock call.
+  requests or the published event, not a mock call; an event where the application publishes it, never the
+  aggregate's registered list (`rule:testing/published-event-asserted`).
 
 ## Shape
 

@@ -37,7 +37,10 @@ a port, not distance. Use cases call output ports; an incoming adapter may use t
 - {#review-hexagonal/no-domain-lookup} Domain-owned lookup interface without a recorded reason, where the use case
   could fetch and hand in an immutable snapshot → finding. The exception is narrow, read-only, in domain language; one
   that writes or is held as an aggregate field → finding. A pure strategy passed as a parameter is not a lookup.
-- {#review-hexagonal/god-port} God port (≈15 methods) → split.
+- {#review-hexagonal/god-port} One purpose per port — an output port: one aggregate's persistence or one external
+  capability; an input port: one use case. God port: its methods fall into groups used by disjoint sets of callers,
+  or it mirrors an implementation's public methods (header interface) → split along the caller groups. More than
+  about 10 methods: look at the caller groups — a prompt, never a verdict.
 - {#review-hexagonal/port-in-domain-terms} Anemic port (`save(Object)`, `*DataAccessor`, `*PersistenceHandler`) →
   domain name. Leaky signature (`ResultSet`, `KafkaMessage`) → domain terms.
 - {#review-hexagonal/port-owned-by-application} Port declared by an adapter → application owns it.

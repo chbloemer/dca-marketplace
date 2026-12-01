@@ -28,7 +28,7 @@ graph LR
 | Subdomain | Mermaid classDef | Visual |
 |---|---|---|
 | Core | `stroke-width:3px` | thick border |
-| Supporting | default | normal border |
+| Supporting | `stroke-width:1px` | normal border |
 | Generic | `stroke:#888,color:#666` | gray |
 
 `stroke-dasharray` is reserved for Separate-Ways nodes, so subdomain type and pattern stay distinguishable.
