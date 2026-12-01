@@ -406,9 +406,27 @@ def duplicate_rule_ids(declared):
             for rule, at in sorted(places.items()) if len(at) > 1]
 
 
+# A citation of a rule: `rule:<skill>/<slug>`. Bare in backticks (`<skill>/<slug>`) it reads as a path, and a pipeline
+# resolving `rule:` anchors misses it; one naming a skill of the tree that declares no such id points nowhere.
+RULE_CITED = re.compile(r"rule:([a-z0-9]+(?:-[a-z0-9]+)*)/([a-z0-9]+(?:-[a-z0-9]+)*)")
+RULE_BARE = re.compile(r"`([a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*)`")
+
+
+def citation_findings(text, declared):
+    """Problems of the rule citations in one file's <text>, against the ids the tree <declared> (a set)."""
+    skills = {rule.split("/", 1)[0] for rule in declared}
+    problems = [f"`{match.group(1)}` cites a rule without `rule:` — write `rule:{match.group(1)}`"
+                for match in RULE_BARE.finditer(text) if match.group(1) in declared]
+    problems += [f"`{match.group(0)}` names no rule `{match.group(1)}` declares"
+                 for match in RULE_CITED.finditer(text)
+                 if match.group(1) in skills and f"{match.group(1)}/{match.group(2)}" not in declared]
+    return problems
+
+
 def check_rule_ids(root):
     """Every rule id the skills of every plugin declare: (problems, how many ids)."""
     problems, declared = [], []
+    texts = []
     plugins = os.path.join(root, "plugins")
     for plugin in sorted(os.listdir(plugins)):
         skills = os.path.join(plugins, plugin, "skills")
@@ -425,6 +443,10 @@ def check_rule_ids(root):
                     ids, found = rule_id_findings(text, skill)
                     problems += [f"{where}: {problem}" for problem in found]
                     declared += [(rule, where) for rule in ids]
+                    texts.append((where, text))
+    known = {rule for rule, _where in declared}
+    for where, text in texts:
+        problems += [f"{where}: {problem}" for problem in citation_findings(text, known)]
     return problems + duplicate_rule_ids(declared), len(declared)
 
 
@@ -451,6 +473,11 @@ def rule_id_self_test():
                                 ("clean-code/no-encoding", "a.md")])
     if len(twice) != 1 or "a.md, b.md" not in twice[0]:
         failures.append(f"rule ids: a duplicate is not named once with both places: {twice}")
+    known = {"testing/seen-red", "clean-code/decision-once"}
+    for text, wrong in (("(`rule:testing/seen-red`)", 0), ("(`testing/seen-red`)", 1), ("`rule:testing/gone`", 1),
+                        ("`rule:team-conventions/no-null`, `docs/adr`, `rule:<skill>/<slug>`", 0)):
+        if len(citation_findings(text, known)) != wrong:
+            failures.append(f"rule citations: {text!r} gave {citation_findings(text, known)}")
     failures += two_skills_self_test()
     return failures
 
@@ -502,7 +529,7 @@ def main():
         print(f"check-skills: self-test {'failed' if failures else 'passed'} "
               f"({len(SELF_TEST_RED)} red and {len(SELF_TEST_GREEN)} green lines, "
               f"with and without the dca-java type list; {len(SELF_TEST_BUDGET)} budget cases, "
-              f"{len(SELF_TEST_HAND)} hand-write cases, {len(SELF_TEST_RULE_IDS) + 2} rule-id cases)")
+              f"{len(SELF_TEST_HAND)} hand-write cases, {len(SELF_TEST_RULE_IDS) + 6} rule-id cases)")
         return 1 if failures else 0
     problems, counted = [], 0
     for plugin in sorted(os.listdir(os.path.join(ROOT, "plugins"))):
@@ -552,7 +579,8 @@ def main():
     rule_ids, declared = check_rule_ids(ROOT)
     for problem in rule_ids:
         print(f"check-skills: {problem}", file=sys.stderr)
-    print(f"check-skills: {declared} rule ids, each well-formed, named after its skill and declared once"
+    print(f"check-skills: {declared} rule ids, each well-formed, named after its skill and declared once, each "
+          f"citation `rule:` and declared"
           if not rule_ids else f"check-skills: {len(rule_ids)} rule-id problem(s)")
     problems += rule_ids
     sizes, (size, where) = check_skill_sizes(ROOT)
