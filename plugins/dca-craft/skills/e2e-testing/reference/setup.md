@@ -94,7 +94,7 @@ Without Spring Boot, start the application's server on port 0 in `@BeforeAll` an
 The same shape with the Failsafe plugin: the `com.microsoft.playwright:playwright` test dependency, the
 browser installed by `exec-maven-plugin` running `com.microsoft.playwright.CLI install chromium` in
 `pre-integration-test`, `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` in Failsafe's `environmentVariables`, and every
-browser test — the smoke test too — named `*IT`, because Failsafe runs nothing else. `mvn verify` runs the
+browser test — the smoke test too — named `*IT`, because Failsafe runs nothing else. `verify` (through the wrapper where the project has one) runs the
 suite. Not verified in this form.
 
 ## .NET (ASP.NET Core 10, xUnit) — verified
