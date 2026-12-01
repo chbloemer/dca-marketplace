@@ -365,8 +365,10 @@ profile names none), in that skill's output format — the one the gate reads:
 `## Findings`, then one block per finding (`- place: <path>:<line>`, `anchor:`, `severity: must-fix | should-fix`,
 `defect:`), or `none`. No nits, no other section read. The anchor is where the project writes the rule down: a line
 of a project document (`<file>:<line>` — the agent instructions, a conventions document, a decision record, a glossary,
-a node of the knowledge catalog), a rule a rule suite of the project names (`rule:<id>` — the catalog's rule nodes, a
-`rules.json`), or a glossary term (`term:<word>`). The runner's prompt names the catalog where the project has one.
+a node of the knowledge catalog — never a line of a skill), a rule a rule suite of the project names (`rule:<id>` — the
+catalog's rule nodes, a `rules.json`) or a skill installed in the project names beside its rule as `{#<id>}`
+(`rule:clean-code/decision-once`, found in every tool's skill folder of the project), or a glossary term
+(`term:<word>`). The runner's prompt names the catalog where the project has one.
 The review skills describe the format and how to find each anchor; `--contract review` prints what the gate reads.
 
 The runner starts the reviewers at once once the build gate passed, before tidy (before the judge where the kind runs

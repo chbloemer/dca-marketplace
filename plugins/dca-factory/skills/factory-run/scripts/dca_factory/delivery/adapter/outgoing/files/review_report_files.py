@@ -12,10 +12,12 @@ The review skills define the format, for use by hand and here alike; `read_repor
 or says `none` there. Nothing else of the file is read — no other section, no sub-heading under `## Findings` (a
 `### nits` ends the section), no praise. An anchor is where the project writes the rule down, and it resolves where
 the project holds it: a non-blank line of a project document (the agent instructions, a conventions document, a
-decision record, a glossary, a node of the project's knowledge catalog — never a tool's skill folder beside it, the
-reviewer's own perspective), the id of a rule the project's rule suites name (the catalog's rule nodes, a `rules.json`
-in the project), a term a glossary of the project heads. No branch per language and none per project: every source is
-found the same way in every project."""
+decision record, a glossary, a node of the project's knowledge catalog — never a line of a tool's skill folder beside
+it), the id of a rule the project's rule suites name (the catalog's rule nodes, a `rules.json` in the project) or one
+an installed skill names beside its rule (`{#<skill>/<slug>}`, in any tool's skill folder of the project), a term a
+glossary of the project heads. A skill's rule is cited by its id, never by its line: any line of a skill would anchor
+anything, a named rule only what breaks it. No branch per language, per tool or per project: every source is found the
+same way in every project."""
 
 from __future__ import annotations
 
@@ -50,6 +52,9 @@ DOCUMENTS = (".md", ".markdown", ".txt", ".adoc", ".rst")
 SKIPPED = ("build", "out", "bin", "obj", "target", "node_modules", ".git", ".dca-factory")
 #: Where a tool keeps the project's skills — the knowledge catalog is one's `catalog/` folder.
 SKILL_FOLDERS = tuple(dict.fromkeys([tool.skills for tool in TOOLS if tool.skills] + [".agents/skills"]))
+#: A rule a skill names for citation: `{#<skill>/<slug>}` beside it, `<skill>` the skill's folder — lowercase words
+#: joined by `-` on both sides; a placeholder (`{#<id>}`) is no id.
+SKILL_RULE_ID = re.compile(r"\{#([a-z0-9]+(?:-[a-z0-9]+)*)/([a-z0-9]+(?:-[a-z0-9]+)*)\}")
 
 #: The form a report is written in — the block per finding, and the rules each field is held to.
 REVIEW_TEMPLATE = """\
@@ -67,7 +72,9 @@ REVIEW_RULES = """\
 - anchor, where the project writes the rule down — it must resolve, or the finding is dropped:
   - `<file>:<line>` — a non-blank line of a project document from the project root: the agent instructions, a
     conventions document, a decision record, a glossary, a node of the knowledge catalog; never a skill's own file;
-  - `rule:<id>` — a rule the project's rule suites name: the knowledge catalog's rule nodes, a `rules.json`;
+  - `rule:<id>` — a rule the project's rule suites name: the knowledge catalog's rule nodes, a `rules.json`; or a rule
+    a skill the project has installed names beside it as `{#<id>}` (`rule:clean-code/decision-once`) — a skill's rule
+    is cited by its id, never by its line;
   - `term:<word>` — a term a glossary of the project heads (`term:<glossary file>#<word>` names the glossary).
 - severity: must-fix or should-fix. A nit is no finding: style no anchor names is left out.
 - No other section is read — no strengths, no summary, no follow-ups. A report not in this form goes back to its
@@ -170,10 +177,10 @@ class ProjectAnchors:
                     None)
 
     def rule_ids(self) -> typing.Set[str]:
-        """Every rule id the project's rule suites name: a catalog node of `type: Rule` with its `id:`, an entry of a
-        `rules.json`'s `rules` list with its `id`."""
+        """Every rule id the project names: a catalog node of `type: Rule` with its `id:`, an entry of a `rules.json`'s
+        `rules` list with its `id`, a rule an installed skill names (`skill_rule_ids`)."""
         if self._rule_ids is None:
-            self._rule_ids = set()
+            self._rule_ids = skill_rule_ids(self._cwd)
             for root, dirs, files in os.walk(self._cwd):
                 dirs[:] = [d for d in dirs if d not in SKIPPED]
                 if "rules.json" in files:
@@ -219,7 +226,7 @@ class ProjectAnchors:
             rule = named.strip()
             if rule in self.rule_ids():
                 return AnchorStanding.RESOLVES, ""
-            return AnchorStanding.UNRESOLVED, f"no rule suite of the project names {rule}"
+            return AnchorStanding.UNRESOLVED, f"no rule suite and no installed skill of the project names {rule}"
         if kind.strip().lower() == "term":
             return self.term(named.strip())
         line = PLACE.match(text)
@@ -237,7 +244,8 @@ class ProjectAnchors:
             return AnchorStanding.UNRESOLVED, f"{rel} is outside the project"
         if any(rel.startswith(folder + "/") for folder in SKILL_FOLDERS) \
                 and not (catalog and below(path, catalog)):
-            return AnchorStanding.UNRESOLVED, f"{rel} is a skill's own file, not where the project writes a rule down"
+            return AnchorStanding.UNRESOLVED, (f"{rel} is a skill's own file — a skill's rule is cited by its id, "
+                                               f"`rule:<skill>/<slug>`, never by its line")
         if not rel.lower().endswith(DOCUMENTS):
             return AnchorStanding.UNRESOLVED, f"{rel} is no document ({', '.join(DOCUMENTS)}) — code is no anchor"
         if not os.path.isfile(path):
@@ -268,6 +276,26 @@ class ProjectAnchors:
             return ""
         return (f" The project's knowledge catalog is {posix(os.path.relpath(catalog, self._cwd))}/: a node of it is "
                 f"an anchor as `<its path>:<line>`, a rule its rule nodes name as `rule:<id>`.")
+
+
+def skill_rule_ids(cwd: str) -> typing.Set[str]:
+    """The rule ids the skills installed in the project at <cwd> name: in every tool's skill folder, each skill — a
+    folder or a link to one — with the ids its Markdown files declare under its own name (`{#<skill>/<slug>}`, <skill>
+    the folder's name). An id declared under another skill's name names nothing here."""
+    found: typing.Set[str] = set()
+    for folder in SKILL_FOLDERS:
+        base = os.path.join(cwd, folder)
+        for name in sorted(os.listdir(base)) if os.path.isdir(base) else ():
+            skill = os.path.join(base, name)
+            for root, dirs, files in os.walk(skill):
+                dirs.sort()
+                for file in sorted(f for f in files if f.endswith(".md")):
+                    try:
+                        text = read_text(os.path.join(root, file))
+                    except UnicodeDecodeError:
+                        continue
+                    found |= {f"{m.group(1)}/{m.group(2)}" for m in SKILL_RULE_ID.finditer(text) if m.group(1) == name}
+    return found
 
 
 class ReviewReportFiles(ReviewReports):

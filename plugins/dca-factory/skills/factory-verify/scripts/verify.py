@@ -8902,6 +8902,29 @@ def run_groups(args):
                              "\tsignal\treviews\t" in journaled and "\tkept=1\tdropped=2\t" in journaled
                              and journaled.count("\treview\tddd\t") == 3 and "\tdropped=no-anchor\t" in journaled,
                              [l for l in journaled.splitlines() if "review" in l][:5]))
+        # a skill's rule anchors a finding by the id the installed skill names beside it, never by the skill's line
+        write_file(root, ".opencode/skills/clean-code/SKILL.md",
+                   "# /clean-code\n\n- {#clean-code/decision-once} One decision in one place.\n")
+        write_file(root, ".dca-factory/runs/STORY-1/reviews/clean-code.md", "# Review\n\n## Findings\n\n"
+                   + block.format(place="src/main/Thing.java:2", anchor="rule:clean-code/decision-once",
+                                  severity="should-fix", defect="the count is decided twice")
+                   + block.format(place="src/main/Thing.java:1", anchor=".opencode/skills/clean-code/SKILL.md:3",
+                                  severity="should-fix", defect="anchored to the skill's line")
+                   + block.format(place="src/main/Thing.java:3", anchor="rule:clean-code/no-such-rule",
+                                  severity="should-fix", defect="an id no installed skill names"))
+        by_id = subprocess.run([sys.executable, args.gate, "--reviews", "--story", "STORY-1"], cwd=root,
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
+        kept = read_or_empty(kept_path)
+        expectations.append(("reviews: a finding citing a rule an installed skill names by its id is kept; one citing "
+                             "the skill's line or an id no installed skill names is dropped",
+                             by_id.returncode == 0
+                             and "| clean-code | src/main/Thing.java:2 | should-fix | rule:clean-code/decision-once |"
+                             in kept and "| clean-code | src/main/Thing.java:1 " not in kept
+                             and "| clean-code | src/main/Thing.java:3 " not in kept
+                             and "clean-code: dropped src/main/Thing.java:1 — its anchor does not resolve" in by_id.stdout
+                             and "clean-code: dropped src/main/Thing.java:3 — its anchor does not resolve (no rule suite "
+                                 "and no installed skill of the project names clean-code/no-such-rule)" in by_id.stdout,
+                             by_id.stdout.strip()[-700:] + "\n" + kept[-400:]))
         write_file(root, ".dca-factory/runs/STORY-1/reviews/clean-code.md",
                    "# Clean Code Review\n\n## Findings\n\n### must-fix (0)\n\nNothing found.\n\n### nits (1)\n\n"
                    "- **src/main/Thing.java:2** — a name\n")

@@ -16,5 +16,6 @@ note: a finding is dropped — its severity is no must-fix or should-fix, it nam
 **Why:** a finding that cites no rule the project holds is taste, and one on a line the story did not write is not the
 story's; told to leave both out, the reviewers followed their own skills' format and wrote them anyway, and tidy and
 the judge spent their sessions on them (WP-235). The gate keeps the findings whose anchor resolves — a line of a project
-document, a rule the project's rule suites name, a glossary term — on a line the story's diff adds or changes, writes them to `reviews.md` for tidy and the judge, and journals every finding kept or dropped with its
+document, a rule the project's rule suites name or an installed skill names by its id (never a skill's line, which would
+anchor anything), a glossary term — on a line the story's diff adds or changes, writes them to `reviews.md` for tidy and the judge, and journals every finding kept or dropped with its
 reason, so the figures count both

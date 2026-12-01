@@ -1,7 +1,8 @@
 """The sift of the review reports (WP-235, GATE-REVIEW-ANCHORS): a report is read in the factory's one form, and a
 finding reaches tidy and the judge only with an anchor the project holds, on a line the story's diff adds or changes.
 What is dropped is journaled with its reason; a nit section is never read; a report in a review skill's own format is
-refused, back to its reviewer."""
+refused, back to its reviewer. A skill's rule anchors a finding by the id the installed skill names beside it, never by a
+line of the skill."""
 
 import os
 import shutil
@@ -12,7 +13,7 @@ import support  # noqa: F401  the package on the path, the workflow loaded
 
 from dca_factory.delivery.adapter.outgoing.files.journal_files import journal_events
 from dca_factory.delivery.adapter.outgoing.files.review_report_files import (
-    KEPT_FILE, ProjectAnchors, ReviewReportFiles, read_report, refused_reviews)
+    KEPT_FILE, SKILL_RULE_ID, ProjectAnchors, ReviewReportFiles, read_report, refused_reviews)
 from dca_factory.delivery.adapter.outgoing.files.signals import latest_signal
 from dca_factory.delivery.adapter.outgoing.files.stage_evidence_files import StageEvidenceFiles
 from dca_factory.delivery.application.delivery.sift_reviews import SiftReviewsCommand, SiftReviewsUseCase
@@ -20,6 +21,12 @@ from dca_factory.delivery.domain.model.review_report import AnchorStanding, Drop
 from dca_factory.delivery.domain.model.story import StoryId
 from dca_factory.delivery.domain.model.verdict import FindingState
 
+#: Where the marketplace keeps the craft skills, beside the pipeline — absent where the pipeline is installed alone.
+CRAFT_SKILLS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "..",
+                                             "dca-craft", "skills"))
+#: An installed skill's text: its rules named beside them, one a placeholder, one under another skill's name.
+CLEAN_CODE = "# /clean-code\n\n## Duplication and decisions\n\n- {#clean-code/decision-once} One decision in one place.\n" \
+             "- {#clean-code/no-flag-parameter} No flag parameters.\n\nA citation reads `rule:<id>` for `{#<id>}`.\n"
 AGENTS = "# AGENTS.md\n\n## Code\n\n- A rule over a value lives in the value, never beside it.\n"
 GLOSSARY = "# orders — glossary\n\n### Order (OrderEntry)\n\n**Definition:** what was asked for.\n\n" \
            "| Term | Definition |\n|---|---|\n| Line item | one position |\n"
@@ -156,6 +163,48 @@ class ReviewSiftCase(unittest.TestCase):
                        "term:AGENTS.md#Order", "pitfall/god-port.md"):
             self.assertIs(anchors.resolve(anchor)[0], AnchorStanding.UNRESOLVED, anchor)
         self.assertIs(anchors.resolve("")[0], AnchorStanding.ABSENT)
+
+    def test_a_skills_rule_anchors_by_its_id_and_never_by_its_line(self):
+        self.write(".claude/skills/clean-code/SKILL.md", CLEAN_CODE)
+        self.write(".agents/skills/testing/reference/unit.md", "- {#testing/seen-red} Seen red first.\n")
+        self.write(".codex/skills/testing/SKILL.md", "- {#clean-code/borrowed} Declared under another skill's name.\n")
+        anchors = ProjectAnchors(self.root, self.profile)
+        for anchor in ("rule:clean-code/decision-once", "rule:clean-code/no-flag-parameter", "rule:testing/seen-red"):
+            self.assertIs(anchors.resolve(anchor)[0], AnchorStanding.RESOLVES, anchor)
+        for anchor in ("rule:clean-code/no-such-rule", "rule:clean-code/borrowed", "rule:<id>", "rule:testing",
+                       ".claude/skills/clean-code/SKILL.md:5", ".agents/skills/testing/reference/unit.md:1"):
+            self.assertIs(anchors.resolve(anchor)[0], AnchorStanding.UNRESOLVED, anchor)
+        self.assertIn("cited by its id", anchors.resolve(".claude/skills/clean-code/SKILL.md:5")[1])
+
+    def test_a_finding_on_a_skills_rule_id_is_kept_and_one_on_its_line_dropped(self):
+        self.write(".claude/skills/clean-code/SKILL.md", CLEAN_CODE)
+        block = "- place: src/Order.java:{n}\n  anchor: {anchor}\n  severity: should-fix\n  defect: decided twice\n"
+        self.write(".dca-factory/runs/S-1/reviews/clean-code.md", "## Findings\n\n"
+                   + block.format(n=3, anchor="rule:clean-code/decision-once")
+                   + block.format(n=4, anchor=".claude/skills/clean-code/SKILL.md:5")
+                   + block.format(n=5, anchor="rule:clean-code/no-such-rule"))
+        self.sift()
+        kept = self.read(os.path.join(self.runs, "S-1", KEPT_FILE))
+        self.assertIn("| clean-code | src/Order.java:3 | should-fix | rule:clean-code/decision-once |", kept)
+        _head, items = latest_signal(journal_events(self.runs, "S-1"), "reviews", "review")
+        self.assertEqual({fields["place"]: fields.get("dropped", "kept") for _n, fields in items},
+                         {"src/Order.java:3": "kept", "src/Order.java:4": Dropped.UNRESOLVED.value,
+                          "src/Order.java:5": Dropped.UNRESOLVED.value})
+
+    @unittest.skipUnless(os.path.isdir(os.path.join(CRAFT_SKILLS, "clean-code")),
+                         "the craft skills are not beside this pipeline")
+    def test_the_craft_skills_ids_resolve_as_they_are_written(self):
+        # the skills' markup and the sift's reader are one format: every id the installed clean-code skill names
+        # resolves, and the ones the review skills cite as examples are among them
+        installed = os.path.join(self.root, ".claude/skills/clean-code")
+        shutil.rmtree(installed)
+        shutil.copytree(os.path.join(CRAFT_SKILLS, "clean-code"), installed)
+        anchors = ProjectAnchors(self.root, self.profile)
+        declared = {f"rule:{m.group(0)[2:-1]}" for m in
+                    SKILL_RULE_ID.finditer(self.read(os.path.join(CRAFT_SKILLS, "clean-code", "SKILL.md")))}
+        self.assertIn("rule:clean-code/decision-once", declared)
+        for anchor in sorted(declared):
+            self.assertIs(anchors.resolve(anchor)[0], AnchorStanding.RESOLVES, anchor)
 
     def test_the_reviewers_prompt_names_the_catalog_where_the_project_has_one(self):
         said = ProjectAnchors(self.root, self.profile).sources()
