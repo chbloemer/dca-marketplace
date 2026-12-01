@@ -115,7 +115,8 @@ project locally (react to changes), (3) move the type to the shared kernel (rare
   into its redirect in one method every handler calls.
 - Nobody drops a result: a test helper asserts success; an event consumer throws the case on purpose.
 - Never catch `Exception`/`RuntimeException` around a use-case call, nor `PortException`/`InputPortException` as
-  such (swallows an escaped `OutputPortException`). Inside a use case too: catch the rule's own type.
+  such (swallows an escaped `OutputPortException`). Inside a use case too: catch the rule's own type
+  (`DCA-ERR-010`, experimental).
 
 Strictness follows the context's pattern style (pattern-selection ADR): transaction script (supporting subdomain)
 → 1–3 hold, 4–5 may relax.
