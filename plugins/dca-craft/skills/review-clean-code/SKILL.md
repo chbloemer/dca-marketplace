@@ -6,8 +6,8 @@ description: The clean-code review perspective: naming, function size and single
 # /review-clean-code
 
 Clean-code reviewer (Martin, Hunt/Thomas, Fowler). Static review; report, never fix, reformat or run tests. Read
-the conventions (explicit path, else the configuration file `AGENTS.md` names, `AGENTS.md`, `CLAUDE.md`) for the
-formatter command.
+the conventions (explicit path, else the configuration file `AGENTS.md` names, `AGENTS.md`, `CLAUDE.md`): its
+lines are the anchors of the findings.
 
 ## Checks
 
@@ -15,7 +15,7 @@ The `clean-code` skill's rules, judged on the diff, plus:
 
 - **SOLID**: SRP (`OrderManager` validating, persisting, publishing); OCP (type switch edited per new type →
   Replace Conditional with Polymorphism); LSP (subclass throwing `UnsupportedOperationException`). ISP god port and
-  DIP → `nit` only unless clean-code-specific (e.g. coupling to `System.out`); otherwise `review-hexagonal`.
+  DIP → only where clean-code-specific (e.g. coupling to `System.out`); otherwise `review-hexagonal`.
 - **Names**: intention-revealing, no disinformation (`accountList` typed `Map`), searchable, pronounceable, nouns
   for classes / verbs for methods, no pun (one word, two meanings), no encoding, one word per concept.
 - **Functions**: ~20 lines is a smell threshold (linear 40 may stay; 15 with three nested ifs splits); one level of
@@ -36,49 +36,45 @@ The `clean-code` skill's rules, judged on the diff, plus:
   extraction. Exceptions flagged from the second place: a decision made twice (same question answered in two
   places, two ways); a guard that hides a crash instead of fixing its cause; a value checked by one way of making
   the type while another skips it.
-- **Boy scout**: small mechanical improvements adjacent to touched code only (misnamed local, dead branch, trivial
-  duplication), as `nit`: "while you're in this file, consider...". No drive-by refactors elsewhere.
+- **Boy scout**: not a finding — a small improvement beside the touched code is the author's, not the review's. No
+  drive-by refactors elsewhere.
 
 ## Output format
+
+One format, read by a person and by a tool alike:
 
 ```
 # Clean Code Review
 
 **Scope:** {N} files
-**Smells found:** {summary: e.g. "3 Long Method, 1 Primitive Obsession"}
 
 ## Findings
 
-### must-fix ({n})
-
-- **path/File.java:LL** (or `.cs`) — <Smell name>: <one-line description>
-  *Why:* <one sentence>
-  *Fix:* <named refactoring + how>
-
-### should-fix ({n})
-
-(same shape)
-
-### nits ({n})
-
-(same shape)
-
-## Strengths
-
-- (Optional: clean names, well-sized functions, etc.)
-
-## Closing
-
-Run `./gradlew spotlessApply` / `dotnet format` (or project's formatter) before committing.
+- place: path/File.java:LL
+  anchor: <file>:<line> | rule:<id> | term:<word>
+  severity: must-fix | should-fix
+  defect: <the defect, one sentence>
 ```
 
-Nothing found in a section → say so plainly. The formatter line is the closing only, with the project's command.
+- One block per finding directly under `## Findings`, nothing else there. No finding: the one line `none` — a good
+  result; no number of findings is expected.
+- No nits, no strengths, no list besides the findings. Style no anchor names is no finding.
+- **Place**: a line the change adds or changes, the path from the project root. What stood before the change is no
+  finding of it.
+- **Anchors** — a finding cites where the project writes down the rule it breaks, or it is taste and is not written:
+  - `<file>:<line>` — a line of a project document, from the project root: the agent instructions (`AGENTS.md`,
+    `CLAUDE.md`), a conventions document, a decision record, a glossary;
+  - `rule:<id>` — a rule of a check the project runs (an architecture suite, a linter), by its id;
+  - `term:<word>` — a term a glossary of the project defines.
+  Read the agent instructions and the glossaries of the code touched before the diff; they name the other documents
+  and the checks. The anchor must exist as cited: a finding whose anchor does not, or whose line the change did not
+  write, is no finding.
 
 ## Severity
 
 - **must-fix**: obscures intent — misleading name, lying comment, function doing three unrelated things.
 - **should-fix**: future friction — primitive obsession, long parameter list, comment as crutch.
-- **nit**: stylistic; boy-scout opportunities.
+- A nit is no finding.
 
 ## Not this perspective
 

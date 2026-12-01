@@ -39,16 +39,17 @@ them. `reference/shared-stages.md` says what each process carries, how a session
 what to check after the end mark — read it before running either in a session. Say in the report which
 variant ran.
 
-**The reviews run beside each other, before the judge.** In every tier the judge converges from one
-review file per perspective — `.dca-factory/runs/<story>/reviews/<perspective>.md`, the three built-ins
-plus the profile's `reviews:`, each written by the carrier `review.<perspective>:` names — instead of
-reviewing in its own context. The runner starts one tool process per perspective **at once** and waits
+**The reviews run beside each other, before the judge.** In every tier tidy and the judge work from the
+findings the gate kept of one review report per perspective — `.dca-factory/runs/<story>/reviews/<perspective>.md`,
+the three built-ins plus the profile's `reviews:`, each written by the carrier `review.<perspective>:` names, in
+that skill's output format (`--contract review`) — instead of reviewing in their own context. The runner starts one tool process per perspective **at once** and waits
 for all before the judge (an adoption gets none: nothing was built); each is a `review:<perspective>`
 window in the journal with its cost. In a session, start one subagent per perspective at once where
 the tool has them — the reviewer agents the craft plugin carries are these — each writing its file;
-without subagents, run each review skill in-session one after another and still write the files. A
-perspective without a file is the judge's own pass, named so under `## Perspectives covered`; the
-document gate notes a missing file and refuses one without a findings section (`reviews`).
+without subagents, run each review skill in-session one after another and still write the files. Then
+`story-gate.py --reviews --story <id>` keeps the findings that hold in `.dca-factory/runs/<story>/reviews.md` — the
+file tidy and the judge read — and refuses a report not in the form: write it again in the form. A perspective without
+a report is the judge's own pass, named so under `## Perspectives covered`; the document gate notes it (`reviews`).
 `factory-cli.py --perspectives` lists the perspectives with their carriers; `--contract review` the
 file's shape.
 

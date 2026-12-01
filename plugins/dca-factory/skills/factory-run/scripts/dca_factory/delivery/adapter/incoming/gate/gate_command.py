@@ -18,6 +18,10 @@ file; a flag that moved there is handed over, so an older caller still gets its 
     story-gate.py --check-contract                     the profile's contract and model keys alone
     story-gate.py --record-base | --record-changes <stage>   the tree a story's diff is taken against,
                                                        and what a stage changed (with --story)
+    story-gate.py --reviews --story <id>               the review perspectives' reports: the findings that
+                                                       cite an anchor the project holds on a line the story
+                                                       wrote, kept in <runs>/<story>/reviews.md; exit 1 when a
+                                                       report is not in the review skills' format
 
 Options:
     --epics <dir>       where the epics and stories are (default: the profile's `epics:`, else product/epics)
@@ -90,6 +94,7 @@ if typing.TYPE_CHECKING:
     from ....application.delivery.end_commit import EndCommitInputPort
     from ....application.description.check_description import CheckDescriptionInputPort
     from ....application.profile.check_profile import CheckProfileInputPort
+    from ....application.delivery.sift_reviews import SiftReviewsInputPort
 
 Profile = typing.Mapping[str, typing.Any]
 Report = typing.Callable[[typing.Optional[str]], int]
@@ -102,6 +107,7 @@ class GateRoot(typing.Protocol):
     def check_backlog(self, cwd: str, epics: str, profile: Profile) -> CheckBacklogInputPort: ...
     def check_change(self, cwd: str, profile: Profile) -> CheckChangeInputPort: ...
     def check_parity(self) -> CheckParityInputPort: ...
+    def sift_reviews(self, cwd: str, runs: str, profile: Profile) -> SiftReviewsInputPort: ...
     def end_commit(self, cwd: str) -> EndCommitInputPort: ...
     def check_profile(self, profile: Profile) -> CheckProfileInputPort: ...
     def check_description(self, cwd: str, profile: typing.Mapping[str, str]) -> CheckDescriptionInputPort: ...
@@ -289,6 +295,8 @@ def main(argv: typing.Sequence[str]) -> int:
     parser.add_argument("--profile", help=f"the stack profile (default: {PROFILE_FILE} at the project root)")
     parser.add_argument("--root", default=".", help="the project's root directory")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--reviews", action="store_true",
+                        help="with --story: keep the review findings that hold in <runs>/<story>/reviews.md")
     parser.add_argument("--brief", action="store_true",
                         help="with --story --stage: the checks that passed as one line, the rest verbatim "
                              "(for a stage that runs its own gate and reads the report)")
@@ -328,6 +336,19 @@ def main(argv: typing.Sequence[str]) -> int:
         if args.record_changes:
             wiring.stage_changes(cwd, args.runs, args.story, args.record_changes)
         return 0
+    if args.reviews:
+        if not args.story:
+            parser.error("--reviews needs --story")
+        result = ReportedVerdict()
+        try:
+            from ....application.delivery.sift_reviews import SiftReviewsCommand
+            sift = wiring.sift_reviews(cwd, args.runs, read_profile(resolve_profile(args.profile, cwd)))
+            result.take(sift.execute(SiftReviewsCommand(args.story)))
+        except GateError as error:
+            result.fail("review-anchors", str(error))
+        for state, check, message in result.entries:
+            print(f"gate:{state} {check} — {message}")
+        return 1 if result.failed else 0
     if args.check_discovery:
         result = ReportedVerdict()
         try:

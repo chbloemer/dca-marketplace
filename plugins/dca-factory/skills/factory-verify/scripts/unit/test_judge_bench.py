@@ -78,6 +78,17 @@ class JudgeBenchTest(unittest.TestCase):
             result = judge_bench.score(SET[:1], root)
         self.assertEqual((result["raised"], result["upheld"], result["precision"]), (3, 1, 0.33))
 
+    def test_where_the_gate_sifted_the_reviews_raised_is_what_it_kept_and_dropped_is_counted_apart(self):
+        journal = ("2026-12-01T10:00:00Z\tsignal\treviews\trun=r1\tkept=2\tdropped=3\trefused=-\tmissing=-\tseq=1\n"
+                   "2026-12-01T10:00:00Z\treview\tddd\trun=r1\tplace=a:1\tkept=1\tseq=2\n")
+        with tempfile.TemporaryDirectory() as root:
+            write(os.path.join(root, ".dca-factory", "runs", "S-1", "judge.md"), JUDGE)
+            write(os.path.join(root, ".dca-factory", "evidence", "S-1", "journal.tsv"), journal)
+            write(os.path.join(root, ".dca-factory", "runs", "S-1", "reviews", "ddd.md"),
+                  "# Review\n\n## Findings\n\n### nits (4)\n- a\n- b\n- c\n- d\n")
+            result = judge_bench.score(SET[:1], root)
+        self.assertEqual((result["raised"], result["upheld"], result["dropped"]), (2, 2, 3))
+
     def test_a_set_without_a_defects_patch_is_refused(self):
         with tempfile.TemporaryDirectory() as root:
             path = os.path.join(root, "defects.json")

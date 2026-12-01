@@ -39,6 +39,8 @@ from ..delivery.application.delivery import pass_actions  # noqa: F401 — regis
 from ..delivery.application.delivery import process_checks  # noqa: F401 — registers the checks that run processes
 from ..delivery.application.delivery import stage_checks  # noqa: F401 — registers the checks over the evidence alone
 from ..delivery.application.delivery.check_change import CheckChangeUseCase
+from ..delivery.application.delivery.sift_reviews import SiftReviewsUseCase
+from ..delivery.adapter.outgoing.files.review_report_files import ReviewReportFiles
 from ..delivery.application.delivery.end_commit import EndCommitUseCase
 from ..delivery.application.delivery.check_parity import CheckParityUseCase
 from ..delivery.application.delivery.check_stage import run_checks, run_passed, StageRun, Verdict
@@ -80,6 +82,10 @@ def commit_lock(cwd: str) -> MainLineLockFolder:
 
 def end_commit(cwd: str) -> EndCommitUseCase:
     return EndCommitUseCase(commit_lock(cwd))
+
+
+def sift_reviews(cwd: str, runs: str, profile: typing.Mapping[str, typing.Any]) -> SiftReviewsUseCase:
+    return SiftReviewsUseCase(ReviewReportFiles(cwd, runs, profile))
 
 
 def check_parity() -> CheckParityUseCase:

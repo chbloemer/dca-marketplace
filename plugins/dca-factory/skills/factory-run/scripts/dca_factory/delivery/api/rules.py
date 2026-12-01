@@ -27,7 +27,7 @@ from ..adapter.outgoing.tools import tool_choice  # noqa: F401
 from ..application.backlog import run_backlog  # noqa: F401
 from ..application.delivery import (  # noqa: F401
     check_change, check_parity, claim_story, confirm_owned, integrate_story, pass_actions, process_checks, run_story,
-    stage_checks)
+    sift_reviews, stage_checks)
 from ..adapter.outgoing.workflow.rule_files import RuleFiles
 from ..adapter.outgoing.workflow.stage_files import StageFiles
 from ..application.delivery.check_stage import CHECKS, PASS_RULES

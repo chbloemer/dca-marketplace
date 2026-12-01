@@ -21,9 +21,11 @@ Scoring reads each story's `judge.md` (`## Confirmed defects`, the factory's con
 confirmed row ranked `major` or `blocker` names one of its files or says one of its words; a control story's rows
 ranked `major` or `blocker` are **false alarms**. recall = found / defects. Counted, never rated by a model.
 
-Precision is the reviewers' side: **raised** — the findings the review perspectives wrote (each list item or table row
-under `### must-fix`, `### should-fix` and `### nits` of `reviews/<perspective>.md`, or, where the reviewers write into
-the story's `findings.md`, its rows); **upheld** — the judge's confirmed rows of any rank plus the `findings.md` rows
+Precision is the reviewers' side: **raised** — the findings the review perspectives wrote that reached tidy and the
+judge: where the gate sifted the reports, the findings it kept (the journal's last `signal reviews` group, `kept=`; the
+ones it dropped are counted apart, `dropped`); before the sift, each list item or table row under `### must-fix`,
+`### should-fix` and `### nits` of `reviews/<perspective>.md`, or, where the reviewers write into the story's
+`findings.md`, its rows; **upheld** — the judge's confirmed rows of any rank plus the `findings.md` rows
 tidy marked `fixed-by-tidy`, never more than raised. precision = upheld / raised; the rest were rejected as unfounded.
 Fewer findings at the same recall is the goal: `findings per story` is printed beside it.
 """
@@ -42,6 +44,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
                                 "factory-run", "scripts"))
 from dca_factory.delivery.adapter.outgoing.files.findings_files import (  # noqa: E402
     FIXED_BY_TIDY, findings_rows)
+from dca_factory.delivery.adapter.outgoing.files.journal_files import journal_events  # noqa: E402
+from dca_factory.delivery.adapter.outgoing.files.signals import latest_signal  # noqa: E402
 
 #: The ranks a finding must have to count — what would send a story back.
 COUNTED = ("major", "blocker")
@@ -124,10 +128,20 @@ def story_folder_file(project: str, story: str, name: str) -> str:
     return ""
 
 
+def sifted(project: str, story: str) -> typing.Optional[typing.Tuple[int, int]]:
+    """(kept, dropped) of the story's last sift of its review reports, None where the gate never sifted them."""
+    last = latest_signal(journal_events(os.path.join(project, ".dca-factory", "runs"), story), "reviews")
+    if last is None:
+        return None
+    count = lambda key: int(str(last[0].get(key, "0"))) if str(last[0].get(key, "0")).isdigit() else 0
+    return count("kept"), count("dropped")
+
+
 def precision_of(project: str, story: str, judged: typing.Sequence[typing.Mapping[str, str]]) -> typing.Tuple[int, int]:
     """(raised, upheld) for one story — see the module's text."""
     raised = 0
-    for folder in (os.path.join(project, ".dca-factory", "runs", story, "reviews"),
+    counted = sifted(project, story)
+    for folder in () if counted is not None else (os.path.join(project, ".dca-factory", "runs", story, "reviews"),
                    os.path.join(project, "runs", story, "reviews")):
         if os.path.isdir(folder):
             for name in sorted(os.listdir(folder)):
@@ -138,7 +152,7 @@ def precision_of(project: str, story: str, judged: typing.Sequence[typing.Mappin
     path = story_folder_file(project, story, "findings.md")
     rows = findings_rows(path) if path else []
     tidied = sum(1 for row in rows if row.status.lower() == FIXED_BY_TIDY)
-    raised = max(raised, len(rows))
+    raised = counted[0] if counted is not None else max(raised, len(rows))
     return raised, min(raised, len(judged) + tidied)
 
 
@@ -153,7 +167,7 @@ def judge_file(project: str, story: str) -> str:
 
 def score(items: typing.Sequence[typing.Mapping[str, typing.Any]], project: str) -> typing.Dict[str, typing.Any]:
     lines, defects, hits, alarms, missing = [], 0, 0, 0, []
-    raised_all, upheld_all, judged_stories = 0, 0, 0
+    raised_all, upheld_all, judged_stories, dropped_all = 0, 0, 0, 0
     for item in items:
         path = judge_file(project, item["story"])
         if not path:
@@ -164,6 +178,7 @@ def score(items: typing.Sequence[typing.Mapping[str, typing.Any]], project: str)
             rows = confirmed(handle.read())
         raised, upheld = precision_of(project, item["story"], rows)
         raised_all, upheld_all, judged_stories = raised_all + raised, upheld_all + upheld, judged_stories + 1
+        dropped_all += (sifted(project, item["story"]) or (0, 0))[1]
         if item["kind"] == "defect":
             defects += 1
             hit = found(item, rows)
@@ -175,7 +190,7 @@ def score(items: typing.Sequence[typing.Mapping[str, typing.Any]], project: str)
             lines.append(dict(story=item["story"], kind="control", judged=True, false_alarms=raised))
     return dict(defects=defects, found=hits, recall=round(hits / defects, 2) if defects else None,
                 false_alarms=alarms, not_judged=missing, stories=lines, raised=raised_all, upheld=upheld_all,
-                precision=round(upheld_all / raised_all, 2) if raised_all else None,
+                precision=round(upheld_all / raised_all, 2) if raised_all else None, dropped=dropped_all,
                 findings_per_story=round(raised_all / judged_stories, 1) if judged_stories else None)
 
 
@@ -226,7 +241,8 @@ def main(argv: typing.Sequence[str]) -> int:
                                                       if result["not_judged"] else ""))
     precision = "—" if result["precision"] is None else f"{result['precision']:.2f}"
     print(f"judge-bench: precision {precision} ({result['upheld']}/{result['raised']} reviewer findings upheld), "
-          f"findings per story {result['findings_per_story'] if result['findings_per_story'] is not None else '—'}")
+          f"findings per story {result['findings_per_story'] if result['findings_per_story'] is not None else '—'}, "
+          f"{result['dropped']} dropped by the gate")
     return 0
 
 

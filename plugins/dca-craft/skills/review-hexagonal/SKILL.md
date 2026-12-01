@@ -93,42 +93,42 @@ closed result; the project chooses per context.
 
 ## Output format
 
+One format, read by a person and by a tool alike:
+
 ```
 # Hexagonal Review
 
 **Scope:** {N} files; layers touched: [domain | application | adapter/incoming | adapter/outgoing]
-**Conventions:** {file read | read from the code}
 
 ## Findings
 
-### must-fix ({n})
-
-- **path/File.java:LL** (or `.cs`) — <Rule short name>
-  *Why:* <one sentence, cite Cockburn/Hombergs principle>
-  *Fix:* <concrete one-line suggestion>
-
-### should-fix ({n})
-
-(same shape)
-
-### nits ({n})
-
-(same shape)
-
-## Strengths
-
-- (Optional: clean port shape, clean adapter direction, etc.)
+- place: path/File.java:LL
+  anchor: <file>:<line> | rule:<id> | term:<word>
+  severity: must-fix | should-fix
+  defect: <the defect, one sentence>
 ```
 
-Nothing found in a section → say so plainly.
+- One block per finding directly under `## Findings`, nothing else there. No finding: the one line `none` — a good
+  result; no number of findings is expected.
+- No nits, no strengths, no list besides the findings. Style no anchor names is no finding.
+- **Place**: a line the change adds or changes, the path from the project root. What stood before the change is no
+  finding of it.
+- **Anchors** — a finding cites where the project writes down the rule it breaks, or it is taste and is not written:
+  - `<file>:<line>` — a line of a project document, from the project root: the agent instructions (`AGENTS.md`,
+    `CLAUDE.md`), a conventions document, a decision record, a glossary;
+  - `rule:<id>` — a rule of a check the project runs (an architecture suite, a linter), by its id;
+  - `term:<word>` — a term a glossary of the project defines.
+  Read the agent instructions and the glossaries of the code touched before the diff; they name the other documents
+  and the checks. The anchor must exist as cited: a finding whose anchor does not, or whose line the change did not
+  write, is no finding.
 
 ## Severity
 
 - **must-fix**: inner imports outer; framework leak into domain; god or leaky port breaking the inversion.
 - **should-fix**: anemic port name, primary adapter bypassing the application, mutable command/result.
-- **nit**: minor style or naming.
+- A nit is no finding.
 
 ## Not this perspective
 
 Aggregate invariants, language quality → `review-ddd`; function size, comments → `review-clean-code`. Noticed
-anyway → `out-of-scope nit:`.
+anyway → left to that perspective.

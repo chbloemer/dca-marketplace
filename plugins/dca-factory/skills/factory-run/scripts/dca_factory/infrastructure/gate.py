@@ -29,6 +29,7 @@ if typing.TYPE_CHECKING:
     from ..delivery.application.delivery.check_stage import Verdict
     from ..delivery.application.description.check_description import CheckDescriptionInputPort
     from ..delivery.application.profile.check_profile import CheckProfileInputPort
+    from ..delivery.application.delivery.sift_reviews import SiftReviewsInputPort
 
 Profile = typing.Mapping[str, typing.Any]
 #: The gate's report of a run over a story, said for the story's id; its exit.
@@ -62,6 +63,11 @@ def end_commit(cwd: str) -> EndCommitInputPort:
 def check_parity() -> CheckParityInputPort:
     from . import gate_checks
     return gate_checks.check_parity()
+
+
+def sift_reviews(cwd: str, runs: str, profile: Profile) -> SiftReviewsInputPort:
+    from . import gate_checks
+    return gate_checks.sift_reviews(cwd, runs, profile)
 
 
 def check_profile(profile: Profile) -> CheckProfileInputPort:
@@ -156,6 +162,9 @@ class GateCall:
 
     def check_profile(self, profile: Profile) -> CheckProfileInputPort:
         return check_profile(profile)
+
+    def sift_reviews(self, cwd: str, runs: str, profile: Profile) -> SiftReviewsInputPort:
+        return sift_reviews(cwd, runs, profile)
 
     def check_description(self, cwd: str, profile: typing.Mapping[str, str]) -> CheckDescriptionInputPort:
         return check_description(cwd, profile)

@@ -41,7 +41,8 @@ Read what every stage is told first (its file: in the prompt).
 
 Input, nothing else — you start in a session of your own, without the earlier stages' context: the story, `plan.md`
 with its `amendments.md`, `build.md`, the story's change `.dca-factory/evidence/<story>/story.diff` with the files it
-touches (`changed.txt` beside it), the reviewers' `reviews/<perspective>.md`, and the green code those files hold.
+touches (`changed.txt` beside it), the review findings the gate kept, `.dca-factory/runs/<story>/reviews.md`, and the
+green code those files hold.
 Every file you change is a row under `## Moves` — the gate writes the rows' first column from what you changed.
 Output: the tidied code and `.dca-factory/runs/<story>/tidy.md`.
 

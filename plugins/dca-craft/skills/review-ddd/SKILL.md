@@ -85,40 +85,36 @@ DDD reviewer (Evans, Vernon). Static review of a path, diff or file list; report
 
 ## Output format
 
+One format, read by a person and by a tool alike:
+
 ```
 # DDD Review
 
 **Scope:** {N} files; contexts: [list]
-**Glossary used:** {paths} (or: none — recommend starting one)
+**Glossary used:** {paths} (or: none)
 **Context map:** {found / absent}
 
 ## Findings
 
-### must-fix ({n})
-
-- **path/File.java:LL** (or `.cs`) — <Rule short name>
-  *Why:* <one sentence, cite Evans/Vernon or glossary>
-  *Fix:* <concrete one-line suggestion>
-
-### should-fix ({n})
-
-(same shape)
-
-### nits ({n})
-
-(same shape)
-
-## Strengths
-
-- (Optional, brief: what looked good)
-
-## Suggested follow-ups
-
-- Skills to invoke: e.g. `/ubiquitous-language add OrderLine`
-- ADRs that might be warranted
+- place: path/File.java:LL
+  anchor: <file>:<line> | rule:<id> | term:<word>
+  severity: must-fix | should-fix
+  defect: <the defect, one sentence>
 ```
 
-Quote line numbers and glossary entries. Nothing found in a section → say so plainly.
+- One block per finding directly under `## Findings`, nothing else there. No finding: the one line `none` — a good
+  result; no number of findings is expected.
+- No nits, no strengths, no list besides the findings. Style no anchor names is no finding.
+- **Place**: a line the change adds or changes, the path from the project root. What stood before the change is no
+  finding of it.
+- **Anchors** — a finding cites where the project writes down the rule it breaks, or it is taste and is not written:
+  - `<file>:<line>` — a line of a project document, from the project root: the agent instructions (`AGENTS.md`,
+    `CLAUDE.md`), a conventions document, a decision record, a glossary;
+  - `rule:<id>` — a rule of a check the project runs (an architecture suite, a linter), by its id;
+  - `term:<word>` — a term a glossary of the project defines.
+  Read the agent instructions and the glossaries of the code touched before the diff; they name the other documents
+  and the checks. The anchor must exist as cited: a finding whose anchor does not, or whose line the change did not
+  write, is no finding.
 
 ## Severity
 
@@ -130,11 +126,11 @@ Quote line numbers and glossary entries. Nothing found in a section → say so p
   - a result encoding three or more outcomes as flags or nullables a caller must decode, an impossible combination
     representable.
 - **should-fix**: name, shape or placement that will confuse; the code works.
-- **nit**: minor; ignorable in a small PR.
+- A nit is no finding.
 
 ## Not this perspective
 
 - A context declared transaction-script / active-record (pattern-selection decision record, or the map's subdomain
   type): anemic models are by design — review structural boundaries only.
 - Port granularity, adapter direction → `review-hexagonal`; function size, comments → `review-clean-code`. Noticed
-  anyway → `out-of-scope nit:`.
+  anyway → left to that perspective.

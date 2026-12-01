@@ -34,9 +34,9 @@ Read what every stage is told first (its file: in the prompt).
 
 Input, nothing else: the story and its `epic.md`; `plan.md` with its `amendments.md`, `tests.md`, `build.md`; `.dca-factory/evidence/<story>/story.diff`
 (open a whole file only where the diff's context does not carry the question; explore no further than a finding
-needs); `product/overview.md`, `product/tech.md` (or `product:`, `tech:`); **the review files**
-`.dca-factory/runs/<story>/reviews/<perspective>.md`, one per perspective, written before you by reviewers in contexts
-of their own; in a repeat round `.dca-factory/runs/<story>/.judge-previous.md`.
+needs); `product/overview.md`, `product/tech.md` (or `product:`, `tech:`); **the review findings**
+`.dca-factory/runs/<story>/reviews.md`, what the gate kept of the reports reviewers wrote before you, each in a context
+of its own; in a repeat round `.dca-factory/runs/<story>/.judge-previous.md`.
 Output: `.dca-factory/runs/<story>/judge.md`. No code change.
 
 A change against the product description (a surface it does not list, state kept where it says otherwise, a page
@@ -155,7 +155,7 @@ back:                             (only when a confirmed defect is no code defec
 # Judge — <story id>
 
 ## Perspectives covered
-- <perspective>: reviews/<perspective>.md (<carrier>) | in-session — <why there was no file> | not covered — <why>
+- <perspective>: reviews.md (<carrier>) | in-session — <why there was no report> | not covered — <why>
 
 ## Confirmed defects
 | Perspective | File:line | Severity | Target | Type | Qualifier | In plain words | Defect | Fix |

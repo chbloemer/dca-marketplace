@@ -111,24 +111,41 @@ class GateProcess:
         journal = host.evidence(story)
         flush()
         argv = ["--story", story, "--stage", stage, "--record-suites"] + (["--before"] if before else [])
-        if host.runs_the_gate(gate_path):
-            code = self._gate_here(argv, report)
-        else:
-            env = child_environment({"FACTORY_SUITES_KEY": host.suites_key})
-            process = start([sys.executable, gate_path, *argv], stdout=PIPE, stderr=STDOUT, env=env)
-            assert process.stdout is not None
-            with open_raw(report, "wb") as kept:
-                for chunk in iter(process.stdout.readline, b""):
-                    kept.write(chunk)
-                    sys.stdout.buffer.write(chunk)
-                    sys.stdout.flush()
-            code = process.wait()
+        code = self._kept(argv, report, gate_path)
         # Every gate run is kept for the observer, with its verdict; only a refusal is kept where the next stage
         # reads it. 3 is not a refusal: every check passed and a human is asked (acceptance).
         shutil.copy(report, f"{journal}/gate-{stage}.{utc('%H%M%S')}.txt")
         if code in (0, 3):
             os.remove(report)
         return code
+
+    def reviews(self, story: str) -> int:
+        """The sift of the review reports (`--reviews`, `GATE-REVIEW-ANCHORS`), its report shown and kept for the
+        observer, and a refusal kept where the refused reviewer reads it."""
+        host = self._host
+        report = f"{host.runs}/{story}/.gate-reviews.txt"
+        flush()
+        code = self._kept(["--reviews", "--story", story], report, host.gate_path)
+        shutil.copy(report, f"{host.evidence(story)}/gate-reviews.{utc('%H%M%S')}.txt")
+        if code == 0:
+            os.remove(report)
+        return code
+
+    def _kept(self, argv: typing.List[str], report: str, gate_path: str) -> int:
+        """The gate's command line run with what it prints kept in <report> and shown on the terminal — in the
+        runner's process where it runs the gate, else as a process of its own."""
+        host = self._host
+        if host.runs_the_gate(gate_path):
+            return self._gate_here(argv, report)
+        env = child_environment({"FACTORY_SUITES_KEY": host.suites_key})
+        process = start([sys.executable, gate_path, *argv], stdout=PIPE, stderr=STDOUT, env=env)
+        assert process.stdout is not None
+        with open_raw(report, "wb") as kept:
+            for chunk in iter(process.stdout.readline, b""):
+                kept.write(chunk)
+                sys.stdout.buffer.write(chunk)
+                sys.stdout.flush()
+        return process.wait()
 
     def _gate_here(self, argv: typing.List[str], report: str) -> int:
         """The stage's gate in the runner's process: what it prints, its errors among it, into the report and onto

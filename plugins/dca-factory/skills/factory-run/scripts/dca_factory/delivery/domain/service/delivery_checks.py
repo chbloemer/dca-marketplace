@@ -168,19 +168,26 @@ class DeliveryChecks(DomainService):
 
     @staticmethod
     def reviews(story: Story, evidence: StageEvidence) -> Findings:
-        """One review file per perspective in the review skills' report format. A missing file is a note — the
-        judge then ran that pass itself and says so —, a file that is no report is refused: the judge would converge
-        from nothing while the report claims a perspective."""
+        """One review report per perspective, sifted before tidy and the judge (`GATE-REVIEW-ANCHORS`). A missing
+        file, or a report the sift refused twice, is a note — the judge then ran that pass itself and says so —; an
+        unsifted file that is no report is refused: the judge would converge from nothing while the report claims a
+        perspective."""
         facts = evidence.reviews(story.id)
         if facts.malformed:
             return (REVIEWS.fail(Said(
-                f"reviews/{', reviews/'.join(m.value for m in facts.malformed)}.md carries no must-fix, should-fix or "
-                f"nit section and says of no finding that there is none — not a review report")),)
+                f"reviews/{', reviews/'.join(m.value for m in facts.malformed)}.md is no review report — neither the "
+                f"factory's form (`## Findings` with a block per finding, or `none`) nor sections that say of a "
+                f"finding or of none")),)
         found = []
         if facts.missing:
             found.append(REVIEWS.note(Said(
                 f"no review file for {', '.join(m.value for m in facts.missing)} (reviews/<perspective>.md) — the judge "
                 f"ran that pass itself, and `## Perspectives covered` says so")))
+        if facts.refused:
+            found.append(REVIEWS.note(Said(
+                f"no report in the review skills' format for {', '.join(m.value for m in facts.refused)} — refused twice by "
+                f"the sift, none of its findings kept; the judge ran that pass itself, and `## Perspectives covered` "
+                f"says so")))
         if facts.read:
             found.append(REVIEWS.ok(Said(f"{len(facts.read)} review file(s) for the judge to converge from: "
                                          f"{', '.join(r.value for r in facts.read)}")))
