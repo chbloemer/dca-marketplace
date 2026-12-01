@@ -5,7 +5,6 @@ process (<cli>), as the runner it was once asked as a process."""
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
 import typing
 
@@ -13,7 +12,9 @@ from ....application.shared.pipeline_install import (
     InstallManifest, InstallStopped, PipelineInstall, Placement, ProfileOutcome, Proposal, SkillMode, Stop)
 from ..files.install_manifest import folder_key, read_manifest
 from ..files.pipeline_digest import STAMP
-from ..stack.commands import posix_shell
+from .....sharedkernel.adapter.outgoing.platform.files import open_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
+from .....sharedkernel.adapter.outgoing.platform.processes import child_environment, posix_shell, run
 from . import presets as detection
 from .project_files import GATE, agents_block, claude_permissions, copy_pipeline, hooks_path, project_ignores
 from .skill_folders import (InstallFailed, SkillFolder, can_symlink, makedirs, manifest_field, manifest_names, must,
@@ -37,7 +38,7 @@ class ToolFolder(typing.NamedTuple):
 def stamped(field: str) -> str:
     """A line of the installed stamp, "" without it."""
     try:
-        with open(STAMP, encoding="utf-8") as handle:
+        with open_utf8(STAMP) as handle:
             for line in handle:
                 if line.startswith(f"{field}:"):
                     return line.split(":", 1)[1].strip()
@@ -159,12 +160,13 @@ class PipelineInstaller(PipelineInstall):
 
     def hand_over(self, runner: str, mode: typing.Optional[SkillMode], adopt: typing.Sequence[str], source: str) -> int:
         # forward slashes: the paths as bash reads them on every platform (`C:/…` under Git Bash)
-        argv = [posix_shell() or "bash", runner.replace(os.sep, "/"), "update", "--from", source.replace(os.sep, "/")]
+        argv = [posix_shell() or "bash", posix(runner), "update", "--from", posix(source)]
         argv += ["--copy"] if mode is SkillMode.COPY else ["--link"] if mode is SkillMode.LINK else []
         argv += ["--adopt", " ".join(adopt)] if adopt else []
         sys.stdout.flush()
         sys.stderr.flush()
-        return subprocess.run(argv, env=dict(os.environ, FACTORY_UPDATE_HANDED="1")).returncode
+        return run(argv, env=child_environment({"FACTORY_UPDATE_HANDED": "1"}), stdout="inherit",
+                   stderr="inherit").code
 
     def tool_folders(self, tool: str) -> typing.Optional[typing.List[str]]:
         if tool == "all":

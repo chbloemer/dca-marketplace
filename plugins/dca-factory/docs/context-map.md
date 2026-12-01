@@ -73,7 +73,7 @@ new discovery: a future crossing, shown so it is not forgotten.
 | Part | What it is |
 |---|---|
 | `building_blocks.py` | the markers of `dca-building-blocks`, in Python — a dependency of every context, depending on none |
-| `sharedkernel/` | what several contexts read alike: a project's markdown (front matter, sections, the text) |
+| `sharedkernel/` | what several contexts read alike: a project's markdown (front matter, sections, the text), the profile, and the one boundary to the platform and the environment (`adapter/outgoing/platform/`: files, paths, processes) |
 | `infrastructure/` | the composition root: wires each port to its adapter |
 
 `contract.py` at the package's top is the version stamp alone — `CONTRACT` and `VERSION`, read by

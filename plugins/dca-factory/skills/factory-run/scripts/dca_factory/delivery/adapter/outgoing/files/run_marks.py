@@ -6,11 +6,12 @@ import hashlib
 import os
 import re
 import socket
-import subprocess
 import typing
 from datetime import datetime, timezone
 from .hand_over_patterns import CRITERION
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
+from .....sharedkernel.adapter.outgoing.platform.files import read_raw, write_utf8
+from .....sharedkernel.adapter.outgoing.platform.processes import alive
 from ..pipeline.stage_rows import stage_windows, stage_files
 from .story_layout import EPIC_FILE, epic_folder
 from ....domain.model.stage import StoryKind
@@ -104,8 +105,7 @@ STORY_DIGEST = ".story-digest"
 def write_mark(runs: str, story_id: str, name: str, content: str) -> None:
     folder = evidence_dir(runs, story_id)
     os.makedirs(folder, exist_ok=True)
-    with open(os.path.join(folder, name), "w", encoding="utf-8") as handle:
-        handle.write(content + "\n")
+    write_utf8(os.path.join(folder, name), content + "\n")
 
 
 #: The reports of a gate that delivers.
@@ -260,8 +260,7 @@ def backlog_digest(story_path: typing.Optional[str]) -> str:
     digest = hashlib.sha256()
     for path in (story_path, story_path and os.path.join(epic_folder(story_path), EPIC_FILE)):
         if path and os.path.isfile(path):
-            with open(path, "rb") as handle:
-                digest.update(handle.read())
+            digest.update(read_raw(path))
     return digest.hexdigest()
 
 
@@ -327,21 +326,7 @@ def holder_alive(holder: typing.Optional[str]) -> typing.Optional[bool]:
         return None
     if parts[1] != (socket.gethostname() or "host"):
         return None
-    pid = int(parts[2])
-    if pid <= 0:
-        return False
-    if pid == os.getpid():
-        return True
-    if os.name == "nt":                          # a signal 0 would end the process there
-        found = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True)
-        return str(pid) in found.stdout
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except OSError:
-        return True                              # it runs, as another user's
-    return True
+    return alive(int(parts[2]))
 
 
 class OpenMark(typing.NamedTuple):

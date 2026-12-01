@@ -9,6 +9,7 @@ import os
 import re
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.paths import posix, relative
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, PROFILE_FILE
@@ -28,7 +29,7 @@ UNWALKED = {".git", ".gradle", ".idea", ".vs", "build", "bin", "obj", "target", 
 
 def plain(path: str) -> str:
     """A path as the records write it: `/` between segments, no leading `./`."""
-    path = path.strip().strip("`").replace("\\", "/")
+    path = posix(path.strip().strip("`"))
     return path[2:] if path.startswith("./") else path
 
 
@@ -112,7 +113,7 @@ def present_files(cwd: str, patterns: typing.Iterable[GuardedPattern]) -> typing
     found: typing.List[Place] = []
     for root, dirs, names in os.walk(cwd):
         dirs[:] = sorted(d for d in dirs if d not in UNWALKED)
-        rel = os.path.relpath(root, cwd).replace(os.sep, "/")
+        rel = relative(root, cwd)
         for name in sorted(names):
             place = Place(name if rel == "." else f"{rel}/{name}")
             if any(p.covers(place) for p in patterns):

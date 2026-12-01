@@ -9,6 +9,7 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from ..files.hand_over_patterns import MAPPING_ROW, SELECTOR
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
 from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
+from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
 from .....sharedkernel.adapter.outgoing.profile.profile_files import place, shown
 from .....spec.api import (
     context_files, context_folder, derived, GLOSSARY_FILE, feature_name, journeys_path, merge, read_context, read_delta, read_spec, render_spec,
@@ -53,9 +54,8 @@ class StorySpecFiles(StorySpec):
             own = [item for item in spec if item["feature"] == read["feature"]] if not journeys_hold(front) \
                 else spec
             os.makedirs(os.path.dirname(target), exist_ok=True)
-            with open(target, "w", encoding="utf-8") as handle:
-                handle.write(render_spec(read_spec(target)[0], merge(own, read["story"], read_delta(""), {}),
-                                         str(front.get("context", "")).strip() or "Spec"))
+            write_utf8(target, render_spec([], merge(own, read["story"], read_delta(""), {}),
+                                           str(front.get("context", "")).strip() or "Spec"))
         return SpecChange(tuple(item["key"] for item in added), target)
 
 

@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import os
-import subprocess
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import read_raw
+from .....sharedkernel.adapter.outgoing.platform.processes import run
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_rel
 from ....application.shared.backlog_changes import Committed
 from ..stack.commands import tail
@@ -30,20 +31,18 @@ class BacklogChangeFiles(BacklogChanges):
 
     def dirty(self) -> typing.Dict[str, str]:
         # not through `git()`, which strips the answer: the first entry's leading blank is its status column
-        done = subprocess.run(["git", "status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"],
-                              cwd=self._home, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        done = run(["git", "status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"], self._home)
         found: typing.Dict[str, str] = {}
-        if done.returncode != 0:
+        if done.code != 0:
             return found
-        for entry in done.stdout.split("\0"):
+        for entry in done.out.split("\0"):
             if len(entry) < 4:
                 continue
             path = entry[3:]
             if path.startswith((self._runs.rstrip("/") + "/", evidence_rel() + "/", ".dca-factory/")):
                 continue
             try:
-                with open(os.path.join(self._home, path), "rb") as handle:
-                    found[path] = hashlib.sha256(handle.read()).hexdigest()
+                found[path] = hashlib.sha256(read_raw(os.path.join(self._home, path))).hexdigest()
             except OSError:
                 found[path] = "deleted"
         return found

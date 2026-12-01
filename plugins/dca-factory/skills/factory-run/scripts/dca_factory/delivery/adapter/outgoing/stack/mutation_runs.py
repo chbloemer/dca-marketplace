@@ -4,12 +4,11 @@ judge — `{classes}` the changed classes by their qualified names (a JVM source
 
 from __future__ import annotations
 
-import os
 import re
-import subprocess
 import typing
 
-from .commands import posix_shell
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
+from .....sharedkernel.adapter.outgoing.platform.processes import TimeoutExpired, run, shell_argv
 
 #: Where a JVM class's qualified name starts in its path.
 JVM_ROOTS = re.compile(r"(?:^|/)(?:java|kotlin|scala|groovy)/(.+)\.(?:java|kt|scala|groovy)$")
@@ -24,7 +23,7 @@ def classes_of(files: typing.Sequence[str]) -> typing.List[str]:
     """The JVM classes among <files>, by their qualified names."""
     found = []
     for path in files:
-        match = JVM_ROOTS.search(path.replace(os.sep, "/"))
+        match = JVM_ROOTS.search(posix(path))
         if match:
             found.append(match.group(1).replace("/", "."))
     return found
@@ -47,12 +46,10 @@ def mutation_command(command: str, files: typing.Sequence[str]) -> str:
 def run_mutation(command: str, cwd: str, timeout: typing.Optional[int]) -> typing.Tuple[int, str]:
     """The command through the shell every profile command runs in — Git's bash on Windows, the system shell
     elsewhere —, its exit and its output; a timeout is exit 124 and what it printed so far."""
-    bash = posix_shell()
-    argv: typing.Union[str, typing.List[str]] = [bash, "-c", command] if bash else command
+    argv, shell = shell_argv(command)
     try:
-        done = subprocess.run(argv, shell=not bash, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=timeout or None)
-        return done.returncode, done.stdout + done.stderr
-    except subprocess.TimeoutExpired as expired:
+        done = run(argv, cwd, shell=shell, timeout=timeout or None)
+        return done.code, done.both
+    except TimeoutExpired as expired:
         out = expired.stdout or ""
         return 124, out if isinstance(out, str) else out.decode("utf-8", "replace")

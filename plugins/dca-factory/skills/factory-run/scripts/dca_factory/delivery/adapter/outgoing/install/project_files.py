@@ -9,12 +9,14 @@ import os
 import re
 import shutil
 import stat
-import subprocess
 import traceback
 import typing
 
 from ..files.install_manifest import read_manifest, write_manifest
 from ..files.pipeline_digest import PIPELINE_FILES, pipeline_digest
+from .....sharedkernel.adapter.outgoing.platform.files import (KeptText, LITTER, append_utf8, open_raw, open_utf8,
+                                                               read_utf8, read_utf8_kept, write_utf8)
+from .....sharedkernel.adapter.outgoing.platform.processes import run
 from .skill_folders import copy_tree, must, remove, say, warn
 from .sources import gate_field
 
@@ -24,10 +26,17 @@ FOLDER = ".agents/factory"
 
 def read(path: str) -> str:
     try:
-        with open(path, encoding="utf-8", errors="replace") as handle:
-            return handle.read()
+        return read_utf8(path, errors="replace")
     except OSError:
         return ""
+
+
+def read_kept(path: str) -> KeptText:
+    """A person's file and the line end it uses — empty, with `\\n`, where it cannot be read."""
+    try:
+        return read_utf8_kept(path, errors="replace")
+    except OSError:
+        return KeptText("", "\n")
 
 
 def copied(source: str, target: str) -> bool:
@@ -106,10 +115,10 @@ def copy_pipeline(source: str) -> None:
 
 def git(*args: str) -> typing.Tuple[int, str]:
     try:
-        done = subprocess.run(["git", *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        done = run(["git", *args])
     except OSError:
         return 127, ""
-    return done.returncode, done.stdout
+    return done.code, done.out
 
 
 def hooks_path() -> None:
@@ -130,7 +139,7 @@ def hooks_path() -> None:
 def ends_open(path: str) -> bool:
     """The file is there, not empty, and its last line has no newline."""
     try:
-        with open(path, "rb") as handle:
+        with open_raw(path) as handle:
             handle.seek(0, os.SEEK_END)
             if handle.tell() == 0:
                 return False
@@ -141,8 +150,7 @@ def ends_open(path: str) -> bool:
 
 
 def append_line(path: str, line: str) -> None:
-    with open(path, "a", encoding="utf-8", newline="") as handle:
-        handle.write(("\n" if ends_open(path) else "") + line + "\n")
+    append_utf8(path, ("\n" if ends_open(path) else "") + line + "\n")
 
 
 def file_lines(path: str) -> typing.List[str]:
@@ -158,9 +166,10 @@ def project_ignores(runs: str, evidence: str) -> None:
         append_line(".gitattributes", f"{evidence}/**/journal.tsv merge=union")
         say("factory: .gitattributes merges the story journals by keeping both sides (merge=union)")
     # What a file manager drops into any folder it shows: no one's work, but a changed file to the gate's
-    # files-listed check and the schedule's unclaimed-changes check — one would stop a run.
+    # files-listed check and the schedule's unclaimed-changes check — one would stop a run. A folder of bytecode is
+    # the project's own ignore line.
     added = []
-    for name in (".DS_Store", "Thumbs.db"):
+    for name in sorted(n for n in LITTER if n != "__pycache__"):
         if os.path.isfile(".gitignore") and name in file_lines(".gitignore"):
             continue
         append_line(".gitignore", name)
@@ -184,8 +193,7 @@ def project_ignores(runs: str, evidence: str) -> None:
 
 
 def named(line: str, own: str) -> bool:
-    """An ignore line that names <own> or a path below it — read with its `\\r`, a leading `!` and `/` taken off."""
-    line = line[:-1] if line.endswith("\r") else line
+    """An ignore line that names <own> or a path below it — a leading `!` and `/` taken off."""
     line = line[1:] if line.startswith("!") else line
     line = line[1:] if line.startswith("/") else line
     return line == own or line.startswith(own + "/")
@@ -220,14 +228,14 @@ def agents_block() -> None:
     """The instruction every tool reads: a block in AGENTS.md between two markers. Only the block is the pipeline's —
     replaced on every install and update; the rest of the file is the project's."""
     path = "AGENTS.md"
-    text = read(path) if os.path.isfile(path) else ""
+    kept = read_kept(path)
+    text = kept.text
     if AGENTS_START in text and AGENTS_END in text:
         head, rest = text.split(AGENTS_START, 1)
         text = head + AGENTS_BLOCK + rest.split(AGENTS_END, 1)[1]
     else:
         text = (text.rstrip() + "\n\n" if text.strip() else "") + AGENTS_BLOCK + "\n"
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(text)
+    write_utf8(path, text, newline=kept.newline)
     say("factory: AGENTS.md carries the pipeline's section (between its dca-factory markers)")
     claude_imports_agents()
 
@@ -240,15 +248,13 @@ def claude_imports_agents() -> None:
     if not os.path.isdir(".claude"):
         return
     if not os.path.isfile("CLAUDE.md"):
-        with open("CLAUDE.md", "w", encoding="utf-8") as handle:
-            handle.write("@AGENTS.md\n")
+        write_utf8("CLAUDE.md", "@AGENTS.md\n")
         say("factory: CLAUDE.md imports AGENTS.md (`@AGENTS.md`) — a stage in Claude Code reads the project's rules")
         return
-    text = read("CLAUDE.md")
-    if re.search(r"^@AGENTS\.md\s*$", text, re.M):
+    kept = read_kept("CLAUDE.md")
+    if re.search(r"^@AGENTS\.md\s*$", kept.text, re.M):
         return
-    with open("CLAUDE.md", "w", encoding="utf-8") as handle:
-        handle.write("@AGENTS.md\n\n" + text)
+    write_utf8("CLAUDE.md", "@AGENTS.md\n\n" + kept.text, newline=kept.newline)
     say("factory: CLAUDE.md gained the line `@AGENTS.md` at its top — a stage in Claude Code reads the project's rules")
 
 
@@ -267,7 +273,7 @@ def write_claude_permissions(python: str, heads: typing.Sequence[str]) -> None:
     os.makedirs(".claude", exist_ok=True)
     settings: typing.Dict[str, typing.Any] = {}
     if os.path.isfile(path):
-        with open(path) as handle:
+        with open_utf8(path) as handle:
             settings = json.load(handle)
     allow = settings.setdefault("permissions", {}).setdefault("allow", [])
     wanted = [f"Bash({python} .agents/factory/story-gate.py:*)", f"Bash({python} .agents/factory/factory-cli.py:*)"]
@@ -295,7 +301,7 @@ def write_claude_permissions(python: str, heads: typing.Sequence[str]) -> None:
     if not any(h.get("command") == hook_command for entry in starts for h in entry.get("hooks", [])):
         starts.append({"hooks": [{"type": "command", "command": hook_command}]})
         added.append("a SessionStart hook with the pipeline's status")
-    with open(path, "w") as handle:
+    with open_utf8(path, "w") as handle:
         json.dump(settings, handle, indent=2)
         handle.write("\n")
     say("factory: .claude/settings.json allows " + ", ".join(added) if added else

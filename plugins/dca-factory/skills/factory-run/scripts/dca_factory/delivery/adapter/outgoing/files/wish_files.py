@@ -6,6 +6,7 @@ import os
 import typing
 
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import MarkdownError, read_front_matter
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from ....application.shared.wish_sources import Facts, WishSources
 from ....domain.model.story import StoryId
 from ....application.shared.story_repository import StoryNotFound
@@ -46,7 +47,7 @@ class WishFiles(WishSources):
         return dict(id=str(front.get("id") or os.path.basename(folder)), kind=kind,
                     title=str(front.get("title") or os.path.basename(folder)), epic=str(front.get("epic") or ""),
                     context=str(front.get("context") or ""), status=str(front.get("status") or ""),
-                    path=path.replace(os.sep, "/"), criteria=criteria, files=files)
+                    path=posix(path), criteria=criteria, files=files)
 
     def draft_of(self, story_id: str) -> typing.Optional[Facts]:
         try:

@@ -8,12 +8,13 @@ import hashlib
 import os
 import re
 import shutil
-import subprocess
 import tempfile
 import typing
 from ..pipeline.stage_rows import stage_order
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, evidence_rel
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
+from .....sharedkernel.adapter.outgoing.platform.files import open_raw, open_utf8, write_raw, write_utf8
+from .....sharedkernel.adapter.outgoing.platform.processes import child_environment, run, run_raw
 from .owned_files import run_owned
 from ..git.checkout import Checkout, Checkouts
 from ....domain.model.project_path import ProjectPath
@@ -57,15 +58,15 @@ def take_tree(cwd: str, checkouts: typing.Optional[Checkouts] = None) -> typing.
         return None
     with tempfile.TemporaryDirectory() as scratch:
         index = os.path.join(scratch, "index")
-        env = dict(os.environ, GIT_INDEX_FILE=index)
+        env = child_environment({"GIT_INDEX_FILE": index})
         try:
             shutil.copyfile(place.index_file, index)
         except OSError:
-            subprocess.run(["git", "read-tree", "HEAD"], cwd=cwd, env=env, capture_output=True)   # no HEAD: stays empty
-        if subprocess.run(["git", "add", "-A", "--", "."], cwd=cwd, env=env, capture_output=True).returncode != 0:
+            run_raw(["git", "read-tree", "HEAD"], cwd, env=env)   # no HEAD: stays empty
+        if run_raw(["git", "add", "-A", "--", "."], cwd, env=env).code != 0:
             return None
-        tree = subprocess.run(["git", "write-tree"], cwd=cwd, env=env, capture_output=True, text=True)
-        return tree.stdout.strip() if tree.returncode == 0 and tree.stdout.strip() else None
+        tree = run(["git", "write-tree"], cwd, env=env)
+        return tree.out.strip() if tree.code == 0 and tree.out.strip() else None
 
 
 def git_tree(cwd: str, checkouts: typing.Optional[Checkouts] = None) -> typing.Optional[str]:
@@ -86,9 +87,9 @@ def observe(cwd: str, tree: Take, hashing: Hashing = Hashing.HASHED,
     whether git tracks it, HEAD — and the tree object where `tree` asks for it. None outside a repository: an empty
     observation would read as "nothing changed", the strongest claim a record can make, from no evidence at all.
     `checkouts` are the run's, so a run asks git where the folder sits once per checkout (WP-202)."""
-    listing = subprocess.run(["git", "-c", "core.fileMode=false", "status", "--porcelain=v2", "--branch", "-z",
-                              "-uall", "--", "."], cwd=cwd, capture_output=True)
-    if listing.returncode != 0:
+    listing = run_raw(["git", "-c", "core.fileMode=false", "status", "--porcelain=v2", "--branch", "-z",
+                       "-uall", "--", "."], cwd)
+    if listing.code != 0:
         return None
     checkouts = checkouts if checkouts is not None else Checkouts()
     place: typing.Optional[Checkout] = checkouts.at(cwd)       # asked only once `status` found a repository
@@ -109,7 +110,7 @@ def observe(cwd: str, tree: Take, hashing: Hashing = Hashing.HASHED,
         elif os.path.isfile(full):
             files[path] = ObservedFile(ProjectPath(path), digest_of(full) if hashing is Hashing.HASHED else UNHASHED,
                                        tracked)
-    entries = iter(listing.stdout.decode("utf-8", "replace").split("\0"))
+    entries = iter(listing.out.decode("utf-8", "replace").split("\0"))
     for entry in entries:
         if entry.startswith("# branch.oid "):
             oid = entry[len("# branch.oid "):].strip()
@@ -131,7 +132,7 @@ def observe(cwd: str, tree: Take, hashing: Hashing = Hashing.HASHED,
 
 
 def digest_of(path: str) -> Digest:
-    with open(path, "rb") as handle:
+    with open_raw(path) as handle:
         return Digest(hashlib.sha256(handle.read()).hexdigest())
 
 
@@ -151,7 +152,7 @@ def write_observation(path: str, seen: typing.Optional[TreeObservation]) -> None
     """One file per edge: the header (HEAD, the tree), the tracked paths, then the untracked ones — `<digest>  <path>`
     per line, the snapshot's shape, so a reader of digests reads it as it always did."""
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+    with open_utf8(path, "w") as handle:
         if seen is None:
             handle.write(NOT_OBSERVED + "not a git repository, so the tree cannot be compared\n")
             return
@@ -229,22 +230,20 @@ def observe_edge(cwd: str, folder: str, edge: Edge, window: str, hashing: Hashin
     seen = observe(cwd, Take.WITH_TREE if edge is Edge.END or needs_base else Take.FILES, hashing, checkouts)
     write_observation(observation_path(folder, edge, window), seen)
     if needs_base:
-        with open(base, "w", encoding="utf-8") as handle:
-            handle.write((seen.tree.value if seen is not None and seen.tree else "none") + "\n")
+        write_utf8(base, (seen.tree.value if seen is not None and seen.tree else "none") + "\n")
 
 
 def tracked_files(cwd: str) -> typing.Set[str]:
-    listing = subprocess.run(["git", "ls-files", "-z"], cwd=cwd, capture_output=True)
-    return set(listing.stdout.decode("utf-8", "replace").split("\0")) if listing.returncode == 0 else set()
+    listing = run_raw(["git", "ls-files", "-z"], cwd)
+    return set(listing.out.decode("utf-8", "replace").split("\0")) if listing.code == 0 else set()
 
 
 def tree_changes(cwd: str, base: str, now: str, runs: str) -> typing.Optional[typing.List[typing.Tuple[str, str]]]:
     """[(kind, path)] between two trees, relative to the project, the run's own files left out."""
-    listing = subprocess.run(["git", "diff", "--name-status", "-z", "--no-renames", "--relative", base, now, "--", "."],
-                             cwd=cwd, capture_output=True)
-    if listing.returncode != 0:
+    listing = run_raw(["git", "diff", "--name-status", "-z", "--no-renames", "--relative", base, now, "--", "."], cwd)
+    if listing.code != 0:
         return None
-    fields = listing.stdout.decode("utf-8", "replace").split("\0")
+    fields = listing.out.decode("utf-8", "replace").split("\0")
     kinds = {"A": "added", "D": "removed"}
     return [(kinds.get(code[:1], "modified"), path) for code, path in zip(fields[0::2], fields[1::2])
             if path and not run_owned(path, runs)]
@@ -255,11 +254,11 @@ def story_change(cwd: str, base: str, now: str, runs: str
     """The story's rows and its diff between two trees, in one `git diff --raw -p`: a raw line per path, then one
     section per path in the same order — the run's own files left out of both. None where git answers otherwise
     (a quoted path, a section count that does not match): the caller asks the two questions apart."""
-    done = subprocess.run(["git", "-c", "core.quotePath=false", "diff", "--no-color", "--relative", "--raw", "-p",
-                           base, now, "--", "."], cwd=cwd, capture_output=True)
-    if done.returncode != 0:
+    done = run_raw(["git", "-c", "core.quotePath=false", "diff", "--no-color", "--relative", "--raw", "-p",
+                    base, now, "--", "."], cwd)
+    if done.code != 0:
         return None
-    text = done.stdout.decode("utf-8", "replace")
+    text = done.out.decode("utf-8", "replace")
     lines = text.split("\n")
     raw = []
     at = 0
@@ -303,19 +302,18 @@ def record_base(cwd: str, runs: str, story_id: str, checkouts: typing.Optional[C
     base = os.path.join(folder, BASE_TREE)
     if not os.path.isfile(base):
         tree = git_tree(cwd, checkouts)
-        with open(base, "w", encoding="utf-8") as handle:
-            handle.write((tree or "none") + "\n")
+        write_utf8(base, (tree or "none") + "\n")
 
 
 def head_changes(cwd: str, before: TreeObservation, after: TreeObservation) -> typing.Dict[ProjectPath, TreeChange]:
     """The paths HEAD itself changed inside the window — a window that committed: empty while HEAD stood."""
     if not before.head or not after.head or not after.head_moved_from(before):
         return {}
-    listing = subprocess.run(["git", "diff", "--name-status", "-z", "--no-renames", "--relative", before.head.value,
-                              after.head.value, "--", "."], cwd=cwd, capture_output=True)
-    if listing.returncode != 0:
+    listing = run_raw(["git", "diff", "--name-status", "-z", "--no-renames", "--relative", before.head.value,
+                       after.head.value, "--", "."], cwd)
+    if listing.code != 0:
         return {}
-    fields = listing.stdout.decode("utf-8", "replace").split("\0")
+    fields = listing.out.decode("utf-8", "replace").split("\0")
     kinds = {"A": TreeChange.ADDED, "D": TreeChange.REMOVED}
     return {ProjectPath(path): kinds.get(code[:1], TreeChange.MODIFIED) for code, path in zip(fields[0::2], fields[1::2])
             if path}
@@ -340,24 +338,20 @@ def record_changes(cwd: str, runs: str, story_id: str, stage: str) -> None:
         reason = snapshot_reason(after_path) or snapshot_reason(before_path)
         if reason:
             for name in (f"changed-{stage}.txt", "changed.txt"):
-                with open(os.path.join(folder, name), "w", encoding="utf-8") as handle:
-                    handle.write(NOT_OBSERVED + reason + "\n")
-            with open(os.path.join(folder, "story.diff"), "w", encoding="utf-8") as handle:
-                handle.write(f"# no diff: {reason}\n")
+                write_utf8(os.path.join(folder, name), NOT_OBSERVED + reason + "\n")
+            write_utf8(os.path.join(folder, "story.diff"), f"# no diff: {reason}\n")
         return
     if legacy(after_path) or legacy(before_path):
         tracked = tracked_files(cwd)
         after, before = with_tracking(after, tracked), with_tracking(before, tracked)
     rows = [(row.change.value, row.place.value) for row in after.changes_since(before, head_changes(cwd, before, after))
             if not run_owned(row.place.value, runs)]
-    with open(os.path.join(folder, f"changed-{stage}.txt"), "w", encoding="utf-8") as handle:
-        handle.writelines(f"{kind}\t{path}\n" for kind, path in rows)
+    write_utf8(os.path.join(folder, f"changed-{stage}.txt"), "".join(f"{kind}\t{path}\n" for kind, path in rows))
     # Every path a stage window of this pass changed, kept across rounds: a later round's record of the same stage
     # replaces the earlier one, and a file the first round made would drop out of the story's commit with it.
     made = os.path.join(folder, STAGES_MADE)
     known = set(read_text(made).splitlines()) if os.path.isfile(made) else set()
-    with open(made, "w", encoding="utf-8") as handle:
-        handle.writelines(f"{path}\n" for path in sorted(known | {path for _kind, path in rows}))
+    write_utf8(made, "".join(f"{path}\n" for path in sorted(known | {path for _kind, path in rows})))
     base_file = os.path.join(folder, BASE_TREE)
     base = read_text(base_file).strip() if os.path.isfile(base_file) else "none"
     now = after.tree.value if after.tree and base != "none" else None
@@ -367,25 +361,21 @@ def record_changes(cwd: str, runs: str, story_id: str, stage: str) -> None:
     if change is None and now:
         story_rows = tree_changes(cwd, base, now, runs)
         paths = [path for _, path in story_rows or []]
-        done = subprocess.run(["git", "diff", "--no-color", "--relative", base, now, "--"] + paths, cwd=cwd,
-                              capture_output=True, text=True, encoding="utf-8", errors="replace") if paths else None
-        diff = done.stdout if done and done.returncode == 0 else ""
+        done = run_raw(["git", "diff", "--no-color", "--relative", base, now, "--"] + paths, cwd) if paths else None
+        diff = done.out.decode("utf-8", "replace") if done and done.code == 0 else ""
     if story_rows is None:
         first = next((seen for seen in (read_observation(observation_path(folder, Edge.START, name))
                                         for name in stage_order()) if seen is not None
                       and seen.hashing is Hashing.HASHED), before)
         story_rows = [(row.change.value, row.place.value) for row in after.changes_since(first)
                       if not run_owned(row.place.value, runs)]
-    with open(os.path.join(folder, "changed.txt"), "w", encoding="utf-8") as handle:
-        handle.writelines(f"{kind}\t{path}\n" for kind, path in story_rows)
+    write_utf8(os.path.join(folder, "changed.txt"), "".join(f"{kind}\t{path}\n" for kind, path in story_rows))
     diff_path = os.path.join(folder, "story.diff")
     if base == "none" or not now:
-        with open(diff_path, "w", encoding="utf-8") as handle:
-            handle.write("# no diff: the project is not a git repository, or no base tree was recorded — "
-                         "changed.txt lists the files\n")
+        write_utf8(diff_path, "# no diff: the project is not a git repository, or no base tree was recorded — "
+                     "changed.txt lists the files\n")
         return
-    with open(diff_path, "w", encoding="utf-8") as handle:
-        handle.write(diff or "")
+    write_raw(diff_path, (diff or "").encode("utf-8"))      # the diff as git wrote it, a file's own line ends in it
 
 
 def listed_files(handover: str) -> typing.Optional[typing.Set[str]]:

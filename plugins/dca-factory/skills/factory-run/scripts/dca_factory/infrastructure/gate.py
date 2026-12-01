@@ -13,6 +13,7 @@ import typing
 from ..delivery.adapter.outgoing.files.owned_files import owned_end, record_owned
 from ..delivery.adapter.outgoing.files.snapshots import record_base, record_changes
 from ..delivery.adapter.outgoing.git.checkout import Checkouts
+from ..sharedkernel.adapter.outgoing.platform.files import open_utf8
 from .workflow import load_workflow
 
 # the stages and the rules, from their repositories — once per process, held against every binding
@@ -124,7 +125,7 @@ def list_stage_files(cwd: str, runs: str, story_id: str, stage: str) -> None:
     from ..delivery.adapter.outgoing.pipeline.stage_rows import stage_files
     if stage not in FILES_SECTIONS or not os.path.isfile(os.path.join(runs, story_id, stage_files()[stage])):
         return
-    with open(os.devnull, "w") as null, contextlib.redirect_stdout(null), contextlib.redirect_stderr(null):
+    with open_utf8(os.devnull, "w") as null, contextlib.redirect_stdout(null), contextlib.redirect_stderr(null):
         files_list(runs, story_id, stage, cwd)
 
 

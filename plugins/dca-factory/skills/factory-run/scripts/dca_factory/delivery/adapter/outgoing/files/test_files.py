@@ -10,6 +10,8 @@ import typing
 from .hand_over_patterns import CRITERION, MAPPING_ROW, SELECTOR
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
+from .....sharedkernel.adapter.outgoing.platform.files import read_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import posix, relative
 from ....domain.model.story_words import Place, ScenarioKey, Selector
 from ....domain.model.suite_run import CommandKey
 from ....domain.model.test_facts import MappedTest, TestLocation, TitleCheck
@@ -80,14 +82,13 @@ def in_package(paths: typing.List[str], cls: str) -> typing.List[str]:
     if not any(declared.values()):
         return paths                          # nothing declares a package: a module path, or a stack without one
     return [path for path in paths if declared[path] == wanted
-            or (declared[path] is None and wanted.replace(".", "/") in path.replace(os.sep, "/"))]
+            or (declared[path] is None and wanted.replace(".", "/") in posix(path))]
 
 
 def contains(path: str, needle: str) -> bool:
     """Whether a source file mentions the identifier. Unreadable (binary) files do not."""
     try:
-        with open(path, encoding="utf-8") as handle:
-            return needle in handle.read()
+        return needle in read_utf8(path)
     except (UnicodeDecodeError, OSError):
         return False
 
@@ -139,7 +140,7 @@ def locate_tests(cwd: str, mapping: typing.Mapping[str, typing.Sequence[str]]
         for name in files:
             full = os.path.join(root, name)
             sources.setdefault(os.path.splitext(name)[0], []).append(full)
-            stem = os.path.splitext(os.path.relpath(full, cwd))[0].replace(os.sep, "/")
+            stem = os.path.splitext(relative(full, cwd))[0]
             by_path.setdefault(stem, []).append(full)
     located: typing.Dict[str, str] = {}
     looked = []
@@ -155,11 +156,11 @@ def locate_tests(cwd: str, mapping: typing.Mapping[str, typing.Sequence[str]]
                 found = module_files(by_path, cls, method)
                 shape = "the module path"
             if found:
-                # with `/` on every platform: the changed-files records and the hand-overs name paths that way
-                located[selector] = os.path.relpath(found[0], cwd).replace(os.sep, "/")
+                # the changed-files records and the hand-overs name paths with `/`
+                located[selector] = relative(found[0], cwd)
             looked.append(TestLocation(
                 ScenarioKey(key), Selector(selector), Place(located[selector]) if found else None,
-                Place(os.path.relpath(candidates[0], cwd)) if candidates and not found else None, Detail(shape)))
+                Place(relative(candidates[0], cwd)) if candidates and not found else None, Detail(shape)))
     return located, tuple(looked)
 
 

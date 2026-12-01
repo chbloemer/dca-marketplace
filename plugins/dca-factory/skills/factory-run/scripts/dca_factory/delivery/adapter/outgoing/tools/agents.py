@@ -12,13 +12,14 @@ import json
 import os
 import re
 import shlex
-import shutil
-import subprocess
 import sys
 import tempfile
 import typing
 
 from ....domain.model.reach import Reach
+from .....sharedkernel.adapter.outgoing.platform.files import read_utf8, write_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import at_or_below, posix
+from .....sharedkernel.adapter.outgoing.platform.processes import TimeoutExpired, run, which
 
 
 class Tool(typing.NamedTuple):
@@ -122,31 +123,28 @@ def tool_help(tool: Tool) -> str:
     stand_in = os.environ.get(f"FACTORY_TOOL_HELP_{tool.name.upper()}")
     if stand_in is not None:
         return stand_in
-    binary = shutil.which(tool.help[0])
+    binary = which(tool.help[0])
     if not binary:
         return ""
     stat = os.stat(binary)
     key = f"{os.path.realpath(binary)}|{stat.st_size}|{int(stat.st_mtime)}|{' '.join(tool.help[1:])}"
     cache = os.path.join(tempfile.gettempdir(), f"dca-factory-probes-{os.getuid() if hasattr(os, 'getuid') else 0}.json")
     try:
-        with open(cache, encoding="utf-8") as handle:
-            known = json.load(handle)
+        known = json.loads(read_utf8(cache))
     except (OSError, ValueError):
         known = {}
     if key in known:
         return known[key]
     try:
-        done = subprocess.run([binary, *tool.help[1:]], capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
+        done = run([binary, *tool.help[1:]], timeout=30)
+    except (OSError, TimeoutExpired):
         return ""                                  # not kept: the next stage probes again
-    text = done.stdout + done.stderr
-    if done.returncode == 0 and text.strip():
+    text = done.both
+    if done.code == 0 and text.strip():
         known[key] = text
         with contextlib.suppress(OSError):
             temporary = f"{cache}.{os.getpid()}"
-            with open(temporary, "w", encoding="utf-8") as handle:
-                json.dump(known, handle)
+            write_utf8(temporary, json.dumps(known))
             os.replace(temporary, cache)
     return text
 
@@ -188,8 +186,7 @@ def kept_hooks() -> typing.Dict[str, typing.Any]:
     """The `hooks` of the person's hook file for stages — {} where there is none or it does not read as JSON."""
     path = os.path.expanduser(os.environ.get("FACTORY_CLAUDE_HOOKS") or HOOKS_FILE)
     try:
-        with open(path, encoding="utf-8") as handle:
-            hooks = json.load(handle).get("hooks")
+        hooks = json.loads(read_utf8(path)).get("hooks")
     except (OSError, ValueError, AttributeError):
         return {}
     return hooks if isinstance(hooks, dict) else {}
@@ -235,9 +232,7 @@ def checkout_walls(home: str, cwd: str, linked: typing.Iterable[str]) -> typing.
         return []
     open_paths = [cwd, *(os.path.abspath(p) for p in linked), os.path.join(home, ".git")]
 
-    def inside(path: str, folder: str) -> bool:
-        return os.path.normcase(path) == os.path.normcase(folder) or \
-            os.path.normcase(path).startswith(os.path.normcase(folder.rstrip(os.sep)) + os.sep)
+    inside = at_or_below
 
     walls: typing.List[str] = []
     def walk(folder: str) -> None:
@@ -252,12 +247,12 @@ def checkout_walls(home: str, cwd: str, linked: typing.Iterable[str]) -> typing.
             if any(inside(p, path) for p in open_paths) and os.path.isdir(path) and not os.path.islink(path):
                 walk(path)
                 continue
-            shown = path.replace(os.sep, "/")
+            shown = posix(path)
             walls.append(f"{shown}/**" if os.path.isdir(path) else shown)
     if inside(cwd, home) or any(inside(os.path.abspath(p), home) for p in linked):
         walk(home)
     else:
-        walls.append(home.replace(os.sep, "/") + "/**")
+        walls.append(posix(home) + "/**")
     return walls
 
 
@@ -279,16 +274,16 @@ def permission_block(allowed: str, protected: typing.Iterable[str], linked: typi
         absolute = os.path.abspath(folder)
         inside = os.path.relpath(absolute, home)
         if not inside.startswith(".."):
-            edit[inside.replace(os.sep, "/") + "/**"] = "deny"          # the project's, and a worktree's link of it
+            edit[posix(inside) + "/**"] = "deny"          # the project's, and a worktree's link of it
         if os.path.relpath(absolute, cwd).startswith(".."):
             # named as the folder was given, with `/`: on Windows abspath puts a drive and `\` on a `/home/…` path
-            named = folder if folder.startswith("/") else absolute.replace(os.sep, "/")
+            named = folder if folder.startswith("/") else posix(absolute)
             external[named.rstrip("/") + "/**"] = "deny"                # the main checkout's, named by its path
     # what judges a stage — a file or a glob, as the profile's `guarded:` names it — matched the same way
     for path in (g for g in guarded if g):
         inside = os.path.relpath(path, home) if os.path.isabs(path) else path
         if not inside.startswith(".."):
-            edit[inside.replace(os.sep, "/")] = "deny"
+            edit[posix(inside)] = "deny"
     # the main checkout outside the stage's own (`checkout_walls`): outside its project, refused by its path
     for path in (w for w in walled if w):
         external[path] = "deny"

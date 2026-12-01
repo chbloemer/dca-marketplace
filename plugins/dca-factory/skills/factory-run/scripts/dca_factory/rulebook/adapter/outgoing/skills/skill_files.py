@@ -8,6 +8,8 @@ import os
 import re
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import read_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import relative
 from ....domain.model.rule import (
     Citation, KindName, Part, Rule, RuleId, Source, StageName, Words)
 from ....application.shared.instructed_rules import InstructedRules
@@ -86,10 +88,9 @@ class SkillFiles(InstructedRules):
 
     def _read_file(self, path: str) -> typing.Tuple[typing.List[Rule], typing.List[Citation]]:
         assert self._folder is not None
-        shown = os.path.relpath(path, self._folder).replace(os.sep, "/")
+        shown = relative(path, self._folder)
         skill = os.path.basename(shown) if "/reference/" in shown else shown.split("/")[0]
-        with open(path, encoding="utf-8") as handle:
-            lines = handle.read().splitlines()
+        lines = read_utf8(path).splitlines()
         rules: typing.List[Rule] = []
         citations: typing.List[Citation] = []
         heading, fenced = "", False

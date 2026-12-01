@@ -11,6 +11,8 @@ from datetime import datetime, timezone
 from .....sharedkernel.adapter.outgoing.profile.profile_files import factory_home, in_worktree
 from ..git.checkout import Checkouts
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
+from .....sharedkernel.adapter.outgoing.platform.files import open_descriptor_utf8, open_utf8
+from .....sharedkernel.adapter.outgoing.platform.processes import alive
 from ..tools.streams import current_session
 from ....application.status.texts import parse_time
 from ..files.run_marks import holder_alive, stale_after
@@ -35,7 +37,7 @@ def session_owner() -> str:
 
 def read_claim(path: str) -> typing.Optional[typing.Dict[str, typing.Any]]:
     try:
-        with open(path, encoding="utf-8") as handle:
+        with open_utf8(path) as handle:
             return json.load(handle)
     except (OSError, ValueError):
         return None
@@ -44,7 +46,7 @@ def read_claim(path: str) -> typing.Optional[typing.Dict[str, typing.Any]]:
 def write_claim(path: str, owner: str, since: typing.Optional[str]) -> None:
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     temporary = f"{path}.{os.getpid()}"
-    with open(temporary, "w", encoding="utf-8") as handle:
+    with open_utf8(temporary, "w") as handle:
         json.dump({"owner": owner, "since": since or stamp, "beat": stamp}, handle)
     os.replace(temporary, path)
 
@@ -52,23 +54,16 @@ def write_claim(path: str, owner: str, since: typing.Optional[str]) -> None:
 def dead_runner(owner: typing.Any) -> typing.Optional[int]:
     """The pid of a runner's claim (`runner:<host>:<pid>`) on this host whose process no longer runs — the claim is
     then stale whatever its beat says: a killed runner leaves its claim, and nothing would free it for two hours. None
-    for another host, another kind of owner, or a process that still runs (or cannot be asked: Windows, where a
-    signal 0 would end the process, is never asked)."""
+    for another host, another kind of owner, or a process that still runs (`alive`, asked as each platform asks)."""
     parts = str(owner or "").split(":")
-    if len(parts) != 3 or parts[0] != "runner" or not parts[2].isdigit() or os.name == "nt":
+    if len(parts) != 3 or parts[0] != "runner" or not parts[2].isdigit():
         return None
     if parts[1] != (socket.gethostname() or "host"):
         return None
     pid = int(parts[2])
     if pid <= 0 or pid == os.getpid():
         return None
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return pid
-    except (PermissionError, OSError):
-        return None
-    return None
+    return None if alive(pid) else pid
 
 
 def claim(cwd: str, owner: str, say: typing.Callable[..., typing.Any] = print,
@@ -81,7 +76,7 @@ def claim(cwd: str, owner: str, say: typing.Callable[..., typing.Any] = print,
     # with its content or not at all — an empty claim between create and write would read as unreadable.
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     temporary = f"{path}.{os.getpid()}.new"
-    with open(temporary, "w", encoding="utf-8") as handle:
+    with open_utf8(temporary, "w") as handle:
         json.dump({"owner": owner, "since": stamp, "beat": stamp}, handle)
     try:
         os.link(temporary, path)
@@ -92,7 +87,7 @@ def claim(cwd: str, owner: str, say: typing.Callable[..., typing.Any] = print,
     except OSError:                              # a file system without hard links
         try:
             descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            with open_descriptor_utf8(descriptor) as handle:
                 handle.write(read_text(temporary))
             say(f"claim: {owner} holds the checkout")
             return 0

@@ -14,6 +14,7 @@ import shutil
 import time
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import append_utf8
 from .story_layout import find_story, story_digest, story_id_of
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, JOURNAL, journal_in, journals_under, place, RUNNING_JOURNAL
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import MarkdownError, read_front_matter, read_text
@@ -155,8 +156,7 @@ def append_event(path: str, kind: str, name: str, *fields: typing.Any, at: typin
         seq = 1 + max((e["seq"] for e in parse_events(path)), default=0)
         stamp = at or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         cells = [stamp, kind, name] + [str(f) for f in fields if str(f)] + [f"seq={seq}"]
-        with open(path, "a", encoding="utf-8") as handle:
-            handle.write("\t".join(c.replace("\t", " ").replace("\n", " ") for c in cells) + "\n")
+        append_utf8(path, "\t".join(c.replace("\t", " ").replace("\n", " ") for c in cells) + "\n")
     return seq
 
 

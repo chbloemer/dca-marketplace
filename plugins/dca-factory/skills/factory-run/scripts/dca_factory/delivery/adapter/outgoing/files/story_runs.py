@@ -12,6 +12,7 @@ from ..git.integration import MAIN_TESTS
 from .kept_files import TESTS_BASELINE
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import MarkdownError, read_front_matter
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
+from .....sharedkernel.adapter.outgoing.platform.files import append_utf8
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from ..pipeline.stage_rows import stage_files
 from ....application.schedule.stand_story import stand_story
@@ -86,6 +87,5 @@ class StoryRunFiles(StoryRuns):
         evidence = evidence_dir(self._runs, story.value)
         os.makedirs(evidence, exist_ok=True)
         path = os.path.join(evidence, CLAIM_FILE)
-        with open(path, "a", encoding="utf-8") as handle:
-            handle.write(f"{at.value}\tdelivered_by={claim.by.line().value or 'unknown'}\tdelivered={claim.on.value}\n")
+        append_utf8(path, f"{at.value}\tdelivered_by={claim.by.line().value or 'unknown'}\tdelivered={claim.on.value}\n")
         return path

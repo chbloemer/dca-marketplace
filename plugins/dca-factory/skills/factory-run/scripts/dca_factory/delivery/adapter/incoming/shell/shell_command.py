@@ -13,11 +13,11 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
-import subprocess
 import sys
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform import processes
+from .....sharedkernel.adapter.outgoing.platform.files import read_utf8
 from ....application.setup.check_detected_profile import CheckDetectedProfile
 from ....application.setup.install_pipeline import AlreadyInstalled, OtherRelease, InstallPipeline
 from ....application.setup.refresh_pipeline import HandedOver, RefreshPipeline
@@ -271,7 +271,7 @@ def started(argv: typing.Sequence[str]) -> int:
     """A program of its own — the observer, the fixture suite —, its exit."""
     sys.stdout.flush()
     sys.stderr.flush()
-    return subprocess.run(list(argv)).returncode
+    return processes.run(list(argv), stdout="inherit", stderr="inherit").code
 
 
 PASSED_ON: typing.Dict[str, typing.Callable[[typing.List[str]], int]] = {
@@ -417,7 +417,7 @@ def setup(options: Options) -> int:
         wiring.check_detected().execute(CheckDetectedProfile(Proposal.FULL))
         return 0
     if not os.path.isfile("dca-factory.profile.yaml") or not any(
-            line.startswith("compile:") for line in open("dca-factory.profile.yaml", encoding="utf-8")):
+            line.startswith("compile:") for line in read_utf8("dca-factory.profile.yaml").splitlines()):
         print("factory: no build file found yet — start the stack first (`cargo init`, `gradle init`, `dotnet new …`),")
         print("factory:   then `bash .agents/factory/factory.sh setup --write` takes its commands into the profile")
     print("factory: next — `bash .agents/factory/factory.sh status` says what comes next;")
@@ -429,8 +429,7 @@ def setup(options: Options) -> int:
 def in_repository() -> bool:
     """The commit hook and the worker lock live in .git, so the pipeline needs a repository — asked with `rev-parse`,
     not "has a commit": a repository without one is a fine place to start."""
-    inside = subprocess.run(["git", "rev-parse", "--is-inside-work-tree"], stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL).returncode == 0
+    inside = processes.run(["git", "rev-parse", "--is-inside-work-tree"], stdout="null", stderr="null").code == 0
     if not inside:
         err("factory: not a git repository — 'git init' first; the commit hook and the worker lock live in .git.")
     return inside
@@ -459,7 +458,7 @@ def resolve_stages(options: Options) -> bool:
 
 
 def run(options: Options) -> int:
-    tool = options.tool or next((name for name in wiring.tool_names() if shutil.which(name)), "")
+    tool = options.tool or next((name for name in wiring.tool_names() if processes.which(name)), "")
     if not tool and not os.environ.get("FACTORY_TOOL_CMD"):
         err("factory: no agent tool found on PATH.")
         return 2

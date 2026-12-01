@@ -18,6 +18,9 @@ import re
 import sys
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import read_utf8, write_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
+
 Values = typing.Dict[str, str]
 
 #: The roles a method skill fills, and what the role needs: the architecture governance a preset detects
@@ -110,9 +113,9 @@ class Detection:
     def files(self) -> typing.List[str]:
         found: typing.List[str] = []
         for root, dirs, names in os.walk("."):
-            depth = 0 if root == "." else root.count(os.sep)
+            depth = 0 if root == "." else posix(root).count("/")
             dirs[:] = sorted(d for d in dirs if d not in PRUNED and depth < DEPTH)
-            rel = "" if root == "." else root[2:].replace(os.sep, "/") + "/"
+            rel = "" if root == "." else posix(root[2:]) + "/"
             found += [rel + name for name in sorted(names)]
         return found
 
@@ -149,9 +152,9 @@ class Detection:
             if os.path.isfile(name) and section.search(read(name, "ignore")):
                 found.append(name)
         for root, dirs, names in os.walk("."):
-            depth = 0 if root == "." else root.count(os.sep)
+            depth = 0 if root == "." else posix(root).count("/")
             dirs[:] = sorted(d for d in dirs if d not in PRUNED and depth < SUITE_DEPTH)
-            rel = "" if root == "." else root[2:].replace(os.sep, "/") + "/"
+            rel = "" if root == "." else posix(root[2:]) + "/"
             for name in sorted(names):
                 if not name.endswith(SUITE_SOURCES):
                     continue
@@ -254,8 +257,7 @@ class Detection:
 
 
 def read(path: str, errors: str = "strict") -> str:
-    with open(path, encoding="utf-8", errors=errors) as handle:
-        return handle.read()
+    return read_utf8(path, errors=errors)
 
 
 def glob_re(pattern: str) -> typing.Pattern[str]:
@@ -402,8 +404,7 @@ def new_profile(values: Values, applied: typing.List[str], template: str, target
             out.append(f"{key}: {value}")
         else:
             out[slot] = f"{key}: {value}"
-    with open(target, "w", encoding="utf-8") as handle:
-        handle.write("\n".join(out) + "\n")
+    write_utf8(target, "\n".join(out) + "\n")
     print(f"factory: wrote {target} from {', '.join(applied) or 'no preset (nothing detected)'} — check the")
     print("factory:   commands, then add knowledge:, carrier.<role>: and review.<perspective>: where the project has them")
     return 0
@@ -507,8 +508,7 @@ def write_profile(values: Values, path: str, replace: str) -> int:
             lines[slot] = f"{key}: {value}"
         changed.append(key)
     if changed:
-        with open(path, "w", encoding="utf-8") as handle:
-            handle.write("\n".join(lines) + "\n")
+        write_utf8(path, "\n".join(lines) + "\n")
         print(f"factory: {path} — wrote {', '.join(changed)}; every other line is as it was")
     else:
         print(f"factory: {path} already declares everything detection finds — nothing written")

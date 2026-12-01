@@ -24,13 +24,15 @@ import os
 import re
 import signal
 import socket
-import subprocess
 import sys
 import time
 import typing
 
 from .....sharedkernel.adapter.outgoing.profile.profile_files import place
-from ..stack.commands import posix_shell
+from .....sharedkernel.adapter.outgoing.platform.files import open_descriptor_utf8, open_utf8, read_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
+from .....sharedkernel.adapter.outgoing.platform.processes import (
+    DEVNULL, STDOUT, Process, alive, child_environment, command_of, interrupt_pid, posix_shell, start)
 from ....application.status.texts import parse_time
 from ..claims.checkout_claim import claim_path, read_claim
 from ..files.run_marks import holder_alive, running_stages, stale_after
@@ -74,8 +76,7 @@ def own_file(name: str) -> str:
 
 def read_json(path: str) -> typing.Any:
     try:
-        with open(path, encoding="utf-8") as handle:
-            return json.load(handle)
+        return json.loads(read_utf8(path))
     except (OSError, ValueError):
         return None
 
@@ -84,25 +85,9 @@ def write_json(path: str, data: typing.Any, private: bool = False) -> None:
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     temporary = f"{path}.{os.getpid()}.tmp"
     descriptor = os.open(temporary, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600 if private else 0o644)
-    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+    with open_descriptor_utf8(descriptor) as handle:
         json.dump(data, handle, indent=2)
     os.replace(temporary, path)
-
-
-def alive(pid: typing.Optional[int]) -> bool:
-    """Whether a process of this host runs — never asked with a signal on Windows, where it would end it."""
-    if not pid or pid <= 0:
-        return False
-    if os.name == "nt":
-        found = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True)
-        return str(pid) in found.stdout
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except OSError:
-        return True
-    return True
 
 
 def owner_pid(owner: typing.Optional[str]) -> typing.Optional[int]:
@@ -188,25 +173,19 @@ def worker_line(info: typing.Optional[Info]) -> str:
 def session_free_env() -> typing.Dict[str, str]:
     """The environment of a factory started in the background: none of the session it may have been started from —
     it is a process of its own, and a tool started under a session's variables takes itself for nested."""
-    env = {k: v for k, v in os.environ.items() if k not in SESSION_VARIABLES and k != "FACTORY_HOME"}
-    env["FACTORY_UP"] = "1"
-    return env
+    gone: typing.Dict[str, typing.Optional[str]] = {name: None for name in (*SESSION_VARIABLES, "FACTORY_HOME")}
+    return child_environment({**gone, "FACTORY_UP": "1"})
 
 
 def detached(argv: typing.List[str], cwd: str, log: typing.IO[str],
-             env: typing.Dict[str, str]) -> "subprocess.Popen[bytes]":
-    """A process that outlives this one: a session of its own (POSIX) or a new process group (Windows)."""
-    if os.name == "nt":
-        flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
-        return subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-                                creationflags=flags)
-    return subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-                            start_new_session=True)
+             env: typing.Dict[str, str]) -> "Process[bytes]":
+    """A process that outlives this one, its output into <log>."""
+    return start(argv, cwd, env=env, stdin=DEVNULL, stdout=log, stderr=STDOUT, detached=True)
 
 
 def log_tail(path: str, lines: int = 20) -> typing.List[str]:
     with contextlib.suppress(OSError):
-        with open(path, encoding="utf-8", errors="replace") as handle:
+        with open_utf8(path, errors="replace") as handle:
             return handle.readlines()[-lines:]
     return []
 
@@ -241,7 +220,7 @@ def up(cwd: str, run_args: typing.Sequence[str] = (), serve_too: bool = False, p
         if os.path.getsize(log_path) > LOG_LIMIT:
             os.replace(log_path, log_path + ".1")
     by = by or default_by(cwd)
-    with open(log_path, "a", encoding="utf-8") as log:
+    with open_utf8(log_path, "a") as log:
         log.write(f"\n== {stamp_utc()} {'up' if backlog else 'requests'} by {by}: factory.sh run --watch --stay --lane --keep-going "
                   f"{' '.join(run_args)}\n")
         log.flush()
@@ -249,7 +228,7 @@ def up(cwd: str, run_args: typing.Sequence[str] = (), serve_too: bool = False, p
         process = detached([posix_shell() or os.environ.get("FACTORY_BASH") or "bash", runner_path(), "run", "--watch",
                             "--stay", "--lane", "--keep-going", *run_args], cwd, log, session_free_env())
     started = stamp_utc()
-    record = dict(pid=process.pid, started=started, log=log_path.replace(os.sep, "/"), by=by, args=list(run_args),
+    record = dict(pid=process.pid, started=started, log=posix(log_path), by=by, args=list(run_args),
                   role=ROLE_UP if backlog else ROLE_REQUESTS)
     write_json(own_file(FACTORY_FILE), record)
     deadline = time.time() + wait
@@ -281,11 +260,11 @@ def up(cwd: str, run_args: typing.Sequence[str] = (), serve_too: bool = False, p
 # --- down ----------------------------------------------------------------------------------------------------------------
 def is_runner(pid: int) -> bool:
     """Whether the process is a factory runner — a claim outlives a killed runner, and its pid may be another
-    process's by now. Where the system cannot say (Windows), yes."""
-    if os.name == "nt":
-        return True
-    found = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True)
-    return found.returncode == 0 and ("factory-cli.py" in found.stdout or "factory.sh" in found.stdout)
+    process's by now. Where the system cannot say which command runs (Windows), a living process is."""
+    if not alive(pid):
+        return False
+    command = command_of(pid)
+    return command is None or "factory-cli.py" in command or "factory.sh" in command
 
 
 def interrupt_runner(pid: int) -> None:
@@ -294,11 +273,7 @@ def interrupt_runner(pid: int) -> None:
     every other one is the stop record, read between stages."""
     if not is_runner(pid):
         return
-    with contextlib.suppress(OSError):
-        if os.name != "nt" and os.getpgid(pid) == pid:
-            os.killpg(pid, signal.SIGINT)
-        else:
-            os.kill(pid, signal.SIGINT)
+    interrupt_pid(pid)
 
 
 def stop_page() -> None:
@@ -420,7 +395,7 @@ def start_page(cwd: str, port: typing.Optional[int] = None) -> int:
         say(f"the page runs already — {served['url']}")
         return 0
     os.makedirs(factory_dir(), exist_ok=True)
-    log = open(own_file("serve.log"), "a", encoding="utf-8")
+    log = open_utf8(own_file("serve.log"), "a")
     argv = [sys.executable, cli_path(), "--serve", "--by-up"] + (["--port", str(port)] if port else [])
     process = detached(argv, cwd, log, session_free_env())
     log.close()

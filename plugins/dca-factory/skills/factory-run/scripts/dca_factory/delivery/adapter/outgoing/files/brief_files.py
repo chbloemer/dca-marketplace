@@ -9,6 +9,7 @@ import os
 import re
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError, read_text
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
 from ..pipeline.stage_rows import stage_files
@@ -32,8 +33,7 @@ def digest_of(text: str) -> str:
 
 def write_file(path: str, text: str) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(text)
+    write_utf8(path, text)
 
 
 def write_brief(runs: str, story: str, stage: str, text: str) -> typing.Tuple[str, str]:

@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import open_utf8
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError, read_front_matter
 from ....domain.model.decision_record import DecisionRecord
 from .criteria_files import criteria_of
@@ -46,7 +47,7 @@ class AcceptanceRecordFiles(DecisionRecordFiles):
                  for key, text in criteria_of(story_path, body, front)]
         os.makedirs(store, exist_ok=True)
         guarded = self._guarded(story_id)
-        with open(path, "w", encoding="utf-8") as handle:
+        with open_utf8(path, "w") as handle:
             handle.write(
                 f"---\nid: {rid}\nstory: {story_id}\nstage: {stage}\nkind: {ACCEPTANCE_KIND}\n"
                 f"asked: {asked}\ndigest: {story_digest(story_path)}\n---\n\n"

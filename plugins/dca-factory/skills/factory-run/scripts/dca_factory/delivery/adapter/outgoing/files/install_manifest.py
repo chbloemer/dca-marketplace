@@ -16,19 +16,20 @@ from __future__ import annotations
 import os
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import read_utf8, write_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from ....application.shared.pipeline_install import InstallManifest, Placement, SkillMode
 from .pipeline_digest import STAMP
 
 
 def folder_key(folder: str) -> str:
     """A tool folder as the manifest names it: relative to the project, with `/`."""
-    return os.path.normpath(folder).replace(os.sep, "/")
+    return posix(os.path.normpath(folder))
 
 
 def read_manifest(root: str = ".") -> InstallManifest:
     try:
-        with open(os.path.join(root, STAMP), encoding="utf-8") as handle:
-            lines = handle.read().splitlines()
+        lines = read_utf8(os.path.join(root, STAMP)).splitlines()
     except OSError:
         return InstallManifest()
     fields: typing.Dict[str, str] = {}
@@ -54,6 +55,5 @@ def write_manifest(manifest: InstallManifest, root: str = ".") -> None:
             f"files: {' '.join(manifest.files)}\nsha256: {manifest.sha256}\n")
     text += "".join(f"skills: {' '.join((p.folder, p.mode.value, p.source) + p.names)}\n" for p in manifest.placements)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".new", "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(text)
+    write_utf8(path + ".new", text)
     os.replace(path + ".new", path)

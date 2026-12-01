@@ -75,7 +75,6 @@ class CheckChangeUseCase(CheckChangeInputPort):
         installs = self._index.pipeline_paths() if command.staged and not names(command.only) else None
         if installs:
             result.take((change.pipeline_alone(Count(len(installs))),))
-            self._index.detach()
             return result
         paths = self._index.backlog_paths() if command.staged and not names(command.only) else None
         if command.staged:
@@ -88,7 +87,6 @@ class CheckChangeUseCase(CheckChangeInputPort):
                 if found.state is not FindingState.PASS:
                     return result
                 tree = index.tree.value
-            self._index.detach()
         else:
             head = self._index.head()
             result.take((change.working_tree(Detail(head) if head is not None else None),))

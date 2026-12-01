@@ -257,9 +257,6 @@ class Index:
     def backlog_paths(self):
         return ["product/epics/sample/S-1/story.md"]
 
-    def detach(self):
-        pass
-
 
 class Runs:
     def test_keys(self):

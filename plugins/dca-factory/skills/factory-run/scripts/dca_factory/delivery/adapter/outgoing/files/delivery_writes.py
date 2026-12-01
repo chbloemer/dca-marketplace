@@ -8,10 +8,12 @@ import dataclasses
 import glob
 import os
 import re
-import subprocess
 import time
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import relative
+from .....sharedkernel.adapter.outgoing.platform.processes import run
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
 from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
@@ -90,8 +92,7 @@ def close_findings(result: typing.Any, front: Front, left_open: typing.FrozenSet
             found = FindingsRow.of_line(line)
             if found is not None and found.n == row.n:
                 lines[index] = dataclasses.replace(found, status=DONE_ROW.value).line()
-        with open(path, "w", encoding="utf-8") as handle:
-            handle.write("\n".join(lines) + "\n")
+        write_utf8(path, "\n".join(lines) + "\n")
         result.written.append(path)
         closed.append(row_id)
     if closed:
@@ -181,17 +182,16 @@ def take_into_home(result: typing.Any, cwd: str, story_id: str, runs: str) -> bo
                                 f"{target} — switch back, then `factory.sh run --story {story_id} --from integrate`")
         return False
     head = git(cwd, "rev-parse", "HEAD")[1].strip()
-    done = subprocess.run(["git", "merge", "--ff-only", "--quiet", head], cwd=home, capture_output=True, text=True,
-                          encoding="utf-8", errors="replace")
-    if done.returncode != 0 and git(home, "merge-base", "--is-ancestor", "HEAD", head)[0] != 0:
+    done = run(["git", "merge", "--ff-only", "--quiet", head], home)
+    if done.code != 0 and git(home, "merge-base", "--is-ancestor", "HEAD", head)[0] != 0:
         # The main line moved between the merge and here — a person's commit, another story integrated: the
         # integrate step merges it again and holds the story to the gate once more, as for a target moved earlier.
         result.fail("moved", f"{target} moved on while the story was held to the gate — the integrate step merges "
                              f"again")
         return False
-    if done.returncode != 0:
+    if done.code != 0:
         result.fail("checkout", f"the main checkout could not take the story's commit: "
-                                f"{(done.stderr or done.stdout).strip().splitlines()[0] if (done.stderr or done.stdout).strip() else 'git refused'}"
+                                f"{(done.err or done.out).strip().splitlines()[0] if (done.err or done.out).strip() else 'git refused'}"
                                 f" — commit or stash what is in the way there, then "
                                 f"`factory.sh run --story {story_id} --from integrate`")
         return False
@@ -208,7 +208,7 @@ def story_journals(home: str) -> typing.List[str]:
         if delivered_by_journal(parse_events(running)):
             fold_journal(os.path.dirname(running))      # delivered on another way than this commit: its record now
     for journal in sorted(glob.glob(os.path.join(home, evidence_rel(), "*", JOURNAL))):
-        rel = os.path.relpath(journal, home).replace("\\", "/")
+        rel = relative(journal, home)
         if git(home, "check-ignore", "-q", "--", rel)[0] != 0:
             found.append(rel)
     return found
@@ -226,7 +226,7 @@ def commit_delivery(result: typing.Any, home: str, story_id: str, front: Front,
     fold_journal(os.path.join(home, evidence_rel(), story_id))
     paths: typing.List[str] = []
     for path in dict.fromkeys(result.written):
-        rel = os.path.relpath(os.path.abspath(path), home).replace("\\", "/")
+        rel = relative(os.path.abspath(path), home)
         if not rel.startswith("../") and (os.path.exists(os.path.join(home, rel)) or git(home, "ls-files", "--", rel)[1]):
             paths.append(rel)
     paths += story_journals(home)
@@ -283,8 +283,7 @@ def write_context(result: typing.Any, context: str, target: str, merged: typing.
         text = render_spec(preamble, entries, title)
         if not os.path.isfile(path) or read_text(path) != text:
             os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8") as handle:
-                handle.write(text)
+            write_utf8(path, text)
             written.append(shown(path))
             result.written.append(path)
     return written
@@ -372,8 +371,8 @@ def keep_published_status(cwd: str, story_path: str, story_id: str, runs: str) -
     """The status the story is published over, kept: a take-back writes it back."""
     with places_in(cwd):
         before = read_front_matter(checkout_story(cwd, story_path))[0]
-        with open(os.path.join(evidence_dir(runs, story_id), "published-status"), "w", encoding="utf-8") as handle:
-            handle.write(str(before.get("status", "")).strip() + "\n")
+        write_utf8(os.path.join(evidence_dir(runs, story_id), "published-status"),
+                   str(before.get("status", "")).strip() + "\n")
 
 
 def publish_story(result: typing.Any, cwd: str, story_path: str, story_id: str, runs: str, config: Front) -> None:
@@ -400,8 +399,7 @@ def publish_story(result: typing.Any, cwd: str, story_path: str, story_id: str, 
                                  f"factory's commit is there, or a branch rule; needs-human")
         return
     head = git(cwd, "rev-parse", "HEAD")[1].strip()
-    with open(os.path.join(evidence_dir(runs, story_id), PUBLISHED), "w", encoding="utf-8") as handle:
-        handle.write(head + "\n")
+    write_utf8(os.path.join(evidence_dir(runs, story_id), PUBLISHED), head + "\n")
     result.ok("published", f"{prefix}{story_id} on {remote} carries the story as one commit {head[:12]} — delivered on "
                            f"its branch; `main` is not moved: a person merges it (merge request or push)")
 

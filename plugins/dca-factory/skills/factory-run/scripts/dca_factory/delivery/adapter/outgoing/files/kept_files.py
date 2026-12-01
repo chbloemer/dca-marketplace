@@ -3,6 +3,9 @@ existed before the story and how they changed since, the plan's changed tests.""
 
 from __future__ import annotations
 
+from .....sharedkernel.adapter.outgoing.platform.files import open_utf8, read_utf8, write_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
+from .....sharedkernel.adapter.outgoing.platform.processes import child_environment, run, run_raw
 from ....domain.model.stage import Role
 from ..pipeline.stage_rows import stage_of
 
@@ -20,7 +23,6 @@ from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .design_files import ASSERTION_STATEMENT
 import shutil
-import subprocess
 import tempfile
 from .owned_files import run_owned
 from .delivery_files import TEST_DIR, TEST_FILE
@@ -100,7 +102,7 @@ def read_red_digests(runs: str, story: str) -> typing.Dict[str, typing.Optional[
     if not path or not os.path.isfile(path):
         return {}
     digests: typing.Dict[str, typing.Optional[str]] = {}
-    with open(path, encoding="utf-8") as handle:
+    with open_utf8(path) as handle:
         for line in handle:
             selector, _, digest = line.strip().partition("\t")
             if selector:
@@ -126,7 +128,7 @@ def changed_tests_in_plan(runs: str, story_id: str) -> typing.Dict[str, str]:
             continue
         name = cells[0].strip("`").strip()
         if name.lower() not in NOTHING:
-            rows[bare_path(name).replace(os.sep, "/")] = cells[-1]
+            rows[posix(bare_path(name))] = cells[-1]
     return rows
 
 
@@ -324,8 +326,7 @@ def story_test_files(cwd: str, base: typing.Optional[str]) -> typing.Dict[str, s
     for rel in sorted(set(diffed.splitlines()) | set(added.splitlines())):
         full = os.path.join(cwd, rel)
         if rel and is_test_path(rel) and os.path.isfile(full):
-            with open(full, encoding="utf-8", errors="replace") as handle:
-                found[rel] = "\n".join(meaningful_lines(handle.read(), rel))
+            found[rel] = "\n".join(meaningful_lines(read_utf8(full, errors="replace"), rel))
     return found
 
 
@@ -382,8 +383,7 @@ def tree_test_files(cwd: str) -> typing.Dict[str, str]:
     for rel in sorted(set(tracked.splitlines())):
         full = os.path.join(cwd, rel)
         if rel and is_test_path(rel) and os.path.isfile(full):
-            with open(full, encoding="utf-8", errors="replace") as handle:
-                found[rel] = "\n".join(meaningful_lines(handle.read(), rel))
+            found[rel] = "\n".join(meaningful_lines(read_utf8(full, errors="replace"), rel))
     return found
 
 
@@ -553,7 +553,7 @@ TESTS_BASELINE = ".tests-baseline"
 
 def is_test_path(path: str) -> bool:
     """A test file by its name, or any file below a test folder — the support a test uses beside the tests."""
-    parts = path.replace("\\", "/").split("/")
+    parts = posix(path).split("/")
     return bool(TEST_FILE.search(parts[-1])) or any(TEST_DIR.search(part) for part in parts[:-1])
 
 
@@ -564,15 +564,14 @@ def red_tree_copy(cwd: str, runs: str, tree: str) -> typing.Iterator[str]:
     scratch = tempfile.mkdtemp(prefix="dca-reproof-")
     try:
         copy = os.path.join(scratch, "tree")
-        env = dict(os.environ, GIT_INDEX_FILE=os.path.join(scratch, "index"))
+        env = child_environment({"GIT_INDEX_FILE": os.path.join(scratch, "index")})
         for args in (["read-tree", tree], ["checkout-index", "-a", "-f", f"--prefix={copy}/"]):
-            done = subprocess.run(["git"] + args, cwd=cwd, env=env, capture_output=True, text=True)
-            if done.returncode != 0:
-                raise GateError(f"the red tree {tree[:12]} cannot be read back: {(done.stderr or '').strip()[:200]}")
-        listed = subprocess.run(["git", "ls-tree", "-r", "-z", "--name-only", tree], cwd=cwd, capture_output=True)
-        now = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=cwd,
-                             capture_output=True)
-        names = {n for out in (listed.stdout, now.stdout) for n in out.decode("utf-8", "replace").split("\0") if n}
+            done = run(["git"] + args, cwd, env=env)
+            if done.code != 0:
+                raise GateError(f"the red tree {tree[:12]} cannot be read back: {done.err.strip()[:200]}")
+        listed = run_raw(["git", "ls-tree", "-r", "-z", "--name-only", tree], cwd)
+        now = run_raw(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd)
+        names = {n for out in (listed.out, now.out) for n in out.decode("utf-8", "replace").split("\0") if n}
         for name in sorted(n for n in names if is_test_path(n) and not run_owned(n, runs)):
             source, target = os.path.join(cwd, name), os.path.join(copy, name)
             if os.path.isfile(source):
@@ -605,8 +604,7 @@ def write_red_ledger(runs: typing.Optional[str], story: typing.Optional[str], se
         test_file = (located or {}).get(selector)
         full = os.path.join(cwd, test_file) if test_file else None
         lines.append(f"{selector}\t{file_digest(full)}" if full and os.path.isfile(full) else selector)
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write("\n".join(lines) + ("\n" if lines else ""))
+    write_utf8(path, "\n".join(lines) + ("\n" if lines else ""))
 
 
 def stale_red_proof(cwd: str, runs: str, story: str, start: typing.Optional[str] = None) -> typing.List[str]:

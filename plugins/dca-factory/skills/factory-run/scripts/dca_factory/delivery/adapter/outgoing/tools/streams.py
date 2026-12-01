@@ -14,6 +14,8 @@ from datetime import datetime, timezone
 from ..pipeline.stage_rows import stage_order
 from .....sharedkernel.adapter.outgoing.profile.profile_files import read_profile, resolve_profile
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import MarkdownError as GateError, read_text
+from .....sharedkernel.adapter.outgoing.platform.files import open_utf8, read_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from ....application.status.texts import parse_time
 from ....domain.model.usage import USAGE_FIELDS
 
@@ -125,8 +127,7 @@ def parse_usage(fmt: str, path: str) -> Read:
     """({model, input, cache_read, cache_write, output, cost} or None, the final message text) — the reader of the
     format answers."""
     try:
-        with open(path, encoding="utf-8", errors="replace") as handle:
-            raw = handle.read()
+        raw = read_utf8(path, errors="replace")
     except OSError:
         return None, ""
     reader = READERS.get(fmt)
@@ -182,7 +183,7 @@ def session_usage(kind: str, paths: typing.Iterable[str], start: typing.Optional
         per_message: typing.Dict[typing.Any, typing.Dict[str, int]] = {}
         for path in paths:
             try:
-                handle = open(path, encoding="utf-8", errors="replace")
+                handle = open_utf8(path, errors="replace")
             except OSError:
                 continue
             with handle:
@@ -218,7 +219,7 @@ def session_usage(kind: str, paths: typing.Iterable[str], start: typing.Optional
         models = set()
         for path in paths:
             try:
-                handle = open(path, encoding="utf-8", errors="replace")
+                handle = open_utf8(path, errors="replace")
             except OSError:
                 continue
             with handle:
@@ -463,7 +464,7 @@ FOLLOW_ARGS = ("file_path", "notebook_path", "pattern", "command", "skill", "url
 
 def _short(text: typing.Any, width: int = 110) -> str:
     text = " ".join(str(text).split())
-    here = os.getcwd() + os.sep
+    here = os.path.join(os.getcwd(), "")
     text = text.replace(here, "")                     # a path inside the project, as the project names it
     return text if len(text) <= width else text[: width - 1] + "…"
 
@@ -624,7 +625,7 @@ class ClaudeReader(Reader):
         return os.environ.get("CLAUDE_CODE_SESSION_ID", "")
 
     def owns_log(self, path: str) -> bool:
-        return "/.claude/" in path.replace(os.sep, "/") or bool(os.environ.get("CLAUDE_CONFIG_DIR")) \
+        return "/.claude/" in posix(path) or bool(os.environ.get("CLAUDE_CONFIG_DIR")) \
             and os.path.abspath(path).startswith(os.path.abspath(os.environ["CLAUDE_CONFIG_DIR"]))
 
     def session_usage(self, paths: typing.Iterable[str], start: typing.Optional[datetime] = None,
@@ -688,7 +689,7 @@ class CodexReader(Reader):
         return os.environ.get("CODEX_SESSION_ID") or os.environ.get("CODEX_THREAD_ID", "")
 
     def owns_log(self, path: str) -> bool:
-        return "/.codex/" in path.replace(os.sep, "/")
+        return "/.codex/" in posix(path)
 
     def session_usage(self, paths: typing.Iterable[str], start: typing.Optional[datetime] = None,
                       end: typing.Optional[datetime] = None) -> typing.Optional[Json]:

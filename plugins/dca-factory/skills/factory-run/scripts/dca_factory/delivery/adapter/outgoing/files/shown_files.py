@@ -7,6 +7,8 @@ from __future__ import annotations
 import os
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import open_raw
+from .....sharedkernel.adapter.outgoing.platform.paths import below, posix
 from ....domain.model.handed_file import MAX_BYTES
 from ....domain.model.project_path import ProjectPath
 from ....domain.model.shown_file import ShownPath
@@ -21,13 +23,13 @@ class ShownProjectFiles(ShownFileSource):
         self._cwd = cwd
 
     def factory_folder(self) -> ProjectPath:
-        return ProjectPath(factory_dir().replace(os.sep, "/"))
+        return ProjectPath(posix(factory_dir()))
 
     def read(self, path: ShownPath) -> typing.Optional[bytes]:
         project = os.path.realpath(self._cwd)
         roots = [os.path.realpath(os.path.join(project, place.value)) for place in path.places]
         real = os.path.realpath(os.path.join(project, path.path.value))
-        if not any(real.startswith(root + os.sep) for root in roots) or not os.path.isfile(real):
+        if not any(below(real, root) for root in roots) or not os.path.isfile(real):
             return None
-        with open(real, "rb") as file:
+        with open_raw(real) as file:
             return file.read(MAX_BYTES + 1)

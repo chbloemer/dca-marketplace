@@ -9,6 +9,8 @@ import fnmatch
 import os
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
+
 #: The method's domain layer, where its configuration is there and the profile names none.
 METHOD_DOMAIN_LAYER = ("domain",)
 #: Files that hold no type of their own, by their stem.
@@ -49,7 +51,7 @@ def changed_domain_types(cwd: str, paths: typing.Iterable[str],
     globs = domain_globs(cwd, profile)
     method = os.path.isfile(os.path.join(cwd, "dca.profile.yaml"))
     found = []
-    for path in sorted(set(p.replace("\\", "/") for p in paths)):
+    for path in sorted(set(posix(p) for p in paths)):
         stem, extension = os.path.splitext(os.path.basename(path))
         if extension.lower() not in SOURCES or stem.lower() in NO_TYPE or is_test(path):
             continue

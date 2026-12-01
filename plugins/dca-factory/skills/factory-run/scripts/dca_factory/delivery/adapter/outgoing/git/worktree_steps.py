@@ -17,6 +17,9 @@ import sys
 import typing
 from ..pipeline.stage_rows import stage_files, all_stages
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import Front, read_front_matter, read_text
+from .....sharedkernel.adapter.outgoing.platform.files import (
+    append_utf8, is_linked, link_folder, read_utf8, unlink_folder, write_utf8)
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     evidence_dir, place, shown, STORY_BRANCH, worktree_places)
 from ..claims.remote_claims import claim_config_here, CLAIM_TRAILERS, fetch_remote
@@ -32,41 +35,6 @@ from .worktrees import has_worktree, uncommitted_story, worktree_of, worktrees_d
 from ....domain.model.story import StoryStatus
 
 
-def link_folder(source: str, link: str) -> typing.Optional[str]:
-    """Link the worktree's `link` to the main checkout's folder `source`: a symlink, on Windows without the
-    right a junction. Returns how, or None where neither can be made."""
-    try:
-        os.symlink(source, link, target_is_directory=True)
-        return "link"
-    except (OSError, NotImplementedError, AttributeError):
-        pass
-    if os.name == "nt":
-        try:
-            import _winapi
-            getattr(_winapi, "CreateJunction")(source, link)
-            return "junction"
-        except Exception:                        # no junction either: the caller copies and says so
-            pass
-    return None
-
-
-def is_linked(path: str) -> bool:
-    """A symlink, or on Windows a junction — something that points elsewhere and goes without its target."""
-    if os.path.islink(path):
-        return True
-    if os.name == "nt" and os.path.isdir(path):
-        with contextlib.suppress(OSError, ValueError):
-            return bool(os.readlink(path))
-    return False
-
-
-def unlink_folder(path: str) -> None:
-    if os.path.islink(path):
-        os.unlink(path)
-    elif is_linked(path):
-        os.rmdir(path)                           # a junction goes, its target stays
-
-
 def exclude_worktrees(checkout: typing.Optional[Checkout]) -> None:
     """The worktrees folder is git's business only: kept out of the main checkout's status in `.git/info/exclude`
     (local, never committed — the project's `.gitignore` stays the person's)."""
@@ -77,8 +45,7 @@ def exclude_worktrees(checkout: typing.Optional[Checkout]) -> None:
     text = read_text(path) if os.path.isfile(path) else ""
     if line not in text.splitlines():
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "a", encoding="utf-8") as handle:
-            handle.write(("" if not text or text.endswith("\n") else "\n") + line + "\n")
+        append_utf8(path, ("" if not text or text.endswith("\n") else "\n") + line + "\n")
 
 
 def restore_places(path: str) -> None:
@@ -138,8 +105,7 @@ def write_base(path: str, runs: str, story_id: str, tree: str) -> None:
     if os.path.isdir(folder) and tree:
         base_file = os.path.join(folder, "base-tree")
         old = read_text(base_file).strip() if os.path.isfile(base_file) else None
-        with open(base_file, "w", encoding="utf-8") as handle:
-            handle.write(tree + "\n")
+        write_utf8(base_file, tree + "\n")
         rebase_tests_baseline(path, runs, story_id, tree, old)
 
 
@@ -174,8 +140,7 @@ def worktree_prepare(cwd: str, runs: str, story_id: str, checkouts: typing.Optio
         print(f"worktree: {shown(path)} on {branch}, from {on}", file=sys.stderr)
     if not os.path.isfile(target_file):
         os.makedirs(os.path.dirname(target_file), exist_ok=True)
-        with open(target_file, "w", encoding="utf-8") as handle:
-            handle.write((on or git(path, "rev-parse", "HEAD")[1].strip()) + "\n")
+        write_utf8(target_file, (on or git(path, "rev-parse", "HEAD")[1].strip()) + "\n")
     target = integration_target(runs, story_id)
     restore_places(path)
     # Resumed — after an answer, a restart: the story moves onto the main line as it is now, so what the other
@@ -200,9 +165,7 @@ def worktree_prepare(cwd: str, runs: str, story_id: str, checkouts: typing.Optio
                     return 1
                 print(f"worktree: {story_id} merged with {target} as it is now", file=sys.stderr)
             elif conflicted:
-                with open(os.path.join(evidence_dir(runs, story_id), CONFLICTS_FILE), "w", encoding="utf-8",
-                          newline="\n") as handle:          # read line by line by a shell, on Windows too
-                    handle.write("\n".join(conflicted) + "\n")
+                write_utf8(os.path.join(evidence_dir(runs, story_id), CONFLICTS_FILE), "\n".join(conflicted) + "\n")
                 record_main_tests(path, runs, story_id, target)
                 for conflict in conflicted:
                     print(f"conflict: {conflict}")
@@ -220,7 +183,7 @@ def worktree_prepare(cwd: str, runs: str, story_id: str, checkouts: typing.Optio
         if base and base == git(path, "rev-parse", f"{target}^{{tree}}")[1].strip():
             rebase_tests_baseline(path, runs, story_id, base)
     link_places(path, cwd, runs)
-    print(os.path.abspath(path).replace("\\", "/"))
+    print(posix(os.path.abspath(path)))
     return 0
 
 
@@ -347,9 +310,7 @@ def integrate_prepare(cwd: str, runs: str, epics: str, story_id: str) -> int:
             if not conflicted:
                 print(f"factory: merging {target} into {story_id} failed — {done[1]}", file=sys.stderr)
                 return 1
-            with open(os.path.join(evidence_dir(runs, story_id), CONFLICTS_FILE), "w", encoding="utf-8",
-                      newline="\n") as handle:          # read line by line by a shell, on Windows too
-                handle.write("\n".join(conflicted) + "\n")
+            write_utf8(os.path.join(evidence_dir(runs, story_id), CONFLICTS_FILE), "\n".join(conflicted) + "\n")
             record_main_tests(path, runs, story_id, target)
             for conflict in conflicted:
                 print(f"conflict: {conflict}")
@@ -368,9 +329,8 @@ def integrate_finish(cwd: str, runs: str, epics: str, story_id: str) -> int:
     for rel in files:
         full = os.path.join(path, rel)
         with contextlib.suppress(OSError, UnicodeDecodeError):
-            with open(full, encoding="utf-8") as handle:
-                if CONFLICT_MARKER.search(handle.read()):
-                    left.append(rel)
+            if CONFLICT_MARKER.search(read_utf8(full)):
+                left.append(rel)
     if left:
         print(f"factory: a conflict marker is left in {', '.join(left)} — the merge is not resolved", file=sys.stderr)
         return 1

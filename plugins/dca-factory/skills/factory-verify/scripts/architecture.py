@@ -14,6 +14,7 @@ package sits the version stamp `contract.py` alone, read by name by every instal
     port_findings(package)    an output port unmarked, in the domain, unimplemented, or implemented inside the core
     cycle_findings(package)   an import cycle between two modules of the package
     row_findings(package)     a row of a table reader unpacked by its place instead of read by its field's name
+    platform_findings(package) the platform or the environment reached beside the one boundary that holds them
 
 Each returns its findings as lines `<module>:<line> <what>`; none means the package holds. Exempt: the page's
 `fonts.py`, generated data.
@@ -446,3 +447,75 @@ def row_findings(package):
             if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Subscript) and _reads_rows(node.value.value):
                 found.append(f"{rel}:{node.lineno} a row of {ast.unparse(node.value.value.func)} indexed by place")
     return found
+
+
+#: The one boundary to the platform and the environment (WP-243 #21), and the package's `__init__`, which installs the
+#: bytecode loader before any module of it — the boundary's own among them — is imported.
+PLATFORM_BOUNDARY = ("sharedkernel/adapter/outgoing/platform/", "__init__.py")
+
+#: What reaches the platform: {(module, name): what the boundary offers instead}.
+PLATFORM_ATTRIBUTES = {
+    ("os", "sep"): "paths.posix / relative / below",
+    ("os", "altsep"): "paths.posix",
+    ("os", "fdopen"): "files.open_descriptor_utf8",
+    ("os", "symlink"): "files.link",
+    ("os", "system"): "processes.run",
+    ("os", "popen"): "processes.run",
+    ("io", "open"): "files.read_utf8 / open_utf8 / open_raw",
+    ("codecs", "open"): "files.read_utf8 / open_utf8",
+    ("shutil", "which"): "processes.which",
+    ("socket", "getfqdn"): "an address bound by its number",
+    ("os", "name"): "a platform's difference held in the boundary (processes.WINDOWS, files.link_folder, …)",
+    ("sys", "platform"): "processes.host_platform",
+}
+
+
+def _environ(node):
+    return isinstance(node, ast.Attribute) and node.attr == "environ" and getattr(node.value, "id", "") == "os"
+
+
+def platform_findings(package):
+    """Every place a module beside the boundary reaches the platform or the environment itself: a raw `open(`, the
+    `subprocess` module, `os.sep`, a branch on the operating system (`os.name`, `sys.platform`), a link, a tool
+    lookup, a name lookup, or a child's environment built from
+    `os.environ`, a path's backslashes replaced by hand in an adapter — each has its one form in `sharedkernel/adapter/outgoing/platform/`, which alone may hold them."""
+    found = []
+    for _dotted, (rel, tree) in sorted(parsed(package).items()):
+        if any(rel == b or (b.endswith("/") and rel.startswith(b)) for b in PLATFORM_BOUNDARY):
+            continue
+        # The domain and the application reach no platform at all (the layer check holds their imports); a path a
+        # person wrote, which they normalise in a value object, is text, not a native path.
+        slashes = place_of(_dotted)[1] not in ("domain", "application")
+        for node in ast.walk(tree):
+            line = getattr(node, "lineno", 0)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "open":
+                found.append(f"{rel}:{line} a raw open( — files.read_utf8 / write_utf8 / open_utf8 / open_raw")
+            elif isinstance(node, ast.Import) and any(a.name.split(".")[0] == "subprocess" for a in node.names):
+                found.append(f"{rel}:{line} the subprocess module — processes.run / start")
+            elif isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] == "subprocess" \
+                    and not node.level:
+                found.append(f"{rel}:{line} the subprocess module — processes.run / start")
+            elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) \
+                    and (node.value.id, node.attr) in PLATFORM_ATTRIBUTES:
+                found.append(f"{rel}:{line} {node.value.id}.{node.attr} — "
+                             f"{PLATFORM_ATTRIBUTES[(node.value.id, node.attr)]}")
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "dict" \
+                    and node.args and _environ(node.args[0]):
+                found.append(f"{rel}:{line} an environment built from os.environ — processes.child_environment")
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "copy" \
+                    and _environ(node.func.value):
+                found.append(f"{rel}:{line} an environment built from os.environ — processes.child_environment")
+            elif isinstance(node, ast.Dict) and any(k is None and _environ(v) for k, v in zip(node.keys, node.values)):
+                found.append(f"{rel}:{line} an environment built from os.environ — processes.child_environment")
+            elif isinstance(node, ast.keyword) and node.arg == "env" and _environ(node.value):
+                found.append(f"{rel}:{line} os.environ handed to a child — processes.child_environment")
+            elif slashes and _backslash_patch(node):
+                found.append(f"{rel}:{line} a path's backslashes replaced by hand — paths.posix")
+    return found
+
+
+def _backslash_patch(node):
+    """`<path>.replace("\\", "/")` — a native path turned into a name by hand."""
+    return isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "replace" \
+        and len(node.args) == 2 and all(isinstance(a, ast.Constant) for a in node.args) \
+        and [a.value for a in node.args] == ["\\", "/"]

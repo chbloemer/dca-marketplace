@@ -8,6 +8,7 @@ import dataclasses
 import os
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, findings_dir, PROJECT_FINDINGS
 from .story_layout import story_files, story_folder, story_id_of
@@ -280,8 +281,7 @@ def append_finding_rows(path: str, head: str, added: typing.Sequence[FindingsRow
         text = widen_findings(read_text(path).rstrip("\n")) + "\n"
     for n, row in enumerate(added, start=len(have) + 1):
         text += dataclasses.replace(row, n=str(n), status=row.status or OPEN_ROW.value).line() + "\n"
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(text)
+    write_utf8(path, text)
 
 
 def project_findings_path(name: str) -> str:

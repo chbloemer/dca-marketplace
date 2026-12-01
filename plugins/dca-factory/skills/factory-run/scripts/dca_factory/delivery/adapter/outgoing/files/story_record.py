@@ -15,6 +15,7 @@ from .story_layout import delivered_on, is_delivered, story_files, story_folder,
 from .....sharedkernel.adapter.outgoing.profile.profile_files import journals_under, evidence_dir, JOURNAL, place, read_profile, resolve_profile
 from .journal_files import append_event, fold_journal, Event, journal_path, read_events
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError, read_front_matter, read_text
+from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
 from ....application.status.texts import parse_time
 from .run_marks import verdict_in
 from .signals import journal_signal, latest_signal, plan_left_open, record_judge_signal
@@ -188,15 +189,13 @@ def ignore_journals_in(cwd: str, evidence: str) -> bool:
             return False
         at = lines.index(f"/{top}/*")
         lines[at + 1:at + 1] = [theme_line(top)]
-        with open(path, "w", encoding="utf-8", newline="") as handle:
-            handle.write("\n".join(lines) + "\n")
+        write_utf8(path, "\n".join(lines) + "\n")
         return True
     whole = [i for i, l in enumerate(lines) if l.strip().rstrip("/") in (f"/{top}", top)]
     if not whole:
         return False
     lines[whole[0]:whole[0] + 1] = wanted
-    with open(path, "w", encoding="utf-8", newline="") as handle:
-        handle.write("\n".join(lines) + "\n")
+    write_utf8(path, "\n".join(lines) + "\n")
     return True
 
 

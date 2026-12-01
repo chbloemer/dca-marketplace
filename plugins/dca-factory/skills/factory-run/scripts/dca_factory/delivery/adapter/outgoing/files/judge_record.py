@@ -12,6 +12,7 @@ import hashlib
 import os
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, place
 from .decision_record_files import decisions_store, read_decisions
@@ -132,8 +133,7 @@ def record_judge_round(runs: str, story_id: str) -> None:
     rounds = sum(1 for line in lines if line.startswith("- round "))
     lines.append(f"- round {rounds + 1} · {judge_round_line(runs, story_id)}")
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write("\n".join(lines) + "\n")
+    write_utf8(path, "\n".join(lines) + "\n")
 
 
 def record_outcomes(story_path: str, story_id: str, front: typing.Mapping[str, typing.Any], runs: str) -> int:

@@ -9,6 +9,7 @@ import os
 import sys
 import typing
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
+from .....sharedkernel.adapter.outgoing.platform.files import read_raw
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     shown)
 from ....application.requests.list_requests import ListRequestsQuery
@@ -68,8 +69,7 @@ def request_command(argv: typing.Sequence[str]) -> int:
     try:
         files = []
         for given in args.file:
-            with open(given, "rb") as handed:
-                files.append((os.path.basename(given), handed.read()))
+            files.append((os.path.basename(given), read_raw(given)))
     except OSError as error:
         print(f"factory: request refused — {error.filename}: {error.strerror}", file=sys.stderr)
         return 2

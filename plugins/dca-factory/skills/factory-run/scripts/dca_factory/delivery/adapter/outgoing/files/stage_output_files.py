@@ -8,6 +8,7 @@ import os
 import typing
 
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
+from .....sharedkernel.adapter.outgoing.platform.files import open_utf8
 from ....application.shared.stage_outputs import Output
 from ..tools.streams import follow_lines
 from .request_files import out_path
@@ -35,7 +36,7 @@ class StageOutputFiles(StageOutputs):
 
     def read(self, output: Output, offset: int) -> typing.Tuple[str, int]:
         try:
-            with open(output.path, encoding="utf-8", errors="replace") as handle:
+            with open_utf8(output.path, errors="replace") as handle:
                 handle.seek(offset)
                 text = handle.read()
                 return text, handle.tell()

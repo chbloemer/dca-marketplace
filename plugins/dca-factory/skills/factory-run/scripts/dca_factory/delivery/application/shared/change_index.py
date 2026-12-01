@@ -33,8 +33,3 @@ class ChangeIndex(OutputPort, typing.Protocol):
     def tree(self) -> str:
         """The index as a tree now."""
         ...
-
-    def detach(self) -> None:
-        """The commands that follow read no temporary index of the commit being made (`git commit -a`): a test that
-        runs git in a repository of its own would read this commit's index as its own."""
-        ...

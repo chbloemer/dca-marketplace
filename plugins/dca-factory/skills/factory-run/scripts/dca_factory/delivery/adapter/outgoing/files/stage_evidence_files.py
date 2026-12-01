@@ -19,6 +19,8 @@ from .hand_over_patterns import HAPPY_MARK, SELECTOR
 from ..pipeline.stage_rows import order_for, stage_windows, stage_files, all_stages
 from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
+from .....sharedkernel.adapter.outgoing.platform.files import read_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import first_folder, relative
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     evidence_dir, factory_home, HOME_VARIABLE, in_worktree, places_in, location, METHOD_PROFILE, place, read_flat, shown, unknown_profile_keys)
 from ....application.profile.profile_rules import perspectives_of
@@ -489,15 +491,14 @@ class StageEvidenceFiles(StageEvidence):
         method = read_flat(os.path.join(factory_home() or self._cwd, METHOD_PROFILE))
         suffixes = {str(method.get("input_port_suffix", "")).strip() or "InputPort", "UseCase"}
         try:
-            with open(os.path.join(self._cwd, test.value), encoding="utf-8") as handle:
-                return tuple(PortName(name) for name in mocked_ports(handle.read(), markers, suffixes))
+            return tuple(PortName(name) for name in mocked_ports(read_utf8(os.path.join(self._cwd, test.value)),
+                                                                 markers, suffixes))
         except (OSError, UnicodeDecodeError):
             return ()
 
     def test_source(self, test: Place) -> typing.Optional[TestSource]:
         try:
-            with open(os.path.join(self._cwd, test.value), encoding="utf-8") as handle:
-                return TestSource(handle.read())
+            return TestSource(read_utf8(os.path.join(self._cwd, test.value)))
         except (OSError, UnicodeDecodeError):
             return None
 
@@ -637,8 +638,7 @@ class StageEvidenceFiles(StageEvidence):
             if code:
                 lost.append(Place(rel))
                 continue
-            with open(full, encoding="utf-8", errors="replace") as handle:
-                now = meaningful_lines(handle.read(), rel)
+            now = meaningful_lines(read_utf8(full, errors="replace"), rel)
             was = meaningful_lines(before, rel)
             # Additions only: every line the test had is still there, in the same order, outside a comment — and no
             # added line switches it off.
@@ -744,7 +744,7 @@ class StageEvidenceFiles(StageEvidence):
             spec = place("spec")
             brought = spec_shapes()
         prefix = git(self._cwd, "rev-parse", "--show-prefix")[1].strip()
-        rel = os.path.relpath(spec, self._cwd)
+        rel = relative(spec, self._cwd)
         with tempfile.TemporaryDirectory() as folder:
             archive = os.path.join(folder, "spec.tar")
             code, _out = git(self._cwd, "archive", "--format=tar", "-o", archive, base, "--", prefix + rel)
@@ -756,7 +756,7 @@ class StageEvidenceFiles(StageEvidence):
                 before = spec_shapes()
         # A main line broken in a context the story does not touch is no concern of this story's.
         code, names = git(self._cwd, "diff", "--name-only", base, "--", rel)
-        touched = {os.path.relpath(os.path.join(self._cwd, name[len(prefix):]), spec).split(os.sep)[0]
+        touched = {first_folder(relative(os.path.join(self._cwd, name[len(prefix):]), spec))
                    for name in names.splitlines() if name.strip()} if code == 0 else set()
         return SpecShape(tuple(Detail(p) for p in before if p.split("/", 1)[0] in touched),
                          tuple(Detail(p) for p in brought if p not in set(before)))
@@ -1019,9 +1019,8 @@ class StageEvidenceFiles(StageEvidence):
             full = os.path.join(cwd, rel.strip())
             if rel.strip() and os.path.isfile(full):
                 with contextlib.suppress(OSError, UnicodeDecodeError):
-                    with open(full, encoding="utf-8") as handle:
-                        if CONFLICT_MARKER.search(handle.read()):
-                            marked.append(Place(rel.strip()))
+                    if CONFLICT_MARKER.search(read_utf8(full)):
+                        marked.append(Place(rel.strip()))
         tip = git(cwd, "rev-parse", target)[1].strip()
         parent = git(cwd, "rev-parse", "HEAD~1")[1].strip() if git(cwd, "rev-parse", "HEAD")[1].strip() != tip else tip
         moved = bool(tip and parent and tip != parent)

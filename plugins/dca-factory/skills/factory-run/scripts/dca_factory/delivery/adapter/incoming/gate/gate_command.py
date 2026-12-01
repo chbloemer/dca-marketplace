@@ -67,12 +67,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
 import sys
 import typing
 
 from .....contract import CONTRACT, VERSION
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
+from .....sharedkernel.adapter.outgoing.platform.processes import child_environment, inherited, run
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     location, place, PROFILE_FILE, read_profile, resolve_profile, set_places)
 from ....application.delivery.check_stage import Verdict
@@ -226,8 +226,9 @@ def hand_over_to_cli(argv: typing.Sequence[str]) -> int:
         print(f"gate:fail cli — {' '.join(a for a in argv if a in MOVED_TO_CLI)} moved to factory-cli.py, "
               f"which is not beside this gate; 'factory.sh update' puts it there", file=sys.stderr)
         return 2
-    completed = subprocess.run([sys.executable, cli, *argv])
-    return completed.returncode
+    # the same call in another process: inside a commit hook it reads the commit's index as this one does
+    return run([sys.executable, cli, *argv], env=child_environment(inherited("GIT_INDEX_FILE")), stdout="inherit",
+               stderr="inherit").code
 
 
 @decides(

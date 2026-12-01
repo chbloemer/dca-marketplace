@@ -16,6 +16,7 @@ from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_di
 from .repository import git, git_blob
 from ..files.decision_record_files import reaching
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
+from .....sharedkernel.adapter.outgoing.platform.files import read_utf8
 from ..claims.remote_claims import claim_config_here, remote_main
 from ..files.run_marks import write_mark
 from ..files.design_files import ASSERTION_STATEMENT
@@ -197,8 +198,7 @@ def _main_tests_lost(cwd: str, runs: str, story_id: str,
         if not os.path.isfile(full):
             lost.append((rel, ["(the file is gone)"]))
             continue
-        with open(full, encoding="utf-8", errors="replace") as handle:
-            now = [l.strip() for l in meaningful_lines(handle.read(), rel)]
+        now = [l.strip() for l in meaningful_lines(read_utf8(full, errors="replace"), rel)]
         left = collections.Counter(now)
         missing = []
         for wanted in added:

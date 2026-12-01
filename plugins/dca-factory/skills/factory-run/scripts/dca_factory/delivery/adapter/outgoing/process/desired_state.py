@@ -14,6 +14,8 @@ import enum
 import os
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import read_utf8, write_utf8
+
 
 class StopAsked(enum.Enum):
     STAGE = "down"          #: after the running stage
@@ -27,8 +29,7 @@ MARKS = tuple(mode.value for mode in StopAsked)
 def stop_record(path: str, owner: str = "") -> typing.Optional[StopAsked]:
     """What the stop record at <path> asks of the worker <owner>; None where there is none or it is another's."""
     try:
-        with open(path, encoding="utf-8") as handle:
-            words = handle.read().split()
+        words = read_utf8(path).split()
     except OSError:
         return None
     if owner and "for" in words and words.index("for") + 1 < len(words) and words[words.index("for") + 1] != owner:
@@ -40,15 +41,13 @@ def stop_record(path: str, owner: str = "") -> typing.Optional[StopAsked]:
 
 def write_stop(path: str, asked: StopAsked, by: str, at: str, owner: str) -> None:
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(f"{asked.value} by {by} at {at}" + (f" for {owner}" if owner else "") + "\n")
+    write_utf8(path, f"{asked.value} by {by} at {at}" + (f" for {owner}" if owner else "") + "\n")
 
 
 def verbs_record(path: str) -> bool:
     """Whether the stop record is one a verb wrote — a hand's `touch` is the person's, and stays."""
     try:
-        with open(path, encoding="utf-8") as handle:
-            words = handle.read().split()
+        words = read_utf8(path).split()
     except OSError:
         return False
     return bool(words) and words[0] in MARKS
@@ -70,8 +69,7 @@ def backlog_on(path: str) -> bool:
 def switch_backlog(path: str, on: bool, by: str = "", at: str = "") -> None:
     if on:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        with open(path, "w", encoding="utf-8") as handle:
-            handle.write(f"on by {by} at {at}\n")
+        write_utf8(path, f"on by {by} at {at}\n")
     else:
         with contextlib.suppress(OSError):
             os.remove(path)

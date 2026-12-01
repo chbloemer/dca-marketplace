@@ -15,6 +15,7 @@ import os
 import typing
 
 from ..markdown.front_matter import read_text
+from ..platform import paths
 from ....application.profile import Profile
 from ....application.profile_source import ProfileSource
 
@@ -74,9 +75,9 @@ def method_layer(method: typing.Mapping[str, typing.Any]) -> typing.Dict[str, st
     """What the method's configuration gives the factory's profile: a place for every key it names, or that its
     `root:` moves — and `architecture:` from its `verify_command:`. The factory's profile wins over each."""
     layer: typing.Dict[str, str] = {}
-    root = str(method.get("root", "")).strip().replace("\\", "/")
+    root = paths.posix(str(method.get("root", "")).strip())
     for method_key, factory_key, under in METHOD_PLACES:
-        own = str(method.get(method_key, "")).strip().replace("\\", "/")
+        own = paths.posix(str(method.get(method_key, "")).strip())
         if own:
             layer[factory_key] = own
         elif root:
@@ -126,9 +127,9 @@ def set_places(profile: typing.Mapping[str, typing.Any], **given: typing.Any) ->
     RELEASE["release"] = str(profile.get("release") or "").strip().lower()
     home = factory_home() if in_worktree() else None
     for key in DEFAULTS:
-        relative = str(given.get(key) or "").strip().replace("\\", "/") or location(profile, key)
+        relative = paths.posix(str(given.get(key) or "").strip()) or location(profile, key)
         PLACES_REL[key] = relative
-        PLACES[key] = os.path.join(home, relative).replace("\\", "/") if home and not os.path.isabs(relative) \
+        PLACES[key] = paths.posix_join(home, relative) if home and not os.path.isabs(relative) \
             else relative
 
 
@@ -199,7 +200,7 @@ EVIDENCE = "evidence"
 def evidence_rel() -> str:
     """The evidence folder relative to the project: beside the run folder."""
     runs = (PLACES_REL.get("runs") or DEFAULTS["runs"]).rstrip("/")
-    return os.path.join(os.path.dirname(runs) or ".dca-factory", EVIDENCE).replace("\\", "/")
+    return paths.posix_join(os.path.dirname(runs) or ".dca-factory", EVIDENCE)
 
 
 def evidence_dir(runs: str, story_id: typing.Optional[str] = None) -> str:
@@ -362,7 +363,7 @@ def findings_dir() -> str:
 def findings_rel() -> str:
     """The project's findings folder relative to the project, as the profile places the epics."""
     epics = (PLACES_REL.get("epics") or DEFAULTS["epics"]).rstrip("/")
-    return os.path.join(os.path.dirname(epics) or ".", PROJECT_FINDINGS).replace("\\", "/")
+    return paths.posix_join(os.path.dirname(epics) or ".", PROJECT_FINDINGS)
 
 
 def shown(path: str) -> str:
@@ -371,14 +372,14 @@ def shown(path: str) -> str:
     home = factory_home()
     if home and in_worktree():
         absolute, here = os.path.abspath(path), os.path.abspath(os.getcwd())
-        if absolute.startswith(home + os.sep) and not absolute.startswith(here + os.sep):
-            return os.path.relpath(absolute, home).replace(os.sep, "/")
-    return os.path.relpath(path).replace(os.sep, "/")
+        if paths.below(absolute, home) and not paths.below(absolute, here):
+            return paths.relative(absolute, home)
+    return paths.relative(path)
 
 
 def location(profile: typing.Mapping[str, typing.Any], key: str) -> str:
     """Where the profile puts one part of the project description, or its default under `product/`."""
-    return str(profile.get(key, "")).strip().replace("\\", "/") or DEFAULTS[key]
+    return paths.posix(str(profile.get(key, "")).strip()) or DEFAULTS[key]
 
 
 def resolve_profile(given: typing.Optional[str], cwd: str) -> typing.Optional[str]:

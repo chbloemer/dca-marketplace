@@ -6,10 +6,10 @@ from __future__ import annotations
 
 import os
 import re
-import subprocess
 import typing
 
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
+from .....sharedkernel.adapter.outgoing.platform.processes import run
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
 
 #: A line shorter than this says too little to be a repeat worth lifting (a brace, `Ok(())`, a short import).
@@ -26,16 +26,14 @@ def added_lines(cwd: str, base: str) -> typing.List[typing.Tuple[str, str]]:
     """(path, line) of every line the change added since <base>: the tracked files' diff and the untracked files
     whole."""
     found: typing.List[typing.Tuple[str, str]] = []
-    done = subprocess.run(["git", "diff", "--unified=0", "--no-color", base, "--"], cwd=cwd, capture_output=True,
-                          text=True, encoding="utf-8", errors="replace")
+    done = run(["git", "diff", "--unified=0", "--no-color", base, "--"], cwd)
     path = ""
-    for line in done.stdout.splitlines():
+    for line in done.out.splitlines():
         if line.startswith("+++ "):
             path = line[6:] if line.startswith("+++ b/") else ""
         elif line.startswith("+") and not line.startswith("+++") and path:
             found.append((path, line[1:]))
-    others = subprocess.run(["git", "ls-files", "--others", "--exclude-standard"], cwd=cwd, capture_output=True,
-                            text=True, encoding="utf-8", errors="replace").stdout.splitlines()
+    others = run(["git", "ls-files", "--others", "--exclude-standard"], cwd).out.splitlines()
     for rel in others:
         if rel.startswith(".dca-factory/"):
             continue
@@ -51,9 +49,7 @@ def repeats(cwd: str, runs: str, story_id: str) -> typing.List[typing.Tuple[str,
     or once in it beside a copy that already stood —, the most frequent first."""
     base_file = os.path.join(evidence_dir(runs, story_id), "base-tree")
     base = read_text(base_file).strip() if os.path.isfile(base_file) else "HEAD"
-    untracked = set(subprocess.run(["git", "ls-files", "--others", "--exclude-standard"], cwd=cwd,
-                                   capture_output=True, text=True, encoding="utf-8",
-                                   errors="replace").stdout.splitlines())
+    untracked = set(run(["git", "ls-files", "--others", "--exclude-standard"], cwd).out.splitlines())
     added: typing.Dict[str, typing.List[str]] = {}
     for path, line in added_lines(cwd, base if base and base != "none" else "HEAD"):
         said = line.strip()
@@ -78,10 +74,9 @@ def tracked_places(cwd: str, lines: typing.Sequence[str]) -> typing.Dict[str, ty
     if not lines:
         return found
     wanted = set(lines)
-    done = subprocess.run(["git", "grep", "-F", "-I", "--no-color", "--null", "-H", "-f", "-", "--", "."],
-                          cwd=cwd, input="\n".join(lines) + "\n", capture_output=True, text=True, encoding="utf-8",
-                          errors="replace")
-    for row in done.stdout.splitlines():
+    done = run(["git", "grep", "-F", "-I", "--no-color", "--null", "-H", "-f", "-", "--", "."], cwd,
+               input="\n".join(lines) + "\n")
+    for row in done.out.splitlines():
         path, _, text = row.partition("\0")
         said = text.strip()
         if said in wanted and not path.startswith(".dca-factory/"):

@@ -7,6 +7,7 @@ import os
 import re
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from .....sharedkernel.adapter.outgoing.profile.profile_files import location, profile_of
 from .....sharedkernel.application.profile import Profile
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
@@ -27,7 +28,7 @@ class DescriptionFiles(DescriptionStore):
         return cls(cwd, profile_of(cwd))
 
     def path(self, part: Part) -> str:
-        return str(location(self._profile, part.value)).replace(os.sep, "/")
+        return posix(str(location(self._profile, part.value)))
 
     def named(self, part: Part) -> str:
         return str(self._profile.get(part.value, "")).strip()

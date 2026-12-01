@@ -17,6 +17,8 @@ from .hand_over_patterns import MAPPING_ROW, SELECTOR
 from ..pipeline.stage_rows import stage_named, stage_files, stage_order
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, place, read_profile, resolve_profile
+from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from .....spec.api import derived, placement_lines, story_entries
 from ....domain.service.design_checks import CLAUSES_MARKER, INVARIANTS_MARKER
 from ....domain.service.test_checks import HANDOVER_BUDGET
@@ -61,7 +63,7 @@ def contract_body(stage: str, runs: str) -> typing.Optional[str]:
     path rule, the section names — taken from the constants the checks read, so the two cannot drift apart
     without this text changing with them."""
     folder = f"{runs}/<story>"
-    evidence = f"{evidence_dir(runs)}/<story>".replace(os.sep, "/")
+    evidence = posix(f"{evidence_dir(runs)}/<story>")
     if stage == stage_of(Role.PLANS):
         return f"""{CONTRACT_HEAD}
 
@@ -275,8 +277,7 @@ def files_list(runs: str, story_id: str, stage: str, cwd: str = ".") -> int:
     os.makedirs(folder, exist_ok=True)
     if not os.path.isfile(target):
         rows = "\n".join(row.format(path=path) for path in changed)
-        with open(target, "w", encoding="utf-8") as handle:
-            handle.write(brief_line(runs, story_id, stage) + FILES_SKELETONS[stage].format(story=story_id, rows=rows))
+        write_utf8(target, brief_line(runs, story_id, stage) + FILES_SKELETONS[stage].format(story=story_id, rows=rows))
         print(f"factory: {runs}/{story_id}/{stage_files()[stage]} — the skeleton with {len(changed)} path(s) under `{heading}`")
         return 0
     already = listed_files(target) or set()
@@ -297,8 +298,7 @@ def files_list(runs: str, story_id: str, stage: str, cwd: str = ".") -> int:
         if header and not any(line.lstrip().startswith("|") for line in body):
             body += header.split("\n")
         lines = lines[:start + 1] + body + addition + [""] + lines[end:]
-    with open(target, "w", encoding="utf-8") as handle:
-        handle.write("\n".join(lines).rstrip("\n") + "\n")
+    write_utf8(target, "\n".join(lines).rstrip("\n") + "\n")
     print(f"factory: {runs}/{story_id}/{stage_files()[stage]} — {len(missing)} path(s) added under `{heading}`")
     return 0
 
@@ -344,8 +344,7 @@ def clauses_skeleton(runs: str, story_id: str, cwd: str = ".") -> None:
             end -= 1
         lines = lines[:end] + rows + lines[end:]
         text = "\n".join(lines).rstrip("\n") + "\n"
-    with open(target, "w", encoding="utf-8") as handle:
-        handle.write(text)
+    write_utf8(target, text)
     print(f"factory: {runs}/{story_id}/tests.md — {len(rows)} clause row(s) under `## Clauses`; fill in each "
           "`<File>:<line>` and level (unit, port, adapter, e2e)")
 
@@ -376,8 +375,7 @@ def invariants_skeleton(runs: str, story_id: str) -> None:
             end -= 1
         lines = lines[:end] + rows + lines[end:]
         text = "\n".join(lines).rstrip("\n") + "\n"
-    with open(target, "w", encoding="utf-8") as handle:
-        handle.write(text)
+    write_utf8(target, text)
     if dropped:
         print(f"factory: {runs}/{story_id}/tests.md — {dropped} invariant row(s) the plan no longer holds dropped")
     if rows:
@@ -451,10 +449,9 @@ def plan_skeleton(runs: str, story_id: str, cwd: str = ".") -> int:
         return 1
     if story_kind(read_front_matter(story_path)[0]) == "task":
         os.makedirs(folder, exist_ok=True)
-        with open(target, "w", encoding="utf-8") as handle:
-            handle.write(brief_line(runs, story_id, stage_of(Role.PLANS))
-                         + TASK_PLAN_SKELETON.format(story=story_id, source=source_word(story_path),
-                                                     facts=facts_block(cwd, read_front_matter(story_path)[0])))
+        write_utf8(target, brief_line(runs, story_id, stage_of(Role.PLANS))
+                     + TASK_PLAN_SKELETON.format(story=story_id, source=source_word(story_path),
+                                                 facts=facts_block(cwd, read_front_matter(story_path)[0])))
         print(f"factory: {runs}/{story_id}/plan.md — a task's skeleton: no criteria; a spec delta only of moves")
         return 0
     rows = "\n".join(f"- {key}  →  level: " for key, _text in criteria)
@@ -470,10 +467,9 @@ def plan_skeleton(runs: str, story_id: str, cwd: str = ".") -> int:
     if target_spec and not journeys_hold(front):
         delta = "\n".join([line for line in (delta,) if line] + placement_lines(story, held, feature, features))
     os.makedirs(folder, exist_ok=True)
-    with open(target, "w", encoding="utf-8") as handle:
-        handle.write(brief_line(runs, story_id, stage_of(Role.PLANS))
-                     + PLAN_SKELETON.format(story=story_id, rows=rows, delta=delta, source=source_word(story_path),
-                                          facts=facts_block(cwd, front)))
+    write_utf8(target, brief_line(runs, story_id, stage_of(Role.PLANS))
+                 + PLAN_SKELETON.format(story=story_id, rows=rows, delta=delta, source=source_word(story_path),
+                                      facts=facts_block(cwd, front)))
     print(f"factory: {runs}/{story_id}/plan.md — the skeleton with {len(criteria)} criterion key(s) under `## Acceptance criteria`")
     return 0
 
@@ -513,14 +509,12 @@ def document_skeleton(runs: str, story_id: str, cwd: str = ".") -> int:
         for proposal in plan_proposals(read_text(plan_file), contract_of(read_profile(resolve_profile(None, cwd)))).proposals:
             glossary_rows += f"| {proposal.term} | {proposal.context or context} | added | `{runs}/{story_id}/plan.md` `## Glossary proposals` |\n"
     os.makedirs(folder, exist_ok=True)
-    with open(target, "w", encoding="utf-8") as handle:
-        handle.write(brief_line(runs, story_id, stage_of(Role.DELIVERS)) + f"# Document — {story_id}\n\n## Glossary\n| Term | Context | Added or changed | Definition source |\n"
-                     f"|---|---|---|---|\n{glossary_rows}\n## Documents updated\n| File | What changed | Verified by |\n|---|---|---|\n\n"
-                     "## Not documented\n\n## Paths\n"
-                     "The files this story changed and the run's files, as they resolve from the project root — cite them in "
-                     "exactly this form (with `:<line>` where a line matters); the pipeline wrote this list, leave it in place.\n")
-        for path in paths:
-            handle.write(f"- `{path}`\n")
+    write_utf8(target, brief_line(runs, story_id, stage_of(Role.DELIVERS)) + f"# Document — {story_id}\n\n## Glossary\n| Term | Context | Added or changed | Definition source |\n"
+               f"|---|---|---|---|\n{glossary_rows}\n## Documents updated\n| File | What changed | Verified by |\n|---|---|---|\n\n"
+               "## Not documented\n\n## Paths\n"
+               "The files this story changed and the run's files, as they resolve from the project root — cite them in "
+               "exactly this form (with `:<line>` where a line matters); the pipeline wrote this list, leave it in place.\n"
+               + "".join(f"- `{path}`\n" for path in paths))
     terms = glossary_rows.count("\n")
     print(f"factory: {runs}/{story_id}/document.md — the skeleton with {len(paths)} path(s) under `## Paths`"
           + (f" and {terms} proposed term(s) under `## Glossary`" if terms else ""))

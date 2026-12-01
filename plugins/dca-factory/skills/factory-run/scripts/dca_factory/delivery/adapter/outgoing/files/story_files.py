@@ -15,6 +15,7 @@ from .....sharedkernel.adapter.outgoing.profile.profile_files import place, rele
 from ....domain.model.story_words import Place
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError, MarkdownError, read_front_matter, read_text
 from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
+from .....sharedkernel.adapter.outgoing.platform.files import read_utf8_kept, write_utf8
 from .owned_files import write_story_fields
 from ....application.shared.requests import ID_WORD
 from ....application.shared.story_repository import StoryNotFound
@@ -37,10 +38,8 @@ def status_of(value: typing.Any) -> StoryStatus:
 
 def add_assumption(path: str, line: str) -> None:
     """One line at the end of the story's `## Assumptions` — the section added where the story has none."""
-    with open(path, encoding="utf-8", newline="") as handle:
-        text = handle.read()
-    newline = "\r\n" if "\r\n" in text else "\n"
-    lines = text.split(newline)
+    kept = read_utf8_kept(path)
+    lines = kept.text.split("\n")
     while lines and not lines[-1]:
         lines.pop()
     head = next((i for i, l in enumerate(lines) if l.strip().lower().startswith("## assumptions")), None)
@@ -51,18 +50,15 @@ def add_assumption(path: str, line: str) -> None:
         while end > head + 1 and not lines[end - 1].strip():
             end -= 1
         lines.insert(end, line)
-    write_atomic(path, newline.join(lines) + newline)
+    write_atomic(path, "\n".join(lines) + "\n", newline=kept.newline)
 
 
 def cut_scenarios(path: str, keys: typing.Collection[str]) -> None:
     """The story at <path> without the scenarios <keys> — a rule left without one goes with them —, its line endings
     kept."""
-    with open(path, encoding="utf-8", newline="") as handle:
-        text = handle.read()
-    newline = "\r\n" if "\r\n" in text else "\n"
-    rest, _moved = split_off(text.split(newline), keys)
-    with open(path, "w", encoding="utf-8", newline="") as handle:
-        handle.write(newline.join(rest))
+    kept = read_utf8_kept(path)
+    rest, _moved = split_off(kept.text.split("\n"), keys)
+    write_utf8(path, "\n".join(rest), newline=kept.newline)
 
 
 def names_story(word: str) -> bool:
@@ -119,10 +115,8 @@ class StoryFiles(StoryRepository):
         its rules with them."""
         source_path = self.path_of(source)
         front, _body = read_front_matter(source_path)
-        with open(source_path, encoding="utf-8", newline="") as handle:
-            text = handle.read()
-        newline = "\r\n" if "\r\n" in text else "\n"
-        _rest, moved = split_off(text.split(newline), {k.value for k in aggregate.content.criteria})
+        kept = read_utf8_kept(source_path)
+        _rest, moved = split_off(kept.text.split("\n"), {k.value for k in aggregate.content.criteria})
         title = str(front.get("title") or source.value).strip()
         fields = [f"id: {aggregate.id.value}"] + [f"{k}: {front[k]}" for k in ("epic", "context", "feature")
                                                    if front.get(k)] + [
@@ -134,8 +128,8 @@ class StoryFiles(StoryRepository):
                 "## Assumptions", "", *[a.value for a in aggregate.assumptions], ""]
         folder = os.path.join(os.path.dirname(os.path.dirname(source_path)), aggregate.id.value)
         os.makedirs(folder, exist_ok=True)
-        with open(os.path.join(folder, STORY_FILE), "w", encoding="utf-8", newline="") as handle:
-            handle.write(newline.join(re.sub(r"\s*\(happy path\)\s*$", "", line) for line in body))
+        write_utf8(os.path.join(folder, STORY_FILE), "\n".join(re.sub(r"\s*\(happy path\)\s*$", "", line) for line in body),
+                   newline=kept.newline)
         return aggregate
 
     @staticmethod

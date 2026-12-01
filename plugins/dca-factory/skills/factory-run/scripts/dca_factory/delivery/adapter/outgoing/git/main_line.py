@@ -5,19 +5,21 @@ from __future__ import annotations
 import os
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.paths import relative
 from .....sharedkernel.adapter.outgoing.profile.profile_files import place
 from ....application.shared.backlog_changes import Committed
 from ....application.shared.main_line_lock import MainLineHeld
+from .checkout import checkout_of
 from .main_line_lock import MainLineLockFolder, lock_path
 from .repository import git, git_identity
 
 
 def main_checkout(root: str) -> str:
     """The main checkout <root> belongs to — itself, or the one whose worktree it is."""
-    common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    if common[0] != 0 or not common[1].strip():
+    checkout = checkout_of(root)
+    if checkout is None:
         return root
-    folder = common[1].strip()
+    folder = checkout.common_dir
     return os.path.dirname(folder) if os.path.basename(folder) == ".git" else root
 
 
@@ -32,13 +34,13 @@ def commit_on_main_line(home: str, paths: typing.Sequence[str], message: str) ->
     hold up a person's commit until a delivery took it. Whatever else the checkout holds, staged or not, stays as it
     is. No head and no refusal where nothing was committed because there was nothing to commit (no repository,
     nothing changed); a refusal where git refused or the lock stayed with another writer."""
-    top = git(home, "rev-parse", "--show-toplevel")
-    if top[0] != 0:
+    checkout = checkout_of(home)
+    if checkout is None:
         return Committed("", "")
-    root = top[1].strip()
+    root = checkout.top
     rels = []
     for path in dict.fromkeys(paths):
-        rel = os.path.relpath(os.path.realpath(path), os.path.realpath(root)).replace("\\", "/")
+        rel = relative(os.path.realpath(path), os.path.realpath(root))
         if not rel.startswith("../") and (os.path.exists(os.path.join(root, rel)) or git(root, "ls-files", "--", rel)[1]):
             rels.append(rel)
     if not rels:

@@ -10,6 +10,9 @@ import time
 import typing
 
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
+from .....sharedkernel.adapter.outgoing.platform.files import read_raw
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
+from .....sharedkernel.adapter.outgoing.platform.processes import child_environment, inherited
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     DEFAULTS, evidence_rel, findings_rel, PLACES_REL, read_profile)
 from ....domain.model.change import ImplementationReports, ParityFacts, ParityScenario, Snapshot
@@ -32,7 +35,7 @@ def pipeline_owned() -> typing.Callable[[str], bool]:
     run folder or the evidence beside it, as the profile places them."""
     runs = (PLACES_REL.get("runs") or DEFAULTS["runs"]).strip("/")
     prefixes = tuple(dict.fromkeys(folder + "/" for folder in (".dca-factory", runs, evidence_rel()) if folder))
-    return lambda path: path.replace("\\", "/").startswith(prefixes)
+    return lambda path: posix(path).startswith(prefixes)
 
 
 #: Where an install or an update writes its copies: the pipeline itself, its commit hook and the agent tools' skill
@@ -43,7 +46,7 @@ INSTALL_PLACES = (PIPELINE_DIR, ".githooks/pre-commit", ".githooks/reference-tra
 
 def installed(path: str) -> bool:
     """Whether a path is a copy the pipeline's install wrote: nothing the project builds, runs or tests."""
-    return path.replace("\\", "/").startswith(INSTALL_PLACES)
+    return posix(path).startswith(INSTALL_PLACES)
 
 
 def rel(key: str) -> str:
@@ -72,7 +75,7 @@ def people_places() -> typing.Tuple[typing.Tuple[str, ...], typing.Set[str], typ
 
 def in_places(path: str, places: Places) -> bool:
     """Whether a path lies in (folders, files[, never])."""
-    path = path.replace("\\", "/")
+    path = posix(path)
     folders, files, never = (tuple(places) + ((),))[:3]
     return bool((path in files or path.startswith(folders)) and not (never and path.startswith(never)))
 
@@ -131,8 +134,7 @@ def parity_facts(config_path: str) -> ParityFacts:
     contract = os.path.join(base, config.get("scenarios", ""))
     if not config.get("scenarios") or not os.path.isfile(contract):
         raise GateError(f"{config_path}: `scenarios:` names no readable contract ({contract})")
-    with open(contract, "rb") as handle:
-        digest = hashlib.sha256(handle.read()).hexdigest()[:12]
+    digest = hashlib.sha256(read_raw(contract)).hexdigest()[:12]
     scenarios = tuple(ParityScenario(Detail(s["id"]), Detail(s["title"]),
                                      s["runs"].strip().lower() == "always")
                       for s in read_scenarios(contract))
@@ -150,11 +152,12 @@ def parity_facts(config_path: str) -> ParityFacts:
 
 
 class ChangeIndexFiles(ChangeIndex):
-    """The index and the working tree of the project <cwd>, as git holds them."""
+    """The index and the working tree of the project <cwd>, as git holds them — inside a commit hook the index of the
+    commit being made (its `GIT_INDEX_FILE`, passed on to these git calls alone; no other child inherits it)."""
 
     def __init__(self, cwd: str) -> None:
         self._cwd = cwd
-        self._env = dict(os.environ)
+        self._env = child_environment(inherited("GIT_INDEX_FILE"))
 
     def backlog_paths(self) -> typing.Optional[typing.List[str]]:
         return backlog_paths(self._cwd, self._env)
@@ -171,9 +174,6 @@ class ChangeIndexFiles(ChangeIndex):
 
     def tree(self) -> str:
         return git(self._cwd, "write-tree", env=self._env)[1]
-
-    def detach(self) -> None:
-        os.environ.pop("GIT_INDEX_FILE", None)
 
 
 class ParityReportFiles(ParityReports):

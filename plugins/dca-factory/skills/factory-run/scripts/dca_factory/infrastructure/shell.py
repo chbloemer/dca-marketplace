@@ -8,7 +8,6 @@ from __future__ import annotations
 import contextlib
 import io
 import os
-import subprocess
 import sys
 import traceback
 import typing
@@ -16,6 +15,8 @@ import typing
 from ..delivery.adapter.incoming.shell.shell_root import Captured
 from ..delivery.adapter.outgoing.files.pipeline_digest import GATE_FILES, hashing, pipeline_digest
 from ..delivery.adapter.outgoing.tools.agents import TOOLS
+from ..sharedkernel.adapter.outgoing.platform.files import read_utf8
+from ..sharedkernel.adapter.outgoing.platform.processes import child_environment, inherited, run
 from ..sharedkernel.adapter.outgoing.profile.profile_files import (
     kept_places, place, read_profile, resolve_profile, set_places)
 
@@ -37,6 +38,12 @@ def main(argv: typing.Sequence[str]) -> int:
     from ..delivery.adapter.incoming.shell import shell_command
     shell_command.wire(ShellCall(argv[0] if argv else os.path.basename(sys.executable)))
     return shell_command.main(list(argv[1:]))
+
+
+def gate_environment() -> typing.Dict[str, str]:
+    """The environment the gate runs in as a process of its own: this one's, and inside a commit hook the index of
+    the commit being made — the gate's change check reads that commit (`ChangeIndexFiles`)."""
+    return child_environment(inherited("GIT_INDEX_FILE"))
 
 
 def entered(entry: Entry, argv: typing.Sequence[str], program: str) -> int:
@@ -119,15 +126,14 @@ class ShellCall:
         if self.gate_here():
             return entered(gate_entry, argv, GATE)
         sys.stdout.flush()
-        return subprocess.run([sys.executable, GATE, *argv]).returncode
+        return run([sys.executable, GATE, *argv], env=gate_environment(), stdout="inherit", stderr="inherit").code
 
     def gate_merged(self, argv: typing.Sequence[str]) -> typing.Tuple[int, str]:
         if self.gate_here():
             code, out, _said = kept(gate_entry, argv, GATE, merged=True)
             return code, out
-        done = subprocess.run([sys.executable, GATE, *argv], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              text=True, encoding="utf-8", errors="replace")
-        return done.returncode, done.stdout
+        done = run([sys.executable, GATE, *argv], env=gate_environment(), stderr="stdout")
+        return done.code, done.out
 
     def run(self, argv: typing.Sequence[str]) -> int:
         return entered(cli_entry, argv, self.cli_program)
@@ -160,8 +166,7 @@ class ShellCall:
     def runner_header(self) -> typing.List[str]:
         """Line 2 to the line before `# FACTORY_TOOL_CMD`, as the script's usage always printed it."""
         try:
-            with open(os.path.join(SCRIPTS, "factory.sh"), encoding="utf-8") as handle:
-                lines = handle.read().splitlines()
+            lines = read_utf8(os.path.join(SCRIPTS, "factory.sh")).splitlines()
         except OSError:
             return []
         shown: typing.List[str] = []

@@ -6,9 +6,10 @@ from __future__ import annotations
 import dataclasses
 import os
 import re
-import subprocess
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.paths import relative
+from .....sharedkernel.adapter.outgoing.platform.processes import run
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .....sharedkernel.adapter.outgoing.profile.profile_files import findings_dir, place
 from ....application.shared.finding_classes import ClassFill, UnclassedFindings
@@ -85,9 +86,8 @@ class FindingClassFiles(UnclassedFindings, ClassFill):
         return Count(sum(1 for path in findings_files(self._cwd) for row in findings_rows(path) if not classed(row)))
 
     def _head(self, path: str) -> typing.Optional[str]:
-        relative = os.path.relpath(os.path.join(self._cwd, path), self._cwd)
-        done = subprocess.run(["git", "show", f"HEAD:./{relative}"], cwd=self._cwd, capture_output=True)
-        return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
+        done = run(["git", "show", f"HEAD:./{relative(os.path.join(self._cwd, path), self._cwd)}"], self._cwd)
+        return done.out if done.code == 0 else None
 
     def refused(self, paths: typing.Sequence[str]) -> typing.Optional[Detail]:
         for path in paths:
@@ -104,4 +104,4 @@ class FindingClassFiles(UnclassedFindings, ClassFill):
 
     def restore(self, paths: typing.Sequence[str]) -> None:
         for path in paths:
-            subprocess.run(["git", "checkout", "HEAD", "--", path], cwd=self._cwd, capture_output=True)
+            run(["git", "checkout", "HEAD", "--", path], self._cwd)

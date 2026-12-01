@@ -22,7 +22,6 @@ import re
 import secrets
 import shutil
 import socket
-import subprocess
 import sys
 import threading
 import time
@@ -63,6 +62,10 @@ from ..files.snapshots import Edge
 from ..files.verdicts import hand_over_reads, inputs_digest, reads_field, standing_pass
 from ..tools.tool_choice import ToolChoice
 from ..tools.tool_processes import err, exit_field, flush, ToolProcesses, utc
+from .....sharedkernel.adapter.outgoing.platform.files import append_utf8, open_utf8, read_raw, unix_lines, write_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import at_or_below, posix, posix_join
+from .....sharedkernel.adapter.outgoing.platform.processes import (
+    DEVNULL, PIPE, STDOUT, Process, child_environment, run as run_process, start as start_process, which)
 from ....application.shared.run_stop import DOWN_EXIT, Stopped
 from ....domain.model.stage import StageName, StageText, Window
 from ....domain.model.story_words import Place
@@ -174,7 +177,7 @@ class Run(ProfileSource):
         self.runs = runs
         absolute = os.path.isabs(runs) or re.match(r"^[A-Za-z]:", runs)
         parent = os.path.dirname(runs) if absolute else os.path.join(home, os.path.dirname(runs))
-        self.stop_file = os.path.join(parent, "stop").replace("\\", "/") if absolute else f"{home}/{os.path.dirname(runs)}/stop"
+        self.stop_file = posix_join(parent, "stop") if absolute else f"{home}/{os.path.dirname(runs)}/stop"
         # `up` lays it, `down` takes it away: while it is there the worker takes the backlog's stories (WP-177)
         self.backlog_file = os.path.join(os.path.dirname(self.stop_file), "backlog")
         self.lock_dir = f"{os.path.dirname(runs)}/integrate.lock" if absolute else f"{home}/{os.path.dirname(runs)}/integrate.lock"
@@ -227,7 +230,7 @@ class Run(ProfileSource):
         return self._cases
 
     # --- processes -----------------------------------------------------------------------------------------
-    def wait(self, process: "subprocess.Popen[bytes]", timeout: typing.Optional[float] = None) -> int:
+    def wait(self, process: "Process[bytes]", timeout: typing.Optional[float] = None) -> int:
         return process.wait(timeout=timeout)
 
     def checkpoint(self) -> None:
@@ -244,18 +247,17 @@ class Run(ProfileSource):
             cwd: typing.Optional[str] = None, env: typing.Optional[typing.Mapping[str, str]] = None,
             stdin: typing.Optional[int] = None, stdout: typing.Optional[int] = None) -> typing.Tuple[int, str]:
         """A child process run to its end: (exit code, its stdout when captured)."""
-        out = subprocess.PIPE if capture else stdout
-        errors = subprocess.STDOUT if merge else (subprocess.DEVNULL if quiet else None)
+        out = PIPE if capture else stdout
+        errors = STDOUT if merge else (DEVNULL if quiet else None)
         flush()
-        process = subprocess.Popen(argv, cwd=cwd, env=env, stdin=stdin, stdout=out, stderr=errors)
+        process = start_process(argv, cwd, env=env, stdin=stdin, stdout=out, stderr=errors)
         data = b""
         if capture:
             data, _ = process.communicate()
             code = process.returncode
         else:
             code = self.wait(process)
-        # A Python child on Windows writes its lines with \r\n: read as bytes, the \r would stay on every field.
-        text = data.decode("utf-8", errors="replace").replace("\r\n", "\n") if capture else ""
+        text = unix_lines(data.decode("utf-8", errors="replace")) if capture else ""
         return code, text.rstrip("\n")
 
     def cli(self, *args: str, quiet: bool = True, merge: bool = False, cwd: typing.Optional[str] = None,
@@ -286,7 +288,7 @@ class Run(ProfileSource):
                 code = 1
             finally:
                 os.chdir(here)
-        return code, out.getvalue().replace("\r\n", "\n").rstrip("\n")
+        return code, out.getvalue().rstrip("\n")
 
     def profile(self) -> typing.Dict[str, str]:
         """The stack profile as a cli started here would read it, with the places set from it — in a story's
@@ -298,9 +300,7 @@ class Run(ProfileSource):
 
     def home_env(self) -> typing.Dict[str, str]:
         """The environment of a call made in the main checkout: no FACTORY_HOME, as there."""
-        env = dict(os.environ)
-        env.pop("FACTORY_HOME", None)
-        return env
+        return child_environment({"FACTORY_HOME": None})
 
     def journal_line(self, story: typing.Optional[str], line: str) -> None:
         """Every journal line is numbered under the journal's lock, a folder — the same for the gate, the cli and
@@ -309,8 +309,7 @@ class Run(ProfileSource):
         if not story:                       # a request's process belongs to no story: the request journal takes it
             with contextlib.suppress(OSError):
                 os.makedirs(requests_dir(), exist_ok=True)
-                with open(os.path.join(requests_dir(), REQUEST_JOURNAL), "a", encoding="utf-8", newline="\n") as handle:
-                    handle.write(line + "\n")
+                append_utf8(os.path.join(requests_dir(), REQUEST_JOURNAL), line + "\n")
             return
         with contextlib.suppress(OSError, GateError, ValueError):   # an unwritable journal costs the line, not the run
             journal_writer(place("runs"), story).write(line + "\n")
@@ -430,7 +429,7 @@ class Run(ProfileSource):
         err("factory:   from the stage that changed it.")
         self.journal_line(story, f"{utc()}\tpipeline-changed\t{stage}")
         with contextlib.suppress(OSError):
-            open(self.stop_file, "w").close()
+            write_utf8(self.stop_file, "")
         return 7
 
     # --- the checkout ----------------------------------------------------------------------------------------
@@ -448,8 +447,8 @@ class Run(ProfileSource):
         if self.claimed:
             self.claimed = False
             with contextlib.suppress(Exception):
-                subprocess.run([sys.executable, self.cli_path, "--release", self.worker], cwd=self.home,
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=self.home_env())
+                run_process([sys.executable, self.cli_path, "--release", self.worker], self.home, stdout="null",
+                            stderr="null", env=self.home_env())
 
     def renew(self) -> bool:
         """The claim, renewed before a stage: False when another worker took the checkout over."""
@@ -516,7 +515,7 @@ class Run(ProfileSource):
                 walls += [f"{self.home}/{PROFILE_FILE}", f"{here}/{PROFILE_FILE}"]
             else:
                 walls.append(f"{here}/{wall.value}")
-        return list(dict.fromkeys(w.replace(os.sep, "/") for w in walls))
+        return list(dict.fromkeys(posix(w) for w in walls))
 
     def checkout_walls(self) -> typing.List[str]:
         """The main checkout outside the story's worktree and the folders linked to it — refused to every editing tool
@@ -541,8 +540,8 @@ class Run(ProfileSource):
             plugins = os.path.join(os.path.expanduser("~"), tool.plugin_home) if tool.plugin_home else ""
             if plugins and os.path.isdir(plugins):
                 found.append(os.path.realpath(plugins))
-        inside = os.path.realpath(self.home) + os.sep
-        return list(dict.fromkeys(f for f in found if not (f + os.sep).startswith(inside)))
+        inside = os.path.realpath(self.home)
+        return list(dict.fromkeys(f for f in found if not at_or_below(f, inside)))
 
     def invoke(self, tool: str, prompt: str, raw: str, stage: str, story: typing.Optional[str],
                count: bool = True, session: str = "") -> int:
@@ -667,8 +666,7 @@ class Run(ProfileSource):
         count = int("".join(c for c in read_text(path) if c.isdigit()) or 0) if os.path.isfile(path) else 0
         count += 1
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as handle:
-            handle.write(f"{count}\n")
+        write_utf8(path, f"{count}\n")
         return count
 
     def reset_rounds(self, story: str, given_from: str) -> None:
@@ -750,7 +748,7 @@ class Run(ProfileSource):
                dry: bool = False) -> typing.Tuple[str, typing.List[str]]:
         """What <stages> are told for <story>, written into its evidence folder (named only, in a dry run): what every
         stage is told once, each stage's own brief beside it — the files as the prompt names them."""
-        folder = brief_dir(self.runs, story).replace(os.sep, "/")   # a prompt names places with `/`, on Windows too
+        folder = posix(brief_dir(self.runs, story))   # a prompt names places with `/`, on Windows too
         every = f"{folder}/{EVERY_STAGE}"
         own = [f"{folder}/{stage}.md" for stage in stages]
         if dry:
@@ -1010,7 +1008,7 @@ class Run(ProfileSource):
         print(f"   reviews: {', '.join(names)} — one process each, at once; the judge converges from "
               "reviews/<perspective>.md")
         # A reviewer is told what reaches it by name (`processes: [review]`), not what every stage is told.
-        every = f"{brief_dir(self.runs, story).replace(os.sep, '/')}/{REVIEW_BRIEF}"
+        every = f"{posix(brief_dir(self.runs, story))}/{REVIEW_BRIEF}"
         if not dry:
             write_file(every, self.cases.told_to(self, REVIEW_PROCESS).value.rstrip() + "\n")
         prompts = [(f"Review the change of backlog story {story} from the {name} perspective: apply the `{carrier}` "
@@ -1130,7 +1128,7 @@ class Run(ProfileSource):
 
     def quiet_gate(self, stage: str, story: str) -> int:
         """A gate whose lines nobody reads — the runner asks it only whether a file already holds."""
-        with open(os.devnull, "w") as null:
+        with open_utf8(os.devnull, "w") as null:
             saved = sys.stdout, sys.stderr
             sys.stdout = sys.stderr = null
             try:
@@ -1217,7 +1215,7 @@ class Run(ProfileSource):
             err(f"factory: stage '{stage}' produced no {artefact} — a stage is finished when its file exists.")
             return 1
         kept = f"{evidence}/{stage}.skeleton"
-        if os.path.isfile(kept) and read_bytes(kept) == read_bytes(artefact):
+        if os.path.isfile(kept) and read_raw(kept) == read_raw(artefact):
             err(f"factory: stage '{stage}' produced no {artefact} beyond the pipeline's skeleton — a stage is finished "
                 "when it wrote its file.")
             return 1
@@ -1457,7 +1455,7 @@ class Run(ProfileSource):
         is named: the unit is the process (`tool.builder`, `tool.verifier`), never a silent split."""
         if os.environ.get("FACTORY_TOOL_CMD") or tool == "stand-in":
             return 0
-        missing = [t for t in self.tools.tools_of_run(tool) if t not in TOOL or not shutil.which(TOOL[t].command[0])]
+        missing = [t for t in self.tools.tools_of_run(tool) if t not in TOOL or not which(TOOL[t].command[0])]
         if missing:
             err(f"factory: the run would start {', '.join(missing)}, which "
                 + ("is" if len(missing) == 1 else "are") + " no known tool or not on the PATH (tool / tool.<unit> in "
@@ -1493,8 +1491,8 @@ class Run(ProfileSource):
         """A request's process beside the stories of a parallel run, its lines named with the request's id."""
         print(f"══ request {request['id']}  ({request['kind']} {target_text(request)}, by {request.get('by', '?')})")
         flush()
-        process = subprocess.Popen(self.request_argv(request, tool), cwd=self.home, env=self.request_env(),
-                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        process = start_process(self.request_argv(request, tool), self.home, env=self.request_env(), stdout=PIPE,
+                                stderr=STDOUT)
 
         stream = typing.cast(typing.IO[bytes], process.stdout)    # a pipe: Popen was given one
 
@@ -1515,9 +1513,9 @@ class Run(ProfileSource):
                 "--builder", options.builder, "--verifier", options.verifier]
         argv += ["--max-stages", str(options.max_stages)] if options.max_stages else []
         argv += ["--story-budget", str(options.story_budget)] if options.story_budget else []
-        env = dict(os.environ, FACTORY_RUNNER_WORKER=self.worker)
+        env = child_environment({"FACTORY_RUNNER_WORKER": self.worker})
         flush()
-        process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+        process = start_process(argv, stdout=PIPE, stderr=STDOUT, env=env)
 
         stream = typing.cast(typing.IO[bytes], process.stdout)    # a pipe: Popen was given one
 
@@ -1536,7 +1534,7 @@ TOOL_SKILL_DIRS = tuple(tool.skills for tool in TOOLS)
 class ChildProcess(Child):
     """A story's or a request's process beside a parallel run, its lines pumped to the runner's."""
 
-    def __init__(self, process: "subprocess.Popen[bytes]", pump: threading.Thread) -> None:
+    def __init__(self, process: "Process[bytes]", pump: threading.Thread) -> None:
         self.process = process
         self.pump = pump
 
@@ -1546,8 +1544,3 @@ class ChildProcess(Child):
         self.pump.join()
         return self.process.returncode
 
-
-# --- the run's start ---------------------------------------------------------------------------------------------
-def read_bytes(path: str) -> bytes:
-    with open(path, "rb") as handle:
-        return handle.read()

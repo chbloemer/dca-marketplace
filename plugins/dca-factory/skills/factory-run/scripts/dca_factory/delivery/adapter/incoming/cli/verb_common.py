@@ -4,11 +4,11 @@ words and named values of a verb's arguments."""
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
 import time
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.processes import run
 from ....application.shared.backlog_changes import Committed
 from ....domain.model.moment import Moment
 from ....domain.model.person import Person
@@ -32,8 +32,8 @@ def person(named: str) -> Person:
     """Who acts: the name given, else git's `user.name`, else the login."""
     who = " ".join(named.split())
     if not who:
-        done = subprocess.run(["git", "config", "user.name"], capture_output=True, text=True)
-        who = done.stdout.strip() if done.returncode == 0 else ""
+        done = run(["git", "config", "user.name"])
+        who = done.out.strip() if done.code == 0 else ""
     return Person(who or os.environ.get("USER") or os.environ.get("USERNAME") or "unknown")
 
 

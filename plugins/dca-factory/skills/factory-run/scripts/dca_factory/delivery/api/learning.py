@@ -12,6 +12,7 @@ import typing
 from ...contract import CONTRACT, VERSION
 from ...sharedkernel.adapter.outgoing.markdown.front_matter import MarkdownError, read_front_matter
 from ...sharedkernel.adapter.outgoing.markdown.sections import section_of
+from ...sharedkernel.adapter.outgoing.platform.files import write_utf8
 from ...sharedkernel.adapter.outgoing.profile.profile_files import place, shown
 from ..adapter.outgoing.spec.story_spec_files import glossary_place
 from ..adapter.outgoing.files.decision_record_files import (
@@ -224,8 +225,7 @@ def ask_lesson(cwd: str, record: str, text: str) -> str:
     person reads it."""
     path = os.path.join(cwd, project_decisions_dir(), record + ".md")
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "x", encoding="utf-8") as handle:
-        handle.write(text)
+    write_utf8(path, text, exclusive=True)
     return shown(path)
 
 
@@ -278,8 +278,7 @@ def file_epic(cwd: str, epic: str, text: str, epics: typing.Optional[str] = None
     """File an epic the backlog lacks, `<epics>/<epic>/epic.md`, never over one; its path."""
     path = os.path.join(epics or os.path.join(cwd, place("epics")), epic, EPIC_FILE)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "x", encoding="utf-8") as handle:
-        handle.write(text)
+    write_utf8(path, text, exclusive=True)
     return path
 
 
@@ -287,8 +286,7 @@ def file_item(cwd: str, epic: str, item: str, text: str, epics: typing.Optional[
     """File a backlog item as `<epics>/<epic>/<id>/story.md`, never over one; its path."""
     path = os.path.join(epics or os.path.join(cwd, place("epics")), epic, item, STORY_FILE)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "x", encoding="utf-8") as handle:
-        handle.write(text)
+    write_utf8(path, text, exclusive=True)
     return path
 
 

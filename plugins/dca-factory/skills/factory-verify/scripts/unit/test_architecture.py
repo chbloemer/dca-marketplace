@@ -244,7 +244,9 @@ class WebHostTest(unittest.TestCase):
 
     #: The shared kernel's outgoing adapters the page reads through — every context does.
     KNOWN = {"sharedkernel.adapter.outgoing.markdown.front_matter",  # GateError, caught
-             "sharedkernel.adapter.outgoing.profile.profile_files"}  # the profile's places, set for a write
+             "sharedkernel.adapter.outgoing.profile.profile_files",  # the profile's places, set for a write
+             "sharedkernel.adapter.outgoing.platform.files",  # the one boundary to the platform: a file's bytes
+             "sharedkernel.adapter.outgoing.platform.processes"}  # the one boundary to the platform: the cli's process
 
     def test_the_page_server_reaches_no_outgoing_adapter_beyond_the_shared_kernels(self):
         import ast

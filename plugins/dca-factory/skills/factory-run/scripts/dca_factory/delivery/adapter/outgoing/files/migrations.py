@@ -19,6 +19,8 @@ import typing
 from .....contract import CONTRACT
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
+from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import posix, relative
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (journals_under, 
     DEFAULTS, evidence_dir, evidence_rel, METHOD_PROFILE, METHOD_ROOT, place, PROFILE_FILE, read_flat, read_profile,
     resolve_profile, set_places, shown)
@@ -172,8 +174,7 @@ def record_migration(spec_root: str, migration: str) -> None:
     """Record in the spec folder that <migration> ran."""
     os.makedirs(spec_root, exist_ok=True)
     ran = migrations_ran(spec_root) | {migration}
-    with open(os.path.join(spec_root, MIGRATIONS_FILE), "w", encoding="utf-8") as handle:
-        handle.write("".join(line + "\n" for line in sorted(ran)))
+    write_utf8(os.path.join(spec_root, MIGRATIONS_FILE), "".join(line + "\n" for line in sorted(ran)))
 
 
 def migrate_spec(cwd: str, epics: str, runs: str, say: Say) -> None:
@@ -229,8 +230,7 @@ def migrate_spec(cwd: str, epics: str, runs: str, say: Say) -> None:
         delta = read_delta("")       # what the story's plan changed or removed holds already, or a later story undid it
         title = "Journeys" if journeys_hold(front) else str(front.get("context", "")).strip()
         os.makedirs(os.path.dirname(target), exist_ok=True)
-        with open(target, "w", encoding="utf-8") as handle:
-            handle.write(render_spec(preamble, merge(spec, story, delta, tests), title))
+        write_utf8(target, render_spec(preamble, merge(spec, story, delta, tests), title))
         untested = [item["key"] for item in story if not tests.get(item["key"])]
         say(f"{shown(story_path)} → {shown(target)} ({len(story)} criterion(s))"
             + (f" — without a test line: {', '.join(untested)}" if untested else ""))
@@ -246,12 +246,12 @@ def migrate_glossaries(cwd: str, say: Say) -> None:
     package path) and `src/<Root>.<Context>/Domain/glossary.md` (.NET) move to `<spec>/<context>/glossary.md`. A spec
     glossary that exists already is kept, and the one in the code named."""
     skip = {"build", "out", "bin", "obj", "target", "node_modules"}
-    spec_rel = os.path.relpath(place("spec"), cwd).replace(os.sep, "/")
+    spec_rel = relative(place("spec"), cwd)
     for root, dirs, files in os.walk(cwd):
         dirs[:] = [d for d in dirs if d not in skip and not d.startswith(".")]
         if "glossary.md" not in files:
             continue
-        rel = os.path.relpath(os.path.join(root, "glossary.md"), cwd).replace(os.sep, "/")
+        rel = relative(os.path.join(root, "glossary.md"), cwd)
         if rel.startswith(spec_rel + "/"):
             continue
         match = GLOSSARY_IN_CODE.search(rel)
@@ -319,7 +319,7 @@ def migrate_designed_glossaries(cwd: str, say: Say) -> None:
     kept: typing.List[str] = []
     for context, body in sections:
         target = os.path.join(spec, context_folder(context), "glossary.md")
-        shown_target = os.path.relpath(target, cwd).replace(os.sep, "/")
+        shown_target = relative(target, cwd)
         existing = read_text(target) if os.path.isfile(target) else ""
         defined = set().union(*(entry_words(h) for h in ENTRY_HEADING.findall(existing))) if existing else set()
         prose, entries, conflicts, header = [], [], [], []
@@ -349,8 +349,7 @@ def migrate_designed_glossaries(cwd: str, say: Say) -> None:
             text += "".join("\n" + p + "\n" for p in prose)
             if entries:
                 text += ("\n" if UNCONFIRMED in text else f"\n{UNCONFIRMED}\n\n{UNCONFIRMED_HEAD}\n") + "\n".join(entries)
-            with open(target, "w", encoding="utf-8") as handle:
-                handle.write(text.rstrip("\n") + "\n")
+            write_utf8(target, text.rstrip("\n") + "\n")
             say(f"{shown(domain)} `### {context}` → {shown_target} ({len(entries)} word(s) not yet confirmed by a story)"
                 + (f" — kept {len(conflicts)} row(s) whose word {shown_target} defines already, for a person to settle"
                    if conflicts else ""))
@@ -370,8 +369,7 @@ def migrate_designed_glossaries(cwd: str, say: Say) -> None:
         say(f"{shown(domain)}: what `## Glossary` said about the domain as a whole stays, as `## Language`")
     elif not sections:
         say(f"{shown(domain)}: the empty `## Glossary` goes — each context's words are in its own glossary")
-    with open(domain, "w", encoding="utf-8") as handle:
-        handle.write("\n".join(line.rstrip() for line in rest + lines[end:]).rstrip("\n") + "\n")
+    write_utf8(domain, "\n".join(line.rstrip() for line in rest + lines[end:]).rstrip("\n") + "\n")
 
 
 #: Where `dca-init` wrote the method's conventions before `dca.profile.yaml` (WP-99).
@@ -401,7 +399,7 @@ def migrate_configuration(cwd: str, say: Say) -> None:
             found.append((key, line.split(":", 1)[1].strip()))
         if prose:
             # A file with more than `key: value` lines is a person's: it stays, and the move is named.
-            say(f"{rel.replace(os.sep, '/')} kept — it holds lines that are no `key: value` "
+            say(f"{posix(rel)} kept — it holds lines that are no `key: value` "
                 f"({prose[0][:60]!r}); move them into {METHOD_PROFILE} by hand")
             continue
         for key, value in found:
@@ -411,7 +409,7 @@ def migrate_configuration(cwd: str, say: Say) -> None:
         os.remove(path)
         with contextlib.suppress(OSError):
             os.rmdir(os.path.dirname(path))
-        say(f"{rel.replace(os.sep, '/')} → {METHOD_PROFILE} (its lines; the file removed)")
+        say(f"{posix(rel)} → {METHOD_PROFILE} (its lines; the file removed)")
     agents = os.path.join(cwd, "AGENTS.md")
     text = read_text(agents) if os.path.isfile(agents) else ""
     start, end = "<!-- dca-describe: start -->", "<!-- dca-describe: end -->"
@@ -428,13 +426,11 @@ def migrate_configuration(cwd: str, say: Say) -> None:
                 say(f"AGENTS.md's `- {key}:` place → {METHOD_PROFILE} `{method_key}: {path}`")
     if lines:
         existing = read_text(target) if os.path.isfile(target) else "# The method's configuration — every key optional, the defaults otherwise.\n"
-        with open(target, "w", encoding="utf-8") as handle:
-            handle.write(existing.rstrip("\n") + "\n" + "\n".join(lines) + "\n")
+        write_utf8(target, existing.rstrip("\n") + "\n" + "\n".join(lines) + "\n")
     pointer = re.compile(r"^- conventions: `[^`]*`.*$", re.M)
     if text and pointer.search(text):
-        with open(agents, "w", encoding="utf-8") as handle:
-            handle.write(pointer.sub(f"- configuration: `{METHOD_PROFILE}` — the method's places and conventions: layout, "
-                                     f"suffixes, the resolved framework configuration", text, count=1))
+        write_utf8(agents, pointer.sub(f"- configuration: `{METHOD_PROFILE}` — the method's places and conventions: "
+                                       f"layout, suffixes, the resolved framework configuration", text, count=1))
         say(f"AGENTS.md: the `- conventions:` line points at {METHOD_PROFILE}")
 
 
@@ -455,7 +451,7 @@ def migrate_layout(cwd: str) -> int:
     profile_path = resolve_profile(None, cwd)
     moved_profile = False
     if not profile_path and os.path.isfile(old_profile):
-        say(f"{old_profile.replace(os.sep, '/')} → {PROFILE_FILE} ({move_path(cwd, old_profile, PROFILE_FILE)})")
+        say(f"{posix(old_profile)} → {PROFILE_FILE} ({move_path(cwd, old_profile, PROFILE_FILE)})")
         profile_path, moved_profile = PROFILE_FILE, True
     profile = read_profile(profile_path)
     renaming = profile_path and "backlog" in profile and "epics" not in profile
@@ -468,14 +464,13 @@ def migrate_layout(cwd: str) -> int:
         changed: typing.List[str] = []
         if renaming:
             value = profile["backlog"]
-            renamed = "project/epics" if value.replace("\\", "/").strip("/") == "project/backlog" else value
+            renamed = "project/epics" if posix(value).strip("/") == "project/backlog" else value
             text = re.sub(r"^backlog:.*$", f"epics: {renamed}", text, count=1, flags=re.M)
             changed.append(f"`backlog: {value}` is `epics: {renamed}`")
         if declared.isdigit() and int(declared) < CONTRACT:
             text = re.sub(r"^contract:.*$", f"contract: {CONTRACT}", text, count=1, flags=re.M)
             changed.append(f"contract {declared} → {CONTRACT}")
-        with open(profile_path, "w", encoding="utf-8") as handle:
-            handle.write(text)
+        write_utf8(profile_path, text)
         say(f"{profile_path}: " + ", ".join(changed))
         profile = read_profile(profile_path)
     # `project/` → `product/`, `product.md` → `overview.md` (contract 19): the places a profile names under `project/`
@@ -486,21 +481,20 @@ def migrate_layout(cwd: str) -> int:
             moved_text = re.sub(r"^(\s*[A-Za-z_.]+:\s*)project/", r"\1product/", text, flags=re.M)
             moved_text = re.sub(r"^(\s*[A-Za-z_.]+:\s*)product/product\.md", r"\1product/overview.md", moved_text, flags=re.M)
             if moved_text != text:
-                with open(path, "w", encoding="utf-8") as handle:
-                    handle.write(moved_text)
+                write_utf8(path, moved_text)
                 say(f"{shown(path)}: places under project/ now under product/")
     profile = read_profile(profile_path)
     set_places(profile)
-    if os.path.isdir("project") and place("epics").replace("\\", "/").endswith("product/epics"):
+    if os.path.isdir("project") and posix(place("epics")).endswith("product/epics"):
         if not os.path.exists("product"):
             say(f"project/ → product/ ({move_path(cwd, 'project', 'product')})")
         else:
             for name in sorted(os.listdir("project")):
                 src, dst = os.path.join("project", name), os.path.join("product", "epics" if name == "backlog" else name)
                 if os.path.exists(dst):
-                    print(f"migrate: kept {src.replace(os.sep, '/')} — {dst.replace(os.sep, '/')} exists already")
+                    print(f"migrate: kept {posix(src)} — {posix(dst)} exists already")
                     continue
-                say(f"{src.replace(os.sep, '/')} → {dst.replace(os.sep, '/')} ({move_path(cwd, src, dst)})")
+                say(f"{posix(src)} → {posix(dst)} ({move_path(cwd, src, dst)})")
             if not os.listdir("project"):
                 os.rmdir("project")
     # The description section of AGENTS.md is the agents' pointer: its places follow the move.
@@ -512,16 +506,15 @@ def migrate_layout(cwd: str) -> int:
             block, tail = rest.split(end, 1)
             moved_block = block.replace("project/product.md", "product/overview.md").replace("`project/", "`product/")
             if moved_block != block:
-                with open("AGENTS.md", "w", encoding="utf-8") as handle:
-                    handle.write(head + start + moved_block + end + tail)
+                write_utf8("AGENTS.md", head + start + moved_block + end + tail)
                 say("AGENTS.md: the description section names product/")
     old_overview, overview = os.path.join("product", "product.md"), place("product")
     if os.path.isfile(old_overview) and not os.path.exists(overview) \
-            and overview.replace("\\", "/").endswith("product/overview.md"):
+            and posix(overview).endswith("product/overview.md"):
         say(f"product/product.md → {shown(overview)} ({move_path(cwd, old_overview, overview)})")
     epics, runs = place("epics"), place("runs")
     old_epics = os.path.join("product", "backlog")
-    if os.path.isdir(old_epics) and not os.path.isdir(epics) and epics.replace("\\", "/").endswith(DEFAULTS["epics"]):
+    if os.path.isdir(old_epics) and not os.path.isdir(epics) and posix(epics).endswith(DEFAULTS["epics"]):
         say(f"product/backlog/ → {shown(epics)}/ ({move_path(cwd, old_epics, epics)})")
     # A story is a folder (contract 16): `<epic>/<story>.md` → `<epic>/<story>/story.md`, its `.decisions/`
     # folder → `<story>/decisions/`, its `.findings.md` → `<story>/findings.md`. The folder takes the story's id.
@@ -620,8 +613,7 @@ def migrate_layout(cwd: str) -> int:
         if old_lines:
             for line in old_lines:
                 text = text.replace(line, new_line if new_line not in text else "")
-            with open(attributes, "w", encoding="utf-8") as handle:
-                handle.write(re.sub(r"\n{2,}", "\n", text))
+            write_utf8(attributes, re.sub(r"\n{2,}", "\n", text))
             say(f"{attributes}: the journals' merge rule follows the evidence folder")
     if not moved:
         print("migrate: nothing to move — the layout is current")
@@ -640,7 +632,7 @@ def layout_hint(cwd: str, profile: typing.Mapping[str, str]) -> typing.Optional[
     if os.path.isdir(os.path.join(cwd, "project", "backlog")) and not os.path.isdir(os.path.join(cwd, place("epics"))):
         old.append(f"project/backlog/ is now {place('epics')}/")
     if os.path.isdir(os.path.join(cwd, "project")) and not os.path.isdir(os.path.join(cwd, "product")) \
-            and place("epics").replace("\\", "/").endswith("product/epics"):
+            and posix(place("epics")).endswith("product/epics"):
         old.append("project/ is now product/ (and project/product.md product/overview.md)")
     if os.path.isfile(os.path.join(cwd, ".agents", "factory", "factory.profile.yaml")) \
             and not os.path.isfile(os.path.join(cwd, PROFILE_FILE)):

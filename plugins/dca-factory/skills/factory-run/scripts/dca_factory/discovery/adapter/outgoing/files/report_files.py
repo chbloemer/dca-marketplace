@@ -9,6 +9,7 @@ import typing
 
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from ....domain.model.report import DESCRIPTION_CHANGES, Item, PROPOSED_WORK, Report, SourceId, Text, Topic
 from ....application.shared.report_store import ReportStore
 
@@ -49,7 +50,7 @@ class ReportFiles(ReportStore):
 
     def __init__(self, cwd: str, folder: str) -> None:
         self._cwd = cwd
-        self._folder = folder.replace(os.sep, "/")
+        self._folder = posix(folder)
 
     def where(self) -> str:
         return self._folder

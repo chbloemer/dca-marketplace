@@ -8,9 +8,6 @@ import hmac
 import json
 import os
 import re
-import shutil
-import signal
-import subprocess
 import typing
 from datetime import datetime, timezone
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, runs_top
@@ -20,36 +17,13 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .test_reports import clock_marker, executed_tests, fill, normalise, report_state, reports_from_this_run, SENTINEL
 from ..files.owned_files import run_owned
 from ..files.delivery_files import SKIP_DIRS
+from .....sharedkernel.adapter.outgoing.platform.files import append_utf8, read_raw
+from .....sharedkernel.adapter.outgoing.platform.paths import at_or_below, posix, relative
+from .....sharedkernel.adapter.outgoing.platform.processes import (PIPE, TimeoutExpired, run as run_process,
+                                                                   shell_argv, start, stop_tree)
 
 #: The tools' own folders in a project: never part of what a recorded run is keyed by.
 TOOL_FOLDERS = ("/.claude/", "/.codex/", "/.opencode/")
-
-
-def posix_shell() -> typing.Optional[str]:
-    """On Windows, the bash that runs profile commands; None elsewhere (the system shell does).
-
-    Not `shutil.which("bash")`: on a stock Windows that is `System32\\bash.exe`, the WSL launcher,
-    which starts a Linux distribution or fails without one — either way not a shell over this
-    tree. Order: `FACTORY_BASH`; the bash of the Git installation that `git` on PATH belongs to
-    (Git Bash, the supported route); any other `bash.exe` on PATH outside System32.
-    """
-    if os.name != "nt":
-        return None
-    named = os.environ.get("FACTORY_BASH", "").strip()
-    if named:
-        return named
-    git = shutil.which("git")
-    if git:
-        install = os.path.dirname(os.path.dirname(os.path.realpath(git)))     # <Git>/cmd/git.exe
-        for relative in ("bin/bash.exe", "usr/bin/bash.exe", "../bin/bash.exe"):
-            candidate = os.path.normpath(os.path.join(install, relative))
-            if os.path.isfile(candidate):
-                return candidate
-    for entry in os.environ.get("PATH", "").split(os.pathsep):
-        candidate = os.path.join(entry, "bash.exe")
-        if os.path.isfile(candidate) and "system32" not in candidate.lower():
-            return candidate
-    return None
 
 
 # Commands whose shell could not find their program, in the order they were met. A missing tool is the
@@ -82,7 +56,7 @@ def tree_limit(cwd: str) -> typing.Optional[int]:
     """The time limit of the limited tree <cwd> lies in, else None."""
     real = os.path.realpath(cwd)
     for tree, limit in LIMITED_TREES.items():
-        if real == tree or real.startswith(tree + os.sep):
+        if at_or_below(real, tree):
             return limit
     return None
 
@@ -91,21 +65,18 @@ def run(command: str, cwd: str) -> typing.Tuple[int, str]:
     """Run one profile command through a shell.
 
     The profile is written for a POSIX shell — `a && b`, `sh runner.sh`, quoting — and the runner
-    and the commit hook are bash, so on Windows the same commands go through Git's bash (see
-    `posix_shell`). Without one, `cmd.exe` gets them, and a profile that leans on POSIX syntax
+    and the commit hook are bash, so on Windows the same commands go through Git's bash (`shell_argv`). Without one, `cmd.exe` gets them, and a profile that leans on POSIX syntax
     fails there loudly rather than subtly. In a limited tree the command and everything it started are
     stopped at the limit: exit 124, and the tree is marked stopped.
     """
-    bash = posix_shell()
-    args: typing.Any = [bash, "-c", command] if bash else command
+    args, shell = shell_argv(command)
     limit = tree_limit(cwd)
-    process = subprocess.Popen(args, cwd=cwd, shell=not bash, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                               text=True, encoding="utf-8", errors="replace", start_new_session=limit is not None)
+    process = start(args, cwd, shell=shell, stdout=PIPE, stderr=PIPE, text=True, group=limit is not None)
     try:
         stdout, stderr = process.communicate(timeout=limit)
         code = process.returncode
-    except subprocess.TimeoutExpired:
-        stop_group(process)
+    except TimeoutExpired:
+        stop_tree(process, at_once=True)
         stdout, stderr = process.communicate()
         STOPPED_TREES[os.path.realpath(cwd)] = limit or 0
         code, stderr = 124, (stderr or "") + f"\nfactory: stopped after {limit}s, the limit of a break's run\n"
@@ -122,13 +93,13 @@ def format_tree(command: str, cwd: str) -> typing.Tuple[int, str, typing.List[st
     none can be named."""
     def state() -> typing.Dict[str, typing.Optional[str]]:
         try:                                     # read whole: `git()` strips the first entry's leading blank
-            listed = subprocess.run(["git", "status", "--porcelain", "-z", "--untracked-files=all"], cwd=cwd,
-                                    capture_output=True, text=True, encoding="utf-8", errors="surrogateescape")
+            listed = run_process(["git", "status", "--porcelain", "-z", "--untracked-files=all"], cwd,
+                                 errors="surrogateescape")
         except OSError:
             return {}
-        if listed.returncode != 0:
+        if listed.code != 0:
             return {}
-        out = listed.stdout
+        out = listed.out
         found: typing.Dict[str, typing.Optional[str]] = {}
         entries = out.split("\0")
         at = 0
@@ -142,8 +113,7 @@ def format_tree(command: str, cwd: str) -> typing.Tuple[int, str, typing.List[st
             path = entry[3:]
             full = os.path.join(cwd, path)
             if os.path.isfile(full):
-                with open(full, "rb") as handle:
-                    found[path] = hashlib.sha256(handle.read()).hexdigest()
+                found[path] = hashlib.sha256(read_raw(full)).hexdigest()
             else:
                 found[path] = None
         return found
@@ -151,17 +121,6 @@ def format_tree(command: str, cwd: str) -> typing.Tuple[int, str, typing.List[st
     code, output = run(command, cwd)
     after = state()
     return code, output, sorted(path for path, digest in after.items() if before.get(path, "") != digest)
-
-
-def stop_group(process: "subprocess.Popen[str]") -> None:
-    """Stop a command and every process it started — a test binary under the test runner under the shell."""
-    try:
-        if hasattr(os, "killpg"):
-            os.killpg(process.pid, signal.SIGKILL)
-        else:
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True)
-    except (ProcessLookupError, PermissionError):
-        process.kill()
 
 
 #: The runner's own record of the suite runs its gates made on one tree (WP-79 A3). Set by `main()` when
@@ -191,12 +150,11 @@ def suites_tree_key(cwd: str, runs: str, checkouts: typing.Optional[Checkouts] =
         dirs[:] = sorted(d for d in dirs if d not in skipped and not d.startswith("."))
         for name in sorted(files):
             path = os.path.join(root, name)
-            rel = os.path.relpath(path, cwd).replace(os.sep, "/")
+            rel = relative(path, cwd)
             if run_owned(rel, runs) or any(folder in "/" + rel for folder in TOOL_FOLDERS):
                 continue
             try:
-                with open(path, "rb") as handle:
-                    digest.update(rel.encode("utf-8") + b"\0" + hashlib.sha256(handle.read()).digest())
+                digest.update(rel.encode("utf-8") + b"\0" + hashlib.sha256(read_raw(path)).digest())
             except OSError:
                 continue
     return digest.hexdigest()
@@ -255,8 +213,7 @@ def recorded_run(
         ran_json = json.dumps(sorted([cls, method, outcome] for (cls, method), outcome in ran.items()))
         signature = suites_signature(record["key"], tree, invocation, code, ran_json)
         os.makedirs(os.path.dirname(record["path"]), exist_ok=True)
-        with open(record["path"], "a", encoding="utf-8") as handle:
-            handle.write("\t".join((when, tree, invocation, str(code), ran_json, signature)) + "\n")
+        append_utf8(record["path"], "\t".join((when, tree, invocation, str(code), ran_json, signature)) + "\n")
         record["rows"][(tree, invocation)] = (when, code, json.loads(ran_json))
     return code, output, ran, ""
 
@@ -288,7 +245,7 @@ def command_for(
     A command names where it runs: `dotnet test tests/Foo.HttpTests`, `./gradlew test-e2e`
     (source set `src/test-e2e/java`). Both forms are matched against the file's path segments.
     """
-    segments = [part for part in test_path.replace("\\", "/").split("/") if part]
+    segments = [part for part in posix(test_path).split("/") if part]
     joined = "/".join(segments)
     best = None
     for key in test_command_keys(profile):

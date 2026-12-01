@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import open_raw
 from ..process.factory_process import LOG_FILE
 from .request_files import factory_dir
 from ....application.shared.factory_log import FactoryLog
@@ -22,7 +23,7 @@ class FactoryLogFile(FactoryLog):
         return os.path.getsize(self._path) if os.path.isfile(self._path) else None
 
     def read(self, offset: int) -> typing.Tuple[str, int]:
-        with open(self._path, "rb") as handle:
+        with open_raw(self._path) as handle:
             handle.seek(offset)
             chunk = handle.read()
         return chunk.decode("utf-8", errors="replace"), offset + len(chunk)

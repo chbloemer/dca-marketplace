@@ -10,6 +10,7 @@ import time
 import typing
 
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
+from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
 from ....domain.model.refusal_history import FreshRestart, GateRefusal, RefusalHistory
 from ....domain.model.stage import StageName
@@ -86,8 +87,7 @@ def record_round(runs: str, story_id: str, stage: str, hand_over: str) -> None:
     said = account(hand_over) or "—"
     lines.append(f"- round {rounds + 1} · {stage} · failed: {checks} · tests: {tests} · changed: {shown} · said: {said}")
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write("\n".join(lines) + "\n")
+    write_utf8(path, "\n".join(lines) + "\n")
 
 
 def mark_fresh(runs: str, story_id: str, stage: str, hand_over: str) -> None:
@@ -95,8 +95,7 @@ def mark_fresh(runs: str, story_id: str, stage: str, hand_over: str) -> None:
     `attempts/`, so the stage reads the story, the plan, the gate's report and the round record instead."""
     folder = evidence_dir(runs, story_id)
     os.makedirs(folder, exist_ok=True)
-    with open(os.path.join(folder, FRESH_MARK), "w", encoding="utf-8") as handle:
-        handle.write(stage + "\n")
+    write_utf8(os.path.join(folder, FRESH_MARK), stage + "\n")
     if os.path.isfile(hand_over):
         aside = os.path.join(folder, ATTEMPTS)
         os.makedirs(aside, exist_ok=True)

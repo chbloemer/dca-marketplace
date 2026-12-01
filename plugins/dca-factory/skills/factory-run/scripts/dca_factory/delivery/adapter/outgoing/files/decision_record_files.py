@@ -8,6 +8,8 @@ import re
 import time
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import append_utf8, open_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import posix_join
 from .journal_files import mark_questioned
 from .story_layout import DECISIONS_DIR, find_story, story_digest, story_files, story_folder, story_id_of, story_kind
 from .....sharedkernel.adapter.outgoing.profile.profile_files import DEFAULTS, place, PLACES_REL, shown
@@ -98,7 +100,7 @@ class DecisionRecordFiles(DecisionRecordRepository):
         answer, applied = aggregate.answer_given, aggregate.applied
         path = self.path_of(aggregate.id)
         if answer is not None and decision_state(read_text(path))[1].get("answer") != answer.given.value:
-            with open(path, "a", encoding="utf-8") as handle:
+            with open_utf8(path, "a") as handle:
                 handle.write(answer_appended(answer.given.value, answer.by.value, answer.at.value,
                                              " ".join(answer.why.value.split()) if answer.why else "",
                                              answer.applies.value if answer.applies else "", answer.kind.value))
@@ -148,7 +150,7 @@ def project_decisions_dir() -> str:
 def project_decisions_rel() -> str:
     """The project's decision records relative to the project, as the profile places the epics."""
     epics = (PLACES_REL.get("epics") or DEFAULTS["epics"]).rstrip("/")
-    return os.path.join(os.path.dirname(epics) or ".", PROJECT_DECISIONS).replace("\\", "/")
+    return posix_join(os.path.dirname(epics) or ".", PROJECT_DECISIONS)
 
 
 #: What a table row writes when there is nothing to list: a document stage that changed nothing says
@@ -312,8 +314,7 @@ def needs_human_ids(text: str) -> typing.Optional[typing.List[str]]:
 
 def stamp_applied(path: str, stage: str, at: str) -> None:
     """The record's `## Applied`: by which stage, when — written by the repository only."""
-    with open(path, "a", encoding="utf-8") as handle:
-        handle.write(f"\n## Applied\nat: {at}\nstage: {stage}\n")
+    append_utf8(path, f"\n## Applied\nat: {at}\nstage: {stage}\n")
 
 
 def decision_files(cwd: str, epics: typing.Optional[str] = None) -> typing.Iterator[DecisionFile]:

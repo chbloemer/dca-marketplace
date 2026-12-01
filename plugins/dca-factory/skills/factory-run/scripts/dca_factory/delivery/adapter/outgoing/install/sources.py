@@ -13,6 +13,10 @@ import os
 import re
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import read_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
+from .....sharedkernel.adapter.outgoing.platform.processes import home_folder
+
 #: The skills the method plugins renamed: <old> <new> <the plugin that shipped the old one>. A profile that still
 #: names an old one would run yesterday's copy without a word, so a run stops on it, and `update` removes a copy
 #: under the old name that nobody edited.
@@ -50,8 +54,7 @@ def gate_field(path: str, field: str) -> typing.Optional[str]:
 
 def read(path: str) -> str:
     try:
-        with open(path, encoding="utf-8", errors="replace") as handle:
-            return handle.read()
+        return read_utf8(path, errors="replace")
     except OSError:
         return ""
 
@@ -71,17 +74,9 @@ def newer(candidate: str, than: str) -> bool:
     return candidate != than and later(than, candidate) == candidate
 
 
-def slashed(path: str) -> str:
-    return path.replace(os.sep, "/")
-
-
 def is_cache(path: str) -> bool:
     """A plugin cache's skill folder: `<cache>/<marketplace>/<plugin>/<version>/skills`."""
-    return fnmatch.fnmatchcase(slashed(path), "*/plugins/cache/*/*/*/skills")
-
-
-def home() -> str:
-    return os.environ.get("HOME") or os.path.expanduser("~")
+    return fnmatch.fnmatchcase(posix(path), "*/plugins/cache/*/*/*/skills")
 
 
 def plugin_skills(own: str, tool_dirs: typing.Sequence[str]) -> typing.Optional[str]:
@@ -93,7 +88,7 @@ def plugin_skills(own: str, tool_dirs: typing.Sequence[str]) -> typing.Optional[
     best: typing.Optional[str] = None
     best_version = ""
     candidates = [os.environ.get("FACTORY_PLUGIN_DIR", ""), own, *tool_dirs,
-                  *sorted(glob.glob(os.path.join(home(), ".claude", "plugins", "cache", "*", "dca-factory", "*",
+                  *sorted(glob.glob(os.path.join(home_folder(), ".claude", "plugins", "cache", "*", "dca-factory", "*",
                                                  "skills")))]
     for candidate in candidates:
         if not candidate or not os.path.isfile(os.path.join(candidate, GATE_IN_SKILLS)):
@@ -101,7 +96,7 @@ def plugin_skills(own: str, tool_dirs: typing.Sequence[str]) -> typing.Optional[
         # through the skill, not the folder: a project's skill folder holds one link per skill, so the folder resolves
         # to the project itself while its `factory-run` resolves to where the pipeline is
         found = os.path.dirname(os.path.realpath(os.path.join(candidate, "factory-run")))
-        if fnmatch.fnmatchcase(slashed(candidate), ".*/skills") and inside(found, root):
+        if fnmatch.fnmatchcase(posix(candidate), ".*/skills") and inside(found, root):
             continue
         version = gate_field(os.path.join(found, GATE_IN_SKILLS), "VERSION") or ""
         if best is None or later(best_version, version) != best_version:
@@ -111,7 +106,7 @@ def plugin_skills(own: str, tool_dirs: typing.Sequence[str]) -> typing.Optional[
 
 def inside(path: str, root: str) -> bool:
     """<path> lies in <root> (`case "$path/" in "$root"/*`)."""
-    return slashed(path + "/").startswith(slashed(root) + "/")
+    return posix(path + "/").startswith(posix(root) + "/")
 
 
 def source_kind(source: str) -> str:

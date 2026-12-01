@@ -6,7 +6,6 @@ from __future__ import annotations
 import glob
 import os
 import re
-import subprocess
 import time
 import typing
 
@@ -24,6 +23,8 @@ from ..files.delivery_files import SKIP_DIRS, TEST_FILE
 from ..files.design_files import locate_selector
 from ..files.kept_files import TESTS_BASELINE
 from .commands import recorded_run, tail, test_command_keys
+from .....sharedkernel.adapter.outgoing.platform.paths import relative
+from .....sharedkernel.adapter.outgoing.platform.processes import run
 from .test_reports import clock_marker, failing_cases, fill, outcome_for, report_state, reports_from_this_run
 
 Profile = typing.Mapping[str, typing.Any]
@@ -53,12 +54,11 @@ def story_test_files(cwd: str, owner: SuiteOwner) -> typing.Optional[typing.List
     if not files:
         return []
     try:
-        completed = subprocess.run(["git", "hash-object", "--stdin-paths"], cwd=cwd, input="\n".join(files) + "\n",
-                                   capture_output=True, text=True, encoding="utf-8", errors="replace")
+        completed = run(["git", "hash-object", "--stdin-paths"], cwd, input="\n".join(files) + "\n")
     except OSError:
         return None
-    blobs = completed.stdout.split()
-    if completed.returncode or len(blobs) != len(files):
+    blobs = completed.out.split()
+    if completed.code or len(blobs) != len(files):
         return None
     return [rel for rel, blob in zip(files, blobs) if before.get(rel) != blob]
 
@@ -97,7 +97,7 @@ def alone_invocation(cwd: str, profile: Profile, command: str, cls: str, method:
         located = locate_selector(cwd, f"{cls}#{method}") if SELECTOR.match(f"{cls}#{method}") else None
         if not located:
             return None
-        test_path = os.path.relpath(located, cwd).replace(os.sep, "/")
+        test_path = relative(located, cwd)
     return f'{command} {flag} "{fill(fmt, cls, method, test_path)}"'.strip()
 
 
@@ -108,7 +108,7 @@ def test_files(cwd: str) -> typing.List[str]:
         dirs[:] = sorted(d for d in dirs if d not in skipped and not d.startswith("."))
         for name in sorted(files):
             if TEST_FILE.search(name):
-                found.append(os.path.relpath(os.path.join(root, name), cwd).replace(os.sep, "/"))
+                found.append(relative(os.path.join(root, name), cwd))
     return found
 
 

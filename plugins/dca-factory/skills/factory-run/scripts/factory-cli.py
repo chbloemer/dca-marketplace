@@ -5,9 +5,9 @@ if sys.version_info < (3, 12):                    # the package's syntax needs i
     sys.exit(f"dca-factory: needs Python 3.12 or newer — {sys.executable} is {sys.version.split()[0]}")
 sys.pycache_prefix = sys.pycache_prefix or os.path.join(os.path.expanduser("~"), ".cache", "dca-factory")  # bytecode, never in the project
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from dca_factory import utf8_streams  # noqa: E402
+from dca_factory.sharedkernel.adapter.outgoing.platform.processes import enter_process  # noqa: E402
 from dca_factory.infrastructure.cli import main  # noqa: E402
 
 if __name__ == "__main__":
-    utf8_streams()
+    enter_process()
     sys.exit(main(sys.argv[1:]))

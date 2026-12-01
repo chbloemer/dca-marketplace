@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import os
 import re
-import subprocess
 import typing
+
+from .....sharedkernel.adapter.outgoing.platform.files import open_utf8
+from .....sharedkernel.adapter.outgoing.platform.processes import run
 
 #: what a ref file or a detached HEAD holds: an object name (sha1 or sha256)
 OBJECT_NAME = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
@@ -40,7 +42,7 @@ class Checkout(typing.NamedTuple):
                 return named if OBJECT_NAME.match(named) else None
         packed = os.path.join(self.common_dir, "packed-refs")
         try:
-            with open(packed, encoding="utf-8") as handle:
+            with open_utf8(packed) as handle:
                 for line in handle:
                     parts = line.split()
                     if len(parts) == 2 and parts[1] == ref and OBJECT_NAME.match(parts[0]):
@@ -52,7 +54,7 @@ class Checkout(typing.NamedTuple):
 
 def read_line(path: str) -> typing.Optional[str]:
     try:
-        with open(path, encoding="utf-8") as handle:
+        with open_utf8(path) as handle:
             return handle.readline().strip() or None
     except (OSError, UnicodeDecodeError):
         return None
@@ -60,12 +62,14 @@ def read_line(path: str) -> typing.Optional[str]:
 
 def checkout_of(folder: str) -> typing.Optional[Checkout]:
     """The checkout <folder> is in, from one `rev-parse` — None outside a repository. A folder below a repository's
-    top is in that repository, its prefix saying where."""
-    asked = subprocess.run(["git", "rev-parse", "--show-toplevel", "--absolute-git-dir", "--git-common-dir",
-                            "--show-prefix", "--git-path", "index"], cwd=folder, capture_output=True, text=True,
-                           encoding="utf-8", errors="replace")
-    lines = asked.stdout.split("\n")
-    if asked.returncode != 0 or len(lines) < 5 or not lines[0].strip():
+    top is in that repository, its prefix saying where — and None for a folder that is not there, or without git."""
+    try:
+        asked = run(["git", "rev-parse", "--show-toplevel", "--absolute-git-dir", "--git-common-dir", "--show-prefix",
+                     "--git-path", "index"], folder)
+    except OSError:
+        return None
+    lines = asked.out.split("\n")
+    if asked.code != 0 or len(lines) < 5 or not lines[0].strip():
         return None
     here = os.path.abspath(folder)
     return Checkout(top=os.path.normpath(lines[0].strip()), git_dir=os.path.normpath(lines[1].strip()),

@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 import typing
 
+from ..platform.files import read_utf8
+
 #: A front-matter value, its shape decided by how it is written and by nothing else: a string (`key: value`), the
 #: list of a `key:` followed by `- item` lines, or the map of a `key:` followed by indented `name: value` lines.
 #: Every caller takes a key's value from this one reader (`read_front_matter`, `parse_front`) and never re-parses.
@@ -24,8 +26,7 @@ GateError = MarkdownError
 def read_text(path: str) -> str:
     if not os.path.isfile(path):
         raise MarkdownError(f"{path}: file not found")
-    with open(path, encoding="utf-8") as handle:
-        return handle.read()
+    return read_utf8(path)
 
 
 def split_front(text: str) -> typing.Optional[typing.Tuple[typing.List[str], str]]:

@@ -32,6 +32,8 @@ from ....domain.model.verdict import CheckName
 from ....domain.model.workflow_rule import (
     Outcome, OutcomeState, ProcessName, Restart, RuleAnswers, RuleOrder, RulePart, RuleText, WorkflowRule, Written)
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter
+from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import relative
 from ....application.shared.workflow_rule_repository import WorkflowRuleRepository
 
 #: The rules beside the package: `scripts/workflow/rules` in the plugin, `.agents/factory/workflow/rules` installed.
@@ -99,8 +101,7 @@ class RuleFiles(WorkflowRuleRepository):
     def save(self, aggregate: WorkflowRule) -> WorkflowRule:
         path = self.path_of(aggregate.id)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8", newline="\n") as out:
-            out.write(self.text(aggregate))
+        write_utf8(path, self.text(aggregate))
         return self._read(path)
 
     def delete_by_id(self, aggregate_id: RuleId) -> None:
@@ -146,7 +147,7 @@ class RuleFiles(WorkflowRuleRepository):
             disabled=disabled)
 
     def _written(self, path: str) -> Written:
-        return Written(os.path.relpath(path, os.path.dirname(os.path.dirname(self._folder))).replace(os.sep, "/"))
+        return Written(relative(path, os.path.dirname(os.path.dirname(self._folder))))
 
     @staticmethod
     def text(rule: WorkflowRule) -> str:

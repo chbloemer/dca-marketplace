@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from ....domain.model.judge_rows import Origin
 
 #: A file's header in a git diff, and a hunk's header with the new side's first line.
@@ -50,7 +51,7 @@ def origin_of(where: str, added: typing.Mapping[str, typing.Set[int]]) -> Origin
     found = PLACE.search(where.replace("`", ""))
     if not found:
         return Origin.UNRESOLVED
-    path, number = found.group(1).replace("\\", "/").lstrip("./"), int(found.group(2))
+    path, number = posix(found.group(1)).lstrip("./"), int(found.group(2))
     for diffed, lines in added.items():
         if diffed == path or diffed.endswith("/" + path) or path.endswith("/" + diffed):
             return Origin.INTRODUCED if number in lines else Origin.PRE_EXISTING
@@ -87,7 +88,7 @@ def added_texts(diff: str) -> typing.Dict[str, typing.Dict[int, str]]:
 def place_of(where: str) -> typing.Optional[typing.Tuple[str, int]]:
     """(path, line) of a row's place, or None."""
     found = PLACE.search(where.replace("`", ""))
-    return (found.group(1).replace("\\", "/").lstrip("./"), int(found.group(2))) if found else None
+    return (posix(found.group(1)).lstrip("./"), int(found.group(2))) if found else None
 
 
 def changed_since(where: str, now: typing.Mapping[str, typing.Mapping[int, str]],

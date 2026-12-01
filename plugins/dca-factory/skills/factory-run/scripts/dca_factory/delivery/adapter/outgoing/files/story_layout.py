@@ -13,6 +13,7 @@ import typing
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import (
     MarkdownError as GateError, read_front_matter, read_text, split_front)
 from .....sharedkernel.adapter.outgoing.profile.profile_files import shown
+from .....sharedkernel.adapter.outgoing.platform.files import read_raw
 from ....application.shared.front import CREATED_KEY
 from ....domain.model.story import BY_GATE, BY_NOBODY_KNOWN, DeliveredBy, NamedKind, StoryStatus
 from ....domain.model.person import Person
@@ -170,7 +171,7 @@ DIGEST_LEFT_OUT = STATE_KEYS + (CREATED_KEY, APPROVED_CONTRACT_KEY)
 def story_digest(path: str) -> str:
     """The story as planned: SHA-256 over the file with LF line endings and the state lines (`STATE_KEYS`) and its
     `created:` line left out — the front matter read by lines (`split_front`), an indented line never a key."""
-    return _digest_of_text(read_text(path).replace("\r\n", "\n"))
+    return _digest_of_text(read_text(path))
 
 
 #: An applied answer as the story keeps it — `- answered: …` under `## Assumptions`. A review's digest leaves these
@@ -180,7 +181,7 @@ ANSWERED_LINE = re.compile(r"^\s*[-*]\s*answered:", re.IGNORECASE)
 
 def review_digest(path: str) -> str:
     """The story as its review reads it: `story_digest` over the file with every applied answer line left out."""
-    text = read_text(path).replace("\r\n", "\n")
+    text = read_text(path)
     return _digest_of_text("".join(line for line in text.splitlines(keepends=True) if not ANSWERED_LINE.match(line)))
 
 
@@ -231,8 +232,7 @@ def depends_on(front: typing.Mapping[str, typing.Any]) -> typing.List[str]:
 
 
 def file_digest(path: str) -> str:
-    with open(path, "rb") as handle:
-        return hashlib.sha256(handle.read()).hexdigest()
+    return hashlib.sha256(read_raw(path)).hexdigest()
 
 
 def story_ids(epics: str) -> typing.List[str]:

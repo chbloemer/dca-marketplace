@@ -10,6 +10,7 @@ import hashlib
 import os
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import read_raw
 from .journal_files import journal_events
 from .verdicts import GONE, digest_of, recorded_reads, same_digest
 from ..pipeline.stage_rows import stage_files, stage_of
@@ -23,8 +24,7 @@ def plan_digest(runs: str, story_id: str) -> str:
     path = os.path.join(runs, story_id, "plan.md")
     if not os.path.isfile(path):
         return ""
-    with open(path, "rb") as handle:
-        return hashlib.sha256(handle.read()).hexdigest()[:12]
+    return hashlib.sha256(read_raw(path)).hexdigest()[:12]
 
 
 def opens_plan_pass(event: typing.Mapping[str, typing.Any]) -> bool:

@@ -8,6 +8,7 @@ import os
 import re
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.paths import relative
 from .....sharedkernel.adapter.outgoing.profile.profile_files import runs_top
 
 
@@ -152,7 +153,7 @@ def production_files(cwd: str) -> typing.List[str]:
         dirs[:] = sorted(d for d in dirs if d not in skipped and not d.startswith(".") and not TEST_DIR.search(d))
         for name in sorted(files):
             if CODE_FILE.search(name) and not TEST_FILE.search(name):
-                found.append(os.path.relpath(os.path.join(root, name), cwd).replace(os.sep, "/"))
+                found.append(relative(os.path.join(root, name), cwd))
     return found
 
 

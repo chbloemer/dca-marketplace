@@ -15,6 +15,9 @@ import sys
 import time
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import read_utf8, write_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import posix_join
+from .....sharedkernel.adapter.outgoing.platform.processes import alive
 from ....application.shared.main_line_lock import MainLineHeld, MainLineLock
 from ....domain.model.story_state import Detail
 
@@ -39,7 +42,7 @@ def lock_path(home: str, runs: str) -> str:
     """The lock beside the run folder <runs> — relative to the main checkout <home>, or absolute."""
     absolute = os.path.isabs(runs) or (len(runs) > 1 and runs[1] == ":")
     parent = os.path.dirname(runs) if absolute else os.path.join(home, os.path.dirname(runs))
-    return os.path.join(parent, LOCK_NAME).replace("\\", "/")
+    return posix_join(parent, LOCK_NAME)
 
 
 def bounded_wait() -> float:
@@ -150,14 +153,12 @@ class MainLineLockFolder(MainLineLock):
             _remove(self._path)
 
     def _write_holder(self, token: str, name: str, life: int) -> None:
-        with open(os.path.join(self._path, HOLDER_FILE), "w", encoding="utf-8") as handle:
-            handle.write(f"{token}\n{name}\n{life}\n")
+        write_utf8(os.path.join(self._path, HOLDER_FILE), f"{token}\n{name}\n{life}\n")
 
     def _life(self) -> typing.Optional[int]:
         """The process the lock lasts as long as — its third line —; None where it names none."""
         try:
-            with open(os.path.join(self._path, HOLDER_FILE), encoding="utf-8") as handle:
-                lines = handle.read().split("\n")
+            lines = read_utf8(os.path.join(self._path, HOLDER_FILE)).split("\n")
             return int(lines[2]) if len(lines) > 2 and lines[2].strip().isdigit() else None
         except OSError:
             return None
@@ -167,8 +168,7 @@ class MainLineLockFolder(MainLineLock):
 
     def _token(self) -> str:
         try:
-            with open(os.path.join(self._path, HOLDER_FILE), encoding="utf-8") as handle:
-                return handle.readline().strip()
+            return read_utf8(os.path.join(self._path, HOLDER_FILE)).split("\n", 1)[0].strip()
         except OSError:
             return ""
 
@@ -178,8 +178,7 @@ class MainLineLockFolder(MainLineLock):
 
     def _named(self) -> str:
         try:
-            with open(os.path.join(self._path, HOLDER_FILE), encoding="utf-8") as handle:
-                lines = handle.read().split("\n")
+            lines = read_utf8(os.path.join(self._path, HOLDER_FILE)).split("\n")
             return lines[1].strip() if len(lines) > 1 and lines[1].strip() else "an unnamed holder"
         except OSError:
             return "a holder that has not named itself yet"
@@ -208,17 +207,3 @@ def commit_process() -> typing.Optional[int]:
     """The git process of the commit whose hook this is; None outside a commit hook."""
     value = os.environ.get(COMMIT_VARIABLE, "").strip()
     return int(value) if value.isdigit() else None
-
-
-def alive(pid: int) -> bool:
-    """Whether the process lives — where the platform can tell without touching it; on Windows only the lock's age
-    says it ended."""
-    if os.name == "nt":
-        return True
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except OSError:
-        return True
-    return True

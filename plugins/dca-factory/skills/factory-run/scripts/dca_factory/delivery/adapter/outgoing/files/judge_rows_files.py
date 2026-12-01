@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
 from .findings_files import confirmed_defects
@@ -58,5 +59,4 @@ def keep_judged_diff(runs: str, story_id: str) -> None:
     """Keep the diff a verdict that sent the story back was given on, for the next round to weigh against."""
     diff = os.path.join(evidence_dir(runs, story_id), "story.diff")
     if os.path.isfile(diff):
-        with open(os.path.join(runs, story_id, PREVIOUS_DIFF), "w", encoding="utf-8") as handle:
-            handle.write(read_text(diff))
+        write_utf8(os.path.join(runs, story_id, PREVIOUS_DIFF), read_text(diff))

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import typing
+from .....sharedkernel.adapter.outgoing.platform.paths import posix_join, relative
 from .....sharedkernel.adapter.outgoing.profile.profile_files import DEFAULTS, factory_home, PLACES_REL
 from .repository import git
 
@@ -11,7 +12,7 @@ from .repository import git
 def worktrees_dir() -> str:
     """Where the stories' worktrees live, relative to the main checkout: beside the run folder."""
     runs = (PLACES_REL.get("runs") or DEFAULTS["runs"]).rstrip("/")
-    return os.path.join(os.path.dirname(runs) or ".dca-factory", "worktrees").replace("\\", "/")
+    return posix_join(os.path.dirname(runs) or ".dca-factory", "worktrees")
 
 
 def worktree_of(story_id: str, home: typing.Optional[str] = None) -> str:
@@ -32,7 +33,7 @@ def uncommitted_story(home: str, path: str, ref: str = "HEAD", changed: bool = T
     compared."""
     if git(home, "rev-parse", "--verify", "--quiet", ref)[0] != 0:
         return ""
-    rel = os.path.relpath(os.path.abspath(path), os.path.abspath(home)).replace(os.sep, "/")
+    rel = relative(os.path.abspath(path), os.path.abspath(home))
     if rel.startswith("../"):
         return ""
     if git(home, "cat-file", "-e", f"{ref}:{rel}")[0] != 0:

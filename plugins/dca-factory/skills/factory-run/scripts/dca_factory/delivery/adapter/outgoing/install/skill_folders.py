@@ -16,14 +16,17 @@ import glob
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import typing
 
 from ....application.shared.pipeline_install import Placement, SkillMode
 from ..files.install_manifest import folder_key, read_manifest, write_manifest
-from .sources import PIPELINE_SKILLS, RENAMED_SKILLS, home, is_cache, later, method_skill_dirs, slashed
+from .....sharedkernel.adapter.outgoing.platform.files import (LITTER, is_litter, link, links_in, read_utf8,
+                                                               read_utf8_kept, write_utf8)
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
+from .....sharedkernel.adapter.outgoing.platform.processes import home_folder, run
+from .sources import PIPELINE_SKILLS, RENAMED_SKILLS, is_cache, later, method_skill_dirs
 
 MANIFEST_NAME = ".dca-factory-skills"
 
@@ -63,25 +66,18 @@ def remove(path: str) -> None:
         shutil.rmtree(path, ignore_errors=True)
 
 
-def link(source: str, path: str) -> bool:
-    try:
-        os.symlink(source, path, target_is_directory=os.path.isdir(source))
-        return True
-    except OSError:
-        return False
-
-
 def copy_tree(source: str, target: str) -> bool:
-    """A skill's folder, without the bytecode a run left in it (`cp -R`, links kept as links)."""
+    """A skill's folder, without the litter a run or the platform left in it — bytecode, `.DS_Store` — (`cp -R`,
+    links kept as links)."""
     try:
         # bytecode left out while copying, not only after: a process importing the source beside the copy may write
         # or replace a .pyc under it at that moment, and the copy would fail on a file that changed under it
         shutil.copytree(source, target, symlinks=True, copy_function=shutil.copy,
-                        ignore=shutil.ignore_patterns("__pycache__"))
+                        ignore=lambda _folder, names: [n for n in names if is_litter(n)])
     except (OSError, shutil.Error):
         return False
     for top, dirs, _files in os.walk(target):
-        for name in [d for d in dirs if d == "__pycache__"]:
+        for name in [d for d in dirs if is_litter(d)]:
             shutil.rmtree(os.path.join(top, name), ignore_errors=True)
             dirs.remove(name)
     return True
@@ -113,16 +109,7 @@ def same_tree(first: str, second: str, left_out: typing.Sequence[str] = ()) -> b
 def can_symlink() -> bool:
     """Whether a link made here is a link. On Windows it needs developer mode or an administrator; without them the
     install copies openly and says so. Probed, not inferred from the platform."""
-    probe = tempfile.mkdtemp()
-    try:
-        open(os.path.join(probe, "a"), "w").close()
-        try:
-            os.symlink(os.path.join(probe, "a"), os.path.join(probe, "b"))
-        except OSError:
-            return False
-        return os.path.islink(os.path.join(probe, "b"))
-    finally:
-        shutil.rmtree(probe, ignore_errors=True)
+    return links_in(tempfile.gettempdir())
 
 
 def entries(folder: str) -> typing.List[str]:
@@ -141,8 +128,7 @@ def legacy_lines(target: str) -> typing.List[str]:
     """The list an install from before the manifest kept in the folder itself — read only where the manifest has no
     line for the folder yet; the next write moves it into the manifest."""
     try:
-        with open(os.path.join(target, MANIFEST_NAME), encoding="utf-8") as handle:
-            return handle.read().splitlines()
+        return read_utf8(os.path.join(target, MANIFEST_NAME)).splitlines()
     except OSError:
         return []
 
@@ -222,8 +208,7 @@ def skills_mode(target: str) -> str:
     if links == 0 and dirs == 0:
         # Links are machine-local and kept out of git, so a fresh clone has none — the ignore rule is what says the
         # project used them, and `update` is how a clone gets them back.
-        ignored = subprocess.run(["git", "check-ignore", "-q", f"{target}/factory-run"], stdout=subprocess.DEVNULL,
-                                 stderr=subprocess.DEVNULL).returncode == 0
+        ignored = run(["git", "check-ignore", "-q", f"{target}/factory-run"], stdout="null", stderr="null").code == 0
         return "link" if ignored else ""
     return "link" if links >= dirs else "copy"
 
@@ -234,9 +219,9 @@ def skills_mode(target: str) -> str:
 def ours(target: str, sources: typing.Sequence[str]) -> bool:
     """Whether a link's target points into one of the folders the install takes from — the only links it may replace
     or prune. Another version of the same plugin, in a plugin cache or a checkout elsewhere, is the install's too."""
-    target = slashed(target)
+    target = posix(target)
     for folder in sources:
-        if target.startswith(slashed(folder) + "/"):
+        if target.startswith(posix(folder) + "/"):
             return True
         plugin = os.path.basename(os.path.dirname(folder))
         if is_cache(folder):
@@ -341,7 +326,7 @@ class SkillFolder:
                     if name in names or not present(os.path.join(target, name)):
                         continue
                     if name in previous or self.adopts(name) \
-                            or same_tree(skill, os.path.join(target, name), ("__pycache__",)):
+                            or same_tree(skill, os.path.join(target, name), tuple(LITTER)):
                         remove(os.path.join(target, name))
                         must(f"copy {name} into {target}", copy_tree(skill, os.path.join(target, name)))
                         names.append(name)
@@ -526,9 +511,11 @@ def write_skill_ignores(target: str, mode: str) -> None:
             want = [f"{target}/{name}" for name in names] or [f"{target}/"]
     out: typing.List[str] = []
     folder_line = changed = False
+    newline = "\n"
     if os.path.isfile(".gitignore"):
-        with open(".gitignore", encoding="utf-8", errors="surrogateescape", newline="") as handle:
-            lines = handle.read().split("\n")
+        kept = read_utf8_kept(".gitignore", errors="surrogateescape")
+        newline = kept.newline
+        lines = kept.text.split("\n")
         if lines and lines[-1] == "":
             lines.pop()
         for line in lines:
@@ -554,8 +541,7 @@ def write_skill_ignores(target: str, mode: str) -> None:
             changed = True
     if not changed:
         return
-    with open(".gitignore.new", "w", encoding="utf-8", errors="surrogateescape", newline="") as handle:
-        handle.write("".join(f"{line}\n" for line in out))
+    write_utf8(".gitignore.new", "".join(f"{line}\n" for line in out), newline=newline, errors="surrogateescape")
     os.replace(".gitignore.new", ".gitignore")
     if mode == "link":
         say("factory: .gitignore keeps the skill links out of git, one line per link"
@@ -595,7 +581,7 @@ def prune_renamed_copies(source: str, tool_dirs: typing.Sequence[str]) -> None:
             if not os.path.isdir(copy) or os.path.islink(copy):
                 continue
             reference, best = "", ""
-            candidates = sorted(glob.glob(os.path.join(home(), ".claude", "plugins", "cache", "*", plugin, "*",
+            candidates = sorted(glob.glob(os.path.join(home_folder(), ".claude", "plugins", "cache", "*", plugin, "*",
                                                        "skills", old)))
             candidates.append(os.path.join(source, "..", "..", plugin, "skills", old))
             for candidate in candidates:

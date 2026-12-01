@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     location, PROFILE_FILE, read_profile, resolve_profile)
 from .story_layout import DECISIONS_DIR
@@ -23,14 +24,14 @@ class ProjectFiles(ProjectFacts):
         self._profile = read_profile(self._profile_file)
 
     def profile_file(self) -> typing.Optional[str]:
-        return self._profile_file.replace(os.sep, "/") if self._profile_file else None
+        return posix(self._profile_file) if self._profile_file else None
 
     def profile_name(self) -> str:
         return PROFILE_FILE
 
     def place(self, key: str) -> str:
         if key == "epics":
-            return self._epics.replace(os.sep, "/")
+            return posix(self._epics)
         if key == "runs":
             return self._runs
         if key == "decisions":

@@ -55,6 +55,7 @@ import typing
 from ....application.decisions.list_decisions import UNREADABLE, record_waits
 from .....contract import CONTRACT, VERSION
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     DEFAULTS, place, PROFILE_FILE, read_profile, resolve_profile, set_places)
 from ....application.description.show_part import ShowPartQuery
@@ -128,7 +129,7 @@ def resolve(epics: str, argument: str) -> int:
         return 0
     if resolved.meaning is ArgumentMeaning.UNKNOWN:
         known = [story.value for story in resolved.known]
-        print(f"unknown {resolved.word} — no story by that id under {epics.replace(os.sep, '/')}/"
+        print(f"unknown {resolved.word} — no story by that id under {posix(epics)}/"
               + (f"; the backlog has: {', '.join(known)}" if known else "; the backlog has no story yet")
               + ". A wish takes more than one word.")
         return 2

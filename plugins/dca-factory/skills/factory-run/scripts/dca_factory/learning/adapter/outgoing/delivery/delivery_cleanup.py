@@ -10,6 +10,7 @@ import typing
 
 from .....delivery.api import learning as delivery
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
+from .....sharedkernel.adapter.outgoing.platform.paths import relative
 from .....sharedkernel.adapter.outgoing.profile.profile_files import read_profile, resolve_profile
 from ....application.shared.cleanup_backlog import CleanupBacklog
 from ....domain.model.cleanup import (CLEANUP_AFTER, CLEANUP_OPEN, DUPLICATION, CleanupState, CleanupTask,
@@ -196,7 +197,7 @@ class DeliveryCleanup(CleanupBacklog):
             tests=TESTS_CLEANED if task.cleans_tests else TESTS_STAY),
             self._epics)
         self._written.append(path)
-        return os.path.relpath(path, self._cwd).replace("\\", "/")
+        return relative(path, self._cwd)
 
     @staticmethod
     def _follows(task: CleanupTask) -> str:

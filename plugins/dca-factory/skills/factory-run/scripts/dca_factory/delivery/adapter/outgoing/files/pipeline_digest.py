@@ -7,6 +7,9 @@ import hashlib
 import os
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import is_litter, read_raw
+from .....sharedkernel.adapter.outgoing.platform.paths import relative
+
 STAMP = ".agents/factory/gate.installed"
 #: The files the install puts into .agents/factory/, in the stamp's order; a name ending in `/` is a folder — the
 #: package, the workflow's files: every module (`.py`), stage and rule (`.md`) in it and below.
@@ -22,8 +25,7 @@ def hashing() -> bool:
 
 def file_sha(path: str) -> str:
     try:
-        with open(path, "rb") as handle:
-            return hashlib.sha256(handle.read()).hexdigest()
+        return hashlib.sha256(read_raw(path)).hexdigest()
     except OSError:
         return ""
 
@@ -34,8 +36,8 @@ def package_modules(folder: str) -> typing.List[str]:
     sorts)."""
     found: typing.List[str] = []
     for top, dirs, files in os.walk(folder):
-        dirs[:] = [d for d in dirs if d != "__pycache__"]
-        below = os.path.relpath(top, folder).replace(os.sep, "/")
+        dirs[:] = [d for d in dirs if not is_litter(d)]
+        below = relative(top, folder)
         found += [name if below == "." else f"{below}/{name}" for name in files if name.endswith((".py", ".md"))]
     return sorted(found)
 

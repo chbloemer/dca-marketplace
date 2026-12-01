@@ -13,7 +13,6 @@ from __future__ import annotations
 import hashlib
 import os
 import shutil
-import subprocess
 import tempfile
 import typing
 
@@ -21,6 +20,9 @@ from .....contract import VERSION
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     CONTEXT_MAP_CANDIDATES, evidence_rel, INSTRUCTION_FILES, METHOD_PROFILE, PLACES_REL, DEFAULTS, PROFILE_FILE,
     worktree_places)
+from .....sharedkernel.adapter.outgoing.platform.files import is_litter, read_raw
+from .....sharedkernel.adapter.outgoing.platform.paths import relative
+from .....sharedkernel.adapter.outgoing.platform.processes import child_environment, run, run_raw
 from ....domain.model.plan_facts import AMENDMENTS_FILE
 from ....domain.model.stage import Role
 from ..git.checkout import Checkouts
@@ -36,8 +38,7 @@ def digest_of(path: str) -> str:
     """A hand-over's digest as a gate event names it — `gone` where there is none."""
     if not path or not os.path.isfile(path):
         return GONE
-    with open(path, "rb") as handle:
-        return hashlib.sha256(handle.read()).hexdigest()[:16]
+    return hashlib.sha256(read_raw(path)).hexdigest()[:16]
 
 
 def hand_over_digest(runs: str, story_id: str, stage: str) -> str:
@@ -107,17 +108,16 @@ def inputs_tree(cwd: str, checkouts: typing.Optional[Checkouts] = None) -> typin
         return None
     with tempfile.TemporaryDirectory() as scratch:
         index = os.path.join(scratch, "index")
-        env = dict(os.environ, GIT_INDEX_FILE=index)
+        env = child_environment({"GIT_INDEX_FILE": index})
         try:
             shutil.copyfile(place.index_file, index)
         except OSError:
-            subprocess.run(["git", "read-tree", "HEAD"], cwd=cwd, env=env, capture_output=True)
-        if subprocess.run(["git", "add", "-A", "--", "."], cwd=cwd, env=env, capture_output=True).returncode != 0:
+            run_raw(["git", "read-tree", "HEAD"], cwd, env=env)
+        if run_raw(["git", "add", "-A", "--", "."], cwd, env=env).code != 0:
             return None
-        subprocess.run(["git", "rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", *protocol_places()],
-                       cwd=cwd, env=env, capture_output=True)
-        tree = subprocess.run(["git", "write-tree"], cwd=cwd, env=env, capture_output=True, text=True)
-        return tree.stdout.strip() if tree.returncode == 0 and tree.stdout.strip() else None
+        run_raw(["git", "rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", *protocol_places()], cwd, env=env)
+        tree = run(["git", "write-tree"], cwd, env=env)
+        return tree.out.strip() if tree.code == 0 and tree.out.strip() else None
 
 
 def described_tree(cwd: str, checkouts: typing.Optional[Checkouts] = None) -> typing.Optional[str]:
@@ -133,14 +133,13 @@ def described_tree(cwd: str, checkouts: typing.Optional[Checkouts] = None) -> ty
                     *CONTEXT_MAP_CANDIDATES, *INSTRUCTION_FILES})
     present = [p for p in paths if os.path.exists(os.path.join(cwd, p))]
     with tempfile.TemporaryDirectory() as scratch:
-        env = dict(os.environ, GIT_INDEX_FILE=os.path.join(scratch, "index"))
-        if subprocess.run(["git", "read-tree", "--empty"], cwd=cwd, env=env, capture_output=True).returncode != 0:
+        env = child_environment({"GIT_INDEX_FILE": os.path.join(scratch, "index")})
+        if run_raw(["git", "read-tree", "--empty"], cwd, env=env).code != 0:
             return None
-        if present and subprocess.run(["git", "add", "-f", "--", *present], cwd=cwd, env=env,
-                                      capture_output=True).returncode != 0:
+        if present and run_raw(["git", "add", "-f", "--", *present], cwd, env=env).code != 0:
             return None
-        tree = subprocess.run(["git", "write-tree"], cwd=cwd, env=env, capture_output=True, text=True)
-        return tree.stdout.strip() if tree.returncode == 0 and tree.stdout.strip() else None
+        tree = run(["git", "write-tree"], cwd, env=env)
+        return tree.out.strip() if tree.code == 0 and tree.out.strip() else None
 
 
 def inputs_digest(cwd: str, runs: str, story_id: str, stage: str, story_path: typing.Optional[str],
@@ -155,17 +154,16 @@ def inputs_digest(cwd: str, runs: str, story_id: str, stage: str, story_path: ty
     if story_path and os.path.isfile(story_path):
         folder = story_folder(story_path)
         for root, dirs, names in os.walk(folder):
-            dirs.sort()
-            files += [(os.path.relpath(os.path.join(root, n), folder).replace(os.sep, "/"), os.path.join(root, n))
-                      for n in sorted(names)]
+            dirs[:] = sorted(d for d in dirs if not is_litter(d))
+            files += [(relative(os.path.join(root, n), folder), os.path.join(root, n))
+                      for n in sorted(names) if not is_litter(n)]
         files.append((EPIC_FILE, os.path.join(epic_folder(story_path), EPIC_FILE)))
     for name in read_hand_overs(stage, before):
         files.append((f"hand-over/{name}", os.path.join(runs, story_id, name)))
     for label, path in files:
         digest.update(label.encode("utf-8") + b"\0")
         if os.path.isfile(path):
-            with open(path, "rb") as handle:
-                digest.update(hashlib.sha256(handle.read()).digest())
+            digest.update(hashlib.sha256(read_raw(path)).digest())
         else:
             digest.update(GONE.encode("utf-8"))
     return digest.hexdigest()

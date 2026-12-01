@@ -37,6 +37,8 @@ from ....domain.model.workflow_rule import Written
 from ....application.shared.workflow_repository import WorkflowRepository
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
 from .rule_files import listed
+from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import relative
 
 #: The line in a stage's body after which its frame starts — what it is told, its rules by marker.
 FRAME = "<!-- frame: what the stage is told, each rule by its marker -->"
@@ -81,12 +83,10 @@ class StageFiles(WorkflowRepository):
             if name.endswith(".md") and name[:-3] not in names:
                 os.remove(os.path.join(self._folder, name))
         for place, stage in enumerate(aggregate.stages, 1):
-            with open(self._path_of(stage.name), "w", encoding="utf-8", newline="\n") as out:
-                out.write(self.text(stage, place))
+            write_utf8(self._path_of(stage.name), self.text(stage, place))
         every = os.path.join(os.path.dirname(self._folder), EVERY_STAGE)
         if aggregate.every_stage is not None:
-            with open(every, "w", encoding="utf-8", newline="\n") as out:
-                out.write(f"# What every stage is told\n\n{FRAME}\n\n{aggregate.every_stage.value}\n")
+            write_utf8(every, f"# What every stage is told\n\n{FRAME}\n\n{aggregate.every_stage.value}\n")
         elif os.path.isfile(every):
             os.remove(every)
         found = self.find_by_id(aggregate.id)
@@ -104,8 +104,7 @@ class StageFiles(WorkflowRepository):
 
     def _written(self, name: StageName) -> Written:
         """The stage's file as a person finds it — below the folder that holds the workflow."""
-        return Written(os.path.relpath(self._path_of(name), os.path.dirname(os.path.dirname(self._folder)))
-                       .replace(os.sep, "/"))
+        return Written(relative(self._path_of(name), os.path.dirname(os.path.dirname(self._folder))))
 
     def _read(self, path: str) -> typing.Tuple[int, Stage]:
         front, body = read_front_matter(path)

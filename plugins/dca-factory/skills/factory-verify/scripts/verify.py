@@ -5141,6 +5141,10 @@ def verify_setup(runner, verbose=False):
     placed_rows = architecture.row_findings(package)
     check("package: a table reader's row is read by its field's name, never unpacked by its place",
           not placed_rows, placed_rows[:4])
+    reached = architecture.platform_findings(package)
+    check("package: the platform and the environment are reached through one boundary — no raw open(, subprocess, "
+          "os.sep, OS branch or os.environ-built child environment beside sharedkernel/adapter/outgoing/platform/",
+          not reached, reached[:8])
     entries = {name: open(os.path.join(os.path.dirname(runner), name), encoding="utf-8").read()
                for name in ("story-gate.py", "factory-cli.py")}
     check("package: story-gate.py and factory-cli.py are entry points — a Python older than 3.12 refused, bytecode in "
@@ -5770,10 +5774,6 @@ def main(argv=None):
     # A person's hook file (`~/.claude/factory-hooks.json`) would change the settings every Claude stage is started
     # with; the suite holds to the pipeline's own, on every machine.
     os.environ["FACTORY_CLAUDE_HOOKS"] = os.path.join(os.sep, "nonexistent", "factory-hooks.json")
-    # A suite started in the background inherits an ignored SIGINT, and every runner it starts would too — the
-    # interrupt cases would then send a Ctrl-C nobody hears. A handler of our own gives the children the default.
-    if hasattr(signal, "SIGINT") and signal.getsignal(signal.SIGINT) == signal.SIG_IGN:
-        signal.signal(signal.SIGINT, signal.default_int_handler)
     # Every case runs in a throwaway directory, so a path given relative to the caller's directory
     # would resolve to nothing there — and the whole suite would fail with the gate merely missing.
     args.gate = os.path.abspath(args.gate)

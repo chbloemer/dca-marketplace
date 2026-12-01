@@ -17,7 +17,6 @@ import secrets
 import signal
 import socket
 import socketserver
-import subprocess
 import sys
 import tempfile
 import threading
@@ -26,6 +25,9 @@ import typing
 import urllib.parse
 import zlib
 
+from .....sharedkernel.adapter.outgoing.platform.files import read_raw, write_raw
+from .....sharedkernel.adapter.outgoing.platform.processes import (
+    DEVNULL, PIPE, REUSE_ADDRESS, TimeoutExpired, child_environment, run, start)
 from ....application.status.show_project_file import ShowProjectFileQuery, ShowProjectFileInputPort
 from ....application.requests.show_wish_file import ShowWishFileQuery, ShowWishFileInputPort
 from ....application.status.follow_factory_log import FollowFactoryLogQuery, FollowFactoryLogInputPort
@@ -85,11 +87,6 @@ def free_port(cwd, wanted=None):
         if bindable(port):
             return port
     return None
-
-
-#: A port the page left a moment ago (TIME_WAIT) is its own again at once, so a bookmark holds across a restart; on
-#: Windows the option would let another process bind the same port beside it, so there it stays off.
-REUSE_ADDRESS = os.name != "nt"
 
 
 def bindable(port):
@@ -211,7 +208,7 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
             with contextlib.suppress(OSError):
                 process.terminate()
         for process in followers:
-            with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+            with contextlib.suppress(OSError, TimeoutExpired):
                 process.wait(timeout=5)
 
 
@@ -246,19 +243,17 @@ NOT_SHOWN = {Refusal.FORM: 400, Refusal.NOTHING: 404, Refusal.TOO_LARGE: 413, Re
 
 
 def cli_env():
-    env = dict(os.environ)
-    env.pop("FACTORY_HOME", None)
+    env = child_environment({"FACTORY_HOME": None})
     env.setdefault("PYTHONIOENCODING", "utf-8")
     return env
 
 
 def run_cli(project, argv, timeout=60, given=None):
     try:
-        done = subprocess.run([sys.executable, wiring.cli_path(), *argv], cwd=project, capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", timeout=timeout, env=cli_env(), input=given)
-    except subprocess.TimeoutExpired:
+        done = run([sys.executable, wiring.cli_path(), *argv], project, timeout=timeout, env=cli_env(), input=given)
+    except TimeoutExpired:
         return 124, "", f"factory-cli.py {' '.join(argv)} took longer than {timeout}s"
-    return done.returncode, done.stdout, done.stderr
+    return done.code, done.out, done.err
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -429,8 +424,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if os.path.dirname(os.path.abspath(path)) != self.server.theme or not os.path.isfile(path):
             return None
         try:
-            with open(path, "rb") as handle:
-                return handle.read()
+            return read_raw(path)
         except OSError:
             return None
 
@@ -503,8 +497,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Connection", "close")
         self.end_headers()
         self.close_connection = True
-        process = subprocess.Popen(argv, cwd=self.server.project, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                   env=cli_env())
+        process = start(argv, self.server.project, stdout=PIPE, stderr=DEVNULL, env=cli_env())
         with self.server.followers_lock:
             self.server.followers.add(process)
         lines = queue.Queue()
@@ -533,7 +526,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         finally:
             with self.server.followers_lock:
                 self.server.followers.discard(process)
-            with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+            with contextlib.suppress(OSError, TimeoutExpired):
                 process.terminate()
                 process.wait(timeout=5)
 
@@ -643,8 +636,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         name = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(str(handed.get("name") or "file")))
                         place = os.path.join(folder, str(index), name.lstrip(".") or "file")
                         os.makedirs(os.path.dirname(place))
-                        with open(place, "wb") as written:
-                            written.write(base64.b64decode(str(handed.get("data") or ""), validate=True))
+                        write_raw(place, base64.b64decode(str(handed.get("data") or ""), validate=True))
                         argv += ["--file", place]
                 except (ValueError, TypeError):
                     return self.refuse(400, "a file goes as {name, data}, its data base64")

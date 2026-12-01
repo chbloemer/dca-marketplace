@@ -14,6 +14,8 @@ import typing
 from xml.etree import ElementTree
 
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
+from .....sharedkernel.adapter.outgoing.platform.files import read_raw, write_utf8
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
 
 
 #: Where test runners leave a report of what they actually executed. These are file-format
@@ -44,7 +46,7 @@ def fill(fmt: str, cls: str, method: str, test_path: typing.Optional[str] = None
     """
     text = fmt.replace("{class}", cls).replace("{method}", method)
     if test_path is not None:
-        text = text.replace("{file}", test_path.replace(os.sep, "/"))
+        text = text.replace("{file}", posix(test_path))
     return text
 
 
@@ -65,9 +67,7 @@ def report_state(cwd: str, profile: typing.Mapping[str, typing.Any]) -> typing.D
             if not os.path.isfile(path):
                 continue
             try:
-                with open(path, "rb") as handle:
-                    state[path] = (hashlib.sha256(handle.read()).hexdigest(),
-                                   os.path.getmtime(path))
+                state[path] = (hashlib.sha256(read_raw(path)).hexdigest(), os.path.getmtime(path))
             except OSError:
                 continue
     return state
@@ -81,8 +81,7 @@ def clock_marker(cwd: str) -> typing.Optional[float]:
     """
     path = os.path.join(cwd, ".factory-gate-marker")
     try:
-        with open(path, "w") as handle:
-            handle.write("")
+        write_utf8(path, "")
         stamp = os.path.getmtime(path)
         os.remove(path)
         return stamp

@@ -11,6 +11,8 @@ import shutil
 import time
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import open_raw, write_raw
+from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from ....domain.model.handed_file import (FILE_ID, KEEP_DAYS, ByteSize, FileName, HandedFile, HandedFileId,
                                           HandedFileRef, kind_of)
 from ....domain.model.project_path import ProjectPath
@@ -29,21 +31,20 @@ class HandedFileFolder(HandedFileStore):
         file_id = HandedFileId.fresh(secrets.token_bytes(8))
         folder = os.path.join(files_dir(), file_id.value)
         os.makedirs(folder, exist_ok=False)
-        with open(os.path.join(folder, file.name.value), "xb") as out:
-            out.write(file.data.value)
+        write_raw(os.path.join(folder, file.name.value), file.data.value, exclusive=True)
         return HandedFileRef(file_id, file.name, file.kind, file.size)
 
     def find(self, file_id: HandedFileId) -> typing.Optional[HandedFileRef]:
         path = self._path(file_id)
         if not path:
             return None
-        with open(path, "rb") as file:
+        with open_raw(path) as file:
             kind = kind_of(file.read(4096), FileName(os.path.basename(path)))
         return HandedFileRef(file_id, FileName(os.path.basename(path)), kind, ByteSize(os.path.getsize(path))) if kind else None
 
     def readable(self, file_id: HandedFileId) -> typing.Optional[ProjectPath]:
         path = self._path(file_id)
-        return ProjectPath(path.replace(os.sep, "/")) if path else None
+        return ProjectPath(posix(path)) if path else None
 
     def drop(self, file_id: HandedFileId) -> None:
         with contextlib.suppress(OSError):

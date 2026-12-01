@@ -7,13 +7,15 @@ import contextlib
 import os
 import re
 import shutil
-import subprocess
 import tempfile
 import typing
 from .....sharedkernel.adapter.outgoing.profile.profile_files import runs_top
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from ..files.design_files import BREAK_IGNORE
 from .commands import LIMITED_TREES, STOPPED_TREES
+from .....sharedkernel.adapter.outgoing.platform.files import link, read_raw, write_raw
+from .....sharedkernel.adapter.outgoing.platform.paths import at_or_below
+from .....sharedkernel.adapter.outgoing.platform.processes import run, run_raw
 
 #: How long one break's run may take, in seconds, where the profile names no `breakTimeout`: long enough for the
 #: first break to compile the copy, short of the hours a test that hangs under its break would hold the gate.
@@ -24,9 +26,8 @@ def copy_for_break(cwd: str, copy: str) -> None:
     """The project as a scratch copy for a break: in git the files git sees — tracked, and new ones it does not
     ignore — so a package that happens to be called `build` comes along; outside git, everything but
     the build outputs and the run folder at the project's top level."""
-    listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=cwd,
-                            capture_output=True)
-    if listed.returncode != 0:
+    listed = run_raw(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd)
+    if listed.code != 0:
         top = os.path.abspath(cwd)
         ignored = BREAK_IGNORE + (runs_top(),)
         shutil.copytree(cwd, copy, symlinks=True,
@@ -35,9 +36,10 @@ def copy_for_break(cwd: str, copy: str) -> None:
         return
     # A story's worktree links the pipeline, the runs and the epics to the checkout's own folders; the index
     # still lists the files below such a link. The copy takes the link and nothing below it — a file copied
-    # through the link would be copied onto itself.
+    # through the link would be copied onto itself. Where the platform makes no link, the copy takes what the link
+    # leads to.
     linked = set()
-    for name in sorted({n for n in listed.stdout.decode("utf-8", "replace").split("\0") if n}):
+    for name in sorted({n for n in listed.out.decode("utf-8", "replace").split("\0") if n}):
         source, target = os.path.join(cwd, name), os.path.join(copy, name)
         parts = name.split("/")
         if any("/".join(parts[:i]) in linked for i in range(1, len(parts))):
@@ -46,7 +48,11 @@ def copy_for_break(cwd: str, copy: str) -> None:
             continue                          # deleted in the tree, still in the index
         os.makedirs(os.path.dirname(target), exist_ok=True)
         if os.path.islink(source):
-            os.symlink(os.readlink(source), target)
+            if not link(os.readlink(source), target):
+                if os.path.isdir(source):
+                    shutil.copytree(source, target, symlinks=True)
+                elif os.path.isfile(source):
+                    shutil.copy2(source, target)
             linked.add(name)
         elif os.path.isfile(source):
             shutil.copy2(source, target)
@@ -96,15 +102,13 @@ def apply_break(copy: str, scratch: str, patch: str, reverse: bool = False) -> t
     """`git apply` of a break on the scratch copy (`-R` to take it back): (exit code, what git said). An editor on
     Windows writes the patch with CRLF, which git reads as part of each line — retried with LF."""
     args = ["git", "apply", "--whitespace=nowarn"] + (["-R"] if reverse else [])
-    applied = subprocess.run(args + [os.path.abspath(patch)], cwd=copy, capture_output=True, text=True)
-    with open(patch, "rb") as handle:
-        raw = handle.read()
-    if applied.returncode != 0 and b"\r\n" in raw:
+    applied = run(args + [os.path.abspath(patch)], copy)
+    raw = read_raw(patch)
+    if applied.code != 0 and b"\r\n" in raw:
         unix = os.path.join(scratch, "break.patch")
-        with open(unix, "wb") as handle:
-            handle.write(re.sub(rb"\r+\n", b"\n", raw))
-        applied = subprocess.run(args + [unix], cwd=copy, capture_output=True, text=True)
-    return applied.returncode, (applied.stderr or applied.stdout).strip()
+        write_raw(unix, re.sub(rb"\r+\n", b"\n", raw))
+        applied = run(args + [unix], copy)
+    return applied.code, (applied.err or applied.out).strip()
 
 
 @contextlib.contextmanager
@@ -121,7 +125,7 @@ def break_copy(cwd: str, limit: int = BREAK_TIMEOUT) -> typing.Iterator[typing.T
         yield copy, scratch
     finally:
         LIMITED_TREES.pop(real, None)
-        for tree in [t for t in STOPPED_TREES if t == real or t.startswith(real + os.sep)]:
+        for tree in [t for t in STOPPED_TREES if at_or_below(t, real)]:
             STOPPED_TREES.pop(tree, None)
         shutil.rmtree(scratch, ignore_errors=True)
 

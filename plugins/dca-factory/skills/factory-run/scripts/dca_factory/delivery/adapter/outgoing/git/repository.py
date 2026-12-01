@@ -3,36 +3,33 @@ holds it, a committer where the repository names none."""
 
 from __future__ import annotations
 
-import subprocess
 import typing
+
+from .....sharedkernel.adapter.outgoing.platform.processes import run, run_raw
 
 
 def git(cwd: str, *args: str, env: typing.Optional[typing.Mapping[str, str]] = None) -> typing.Tuple[int, str]:
     try:
-        # UTF-8, not the locale: on Windows a cp1252 reading turns an umlaut into another character (a
-        # test that did not change looks changed) and raises on bytes like 0x81.
-        completed = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, env=env,
-                                   encoding="utf-8", errors="replace")
+        completed = run(["git", *args], cwd, env=env)
     except OSError as error:
         return 1, str(error)
     # A success answers on stdout alone: git warns on stderr while it succeeds — on Windows "LF will be replaced by
     # CRLF" beside the hash of `hash-object` — and a warning read as the answer is a blob that does not exist.
-    if completed.returncode == 0:
-        return 0, completed.stdout.strip()
-    return completed.returncode, (completed.stdout + completed.stderr).strip()
+    if completed.code == 0:
+        return 0, completed.out.strip()
+    return completed.code, completed.both.strip()
 
 
 def git_blob(cwd: str, spec: str) -> typing.Tuple[int, str]:
     """(code, text) of one object — `<blob hash>` or `<ref>:<path>` — exactly as git holds it. `git` strips its
     answer, which would take a first line's indentation with it; a file's content is read here, never there."""
     try:
-        completed = subprocess.run(["git", "cat-file", "blob", spec], cwd=cwd, capture_output=True, text=True,
-                                   encoding="utf-8", errors="replace")
+        completed = run(["git", "cat-file", "blob", spec], cwd)
     except OSError as error:
         return 1, str(error)
-    if completed.returncode == 0:
-        return 0, completed.stdout
-    return completed.returncode, (completed.stdout + completed.stderr).strip()
+    if completed.code == 0:
+        return 0, completed.out
+    return completed.code, completed.both.strip()
 
 
 def head_blobs(cwd: str, paths: typing.Sequence[str]) -> typing.Dict[str, str]:
@@ -41,14 +38,13 @@ def head_blobs(cwd: str, paths: typing.Sequence[str]) -> typing.Dict[str, str]:
     if not paths:
         return {}
     try:
-        completed = subprocess.run(["git", "ls-tree", "-z", "--full-tree", "HEAD", "--", *paths], cwd=cwd,
-                                   capture_output=True)
+        completed = run_raw(["git", "ls-tree", "-z", "--full-tree", "HEAD", "--", *paths], cwd)
     except OSError:
         return {}
-    if completed.returncode != 0:
+    if completed.code != 0:
         return {}
     found: typing.Dict[str, str] = {}
-    for entry in completed.stdout.decode("utf-8", "replace").split("\0"):
+    for entry in completed.out.decode("utf-8", "replace").split("\0"):
         head, _, path = entry.partition("\t")
         fields = head.split()
         if len(fields) == 3 and fields[1] == "blob":

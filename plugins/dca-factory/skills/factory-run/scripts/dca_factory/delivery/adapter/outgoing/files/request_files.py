@@ -10,6 +10,7 @@ import re
 import time
 import typing
 
+from .....sharedkernel.adapter.outgoing.platform.files import append_utf8, open_descriptor_utf8, read_utf8, write_utf8
 from .....sharedkernel.adapter.outgoing.profile.profile_files import place, shown
 from ..git.repository import git
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import (
@@ -78,11 +79,11 @@ def front_text(front: typing.Mapping[str, typing.Any]) -> str:
     return "\n".join(lines + ["---", ""])
 
 
-def write_atomic(path: str, text: str) -> None:
+def write_atomic(path: str, text: str, newline: str = "\n") -> None:
+    """<text> as the file at <path> in one step — a reader sees the old file or the new one, never half of it."""
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     temporary = f"{path}.{os.getpid()}.tmp"
-    with open(temporary, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(text)
+    write_utf8(temporary, text, newline=newline)
     os.replace(temporary, path)
 
 
@@ -164,7 +165,7 @@ def write_request(cwd: str, kind: str, fields: typing.Mapping[str, str], words: 
             n += 1
             request_id = f"{stamp}.{n}-{kind}"     # `.` sorts after `-`: the second of a second stays second
     front = dict(fields, kind=kind, by=" ".join((by or default_by(cwd)).split()), asked=stamp_utc(), state="queued")
-    with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
+    with open_descriptor_utf8(descriptor) as handle:
         handle.write(front_text(front) + (f"\n{words}\n" if words else ""))
     return request_id, path
 
@@ -173,16 +174,16 @@ def journal(*fields: typing.Any) -> None:
     """One line of the factory's request journal — `<at>\\t<event>\\t…` — beside the requests."""
     os.makedirs(requests_dir(), exist_ok=True)
     with contextlib.suppress(OSError):
-        with open(os.path.join(requests_dir(), REQUEST_JOURNAL), "a", encoding="utf-8", newline="\n") as handle:
-            handle.write("\t".join([stamp_utc(), *(" ".join(str(f).split()) for f in fields)]) + "\n")
+        append_utf8(os.path.join(requests_dir(), REQUEST_JOURNAL),
+                    "\t".join([stamp_utc(), *(" ".join(str(f).split()) for f in fields)]) + "\n")
 
 
 def journal_lines(limit: int = 50) -> typing.List[typing.List[str]]:
     path = os.path.join(requests_dir(), REQUEST_JOURNAL)
     if not os.path.isfile(path):
         return []
-    with open(path, encoding="utf-8", errors="replace") as handle:
-        return [line.rstrip("\n").split("\t") for line in handle.readlines()[-limit:]]
+    lines = read_utf8(path, errors="replace").split("\n")
+    return [line.split("\t") for line in (lines[:-1] if lines[-1] == "" else lines)[-limit:]]
 
 
 def done_path(request_id: str) -> str:

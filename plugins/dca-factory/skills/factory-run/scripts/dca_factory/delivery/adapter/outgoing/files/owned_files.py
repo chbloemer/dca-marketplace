@@ -12,6 +12,7 @@ import typing
 
 from ..pipeline.stage_rows import stage_windows, stage_files, stage_order
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import MarkdownError as GateError, read_text, split_front
+from .....sharedkernel.adapter.outgoing.platform.files import read_utf8_kept, write_utf8
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     evidence_dir, evidence_rel, in_worktree, place, worktree_owned)
 from .decision_record_files import answer_section, decisions_store
@@ -42,14 +43,12 @@ def write_story_fields(path: str, **fields: typing.Optional[str]) -> None:
     lines (`split_front`): a `---` inside a line is text."""
     if not os.path.isfile(path):
         raise GateError(f"{path}: file not found")
-    with open(path, encoding="utf-8", newline="") as handle:      # the line endings as they are
-        text = handle.read()
+    text, newline = read_utf8_kept(path)              # written back with the line end the person's file has
     if split_front(text) is None:
         raise GateError(f"{path}: no front matter to write into")
-    newline = "\r\n" if "\r\n" in text.split("\n", 1)[0] + "\n" else "\n"
     raw = text.splitlines(keepends=True)
-    close = next(i for i in range(1, len(raw)) if raw[i].rstrip("\r\n") == "---")
-    lines = [line.rstrip("\r\n") for line in raw[1:close]]
+    close = next(i for i in range(1, len(raw)) if raw[i].rstrip("\n") == "---")
+    lines = [line.rstrip("\n") for line in raw[1:close]]
     is_key = lambda line, key: not line.startswith((" ", "\t", "-")) and line.split(":", 1)[0].strip().lower() == key
     for key, value in fields.items():
         index = next((i for i, line in enumerate(lines) if is_key(line, key)), None)
@@ -62,8 +61,8 @@ def write_story_fields(path: str, **fields: typing.Optional[str]) -> None:
             # A state line goes after the last state line there is (`status`, `delivered`, …), else at the end.
             after = max((i for i, line in enumerate(lines) if any(is_key(line, k) for k in STATE_KEYS)), default=None)
             lines.insert(after + 1 if after is not None else len(lines), f"{key}: {value}")
-    with open(path, "w", encoding="utf-8", newline="") as handle:
-        handle.write(raw[0] + "".join(line + newline for line in lines) + raw[close] + "".join(raw[close + 1:]))
+    write_utf8(path, raw[0] + "".join(line + "\n" for line in lines) + raw[close] + "".join(raw[close + 1:]),
+               newline=newline)
     rebaseline_owned(path)
 
 
@@ -93,11 +92,11 @@ def record_owned(runs: str, story_id: str, story_path: typing.Optional[str] = No
     os.makedirs(folder, exist_ok=True)
     observe_writes(runs, story_id)               # what a person or an earlier window left, before this one writes
     run_folder = os.path.join(runs, story_id)
-    with open(os.path.join(folder, WINDOW_DIGEST), "w", encoding="utf-8") as handle:
-        handle.writelines(f"{file_digest(os.path.join(run_folder, name))}  {name}\n" for name in stage_files().values()
-                          if os.path.isfile(os.path.join(run_folder, name)))
-    with open(os.path.join(folder, OWNED_DIGEST), "w", encoding="utf-8") as handle:
-        handle.writelines(f"{digest}  {part}\n" for part, digest in sorted(owned_parts(story_path).items()))
+    write_utf8(os.path.join(folder, WINDOW_DIGEST), "".join(
+        f"{file_digest(os.path.join(run_folder, name))}  {name}\n" for name in stage_files().values()
+        if os.path.isfile(os.path.join(run_folder, name))))
+    write_utf8(os.path.join(folder, OWNED_DIGEST),
+               "".join(f"{digest}  {part}\n" for part, digest in sorted(owned_parts(story_path).items())))
 
 
 def rebaseline_owned(story_path: str) -> None:
@@ -199,8 +198,8 @@ def owned_end(runs: str, story_id: str, window: str, ran: str = "0") -> int:
         os.remove(os.path.join(folder, OWNED_DIGEST))
     if not changed:
         return 0
-    with open(os.path.join(folder, OWNED_CHANGED), "w", encoding="utf-8") as handle:
-        handle.write(f"window: {window}\n" + "".join(f"changed: {part}\n" for part in changed))
+    write_utf8(os.path.join(folder, OWNED_CHANGED),
+               f"window: {window}\n" + "".join(f"changed: {part}\n" for part in changed))
     print(f"factory: {', '.join(changed)} of {story_id} changed while the {window} stage ran — the story and the "
           f"answers are the person's, a stage writes neither. The story stays stopped until a person looked at it: "
           f"`factory-cli.py --owned-confirm {story_id}`.", file=sys.stderr)

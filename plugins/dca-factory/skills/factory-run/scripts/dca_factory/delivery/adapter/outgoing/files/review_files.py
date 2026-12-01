@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import os
 import re
-import sys
 import typing
 
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
@@ -17,6 +16,7 @@ from ....domain.model.story_words import Detail
 from .citations import source_fails
 from .story_layout import APPROVED_CONTRACT_KEY, review_digest, story_digest
 from .....contract import CONTRACT
+from .....sharedkernel.adapter.outgoing.platform.processes import host_platform
 
 REVIEW_FILE = "review.md"
 #: The contract from which a review carries what the code says, not only what the readers read (WP-243 #6 #11 #42):
@@ -57,12 +57,6 @@ def gate_platforms(profile: typing.Mapping[str, typing.Any]) -> typing.Tuple[str
     platform of the host reading it."""
     named = [word.strip().lower() for word in str(profile.get("gate.platforms", "") or "").split(",") if word.strip()]
     return tuple(named) or (host_platform(),)
-
-
-def host_platform() -> str:
-    """This host's platform under the word a profile names it by."""
-    return "windows" if sys.platform.startswith(("win", "cygwin", "msys")) else \
-        "macos" if sys.platform == "darwin" else "linux"
 
 
 def section_text(body: str, title: str) -> str:

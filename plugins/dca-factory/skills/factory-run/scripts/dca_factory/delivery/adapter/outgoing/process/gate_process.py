@@ -10,7 +10,6 @@ import hashlib
 import io
 import os
 import shutil
-import subprocess
 import sys
 import typing
 
@@ -20,6 +19,8 @@ from ..git.checkout import Checkouts
 from ....domain.model.tree_observation import Hashing
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir, place
 from ..tools.tool_processes import err, flush, utc
+from .....sharedkernel.adapter.outgoing.platform.files import open_raw, open_utf8, read_raw
+from .....sharedkernel.adapter.outgoing.platform.processes import DEVNULL, PIPE, STDOUT, child_environment, start
 
 
 
@@ -29,8 +30,7 @@ def hashing() -> bool:
 
 def file_sha(path: str) -> str:
     try:
-        with open(path, "rb") as handle:
-            return hashlib.sha256(handle.read()).hexdigest()
+        return hashlib.sha256(read_raw(path)).hexdigest()
     except OSError:
         return ""
 
@@ -75,7 +75,7 @@ class GateProcess:
         if host.runs_the_gate(host.gate_path):
             return host.gate_here(argv, quiet=quiet)
         return host.run([sys.executable, host.gate_path, *argv], quiet=quiet,
-                        stdout=subprocess.DEVNULL if quiet else None)[0]
+                        stdout=DEVNULL if quiet else None)[0]
 
     def owned(self, edge: str, window: str, story: str, code: typing.Optional[int] = None) -> int:
         """What is the person's is unchanged across a stage window — recorded at its start, compared at its end."""
@@ -114,11 +114,10 @@ class GateProcess:
         if host.runs_the_gate(gate_path):
             code = self._gate_here(argv, report)
         else:
-            env = dict(os.environ, FACTORY_SUITES_KEY=host.suites_key)
-            process = subprocess.Popen([sys.executable, gate_path, *argv],
-                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+            env = child_environment({"FACTORY_SUITES_KEY": host.suites_key})
+            process = start([sys.executable, gate_path, *argv], stdout=PIPE, stderr=STDOUT, env=env)
             assert process.stdout is not None
-            with open(report, "wb") as kept:
+            with open_raw(report, "wb") as kept:
                 for chunk in iter(process.stdout.readline, b""):
                     kept.write(chunk)
                     sys.stdout.buffer.write(chunk)
@@ -137,7 +136,7 @@ class GateProcess:
         before = os.environ.get("FACTORY_SUITES_KEY")
         os.environ["FACTORY_SUITES_KEY"] = self._host.suites_key
         try:
-            with open(report, "w", encoding="utf-8", newline="\n") as kept:
+            with open_utf8(report, "w") as kept:
                 both = _Both(kept, sys.stdout)
                 with contextlib.redirect_stdout(both), contextlib.redirect_stderr(both):
                     return self._host.gate_here(argv)

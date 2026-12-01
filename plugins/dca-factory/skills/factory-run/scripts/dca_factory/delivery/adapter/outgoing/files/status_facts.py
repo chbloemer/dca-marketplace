@@ -21,6 +21,7 @@ from ....application.profile.profile_rules import perspectives_of
 from ..tools.agents import TOOLS
 from ..tools.streams import follow_lines, READERS, session_reader, session_usage_allowed, stream_parts, WINDOWS
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import MarkdownError, read_front_matter, read_text
+from .....sharedkernel.adapter.outgoing.platform.files import open_raw, read_utf8
 from ..claims.remote_claims import cached_claims
 from ..claims.checkout_claim import claim_path, listener_line, read_claim
 from ..git.checkout import Checkouts
@@ -58,8 +59,7 @@ def duplicate_pipeline_note(cwd: str) -> typing.Optional[str]:
     for settings in (os.path.join(home, "settings.json"), os.path.join(cwd, ".claude", "settings.json"),
                      os.path.join(cwd, ".claude", "settings.local.json")):
         try:
-            with open(settings, encoding="utf-8") as handle:
-                enabled = (json.load(handle) or {}).get("enabledPlugins") or {}
+            enabled = (json.loads(read_utf8(settings)) or {}).get("enabledPlugins") or {}
         except (OSError, ValueError):
             continue
         if any(str(key).startswith("dca-factory@") and value for key, value in enabled.items()):
@@ -82,7 +82,7 @@ def activity_logs(cwd: str, owner: str, since: typing.Optional[datetime.datetime
 def last_tool_call(path: str) -> str:
     """`Name: first words of its input` of the newest tool call in a Claude or Codex session log."""
     try:
-        with open(path, "rb") as handle:
+        with open_raw(path) as handle:
             handle.seek(max(0, os.path.getsize(path) - 262144))
             lines = handle.read().decode("utf-8", errors="replace").splitlines()
     except OSError:
