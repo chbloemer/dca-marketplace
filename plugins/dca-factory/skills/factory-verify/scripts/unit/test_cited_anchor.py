@@ -6,8 +6,9 @@ import os
 import tempfile
 import unittest
 
-from dca_factory.delivery.adapter.outgoing.files.citations import ANCHORED_CONTRACT, section, source_fails
+from dca_factory.delivery.adapter.outgoing.files.citations import ANCHORED_CONTRACT, line_moved, section, source_fails
 from dca_factory.delivery.adapter.outgoing.files.review_files import read_review
+from dca_factory.delivery.domain.model.story_review import ReviewStanding
 
 GLOSSARY = """# shop — glossary
 
@@ -104,6 +105,56 @@ class CitedAnchor(unittest.TestCase):
         path = os.path.join(self.root, "review.md")
         self.assertEqual(read_review(self.root, path, ("d",), ANCHORED_CONTRACT - 1).open_rows, ())
         self.assertEqual(len(read_review(self.root, path, ("d",), ANCHORED_CONTRACT).open_rows), 1)
+
+
+    def review(self, source, cites):
+        """A review made before the anchors, on digest `d`, with one `source-decides` row citing <source>."""
+        rows = "| # | line | source | cites | kind | proposed | became |\n|---|---|---|---|---|---|---|\n" \
+               f"| 1 | 3 | {source} | {cites} | source-decides | x | corrected |\n"
+        self.write("review.md", "---\nstory: S-1\ndigest: d\nreaders:\n  critic: ran\n---\n\n## Findings\n\n" + rows)
+        return read_review(self.root, os.path.join(self.root, "review.md"), ("d",), ANCHORED_CONTRACT - 1)
+
+    def test_a_cited_line_whose_word_moved_makes_the_review_stale_not_open(self):
+        older = ANCHORED_CONTRACT - 1
+        self.assertEqual(self.review("product/spec/shop/glossary.md:7", "place_order").standing, ReviewStanding.READ)
+        self.write("product/spec/shop/glossary.md", "# shop — glossary\n\n### Cart\n\nA basket.\n\n"
+                   + GLOSSARY.split("\n", 2)[2])
+        self.assertEqual(line_moved(self.root, "product/spec/shop/glossary.md:7", "place_order", older), 11)
+        review = self.review("product/spec/shop/glossary.md:7", "place_order")
+        self.assertEqual((review.standing, review.open_rows), (ReviewStanding.STALE, ()))
+        self.assertIn("1: cites `place_order` on product/spec/shop/glossary.md:7, which stands on line 11 now",
+                      review.why_stale().value)
+        self.assertIn("the readers read the story again", review.why_stale().value)
+
+    def test_a_line_past_the_end_whose_word_stands_earlier_has_moved_too(self):
+        review = self.review("product/spec/shop/glossary.md:900", "place_order")
+        self.assertEqual((review.standing, review.open_rows), (ReviewStanding.STALE, ()))
+
+    def test_a_word_the_file_no_longer_holds_stays_an_open_row(self):
+        self.write("product/spec/shop/glossary.md", GLOSSARY.replace("place_order", "submit_order"))
+        self.assertEqual(line_moved(self.root, "product/spec/shop/glossary.md:7", "place_order",
+                                    ANCHORED_CONTRACT - 1), 0)
+        review = self.review("product/spec/shop/glossary.md:7", "place_order")
+        self.assertEqual(review.standing, ReviewStanding.READ)
+        self.assertEqual([row.value for row in review.open_rows],
+                         ["1: cites `place_order` on product/spec/shop/glossary.md:7, which does not say it"])
+
+    def test_a_word_found_only_inside_a_longer_one_has_not_moved(self):
+        self.assertEqual(line_moved(self.root, "product/spec/shop/glossary.md:7", "Ship", ANCHORED_CONTRACT - 1), 0)
+        review = self.review("product/spec/shop/glossary.md:7", "Ship")
+        self.assertEqual((review.standing, len(review.open_rows)), (ReviewStanding.READ, 1))
+
+    def test_an_anchored_review_never_reads_lines_as_moved(self):
+        self.write("product/spec/shop/glossary.md", "# shop — glossary\n\n### Cart\n\nA basket.\n\n"
+                   + GLOSSARY.split("\n", 2)[2])
+        self.assertEqual(line_moved(self.root, "product/spec/shop/glossary.md:7", "place_order", ANCHORED_CONTRACT), 0)
+        self.assertEqual(line_moved(self.root, "product/spec/shop/glossary.md#Order", "place_order",
+                                    ANCHORED_CONTRACT - 1), 0)
+        rows = "| # | line | source | cites | kind | proposed | became |\n|---|---|---|---|---|---|---|\n" \
+               "| 1 | 3 | product/spec/shop/glossary.md#Order | place_order | source-decides | x | corrected |\n"
+        self.write("review.md", "---\nstory: S-1\ndigest: d\nreaders:\n  critic: ran\n---\n\n## Findings\n\n" + rows)
+        review = read_review(self.root, os.path.join(self.root, "review.md"), ("d",), ANCHORED_CONTRACT)
+        self.assertEqual((review.standing, review.open_rows, review.moved), (ReviewStanding.READ, (), ()))
 
 
 if __name__ == "__main__":

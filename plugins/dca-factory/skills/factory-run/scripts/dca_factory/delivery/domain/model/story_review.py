@@ -17,7 +17,8 @@ REVIEW_CONTRACT = ContractNumber(40)
 
 class ReviewStanding(enum.Enum):
     """How a review stands against the story now: made on its digest by readers that ran, made on it with a reader
-    that could not run (failed twice, or no fresh context to start), or made on an earlier text."""
+    that could not run (failed twice, or no fresh context to start), or made on an earlier text — of the story, or of
+    a source it cites by a line the cited word has moved from since."""
 
     READ = "read"
     NOT_RUN = "not run"
@@ -40,6 +41,16 @@ class StoryReview(Value):
     #: each row neither corrected nor answered — an `open` row, or a `source-decides` row whose cited source does not
     #: hold — as `<n>: <why>`
     open_rows: typing.Tuple[Detail, ...]
+    #: each row whose `<file>:<line>` citation the cited word has moved from, to another line of the same file, as
+    #: `<n>: <where it stands now>` — the review was made on an earlier text of that source
+    moved: typing.Tuple[Detail, ...] = ()
+
+    def why_stale(self) -> Detail:
+        """What a stale review was made on: the story's earlier text, or sources whose cited lines have moved."""
+        if self.moved:
+            return Detail("cites lines its sources have moved since — " + "; ".join(row.value for row in self.moved)
+                          + " — the readers read the story again and cite each source by its anchor")
+        return Detail("was made on an earlier text of the story — the readers read it again")
 
 
 class ReviewFacts(Value):

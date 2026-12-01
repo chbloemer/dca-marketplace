@@ -1,7 +1,10 @@
 """Where a cited source stands: `<file>#<anchor>` names an identity in the file — a heading (a glossary term, a story's
 criterion key, any markdown heading), a table row by its first cell (a glossary row), or a code symbol by its
 definition — and the section it heads holds the cited word. An identity does not drift when the lines around it move.
-`<file>:<line>` names a location; it is read only for a review made under a contract before the anchors."""
+`<file>:<line>` names a location; it is read only for a review made under a contract before the anchors. Such a line
+drifts with every edit of its file: a cited word that stands on another line of the file now has moved
+(`line_moved`), and the review that cites it was made on an earlier text of its source — stale, never an open row; a
+word the file no longer holds at all is a source that no longer says it."""
 
 from __future__ import annotations
 
@@ -77,6 +80,25 @@ def section(lines: typing.Sequence[str], anchor: str, definition: str = "") -> t
                 end += 1
             return number, end
     return None
+
+
+def line_moved(cwd: str, source: str, cites: str, contract: int) -> int:
+    """Where the cited word stands now, 1-based, when a review made under <contract> below `ANCHORED_CONTRACT` cites
+    it as `<file>:<line>` and the line no longer says it but another line of the file does — the file grew or shrank
+    around it since the review; 0 where the line still says it, the citation is an anchor, or the word is gone. The
+    word stands elsewhere only as a word of its own: `Widget` inside `Widgets` is another word, not the cited one."""
+    word = cites.strip().strip("`")
+    located = CITED_LINE.match(source.strip())
+    if contract >= ANCHORED_CONTRACT or not located or not word:
+        return 0
+    path = os.path.join(cwd, located.group(1))
+    if not os.path.isfile(path):
+        return 0
+    lines, line = read_text(path).splitlines(), int(located.group(2))
+    if 1 <= line <= len(lines) and word in lines[line - 1]:
+        return 0
+    alone = re.compile(rf"(?<![\w-]){re.escape(word)}(?![\w-])")
+    return next((number + 1 for number, text in enumerate(lines) if alone.search(text)), 0)
 
 
 def source_fails(cwd: str, source: str, cites: str, contract: int, definition: str = "") -> str:

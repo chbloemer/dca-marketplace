@@ -171,6 +171,12 @@ class GateReport(Value):
         return frozenset(refusal for refusal in (Refusal.MAIN_TESTS, Refusal.CHECKOUT)
                          if any(line.startswith(FAILED + refusal.value) for line in fails))
 
+    def refusals(self) -> typing.Tuple[Detail, ...]:
+        """The report's lines of the checks that failed, as the gate wrote them, in its order — the reason a run that
+        stops on this refusal names; not its closing `gate:fail story` line."""
+        return tuple(Detail(line) for line in self.value.splitlines()
+                     if line.startswith(FAILED) and not line.startswith(CLOSING))
+
     def refused_checks(self) -> typing.Tuple[CheckName, ...]:
         """The checks a gate's report says failed, each once, in its order — not its closing `gate:fail story` line."""
         names: typing.List[CheckName] = []

@@ -205,6 +205,13 @@ def worktree_remove(cwd: str, story_id: str) -> int:
     return 0
 
 
+def worktree_folders(folder: str) -> typing.List[str]:
+    """The names under <folder> that can be a story's worktree: a folder, named by the story's id as its branch
+    `story/<id>` is — a file (`.DS_Store`, a note) is none, and git lets no branch name begin with a dot."""
+    names = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+    return [name for name in names if not name.startswith(".") and os.path.isdir(os.path.join(folder, name))]
+
+
 def worktree_prune(cwd: str, epics: str) -> int:
     """Worktrees no story will come back to: its story superseded, or no story of that id any more. Nothing
     of them reaches the main line — the story's code goes with its branch."""
@@ -214,7 +221,7 @@ def worktree_prune(cwd: str, epics: str) -> int:
         statuses[str(front.get("id") or os.path.basename(story_folder(path))).strip()] = \
             str(front.get("status", "")).strip().lower()
     folder = os.path.join(cwd, worktrees_dir())
-    for story_id in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+    for story_id in worktree_folders(folder):
         if statuses.get(story_id, StoryStatus.SUPERSEDED.value) == StoryStatus.SUPERSEDED.value:
             why = "superseded" if story_id in statuses else "no story of that id"
             print(f"worktree: {story_id} — {why}; its worktree goes, nothing of it is integrated")

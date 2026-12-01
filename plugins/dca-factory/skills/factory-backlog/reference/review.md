@@ -6,7 +6,8 @@ person is there. Every question it raises is asked now; a run asks no one.
 ## When
 
 - After a story is drafted, before step 6 (the question pass).
-- On `release <story>` where no `review.md` stands on the story's current digest — run it first.
+- On `release <story>` where no `review.md` stands on the story's current digest, or `backlog --check` calls it
+  stale because it cites a `<file>:<line>` whose word has moved to another line — run it first, anchors only.
 - Again after the question pass or a correction changed the story: a new digest is read again, an unchanged one never.
   At most two rounds; what the second round still finds open is asked in that pass.
 

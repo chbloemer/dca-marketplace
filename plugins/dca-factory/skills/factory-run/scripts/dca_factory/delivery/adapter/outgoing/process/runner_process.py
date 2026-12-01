@@ -1522,15 +1522,7 @@ class Run(ProfileSource):
                                 stderr=STDOUT)
 
         stream = typing.cast(typing.IO[bytes], process.stdout)    # a pipe: Popen was given one
-
-        def pump() -> None:
-            for line in iter(stream.readline, b""):
-                sys.stdout.write(f"[request {request['id']}] "
-                                 f"{line.decode('utf-8', errors='replace').rstrip(chr(13) + chr(10))}\n")
-                sys.stdout.flush()
-        thread = threading.Thread(target=pump, daemon=True)
-        thread.start()
-        return ChildProcess(process, thread)
+        return ChildProcess(process, pumped(stream, f"[request {request['id']}] ", sys.stdout))
 
     def start_child(self, story: str, tool: str, start: str) -> ChildProcess:
         """One story's run as a runner process of its own — the same worker on the claim, the run's pipeline hash —
@@ -1545,14 +1537,22 @@ class Run(ProfileSource):
         process = start_process(argv, stdout=PIPE, stderr=STDOUT, env=env)
 
         stream = typing.cast(typing.IO[bytes], process.stdout)    # a pipe: Popen was given one
+        return ChildProcess(process, pumped(stream, f"[{story}] ", sys.stdout))
 
-        def pump() -> None:
-            for line in iter(stream.readline, b""):
-                sys.stdout.write(f"[{story}] {line.decode('utf-8', errors='replace').rstrip(chr(13) + chr(10))}\n")
-                sys.stdout.flush()
-        thread = threading.Thread(target=pump, daemon=True)
-        thread.start()
-        return ChildProcess(process, thread)
+
+def pumped(stream: typing.IO[bytes], prefix: str, shown: typing.TextIO) -> threading.Thread:
+    """A child's lines, each named with <prefix>, onto <shown> — the stream the runner's own lines go to when the child
+    starts, held by the thread. Never `sys.stdout` as the thread finds it: the runner answers the cli's questions in its
+    own process with `sys.stdout` redirected for the answer (WP-197), and a child's line written meanwhile would land in
+    that answer instead of the log."""
+
+    def pump() -> None:
+        for line in iter(stream.readline, b""):
+            shown.write(f"{prefix}{line.decode('utf-8', errors='replace').rstrip(chr(13) + chr(10))}\n")
+            shown.flush()
+    thread = threading.Thread(target=pump, daemon=True)
+    thread.start()
+    return thread
 
 
 TOOL_SKILL_DIRS = tuple(tool.skills for tool in TOOLS)

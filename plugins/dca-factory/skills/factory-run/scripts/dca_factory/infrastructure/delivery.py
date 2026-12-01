@@ -464,7 +464,7 @@ def release_checked(cwd: str, epics: str, runs: str, profile: typing.Mapping[str
                 found.append(f"no review — `/factory-backlog release` runs the fresh readers first and writes "
                              f"`review.md` beside the story, `digest: {facts.digest.value}`")
             elif review.standing is ReviewStanding.STALE:
-                found.append(f"`review.md` was made on an earlier text — the story's digest now is {facts.digest.value}")
+                found.append(f"`review.md` {review.why_stale().value} — the story's digest now is {facts.digest.value}")
             elif review.open_rows:
                 found.append("`review.md` leaves rows open — " + "; ".join(row.value for row in review.open_rows))
         return found

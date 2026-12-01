@@ -1,7 +1,9 @@
 """A story's review record, `<story>/review.md` beside its `decisions/`: front matter with the digest it was made on
 and each reader's state, and one table row per finding. A `source-decides` row is checked here, never believed: its
 cited anchor must resolve in its file and its section hold the cited word (`citations.py`), or the row counts as open.
-A review is held to the contract it was made under: the story's release stamp, else the profile's."""
+A review is held to the contract it was made under: the story's release stamp, else the profile's. A review made before
+the anchors cites `<file>:<line>`; where the cited word has moved to another line of that file, the review was made on
+an earlier text of its source and is stale like one made on an earlier text of the story — the readers read again."""
 
 from __future__ import annotations
 
@@ -13,7 +15,7 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_
 from ....domain.model.profile_facts import ContractNumber
 from ....domain.model.story_review import ReviewFacts, ReviewStanding, StoryReview, StoryRisk
 from ....domain.model.story_words import Detail
-from .citations import source_fails
+from .citations import line_moved, source_fails
 from .story_layout import APPROVED_CONTRACT_KEY, review_digest, story_digest
 from .....contract import CONTRACT
 from .....sharedkernel.adapter.outgoing.platform.processes import host_platform
@@ -149,9 +151,11 @@ def read_review(cwd: str, path: str, digests: typing.Tuple[str, ...], held_to: i
     applied answers out, or the whole story's, which a review written before that names."""
     front, body = read_front_matter(path)
     states = reader_states(front.get("readers"))
-    standing = ReviewStanding.STALE if str(front.get("digest", "")).strip() not in digests \
+    moved = moved_rows(cwd, body, held_to)
+    standing = ReviewStanding.STALE if str(front.get("digest", "")).strip() not in digests or moved \
         else ReviewStanding.NOT_RUN if not states or any(state != "ran" for state in states) else ReviewStanding.READ
-    return StoryReview(standing, tuple(Detail(row) for row in open_rows(cwd, body, held_to, definition)))
+    return StoryReview(standing, tuple(Detail(row) for row in open_rows(cwd, body, held_to, definition)),
+                       tuple(Detail(row) for row in moved))
 
 
 def reader_states(readers: typing.Any) -> typing.List[str]:
@@ -184,9 +188,27 @@ READER_NAMES = ("", "comprehension", "critic", "scout")
 VERDICTS = ("same", "differs")
 
 
+def checked_rows(body: str) -> typing.List[typing.Dict[str, str]]:
+    """The `source-decides` rows whose source the gate checks: every one not answered by the person."""
+    return [row for row in rows_of(body) if row.get("kind", "").lower() == "source-decides"
+            and row.get("became", "").lower() != "answered"]
+
+
+def moved_rows(cwd: str, body: str, held_to: int = CONTRACT) -> typing.List[str]:
+    """Each checked row of a review made before the anchors whose cited word has left its `<file>:<line>` for another
+    line of that file, as `<n>: <where it stands now>` — the review was made on an earlier text of that source."""
+    found = []
+    for row in checked_rows(body):
+        source, word = row.get("source", "").strip().strip("`"), row.get("cites", "").strip().strip("`")
+        now = line_moved(cwd, source, word, held_to)
+        if now:
+            found.append(f"{row.get('#', '?')}: cites `{word}` on {source}, which stands on line {now} now")
+    return found
+
+
 def open_rows(cwd: str, body: str, held_to: int = CONTRACT, definition: str = "") -> typing.List[str]:
     """Each row that leaves something to ask, as `<n>: <why>` — and a row whose round, reader or verdict the thread
-    could not read."""
+    could not read. A row whose cited line moved is none of them: it makes the review stale (`moved_rows`)."""
     found = []
     for reading in rows_of(body, "readings"):
         if reading.get("round", "") not in ROUNDS[1:] or reading.get("verdict", "").lower() not in VERDICTS:
@@ -198,6 +220,8 @@ def open_rows(cwd: str, body: str, held_to: int = CONTRACT, definition: str = ""
         if became == "answered":
             continue
         if kind == "source-decides":
+            if line_moved(cwd, row.get("source", "").strip().strip("`"), row.get("cites", ""), held_to):
+                continue
             why = source_fails(cwd, row.get("source", ""), row.get("cites", ""), held_to, definition)
             if why:
                 found.append(f"{number}: {why}")

@@ -23,7 +23,7 @@ The same words from a person, a view that sends them, or another tool — one me
 | `/factory-backlog epic <id> --from <report>` | the person releases the proposal `### <id>` of that discovery report: write it as an epic (step 2a) |
 | `/factory-backlog stories <epic>` | cut the next stories of that epic, each `status: draft` |
 | `/factory-backlog journey <epic>` | the epic is delivered and unguarded: propose its journey (section *A journey*) — the `## Journey` timeline from the delivered stories' operations and events, ending in the outcome event, and the journey item as `status: draft` — or the `- none: <why>` line, if the person decides against one |
-| `/factory-backlog release <story> [<story> …]` | the person releases these drafts: run the review (step 5a) where none stands on the story's digest, then the question pass (step 6) for each, release each with `factory.sh backlog release <story>…` where nothing is left open, and say which stay drafts and why |
+| `/factory-backlog release <story> [<story> …]` | the person releases these drafts: run the review (step 5a) where none stands on the story's digest or the check calls it stale, then the question pass (step 6) for each, release each with `factory.sh backlog release <story>…` where nothing is left open, and say which stay drafts and why |
 | `/factory-backlog release <epic>` | the person releases a whole epic: the same for every draft story of it — an id that names a folder under the epics with an `epic.md` is an epic, one that names a story's folder a story |
 | `/factory-backlog <story>: <finding>` | a judge's finding to settle (the cockpit sends it so): a story where it changes behaviour, a task where it does not (section *A task*) |
 | `/factory-backlog <name>#<n>: <finding>` | a finding of the project's own (`product/findings/<name>.md` — a test flaky in more than one story is `flaky#<n>`): the same, the task's `closes:` names that row |
@@ -113,7 +113,7 @@ that smuggles the decision in.
    (`reference/reader-comprehension.md`), critic with readiness (`reference/reader-critic.md`) and the scout, who reads
    the project's own code for the boundary decisions and the criteria that hold already (`reference/reader-scout.md`). What a source
    decides you correct and name in one line; what is open joins the question pass. Record it in `review.md` beside the
-   story. A story released from contract 40 on needs it: the gate refuses one without a review on its digest or with a
+   story. A story released from contract 40 on needs it: the gate refuses one without a review on its digest — or on its sources as they stand — or with a
    row left open.
 6. **Run the question pass before the story is released** — `reference/question-pass.md`, every item,
    against the story, the three files of the project description, the glossary and the code it touches:

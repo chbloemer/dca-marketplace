@@ -1,6 +1,8 @@
 """The gate in the runner's process (WP-197): only where the runner's package is the gate's by content, as its own
 process would end — its places put back, its exit, its failure — and otherwise the process it always was."""
 
+import contextlib
+import io
 import os
 import shutil
 import sys
@@ -10,7 +12,7 @@ import unittest
 
 from support import SCRIPTS
 from dca_factory.delivery.adapter.outgoing.process.gate_process import GateProcess
-from dca_factory.delivery.adapter.outgoing.process.runner_process import Run
+from dca_factory.delivery.adapter.outgoing.process.runner_process import Run, pumped
 from dca_factory.sharedkernel.adapter.outgoing.profile import profile_files as profiles
 
 
@@ -146,6 +148,23 @@ class TheCliHere(unittest.TestCase):
             raise KeyError("x")
         self.assertEqual(self.answer(refuses, quiet=True)[0], 2)
         self.assertEqual(self.answer(breaks, quiet=True)[0], 1)
+
+
+    def test_a_childs_lines_pumped_meanwhile_reach_the_log_never_the_answer(self):
+        # a parallel run's story stops while the runner answers the schedule here: its gate's line is the log's
+        log, (read, write) = io.StringIO(), os.pipe()
+        with contextlib.redirect_stdout(log):                       # the runner's lines go to its log
+            pump = pumped(os.fdopen(read, "rb"), "[S-1] ", sys.stdout)
+
+            def schedule(argv):
+                with os.fdopen(write, "wb") as child:
+                    child.write("gate:fail story-review — `review.md` leaves rows open\n".encode("utf-8"))
+                pump.join()
+                print("next: S-2")
+                return 0
+            answer = self.answer(schedule)
+        self.assertEqual(answer, (0, "next: S-2"))
+        self.assertEqual(log.getvalue(), "[S-1] gate:fail story-review — `review.md` leaves rows open\n")
 
 
 if __name__ == "__main__":

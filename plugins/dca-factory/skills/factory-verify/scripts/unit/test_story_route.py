@@ -489,6 +489,22 @@ class Run(unittest.TestCase):
         self.assertEqual((code, stages.rounds), (1, 0))
         self.assertIn("factory: gate 'build' refused (GATE-OWNED) — the rule stops the run. needs-human.", said)
 
+    def test_a_stop_on_a_refused_gate_names_the_lines_that_refused(self):
+        # what stops a story is said where it stops, not only in the gate's whole report above it
+        refused = "gate:fail story-review — `review.md` leaves rows open — 1: cites `Queued` on g.md:9"
+        report = f"gate:pass story — S-1\n{refused}\ngate:pass epic — complete\ngate:fail story S-1 stage plan"
+        code, said = run(Stages(refusals=("plan",), reports={"plan": report}))
+        self.assertEqual(code, 1)
+        self.assertIn("factory: gate 'plan' refused the story. Fix it before the stage runs.", said)
+        self.assertIn(f"factory:   {refused}", said)
+        self.assertFalse([line for line in said if "gate:pass" in line or "gate:fail story S-1" in line])
+        stages = Stages(refusals=("build",), reports={"build": "gate:fail owned — the story changed under a stage\n"
+                                                                "gate:fail story S-1 stage build"})
+        code, said = run(stages, "build")
+        self.assertEqual(code, 1)
+        self.assertEqual(said[-2:], ["factory: gate 'build' refused (GATE-OWNED) — the rule stops the run. needs-human.",
+                                     "factory:   gate:fail owned — the story changed under a stage"])
+
     def test_three_refusals_do_not_converge(self):
         stages = Stages(refusals=("tidy", "tidy", "tidy"), changing=True)
         code, said = run(stages, "tidy")

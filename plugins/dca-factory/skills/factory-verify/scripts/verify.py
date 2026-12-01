@@ -5994,6 +5994,11 @@ def verify_places(args):
         stale = review("0" * 64, corrected)
         invented = review(digest, corrected.replace(":3 |", ":3 |").replace("| Thing |", "| Widget |"))
         asked = review(digest, "| 1 | 12 | — | — | open | Does an archived thing count? | asked |")
+        # the glossary grew above the cited line: the word stands on another line now — the review was read on an
+        # earlier text of its source and is stale, the readers read again; no row is left open to ask
+        write_file(root, gloss[0], gloss[1].replace("\n\n|", "\n\nThe widgets' words.\n\n|"))
+        moved = review(digest, corrected)
+        write_file(root, *gloss)
         # an answer applied after the review writes `- answered:` into the story; the review stays on its digest (WP-235)
         with open(story_file, "a", encoding="utf-8") as handle:
             handle.write("- answered: an archived thing counts (DEC-STORY-1-01)\n")
@@ -6002,17 +6007,21 @@ def verify_places(args):
         os.remove(os.path.join(root, "product/epics/sample/STORY-1/review.md"))
         older = gate_run(root, "--check-backlog")
         expectations.append(("backlog: a story released from contract 40 needs `review.md` on its digest with nothing "
-                             "open; a cited source that does not hold is open; one released before passes",
+                             "open; a cited source that does not hold is open, a cited line whose word moved makes the "
+                             "review stale; one released before passes",
                              missing.returncode == 1 and "story-review" in missing.stdout
                              and held.returncode == 0 and "gate:fail" not in held.stdout
                              and "did not run" not in held.stdout
                              and stale.returncode == 1 and "earlier text" in stale.stdout
                              and invented.returncode == 1 and "`Widget`" in invented.stdout
+                             and "does not say it" in invented.stdout
+                             and moved.returncode == 1 and "moved since" in moved.stdout
+                             and "which stands on line 5 now" in moved.stdout and "leaves rows open" not in moved.stdout
                              and asked.returncode == 1 and "archived" in asked.stdout
                              and applied.returncode == 0 and "earlier text" not in applied.stdout
                              and "story-review" not in older.stdout,
-                             " || ".join(r.stdout.strip()[-200:] for r in (missing, held, stale, invented, asked, applied,
-                                                                            older))))
+                             " || ".join(r.stdout.strip()[-200:] for r in (missing, held, stale, invented, moved, asked,
+                                                                            applied, older))))
 
     # a story released under contract 43 cites an identity (WP-243 #1): `<file>#<anchor>` holds wherever the lines
     # around it move, an anchor gone refuses, and a line citation is no longer read

@@ -7,7 +7,7 @@ import dataclasses
 import typing
 
 from ....building_blocks import UseCase
-from ...domain.model.story_state import Refusal
+from ...domain.model.story_state import GateReport, Refusal
 from ..shared.run_lines import RunLines
 from ..shared.run_outcome import GateOutcome, MergeOutcome, RunOutcome
 from ..shared.story_integration import StoryIntegration
@@ -106,6 +106,7 @@ class IntegrateStoryUseCase(IntegrateStoryInputPort):
                 self._lines.err(f"factory: the main checkout could not take {story} — see "
                                 f"{self._integration.report_place(story)}; then: factory.sh run --story {story} --from "
                                 "integrate")
+                self._name_refusal(report)
                 return RunOutcome.FAILED
             broken = report.main_spec()
             if broken is not None:
@@ -124,9 +125,15 @@ class IntegrateStoryUseCase(IntegrateStoryInputPort):
             if rounds.converged():
                 self._lines.err(f"factory: gate 'integrate' refused in round {rounds.value} — three rounds did not "
                                 "converge. needs-human.")
+                self._name_refusal(report)
                 return RunOutcome.FAILED
             self._lines.err(f"factory: gate 'integrate' refused the story on the main line — round {rounds.value} runs "
                             "the build stage again with the gate's report.")
             return None
         self._lines.err(f"factory: the main line moved on three times while {story} was integrated — run it again.")
         return RunOutcome.FAILED
+
+    def _name_refusal(self, report: GateReport) -> None:
+        """A stop on the integrate gate's refusal names why where it stops: each line of the checks that failed."""
+        for line in report.refusals():
+            self._lines.err(f"factory:   {line.value}")

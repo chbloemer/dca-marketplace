@@ -113,6 +113,7 @@ class RunStoryUseCase(RunStoryInputPort):
                 self._lines.out(f"── gate {stage}")
                 if self._steps.gate_before(stage, story) is not GateOutcome.PASSED:
                     self._lines.err(f"factory: gate '{stage}' refused the story. Fix it before the stage runs.")
+                    self._name_refusal(story, step.stage)
                     return RunOutcome.FAILED
             if step.move is Move.BUILDER:
                 built = self._builder(command, kind, step.stage, resume)
@@ -277,6 +278,7 @@ class RunStoryUseCase(RunStoryInputPort):
                 self._lines.out(f"── gate {stage}  (re-checked by the runner)")
                 if self._steps.gate(stage, story) is not GateOutcome.PASSED:
                     self._lines.err(f"factory: the runner's re-check of gate '{stage}' refused the shared stages' work.")
+                    self._name_refusal(story, StageName(stage))
                     return RunOutcome.FAILED
             elif not self._journal.red_proof(story):
                 self._lines.err(f"factory: the shared stages left no red proof ({self._journal.red_ledger(story)}) — "
@@ -403,6 +405,7 @@ class RunStoryUseCase(RunStoryInputPort):
             return RunOutcome.FAILED
         rounds = self._round(story, "gate 'adopt' refused")
         if rounds is None:
+            self._name_refusal(story, role_of(Role.ADOPTS))
             return RunOutcome.FAILED
         went = workflow().jump(self._journal.kind(story), role_of(Role.ADOPTS), jump("RUN-ADOPT-1"))
         return self._went(story, role_of(Role.ADOPTS), went, f"factory: gate 'adopt' refused ({went.rule.value}) — round {rounds.value} runs the "
@@ -440,15 +443,18 @@ class RunStoryUseCase(RunStoryInputPort):
                                         refusing(stage.value, [name.value for name in failed]), RuleId("RUN-ROUNDS-1"))
         if went.stage is None:
             self._lines.err(f"factory: {what} ({went.rule.value}) — the rule stops the run. needs-human.")
+            self._name_refusal(story, stage)
             return RunOutcome.FAILED
         repetition = self._journal.refusal_history(story).repetition()
         if repetition is Repetition.REPEATED_AFTER_FRESH:
             self._journal.stopped_by_repetition(story, stage)
             self._lines.err(f"factory: {what} (RUN-ROUNDS-4) — the fresh restart was refused as the attempt before it; "
                             f"the round record names each round. needs-human.")
+            self._name_refusal(story, stage)
             return RunOutcome.FAILED
         rounds = self._round(story, what)
         if rounds is None:
+            self._name_refusal(story, stage)
             return RunOutcome.FAILED
         if went.stage != stage and went.stage == self._journal.resumes(story):
             resume.gate_first = True
@@ -459,6 +465,12 @@ class RunStoryUseCase(RunStoryInputPort):
                                                   f"the gate's report and the round record, not the earlier attempt.")
         return self._went(story, stage, went, f"factory: {what} ({went.rule.value}) — round {rounds.value} runs stage '{{stage}}' "
                                 "again with the gate's report.")
+
+    def _name_refusal(self, story: str, stage: StageName) -> None:
+        """A run that stops on a gate's refusal names why where it stops: each line of the checks that failed, as the
+        gate's report has it — the report above may be long, and a parallel run's lines interleave."""
+        for line in self._journal.report(story, stage.value).refusals():
+            self._lines.err(f"factory:   {line.value}")
 
     def _round(self, story: str, what: str) -> typing.Optional[Rounds]:
         """One more round counted — None where the rounds did not converge (`Rounds.converged`): <what> said, the run
