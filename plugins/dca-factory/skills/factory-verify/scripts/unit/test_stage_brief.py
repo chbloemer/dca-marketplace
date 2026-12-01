@@ -132,7 +132,7 @@ class Profile:
 
 class RuleSetCarrierTest(unittest.TestCase):
     """The profile's `rule_sets:` is the one list of the rules the project writes and is checked by: every stage that
-    decides or writes the change (`ruled` — plan, build, tidy) loads each rule set the review checks against, beside its
+    decides or writes the change (`ruled` — plan, test, build, tidy) loads each rule set the review checks against, beside its
     own carriers and without naming a skill twice; a stage that writes no change loads none."""
 
     PAIRS = {"carrier.plan": "dca-modelling", "carrier.build": "dca-core:dca-modelling", "carrier.tidy": "clean-code",
@@ -145,7 +145,7 @@ class RuleSetCarrierTest(unittest.TestCase):
 
     def test_the_stages_that_write_the_change_load_every_rule_set_the_review_checks(self):
         ruled = [s.name.value for s in workflow().stages if Trait.RULED in s.traits]
-        self.assertEqual(["plan", "build", "tidy"], ruled)
+        self.assertEqual(["plan", "test", "build", "tidy"], ruled)
         review = [s.value for s in stack_profile(self.PAIRS).rule_sets()]
         for stage in ruled:
             loaded = [skill.rsplit(":", 1)[-1] for _role, skill in self.carriers(stage)]
@@ -159,7 +159,7 @@ class RuleSetCarrierTest(unittest.TestCase):
                           (CarrierRole.KNOWLEDGE, "dca-knowledge")], self.carriers("build"))
 
     def test_a_stage_that_writes_no_change_and_a_profile_without_rule_sets_load_none(self):
-        for stage in ("test", "judge", "document"):
+        for stage in ("judge", "document"):
             self.assertNotIn(CarrierRole.RULES, [role for role, _skill in self.carriers(stage)], stage)
         self.assertNotIn(CarrierRole.RULES, [role for role, _skill in self.carriers(
             "build", {k: v for k, v in self.PAIRS.items() if k != "rule_sets"})])

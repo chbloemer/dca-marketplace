@@ -14,6 +14,7 @@ traits:
 - tested
 - red
 - lists
+- ruled
 - in_order
 sizes:
 - plan.md

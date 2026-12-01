@@ -52,7 +52,7 @@ The project names the rule sets:
 
 | Profile key | Meaning |
 |---|---|
-| `rule_sets: review-ddd, review-hexagonal, clean-code, team-conventions` | the project's rule sets — skills whose rules carry ids, published or the project's own; plan, build and tidy load them and the one review checks against them. `review-ddd`, `review-hexagonal` and `clean-code` carry the three built-in passes; any other is a pass of its own name. Default: none |
+| `rule_sets: review-ddd, review-hexagonal, clean-code, team-conventions` | the project's rule sets — skills whose rules carry ids, published or the project's own; plan, test, build and tidy load them and the one review checks against them. `review-ddd`, `review-hexagonal` and `clean-code` carry the three built-in passes; any other is a pass of its own name. Default: none |
 
 <!-- rule: STAGE-JUDGE-2 -->
 

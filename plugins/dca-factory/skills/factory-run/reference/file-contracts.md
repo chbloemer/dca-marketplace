@@ -361,7 +361,7 @@ has any more, loses both when the runner next starts; nothing of it reaches the 
 
 One file per story, written by the one review process: the `review` skill with every rule set the profile's
 `rule_sets:` names loaded beside it — skills whose rules carry ids `{#<skill>/<slug>}`, a published craft skill or the
-project's own in its skill folder, read alike, the same ones plan, build and tidy loaded beside their carriers —, in the
+project's own in its skill folder, read alike, the same ones plan, test, build and tidy loaded beside their carriers —, in the
 review skill's report format, the one the gate reads:
 `## Findings`, then one block per finding (`- place: <path>:<line>`, `anchor:`, `severity: must-fix | should-fix`,
 `defect:`), or `none`. No nits, no other section read. The anchor is where the project writes the rule down: a line

@@ -41,7 +41,7 @@ variant ran.
 
 **One review runs before tidy and the judge.** In every tier tidy and the judge work from the findings the
 gate kept of the story's one review report — `.dca-factory/runs/<story>/reviews/review.md`, written by the `review`
-skill with every rule set the profile's `rule_sets:` names loaded beside it — the same rule sets plan, build and tidy
+skill with every rule set the profile's `rule_sets:` names loaded beside it — the same rule sets plan, test, build and tidy
 load as carriers (`## The skills you load` in their briefs) —, in that skill's report format (`--contract review`) —
 instead of reviewing in their own context. The runner starts one tool process and waits for it
 before tidy (an adoption gets none: nothing was built); it is the `review` window in the journal with its cost. In a
