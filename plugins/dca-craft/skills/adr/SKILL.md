@@ -12,13 +12,15 @@ disable-model-invocation: false
 # /adr — Architecture Decision Records
 
 - Nygard format, extended with `Date`, `Deciders`, `Tags`, `References`.
-- **Accepted = immutable.** Change only by a new ADR that supersedes; the history is the point.
+- {#adr/accepted-immutable} **Accepted = immutable.** Change only by a new ADR that supersedes; the history is the
+  point.
 
 ## Storage
 
 - Default `docs/adr/` at repo root; another path from the configuration file `AGENTS.md` names
   (``- configuration: `<file>` ``).
-- Files: `NNNN-kebab-case-title.md`, 4-digit zero-padded — `0007-use-spring-modulith-instead-of-microservices.md`.
+- {#adr/file-name} Files: `NNNN-kebab-case-title.md`, 4-digit zero-padded —
+  `0007-use-spring-modulith-instead-of-microservices.md`.
 - Index: `docs/adr/README.md`, regenerated.
 
 ## ADR template
@@ -67,14 +69,15 @@ Optional. Kurz die ernsthaft erwogenen Alternativen und warum verworfen.
 3. Search existing ADRs for related tags/keywords, surface them ("ADR-0003 also tagged 'persistence', wert zu
    verlinken?"). An active ADR on the same topic → warn; usually `supersede` is right.
 4. Write the template with `Status: Proposed`, `Date: <heute>`.
-5. Leave `Context`, `Decision`, `Consequences` empty with a comment cue — no placeholder prose; the user authors
-   them.
+5. {#adr/no-placeholder-prose} Leave `Context`, `Decision`, `Consequences` empty with a comment cue — no placeholder
+   prose; the user authors them.
 6. Update the index.
 
 ### `/adr accept NNNN`
 
 1. Status must be `Proposed`.
-2. `Context`, `Decision`, `Consequences` all non-empty, else refuse and list what is missing.
+2. {#adr/complete-before-accept} `Context`, `Decision`, `Consequences` all non-empty, else refuse and list what is
+   missing.
 3. Warn: "Once accepted, edit only by writing a new ADR. Are you sure?"
 4. Set Status → `Accepted`, nothing else. From now on only `supersede` / `deprecate` change it.
 
@@ -117,10 +120,11 @@ Add the code reference to `References`. On user confirmation, also insert `// AD
 
 - Editing an Accepted ADR beyond `supersede` / `deprecate` → refuse: "ADRs are immutable history. Write a new ADR
   that supersedes this one."
-- No clear "we will do X" in `Decision` → not an ADR yet.
-- Implementation detail ("Rename `OrderHandler` to `OrderUseCase`") → a code change, not an ADR.
-- Duplicate topic → warn, suggest `supersede`.
-- No trade-offs in `Consequences`.
+- {#adr/decision-stated} No clear "we will do X" in `Decision` → not an ADR yet.
+- {#adr/no-implementation-detail} Implementation detail ("Rename `OrderHandler` to `OrderUseCase`") → a code change,
+  not an ADR.
+- {#adr/one-active-per-topic} Duplicate topic → warn, suggest `supersede`.
+- {#adr/trade-offs-named} No trade-offs in `Consequences`.
 
 ## When other skills suggest an ADR
 

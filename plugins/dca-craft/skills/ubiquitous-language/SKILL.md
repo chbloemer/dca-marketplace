@@ -26,20 +26,22 @@ disable-model-invocation: false
   `product/spec` where file or key is absent. A project naming its own glossary place there keeps it.
 - `{context}`: context name lowercased, words joined by `-` (`Product Catalog` → `product-catalog`).
 - The glossary is the one spec file a skill writes; the scenarios beside it change only through a delivery.
-- Glossaries still beside the domain code: move them (the delivery pipeline's update where there is one, else
-  `git mv`). Never start a second glossary beside one.
-- **Shared kernel** (model several contexts share identically): `{spec}/shared-kernel/glossary.md`, same format;
-  no context — no scenarios, no features. A context names a shared term where it uses it (an aggregate's
-  `**Identity:**` line names its shared id) and never defines it again.
-- **A context has its file from the moment it is designed**, code or not: its words are written there and in no
-  other document — a project description names the contexts and how they relate, never their words.
-- **Words designed, not yet built:** a word decided before any change used it stands at the end of the context's
-  file under `## Words not yet confirmed by a story`, one row each (`| Word | In the code | Kind | Meaning |`); the
-  first change that uses it turns its row into an entry. Drafts and entries never mix.
-- **Words of a context found in another document** (a table of terms in a project description from before):
-  move them into the context's file — a word its file already names stays as the file says it, every other row joins
-  the table of words not yet confirmed —, then take them out there: moved, not copied, one place per word. A word
-  the file defines under another code is shown to the user, never chosen.
+- {#ubiquitous-language/one-glossary-per-context} Glossaries still beside the domain code: move them (the delivery
+  pipeline's update where there is one, else `git mv`). Never start a second glossary beside one.
+- {#ubiquitous-language/shared-term-defined-once} **Shared kernel** (model several contexts share identically):
+  `{spec}/shared-kernel/glossary.md`, same format; no context — no scenarios, no features. A context names a shared
+  term where it uses it (an aggregate's `**Identity:**` line names its shared id) and never defines it again.
+- {#ubiquitous-language/words-in-the-glossary} **A context has its file from the moment it is designed**, code or not:
+  its words are written there and in no other document — a project description names the contexts and how they relate,
+  never their words.
+- {#ubiquitous-language/drafts-apart} **Words designed, not yet built:** a word decided before any change used it
+  stands at the end of the context's file under `## Words not yet confirmed by a story`, one row each
+  (`| Word | In the code | Kind | Meaning |`); the first change that uses it turns its row into an entry. Drafts and
+  entries never mix.
+- {#ubiquitous-language/one-place-per-word} **Words of a context found in another document** (a table of terms in a
+  project description from before): move them into the context's file — a word its file already names stays as the
+  file says it, every other row joins the table of words not yet confirmed —, then take them out there: moved, not
+  copied, one place per word. A word the file defines under another code is shown to the user, never chosen.
 
 ## Glossary entry format
 
@@ -67,12 +69,13 @@ früheren Iterationen im Umlauf, sind aber abgelöst.
 ausliefern (`fulfill`)
 ```
 
-- Required: `Definition`, `Type`; `Operations` too for every domain term with operations a person of the domain
-  names. Optional: `Identity`, `Synonyms (avoid)`, `Related terms`, `Notes`.
-- `Type` is one of: `Aggregate Root`, `Entity`, `Value Object`, `Domain Event`, `Integration Event`,
-  `Domain Service`, `Specification`, `Feature`, `Use Case`, `Concept` (anything else).
-- Heading: the term as its owners say it, plus the code's word in parentheses where it differs —
-  `### Titel (TaskTitle)`. Readers and checks find it by either word; code word alone = a glossary of the code.
+- {#ubiquitous-language/required-fields} Required: `Definition`, `Type`; `Operations` too for every domain term with
+  operations a person of the domain names. Optional: `Identity`, `Synonyms (avoid)`, `Related terms`, `Notes`.
+- {#ubiquitous-language/type-from-list} `Type` is one of: `Aggregate Root`, `Entity`, `Value Object`, `Domain Event`,
+  `Integration Event`, `Domain Service`, `Specification`, `Feature`, `Use Case`, `Concept` (anything else).
+- {#ubiquitous-language/heading-with-code-word} Heading: the term as its owners say it, plus the code's word in
+  parentheses where it differs — `### Titel (TaskTitle)`. Readers and checks find it by either word; code word alone =
+  a glossary of the code.
 
 ### What a glossary covers
 
@@ -91,13 +94,13 @@ ausliefern (`fulfill`)
 - `Operations` lists commands and queries (*is it available*, *does it match*) a domain person names.
 - Domain verb, code word in parentheses where it differs: `anlegen (create)`, `erledigen (complete)`. Where the
   domain word could name more than one operation, add one line saying which.
-- The code word is a modelling decision, asked, never chosen while translating: *anlegen* = *create* (comes into
-  existence) or *add* (goes into a collection); *löschen* = *delete* (gone) or *cancel*/*archive* (kept, with a
-  state). The effect decides which object holds the rules.
+- {#ubiquitous-language/code-word-asked} The code word is a modelling decision, asked, never chosen while translating:
+  *anlegen* = *create* (comes into existence) or *add* (goes into a collection); *löschen* = *delete* (gone) or
+  *cancel*/*archive* (kept, with a state). The effect decides which object holds the rules.
 - How to ask (event first, Event-Storming grammar) and how to look up the field's vocabulary per context:
   read `reference/entering-operations.md` before entering an operation.
-- Code names follow the entry: the code word names method, command and whatever calls the operation; the event is
-  term + past participle (`OrderPlaced` for `place`).
+- {#ubiquitous-language/code-follows-entry} Code names follow the entry: the code word names method, command and
+  whatever calls the operation; the event is term + past participle (`OrderPlaced` for `place`).
 
 ## Operations
 
@@ -118,15 +121,17 @@ Scope: changed files (git diff) by default, or the path. Per source file (`*.jav
 path, read its `glossary.md`, extract class/method/field identifiers:
 
 - in the glossary → silent pass
-- near-miss synonym (`OrderItem` vs `OrderLine`) → finding
-- names an operation by a verb the term's `Operations` lack (`addEntry` where the glossary says `create`) → finding
-- generic technical name (`*Helper`, `*Util`, `*Data`, `*Info`) → finding, suggest a domain name. `*Manager` is
-  domain vocabulary when the glossary says so (`PortfolioManager`)
+- {#ubiquitous-language/no-near-miss-synonym} near-miss synonym (`OrderItem` vs `OrderLine`) → finding
+- {#ubiquitous-language/operation-verb-from-glossary} names an operation by a verb the term's `Operations` lack
+  (`addEntry` where the glossary says `create`) → finding
+- {#ubiquitous-language/no-generic-name} generic technical name (`*Helper`, `*Util`, `*Data`, `*Info`) → finding,
+  suggest a domain name. `*Manager` is domain vocabulary when the glossary says so (`PortfolioManager`)
 - absent and domain-significant → suggest `add`
 
 Report grouped by file:
 
-- **must-fix:** identifier is a deprecated synonym (struck-through in glossary)
+- {#ubiquitous-language/no-deprecated-synonym} **must-fix:** identifier is a deprecated synonym (struck-through in
+  glossary)
 - **should-fix:** near-miss spelling or generic technical name
 - **nit:** new domain concept not in glossary yet (propose `add`)
 
@@ -146,11 +151,13 @@ Report grouped by file:
 
 ## Anti-patterns flagged
 
-- `OrderDto`, `OrderEntity`, `OrderHelper`, `OrderManager` inside `domain/` (DTOs belong in adapters; entity
-  needs no suffix).
-- Implementation verbs: `processItem`, `executeAction`, `handleRequest`.
-- Same term in two contexts, glossaries not referencing each other → suggest making the polysemy explicit.
-- Entry describing a class ("OrderRepository is a Spring Data interface…") instead of the business term.
+- {#ubiquitous-language/no-technical-suffix-in-domain} `OrderDto`, `OrderEntity`, `OrderHelper`, `OrderManager` inside
+  `domain/` (DTOs belong in adapters; entity needs no suffix).
+- {#ubiquitous-language/no-implementation-verb} Implementation verbs: `processItem`, `executeAction`, `handleRequest`.
+- {#ubiquitous-language/polysemy-explicit} Same term in two contexts, glossaries not referencing each other → suggest
+  making the polysemy explicit.
+- {#ubiquitous-language/entry-describes-the-term} Entry describing a class ("OrderRepository is a Spring Data
+  interface…") instead of the business term.
 
 ## Related skills
 

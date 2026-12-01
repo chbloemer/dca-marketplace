@@ -17,6 +17,10 @@ on every call, and warns past 300 lines or ~3,000 tokens. Every SKILL.md stays u
 rest without saying so: an instruction past that point does not exist for them. Detail moves into files
 beside the skill that its SKILL.md names.
 
+A rule a skill names for citation carries `{#<skill>/<slug>}` beside it (skill-writing's `rule-ids`): every such id
+is well-formed, names the skill folder it stands in, and is declared once across every plugin's skills — findings,
+plans and briefs cite it, and a delivery pipeline resolves a citation against the skills a project installed.
+
 No factory skill tells a model to write a decision record's `## Answer` or to set a story's state: the verbs
 (`factory.sh answer`, `accept`, `reopen`, `confirm-owned`, `backlog release|supersede|prove`) write, commit and land
 the event.
@@ -366,6 +370,92 @@ def hand_self_test():
             for text, flagged in SELF_TEST_HAND if bool(hand_writes(text)) != flagged]
 
 
+# A rule id a skill declares: `{#<skill>/<slug>}`, both lowercase words joined by `-` — found anywhere in a skill's file,
+# as a delivery pipeline finds it. A `{#…}` first on a rule's line (after the list marker, or in a table's first cell)
+# outside a code block is meant as one, so one not in that form is a problem; elsewhere `{#…}` is a template language's
+# (`{#if}`, `${#fields…}`). One with `<` in it is a placeholder of the form (`{#<skill>/<slug>}`), never a declaration.
+RULE_ID_DECLARED = re.compile(r"\{#([a-z0-9]+(?:-[a-z0-9]+)*)/([a-z0-9]+(?:-[a-z0-9]+)*)\}")
+RULE_ID_PLACED = re.compile(r"^\s*(?:(?:[-*]|\d+\.)\s+|\|\s*)\{#([^}\s]*)\}")
+FENCE = re.compile(r"^\s*(```|~~~)")
+
+
+def rule_id_findings(text, skill):
+    """(declared ids, problems) of one skill file's <text>, the file standing in the skill folder <skill>."""
+    declared, problems = [], []
+    for match in RULE_ID_DECLARED.finditer(text):
+        if match.group(1) != skill:
+            problems.append(f"`{match.group(0)}` names the skill `{match.group(1)}` but stands in `{skill}`")
+        else:
+            declared.append(f"{match.group(1)}/{match.group(2)}")
+    fenced = False
+    for line in text.splitlines():
+        if FENCE.match(line):
+            fenced = not fenced
+            continue
+        placed = RULE_ID_PLACED.match(line)
+        if not fenced and placed and "<" not in placed.group(1) and not RULE_ID_DECLARED.fullmatch(f"{{#{placed.group(1)}}}"):
+            problems.append(f"`{{#{placed.group(1)}}}` is no rule id — `{{#<skill>/<slug>}}`, lowercase words joined "
+                            f"by `-`")
+    return declared, problems
+
+
+def duplicate_rule_ids(declared):
+    """The ids of <declared> — (id, where) pairs — declared more than once, each with every place."""
+    places = {}
+    for rule, where in declared:
+        places.setdefault(rule, []).append(where)
+    return [f"`{rule}` is declared {len(at)} times — {', '.join(at)}; an id names one rule"
+            for rule, at in sorted(places.items()) if len(at) > 1]
+
+
+def check_rule_ids(root):
+    """Every rule id the skills of every plugin declare: (problems, how many ids)."""
+    problems, declared = [], []
+    plugins = os.path.join(root, "plugins")
+    for plugin in sorted(os.listdir(plugins)):
+        skills = os.path.join(plugins, plugin, "skills")
+        if not os.path.isdir(skills):
+            continue
+        for skill in sorted(os.listdir(skills)):
+            for folder, dirs, files in os.walk(os.path.join(skills, skill)):
+                dirs.sort()
+                for name in sorted(f for f in files if f.endswith(".md")):
+                    path = os.path.join(folder, name)
+                    with open(path, encoding="utf-8") as handle:
+                        text = handle.read()
+                    where = os.path.relpath(path, plugins)
+                    ids, found = rule_id_findings(text, skill)
+                    problems += [f"{where}: {problem}" for problem in found]
+                    declared += [(rule, where) for rule in ids]
+    return problems + duplicate_rule_ids(declared), len(declared)
+
+
+# The rule-id check's own cases: (text, skill folder, ids declared, problems found).
+SELF_TEST_RULE_IDS = (
+    ("- {#clean-code/decision-once} One decision in one place.", "clean-code", 1, 0),
+    ("| {#testing/seen-red} C6 | ... |", "testing", 1, 0),
+    ("the form `{#<skill>/<slug>}`, cited as `rule:<skill>/<slug>`; `{#<id>}`", "skill-writing", 0, 0),
+    ("- {#clean-code/Decision_Once} x", "clean-code", 0, 1),
+    ("- {#decision-once} x", "clean-code", 0, 1),
+    ("- {#testing/seen-red} x", "clean-code", 0, 1),
+    ("- {#clean-code/a/b} x", "clean-code", 0, 1),
+    ("{#if open}<p>{#each}</p>{/if} and `${#fields.hasErrors('x')}`", "frontend", 0, 0),
+    ("```\n- {#each}\n```", "frontend", 0, 0),
+    ("- {#each}", "frontend", 0, 1),
+)
+
+
+def rule_id_self_test():
+    failures = [f"rule ids: {text!r} in {skill} gave {rule_id_findings(text, skill)}"
+                for text, skill, count, wrong in SELF_TEST_RULE_IDS
+                if (len(rule_id_findings(text, skill)[0]), len(rule_id_findings(text, skill)[1])) != (count, wrong)]
+    twice = duplicate_rule_ids([("clean-code/decision-once", "a.md"), ("clean-code/decision-once", "b.md"),
+                                ("clean-code/no-encoding", "a.md")])
+    if len(twice) != 1 or "a.md, b.md" not in twice[0]:
+        failures.append(f"rule ids: a duplicate is not named once with both places: {twice}")
+    return failures
+
+
 def check_every_stage(root):
     """Each sentence every stage holds to stands in one `STAGE-COMMON-<n>` rule file, and no stage's frame repeats it."""
     problems = []
@@ -387,14 +477,15 @@ def check_every_stage(root):
 def main():
     read = dca_java_types(ROOT)
     patterns = boundary_patterns(read)
-    failures = self_test(patterns) + self_test(boundary_patterns()) + budget_self_test() + hand_self_test()
+    failures = self_test(patterns) + self_test(boundary_patterns()) + budget_self_test() + hand_self_test() \
+        + rule_id_self_test()
     for failure in failures:
         print(f"check-skills: self-test: {failure}", file=sys.stderr)
     if "--self-test" in sys.argv[1:]:
         print(f"check-skills: self-test {'failed' if failures else 'passed'} "
               f"({len(SELF_TEST_RED)} red and {len(SELF_TEST_GREEN)} green lines, "
               f"with and without the dca-java type list; {len(SELF_TEST_BUDGET)} budget cases, "
-              f"{len(SELF_TEST_HAND)} hand-write cases)")
+              f"{len(SELF_TEST_HAND)} hand-write cases, {len(SELF_TEST_RULE_IDS) + 1} rule-id cases)")
         return 1 if failures else 0
     problems, counted = [], 0
     for plugin in sorted(os.listdir(os.path.join(ROOT, "plugins"))):
@@ -441,6 +532,12 @@ def main():
     print("check-skills: no factory skill writes a record's answer or a story's state by hand — the verbs do"
           if not by_hand else f"check-skills: {len(by_hand)} hand-write problem(s)")
     problems += by_hand
+    rule_ids, declared = check_rule_ids(ROOT)
+    for problem in rule_ids:
+        print(f"check-skills: {problem}", file=sys.stderr)
+    print(f"check-skills: {declared} rule ids, each well-formed, named after its skill and declared once"
+          if not rule_ids else f"check-skills: {len(rule_ids)} rule-id problem(s)")
+    problems += rule_ids
     sizes, (size, where) = check_skill_sizes(ROOT)
     for problem in sizes:
         print(f"check-skills: {problem}", file=sys.stderr)

@@ -2,8 +2,8 @@
 name: skill-writing
 description: |
   Writes or rewrites an agent skill (SKILL.md and its reference files), or a rule or brief a model reads, as short
-  as it can be with the same behaviour. Use when creating a skill, shortening one, reviewing one for size or
-  focus, or when a skill, rule or brief text grew.
+  as it can be with the same behaviour, each rule citable by a stable id. Use when creating a skill, shortening one,
+  reviewing one for size or focus, or when a skill, rule or brief text grew.
 ---
 
 # /skill-writing
@@ -19,8 +19,8 @@ Reader: a model that already knows the field. Write only what it lacks. Not for 
 | boundaries: when not to apply, which skill does it instead | motivation, history, anecdotes |
 | one example where a rule alone would be read wrong | a second example of the same point |
 | thresholds, names, commands, paths | hedges, politeness, repetition across sections |
-| **the reason behind a rule that needs judgement** ("the stub answers what you told it") — it lets the model catch a case that does not look like the example | the reason behind a mechanical rule (a path, a format, a command) |
-| the negative half of a rule ("never after the change that led there") | |
+| {#skill-writing/reason-for-judgement} **the reason behind a rule that needs judgement** ("the stub answers what you told it") — it lets the model catch a case that does not look like the example | the reason behind a mechanical rule (a path, a format, a command) |
+| {#skill-writing/negative-half-kept} the negative half of a rule ("never after the change that led there") | |
 | a named pattern or smell (Mystery Guest, Interacting Tests) — one word recalls the whole case | its definition |
 
 Doubt whether a line carries a decision → keep it, shorter.
@@ -34,25 +34,38 @@ the full text had removed, in two of two runs; 2 KB saved, a judge round lost.
 - Example over rule list: a short bad/good pair beats five sentences.
 - Freedom fits the task: heuristics for open judgement, a template for a preferred shape, an exact command for a
   fragile step.
-- One job per skill. `description`: what it does + when it applies (the trigger words a caller uses), third person.
-- Answer checkably: tables, ids, `file:line`, fixed headings — never only prose.
-- What a check can enforce belongs in the check; the skill keeps what no check can (judgement).
-- **Most important first.** Where a reviewer or judge finds the same defect classes again, put them at the top as a
-  checklist the model ticks off: one row per class, ordered by how often it is found, a yes/no question and its fix.
-  Say when to run it (when the thing is planned, before it is handed over).
+- {#skill-writing/one-job} One job per skill. `description`: what it does + when it applies (the trigger words a
+  caller uses), third person.
+- {#skill-writing/answer-checkably} Answer checkably: tables, ids, `file:line`, fixed headings — never only prose.
+- {#skill-writing/check-over-prose} What a check can enforce belongs in the check; the skill keeps what no check can
+  (judgement).
+- {#skill-writing/most-important-first} **Most important first.** Where a reviewer or judge finds the same defect
+  classes again, put them at the top as a checklist the model ticks off: one row per class, ordered by how often it is
+  found, a yes/no question and its fix. Say when to run it (when the thing is planned, before it is handed over).
+
+## Rule ids
+
+- {#skill-writing/rule-ids} Every rule whose breach is a defect carries an id, first on its line (after the list
+  marker, or in a table's first cell): `{#<skill>/<slug>}` — `<skill>` the skill's folder name, `<slug>` lowercase
+  words joined by `-`. Findings, plans and briefs name the rule as `rule:<skill>/<slug>` instead of restating it.
+- Taste, advice and a threshold left to judgement get no id: no finding rests on them.
+- {#skill-writing/stable-rule-id} An id is unique across the skills, never renamed, never reused — what cites it would
+  break. A rule that goes takes its id along; a rule whose meaning changes gets a new one.
+- `SKILL.md` or a reference file it names; the same markup in both.
 
 ## Size
 
-- `SKILL.md` < 500 lines and < ~5,000 tokens (≈ 20,000 chars); aim far lower — a discipline fits in 4 KB.
-- Detail a call does not always need → `reference/<topic>.md`, named from `SKILL.md` with when to read it. One level
-  deep: a reference never sends on to another.
-- Generated files stay as generated; change the source.
+- {#skill-writing/skill-size} `SKILL.md` < 500 lines and < ~5,000 tokens (≈ 20,000 chars); aim far lower — a
+  discipline fits in 4 KB.
+- {#skill-writing/detail-in-reference} Detail a call does not always need → `reference/<topic>.md`, named from
+  `SKILL.md` with when to read it. One level deep: a reference never sends on to another.
+- {#skill-writing/generated-stays-generated} Generated files stay as generated; change the source.
 
 ## Rewrite procedure
 
 1. Note bytes and lines before.
 2. Mark each line: ours (decision, convention, contract, boundary) or general knowledge.
-3. Drop general knowledge; compress the rest into the form above. Keep parsed headings unchanged.
+3. Drop general knowledge; compress the rest into the form above. Keep parsed headings and rule ids unchanged.
 4. Diff old against new: every decision still present, or its removal named. Check each removed sentence: was it
    a reason for a judgement rule, a "never" half or a named pattern? Then it stays.
 5. Note bytes and lines after. Measure behaviour (evaluation, bench) — do not assume it held.

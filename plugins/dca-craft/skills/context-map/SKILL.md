@@ -27,7 +27,8 @@ description, a delivery stage, a structural question, an existing project's setu
 | the designed map | this skill, by hand | the strategic reading: contexts with responsibility and subdomain type, relationships with pattern, translation and reason — "as designed", written before the code where a context is planned |
 | a map generated from the code, where the project keeps one | its generator | which contexts exist and which dependencies they have. Never hand-edited; regenerate it |
 
-A difference between them is a finding (planned not built, or built not designed) — never reconciled silently.
+- {#context-map/maps-differ-is-finding} A difference between them is a finding (planned not built, or built not
+  designed) — never reconciled silently.
 
 **Where the designed map is:** the `domain:` key of the configuration file `AGENTS.md` names
 (``- configuration: `<file>` ``); else a project-description line ``- domain: `<path>` `` in the instructions
@@ -82,9 +83,10 @@ alike.
 - **Pattern** (Evans/Vernon): Customer/Supplier, Open Host Service (OHS), Published Language, Conformist,
   Anti-Corruption Layer (ACL), Shared Kernel (sparingly — tight coupling), Separate Ways, Partnership,
   Big Ball of Mud (diagnostic only — marks legacy boundaries).
-- **Translation:** where and how the downstream turns the upstream's model into its own (adapter or translator), or
-  "none" for a Conformist.
-- **Reason:** why this shape. A relationship without a reason is a draft, not a design.
+- {#context-map/translation-named} **Translation:** where and how the downstream turns the upstream's model into its
+  own (adapter or translator), or "none" for a Conformist.
+- {#context-map/relationship-has-reason} **Reason:** why this shape. A relationship without a reason is a draft, not a
+  design.
 
 ### 3. Mermaid diagram
 
@@ -93,7 +95,7 @@ style tables: read `reference/mermaid.md` before writing or changing it.
 
 ## Questions when a context or a relationship is added
 
-Ask them; never answer them for the person.
+- {#context-map/questions-asked} Ask them; never answer them for the person.
 
 **A new context:**
 
@@ -154,13 +156,17 @@ Ask the questions above for every addition. The person confirms each change befo
 
 Designed map against code; every difference is a finding:
 
-- map OHS, downstream has no outgoing adapter for it → "designed but not implemented"
-- downstream imports upstream's domain types, map says OHS → "implementation diverges from the designed pattern"
-- context in code not on map / on map not in code → "built without being designed" / "designed, not built yet"
-- map vs classification decision record → "classification mismatch — align map or record"
-- **Generic** with a rich model (aggregates, domain events, invariants) → "over-investment in a generic subdomain,
-  or misclassified"
-- **Core** without invariants, only CRUD → "under-modelled core, or misclassified"
+- {#context-map/designed-not-implemented} map OHS, downstream has no outgoing adapter for it → "designed but not
+  implemented"
+- {#context-map/diverges-from-pattern} downstream imports upstream's domain types, map says OHS → "implementation
+  diverges from the designed pattern"
+- {#context-map/built-not-designed} context in code not on map / on map not in code → "built without being designed" /
+  "designed, not built yet"
+- {#context-map/classification-mismatch} map vs classification decision record → "classification mismatch — align map
+  or record"
+- {#context-map/generic-over-invested} **Generic** with a rich model (aggregates, domain events, invariants) →
+  "over-investment in a generic subdomain, or misclassified"
+- {#context-map/core-under-modelled} **Core** without invariants, only CRUD → "under-modelled core, or misclassified"
 
 Output: findings list. The fix goes either way — map or code.
 

@@ -36,7 +36,7 @@ a term enters the model, `/context-map` when a context or a relationship changes
 | `/review-ddd` | The **ddd** review perspective: real invariants, entity vs. value, aggregate boundaries, ubiquitous language, event hygiene, repository vs. store | Reviewing a change from the model's point of view |
 | `/review-hexagonal` | The **hexagonal** review perspective: dependency direction, port granularity, adapter direction, framework leaks, input-port shape, translation at the edge | Reviewing a change from the ports-and-adapters point of view |
 | `/review-clean-code` | The **clean-code** review perspective: naming, function size and SLAP, SOLID, smells, DRY with judgement | Reviewing a change for readability |
-| `/skill-writing` | Writing a skill, rule or brief for a model: only what it lacks, imperative and tabular, one job, `SKILL.md` under 500 lines and ~5,000 tokens with detail in `reference/`, the effect measured | Creating, shortening or reviewing a skill |
+| `/skill-writing` | Writing a skill, rule or brief for a model: only what it lacks, imperative and tabular, one job, each rule citable by a stable id `{#<skill>/<slug>}`, `SKILL.md` under 500 lines and ~5,000 tokens with detail in `reference/`, the effect measured | Creating, shortening or reviewing a skill |
 
 ### Agents (4) — the same craft in an isolated context
 
