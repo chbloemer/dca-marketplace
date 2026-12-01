@@ -3,6 +3,7 @@ id: STAGE-INTEGRATE-NOT1
 part: told
 why: taking the story's side of a test file whole dropped the main line's cases
 origin: 9c1806dd
+held_by: GATE-MAIN-TESTS
 stages:
 - integrate
 section: Do not

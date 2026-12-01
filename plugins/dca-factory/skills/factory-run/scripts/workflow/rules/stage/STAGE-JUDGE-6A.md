@@ -3,6 +3,7 @@ id: STAGE-JUDGE-6A
 part: told
 why: a review kept finding old code and new instances of one defect round after round, and the story never converged
 origin: 663a097e
+held_by: GATE-JUDGE-CLASS
 stages:
 - judge
 section: Do

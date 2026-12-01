@@ -3,6 +3,7 @@ id: STAGE-COMMON-7
 part: told
 why: unknown
 origin: fbfbcc3f
+held_by: none: it names the guard the prompt gives
 section: A session the runner started
 order: 7
 ---

@@ -3,6 +3,7 @@ id: STAGE-COMMON-38
 part: told
 why: a fix that hides a cause brings the same failure back elsewhere
 origin: c2ef8e8c
+held_by: GATE-FIX-CAUSE
 section: Fix the cause, never only the symptom
 order: 38
 ---

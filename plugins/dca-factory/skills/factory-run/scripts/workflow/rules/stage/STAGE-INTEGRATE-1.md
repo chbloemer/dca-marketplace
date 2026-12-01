@@ -3,6 +3,7 @@ id: STAGE-INTEGRATE-1
 part: told
 why: unknown
 origin: c6b5a764
+held_by: none: how a conflict is read is the stage's
 stages:
 - integrate
 section: Do

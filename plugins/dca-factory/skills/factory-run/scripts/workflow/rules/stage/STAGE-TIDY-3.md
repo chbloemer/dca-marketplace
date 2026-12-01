@@ -3,6 +3,7 @@ id: STAGE-TIDY-3
 part: told
 why: unknown
 origin: 0053a53b
+held_by: GATE-TESTS-GREEN
 stages:
 - tidy
 section: Do

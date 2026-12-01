@@ -3,6 +3,7 @@ id: STAGE-INTEGRATE-5
 part: told
 why: a resolution step chased failing tests across files, the build stage's work and not a merge's
 origin: 9c1806dd
+held_by: none: what a resolution edits beyond its conflicts is seen by no check
 stages:
 - integrate
 section: Do

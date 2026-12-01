@@ -3,6 +3,7 @@ id: STAGE-PLAN-9C
 part: told
 why: old wordings, remaining callers and second copies outside the story's files were left behind for the judge to find
 origin: f097f177
+held_by: none: a search outside the story's files is judged, never run by a check
 stages:
 - plan
 section: Do

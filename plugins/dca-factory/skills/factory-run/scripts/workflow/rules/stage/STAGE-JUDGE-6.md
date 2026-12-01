@@ -3,6 +3,7 @@ id: STAGE-JUDGE-6
 part: told
 why: a criterion counted as met on a green test whose assertion could never fail
 origin: cb147a90
+held_by: GATE-CLAUSES, GATE-ADAPTER-SHAPE
 stages:
 - judge
 section: Do

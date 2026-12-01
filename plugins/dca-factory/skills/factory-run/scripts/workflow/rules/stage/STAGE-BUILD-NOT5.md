@@ -3,6 +3,7 @@ id: STAGE-BUILD-NOT5
 part: told
 why: a round stopped for a person on a question about a minor the judge had recorded without blocking
 origin: f08c836f
+held_by: GATE-MINOR-QUESTION
 stages:
 - build
 section: Do not

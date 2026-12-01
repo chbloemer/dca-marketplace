@@ -3,6 +3,7 @@ id: STAGE-JUDGE-4
 part: told
 why: findings the rule suite already enforces were reported again, counting one defect twice
 origin: cb147a90
+held_by: GATE-COMMANDS
 stages:
 - judge
 section: Do

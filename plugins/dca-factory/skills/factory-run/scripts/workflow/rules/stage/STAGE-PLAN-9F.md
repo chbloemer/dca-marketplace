@@ -3,6 +3,7 @@ id: STAGE-PLAN-9F
 part: told
 why: a context's spec was grouped by feature while its use cases lay in a flat list or in groups of other names, so the same behaviour was found under two different words
 origin: ae314861
+held_by: none: whether the code's feature folders carry the spec's names is judged, never checked
 stages:
 - plan
 section: Do

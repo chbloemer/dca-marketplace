@@ -3,6 +3,7 @@ id: STAGE-JUDGE-5C
 part: told
 why: a gap the project had before the story either blocked it or vanished instead of landing in the findings
 origin: 09ad889f
+held_by: none: what a plan defers is ranked by the judge
 stages:
 - judge
 section: Do

@@ -3,6 +3,7 @@ id: STAGE-PLAN-9
 part: told
 why: a story changed agreed behaviour without saying so, and older tests were quietly rewritten
 origin: 16f03c97
+held_by: GATE-TESTS-KEPT
 stages:
 - plan
 section: Do

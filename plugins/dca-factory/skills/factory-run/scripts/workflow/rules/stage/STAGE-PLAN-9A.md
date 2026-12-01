@@ -3,6 +3,7 @@ id: STAGE-PLAN-9A
 part: told
 why: a scenario that already held on today's code got a test that could never be red, and the test gate refused it
 origin: 1f51c931
+held_by: GATE-TESTS-RED, GATE-PLAN-ADOPTS
 stages:
 - plan
 section: Do

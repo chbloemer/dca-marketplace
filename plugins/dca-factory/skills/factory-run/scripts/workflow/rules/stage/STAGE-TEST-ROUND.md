@@ -3,6 +3,7 @@ id: STAGE-TEST-ROUND
 part: told
 why: a strengthened green test needed a break to show it bites
 origin: a2db7691
+held_by: GATE-BREAK-PROOF
 stages:
 - test
 section: A round sent back to this stage

@@ -3,6 +3,7 @@ id: STAGE-PLAN-12
 part: told
 why: long plans are read by every later stage and the judge, so every extra sentence cost several times
 origin: 1b6e0ade
+held_by: GATE-SIZE
 stages:
 - plan
 section: Do

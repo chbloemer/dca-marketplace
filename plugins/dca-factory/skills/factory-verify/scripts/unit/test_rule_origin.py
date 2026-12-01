@@ -1,6 +1,8 @@
-"""Every told rule names its origin, and a told rule written against a judge's finding class names what holds the
-class beside the sentence — a finding that repeats becomes a check or a lesson, never one more told sentence. A class
-the judge confirms again after its told rule was first told is a rulebook problem: the sentence did not hold it."""
+"""Every told rule names its origin and what holds it beside the sentence — the gate checks or runner rules that refuse
+a breach, a lesson, or why only the stage can do it —, so whether a sentence repeats a check is read, not judged by
+eye. A told rule written against a judge's finding class names the check or lesson that holds the class — a finding
+that repeats becomes a check or a lesson, never one more told sentence. A class the judge confirms again after its
+told rule was first told is a rulebook problem: the sentence did not hold it."""
 
 import os
 import tempfile
@@ -12,12 +14,12 @@ from dca_factory.delivery.domain.model.jump import RuleId
 from dca_factory.delivery.domain.model.stage import StageName
 from dca_factory.delivery.domain.model.workflow_rule import RuleAnswers, RulePart, RuleText, WorkflowRule
 from dca_factory.rulebook.domain.model.rule import (
-    Enforcement, Judged, Moment, Outcome, OutcomeState, Part, Rule, RuleId as BookId, Source,
+    Enforcement, Judged, Moment, Outcome, OutcomeState, Part, Rule, RuleId as BookId, RuleState, Source,
     Words)
 from dca_factory.rulebook.domain.model.rulebook import ORIGIN, Rulebook
 
 
-def told(rule_id="STAGE-PLAN-99", origin="1a2b3c4d", finding="", held_by="", since=""):
+def told(rule_id="STAGE-PLAN-99", origin="1a2b3c4d", finding="", held_by="none: only the stage sees it", since=""):
     return Rule(BookId(rule_id), Part.INSTRUCTION, (), (), Words("plan"), (), Words("a reason"),
                 Words("Do it."), (), Source(f"workflow/rules/stage/{rule_id}.md"), origin=Words(origin),
                 finding=Words(finding), held_by=Words(held_by), since=Moment(since))
@@ -26,10 +28,15 @@ def told(rule_id="STAGE-PLAN-99", origin="1a2b3c4d", finding="", held_by="", sin
 GATE = Rule(BookId("GATE-SOMETHING"), Part.CHECK, (), (), Words("always"),
             (Outcome(OutcomeState.FAIL, Words("refused")),), Words("why"), Words(""), (Words("something"),),
             Source("workflow/rules/gate/GATE-SOMETHING.md"), bound=Source("code.py:1"), title=Words("Something holds"))
+RUN = Rule(BookId("RUN-SOMETHING-1"), Part.DECISION, (), (), Words("always"),
+           (Outcome(OutcomeState.FAIL, Words("stopped")),), Words("why"), Words(""), (),
+           Source("workflow/rules/run/RUN-SOMETHING-1.md"), bound=Source("code.py:2"), title=Words("Something stops"))
+RETIRED = Rule(BookId("GATE-GONE"), Part.CHECK, (), (), Words("always"), (), Words("why"), Words(""), (),
+               Source("workflow/rules/gate/GATE-GONE.md"), state=RuleState.RETIRED, title=Words("Gone"))
 
 
 def problems(*rules):
-    return [p.said.value for p in Rulebook(rules + (GATE,), (), ()).problems(())]
+    return [p.said.value for p in Rulebook(rules + (GATE, RUN, RETIRED), (), ()).problems(())]
 
 
 class OriginTest(unittest.TestCase):
@@ -59,6 +66,44 @@ class OriginTest(unittest.TestCase):
             self.assertEqual(saved.origin, RuleText("WP-243"))
             self.assertEqual(saved.answers, rule.answers)
             self.assertIn("\norigin: WP-243\n", open(os.path.join(folder, "stage", "STAGE-PLAN-99.md")).read())
+
+
+class HeldByTest(unittest.TestCase):
+
+    def test_every_told_rule_of_the_pipeline_names_what_holds_it(self):
+        rules = [r for r in RuleFiles().all() if r.part is RulePart.TOLD and r.retired is None and r.disabled is None]
+        self.assertEqual([r.id.value for r in rules if r.answers is None or not r.answers.held_by.value], [])
+
+    def test_a_told_rule_without_held_by_is_a_problem(self):
+        said = problems(told(held_by=""))
+        self.assertTrue(any("names no `held_by:`" in p for p in said), said)
+
+    def test_a_held_by_naming_a_rule_not_in_force_is_a_problem(self):
+        for wrong in ("GATE-NOBODY", "GATE-SOMETHING, RUN-NOBODY-1", "GATE-GONE", "STAGE-PLAN-98", "somebody"):
+            said = problems(told(held_by=wrong))
+            self.assertTrue(any(f"says `held_by: {wrong}`" in p for p in said), (wrong, said))
+
+    def test_none_says_why_and_a_lesson_names_its_finding_class(self):
+        self.assertTrue(any("and not why" in p for p in problems(told(held_by="none:"))))
+        self.assertTrue(any("names no `finding:`" in p for p in problems(told(held_by="lesson"))))
+
+    def test_a_held_by_of_checks_and_runner_rules_in_force_a_lesson_or_a_reason_is_fine(self):
+        for fine in ("GATE-SOMETHING", "GATE-SOMETHING, RUN-SOMETHING-1", "RUN-SOMETHING-1",
+                     "none: only the stage sees what it reads"):
+            self.assertEqual(problems(told(held_by=fine)), [], fine)
+        self.assertEqual(problems(told(finding="test/checking", held_by="lesson", since="2026-11-30")), [])
+
+    def test_held_by_reads_back_as_written_without_a_finding_class(self):
+        with tempfile.TemporaryDirectory() as folder:
+            files = RuleFiles(folder)
+            rule = WorkflowRule.restore(
+                RuleId("STAGE-PLAN-99"), RulePart.TOLD, RuleText(""), RuleText("a reason"), stages=[StageName("plan")],
+                told=RuleText("99. **Do it.**"), origin=RuleText("WP-243"),
+                answers=RuleAnswers(RuleText(""), RuleText("GATE-SOMETHING, RUN-SOMETHING-1"), RuleText("")))
+            saved = files.save(rule)
+            self.assertEqual(saved.answers, rule.answers)
+            with open(os.path.join(folder, "stage", "STAGE-PLAN-99.md"), encoding="utf-8") as written:
+                self.assertIn("\nheld_by: GATE-SOMETHING, RUN-SOMETHING-1\n", written.read())
 
 
 class FindingClassTest(unittest.TestCase):

@@ -3,6 +3,7 @@ id: STAGE-COMMON-11
 part: told
 why: plans retyped every criterion, a long hand-over that said nothing the story did not
 origin: fbfbcc3f
+held_by: GATE-FILES-LISTED, GATE-SIZE
 section: One session, several stages
 order: 11
 ---

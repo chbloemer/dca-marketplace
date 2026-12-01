@@ -3,6 +3,7 @@ id: STAGE-COMMON-37
 part: told
 why: unknown
 origin: 8d0eaba2
+held_by: none: which pictures a test takes and where a question's pictures lie is the stage's choice
 section: A picture of what you built
 order: 37
 ---

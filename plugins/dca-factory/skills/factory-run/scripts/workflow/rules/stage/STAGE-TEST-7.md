@@ -3,6 +3,7 @@ id: STAGE-TEST-7
 part: told
 why: a test red on a missing class or a harness timeout counted as a red proof that proved nothing
 origin: f3a39296
+held_by: GATE-TESTS-RED, GATE-COMPILES
 stages:
 - test
 section: Do

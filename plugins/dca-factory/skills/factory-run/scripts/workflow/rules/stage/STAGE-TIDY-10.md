@@ -3,6 +3,7 @@ id: STAGE-TIDY-10
 part: told
 why: minor findings cleaned after delivery by separate tasks treated the symptom; the context that wrote the code fixes them cheapest
 origin: fd193300
+held_by: none: the tidy's review rows are read by the judge, not by a check
 stages:
 - tidy
 section: Do

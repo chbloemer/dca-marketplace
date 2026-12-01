@@ -3,6 +3,7 @@ id: STAGE-BUILD-NOT2
 part: told
 why: an expectation that cannot hold is a question about the story, and settling it in the build hides that question
 origin: ea3162f3
+held_by: GATE-TESTS-KEPT, GATE-DECISIONS
 stages:
 - build
 section: Do not

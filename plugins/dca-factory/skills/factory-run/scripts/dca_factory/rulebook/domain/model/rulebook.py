@@ -405,8 +405,8 @@ class Rulebook(Value):
 
 
     def unsourced(self, rule: Rule) -> typing.List[Problem]:
-        """A told rule that names no origin a clean-up could classify it by, and one written against a judge's finding
-        class that names nothing but the sentence to hold it."""
+        """A told rule that names no origin a clean-up could classify it by, none that says what holds it beside the
+        sentence, and one written against a judge's finding class that names nothing but the sentence to hold it."""
         found = []
         origin = rule.origin.value.strip()
         if not origin:
@@ -415,14 +415,15 @@ class Rulebook(Value):
         elif not ORIGIN.match(origin):
             found.append(Problem(Words(f"{rule.id.value} names `origin: {origin}` — a commit id, a work package "
                                        f"(WP-<n>) or `unknown` — {rule.source.value}")))
-        if not (rule.finding.value or rule.held_by.value or rule.since.value):
+        found += self.unheld(rule)
+        if not (rule.finding.value or rule.since.value):
             return found
-        gates = {r.id.value for r in self.active() if r.part is Part.CHECK}
         held = rule.held_by.value.strip()
+        gates = {r.id.value for r in self.active() if r.part is Part.CHECK}
         if not FINDING.match(rule.finding.value.strip()):
             found.append(Problem(Words(f"{rule.id.value} names `finding: {rule.finding.value}` — the judge's finding "
                                        f"class it answers, `<target>/<type>` — {rule.source.value}")))
-        if held != LESSON and held not in gates:
+        if held != LESSON and not (rule.holders and all(h.value in gates for h in rule.holders)):
             found.append(Problem(Words(
                 f"{rule.id.value} answers the judge's finding class {rule.finding.value} and names no gate check or "
                 f"lesson that holds it (`held_by: GATE-…` in force, or `held_by: {LESSON}`) — a finding that repeats "
@@ -431,6 +432,32 @@ class Rulebook(Value):
             found.append(Problem(Words(f"{rule.id.value} answers a finding class and names no `since: YYYY-MM-DD` — "
                                        f"the day the stages are first told it — {rule.source.value}")))
         return found
+
+    def unheld(self, rule: Rule) -> typing.List[Problem]:
+        """A told rule that says nothing of what holds it beside the sentence — the gate checks or runner rules that
+        refuse a breach of it, `lesson`, or `none: <why only the stage can do it>` —, and one that names a holder no
+        rule in force has: without it, whether a sentence repeats a check is judged by eye."""
+        held = rule.held_by.value.strip()
+        if not held:
+            return [Problem(Words(
+                f"{rule.id.value} names no `held_by:` — the gate checks or runner rules that refuse a breach of it "
+                f"(`held_by: GATE-…, RUN-…`), `held_by: {LESSON}` for a finding class the lessons count, or "
+                f"`held_by: {NONE} <why only the stage can do it>` — {rule.source.value}"))]
+        if held.startswith(NONE):
+            return [] if held[len(NONE):].strip() else [Problem(Words(
+                f"{rule.id.value} says `held_by: {NONE}` and not why only the stage can do it — {rule.source.value}"))]
+        if held == LESSON:
+            return [] if rule.finding.value.strip() else [Problem(Words(
+                f"{rule.id.value} says `held_by: {LESSON}` and names no `finding:` — the lessons count a finding "
+                f"class, and only by it — {rule.source.value}"))]
+        enforcing = {r.id.value for r in self.active() if r.part is not Part.INSTRUCTION}
+        unknown = [h.value for h in rule.holders if h.value not in enforcing]
+        if unknown or not rule.holders:
+            return [Problem(Words(
+                f"{rule.id.value} says `held_by: {held}` — {', '.join(unknown) or 'no rule id'} is no gate check or "
+                f"runner rule in force; name what refuses a breach, `{LESSON}`, or `{NONE} <why>` — "
+                f"{rule.source.value}"))]
+        return []
 
     def unoriginated(self) -> typing.Tuple[Rule, ...]:
         """The active told rules whose `origin:` is `unknown` — nobody found what wrote them; information for the
@@ -478,6 +505,9 @@ FINDING = re.compile(r"^[a-z][a-z-]*/[a-z][a-z-]*$")
 SINCE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 #: `held_by:` for a class the lessons count: the learning loop proposes where its correction goes.
 LESSON = "lesson"
+#: `held_by:` of a told rule only a stage can keep — nothing refuses a breach of it: `none: <why>`.
+NONE = "none:"
+
 
 #: The places a rule may name beside the stage table: the commit hook and CI, a discovery's report.
 OUTSIDE_PLACES = ("commit", "discover")

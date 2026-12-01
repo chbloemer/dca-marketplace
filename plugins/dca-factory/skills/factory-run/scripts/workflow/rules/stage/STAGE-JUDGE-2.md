@@ -3,6 +3,7 @@ id: STAGE-JUDGE-2
 part: told
 why: unknown
 origin: cb147a90
+held_by: none: which carrier runs a perspective is resolved by the judge
 stages:
 - judge
 section: Do

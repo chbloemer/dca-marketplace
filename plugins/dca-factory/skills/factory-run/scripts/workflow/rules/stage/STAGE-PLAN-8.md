@@ -3,6 +3,7 @@ id: STAGE-PLAN-8
 part: told
 why: without a level per scenario the test stage guessed where each criterion is tested
 origin: 192cda9f
+held_by: GATE-PLAN-LEVELS, GATE-HAPPY-PATH, GATE-ADAPTER-SHAPE, GATE-LEVELS
 stages:
 - plan
 section: Do

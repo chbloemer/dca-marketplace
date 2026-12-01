@@ -3,6 +3,7 @@ id: STAGE-FILES-9
 part: told
 why: a stage that could not finish would stop without a file, leaving the run nothing to read
 origin: 32d8f5fd
+held_by: RUN-ROUTE-6, GATE-DECISIONS
 section: Escalation
 see: factory-run/reference/file-contracts.md
 order: 1

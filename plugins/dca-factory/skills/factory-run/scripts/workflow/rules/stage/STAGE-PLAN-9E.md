@@ -3,6 +3,7 @@ id: STAGE-PLAN-9E
 part: told
 why: plans kept a concept with an identity, a lifecycle and a rule on every change as a value behind a store, story after story; the reviews took the code's marker as the answer and the aggregate was never made
 origin: bb83e24e
+held_by: none: whether a concept is an aggregate or recorded data is the plan's decision
 stages:
 - plan
 section: Do

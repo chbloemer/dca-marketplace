@@ -3,6 +3,7 @@ id: STAGE-PLAN-TASK
 part: told
 why: a change meant to touch no behaviour could alter an answer or a stored value without becoming a story
 origin: 8eef8cee
+held_by: GATE-TASK
 stages:
 - plan
 kinds:

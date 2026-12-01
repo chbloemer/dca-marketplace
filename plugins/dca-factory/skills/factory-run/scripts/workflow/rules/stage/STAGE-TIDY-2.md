@@ -3,6 +3,7 @@ id: STAGE-TIDY-2
 part: told
 why: a tidy move on a test could weaken what it asserts or let it pass without the code
 origin: f097f177
+held_by: GATE-TESTS-KEPT, GATE-RED-REPROOF
 stages:
 - tidy
 section: Do

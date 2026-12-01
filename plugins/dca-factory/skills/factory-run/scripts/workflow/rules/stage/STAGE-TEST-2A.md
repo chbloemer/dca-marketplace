@@ -3,6 +3,7 @@ id: STAGE-TEST-2A
 part: told
 why: an adapter test stubbed a refusal the use case never raises, proving a page for a case that cannot happen
 origin: 8fe7a658
+held_by: GATE-TESTS-PLANNED, GATE-CLAUSES, GATE-TESTS-REAL
 stages:
 - test
 section: Do

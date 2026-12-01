@@ -3,6 +3,7 @@ id: STAGE-BUILD-8
 part: told
 why: a change meant to alter nothing visible has no test of its own, so a changed older test would hide a changed behaviour
 origin: 8eef8cee
+held_by: GATE-TESTS-KEPT, GATE-SUITE
 stages:
 - build
 section: Do

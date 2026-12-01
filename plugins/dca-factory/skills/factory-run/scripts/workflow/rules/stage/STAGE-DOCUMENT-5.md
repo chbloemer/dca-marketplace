@@ -3,6 +3,7 @@ id: STAGE-DOCUMENT-5
 part: told
 why: document hand-overs spent paragraphs on files that were read and left unchanged
 origin: 1b6e0ade
+held_by: GATE-SIZE
 stages:
 - document
 section: Do

@@ -147,10 +147,17 @@ class Rule(Value):
     origin: Words = Words("")
     #: a told rule's `finding:` — the judge's finding class (`<target>/<type>`) it was written against; empty for none
     finding: Words = Words("")
-    #: with `finding:` — the gate rule (`GATE-…`) or `lesson` that holds the class beside the sentence
+    #: a told rule's `held_by:` — the gate checks and runner rules (`GATE-…, RUN-…`) that refuse a breach of it,
+    #: `lesson` (with `finding:`), or `none: <why only the stage can do it>`; empty where the file names none
     held_by: Words = Words("")
     #: with `finding:` — since when the stages are told it, YYYY-MM-DD
     since: Moment = Moment("")
+
+    @property
+    def holders(self) -> typing.Tuple[Words, ...]:
+        """What `held_by:` names, comma-separated — the ids of the gate checks and runner rules that refuse a breach
+        of a told rule; a word that is no rule in force is left for the rulebook's check to name."""
+        return tuple(Words(h.strip()) for h in self.held_by.value.split(",") if h.strip())
 
     @property
     def disabled_since(self) -> Moment:

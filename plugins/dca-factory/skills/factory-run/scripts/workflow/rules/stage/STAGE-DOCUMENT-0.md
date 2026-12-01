@@ -3,6 +3,7 @@ id: STAGE-DOCUMENT-0
 part: told
 why: a feature folder appeared in the spec without a glossary term saying what it groups
 origin: 66f845d4
+held_by: GATE-GLOSSARY
 stages:
 - document
 section: Do

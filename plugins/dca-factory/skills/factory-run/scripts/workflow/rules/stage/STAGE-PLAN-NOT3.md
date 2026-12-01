@@ -3,6 +3,7 @@ id: STAGE-PLAN-NOT3
 part: told
 why: a plan added an incoming adapter by precedent that no criterion named
 origin: 3318f554
+held_by: none: a surface no criterion names is a product decision no check sees
 stages:
 - plan
 section: Do not

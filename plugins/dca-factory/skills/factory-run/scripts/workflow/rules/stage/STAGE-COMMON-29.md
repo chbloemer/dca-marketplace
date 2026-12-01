@@ -3,6 +3,7 @@ id: STAGE-COMMON-29
 part: told
 why: unknown
 origin: f3a39296
+held_by: none: the prompt names the guard and the frontend craft; applying them is the stage's
 section: Who carries a stage
 order: 29
 ---

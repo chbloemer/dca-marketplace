@@ -3,6 +3,7 @@ id: STAGE-TEST-3
 part: told
 why: a domain type's rules had no test of their own, so a guard could go missing unnoticed
 origin: 8fe7a658
+held_by: GATE-INVARIANTS, GATE-INVARIANT-BREAKS
 stages:
 - test
 section: Do

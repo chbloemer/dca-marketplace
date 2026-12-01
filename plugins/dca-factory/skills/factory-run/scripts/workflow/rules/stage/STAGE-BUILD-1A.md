@@ -3,6 +3,9 @@ id: STAGE-BUILD-1A
 part: told
 why: reviews kept finding refusal messages shown apart from their field, unreachable for assistive technology
 origin: 7e0df983
+finding: code/interface
+held_by: lesson
+since: 2026-12-01
 stages:
 - build
 section: Do

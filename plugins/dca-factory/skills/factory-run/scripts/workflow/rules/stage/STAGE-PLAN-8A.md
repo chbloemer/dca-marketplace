@@ -3,6 +3,7 @@ id: STAGE-PLAN-8A
 part: told
 why: domain types gained guards no plan named and no unit test covered
 origin: 8fe7a658
+held_by: GATE-INVARIANTS, GATE-INVARIANTS-COVER
 stages:
 - plan
 section: Do

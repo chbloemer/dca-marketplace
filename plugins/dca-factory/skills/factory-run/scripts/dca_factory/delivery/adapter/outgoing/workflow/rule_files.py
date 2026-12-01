@@ -177,13 +177,14 @@ class RuleFiles(WorkflowRuleRepository):
         return "\n".join(lines)
 
 
-#: The front-matter keys of a told rule written against a judge's finding class — read together, written together.
+#: The front-matter keys of what holds a told rule, and of the judge's finding class it answers — read together,
+#: written together.
 ANSWERS = ("finding", "held_by", "since")
 
 
 def answers_of(front: typing.Mapping[str, typing.Any]) -> typing.Optional[RuleAnswers]:
     """`finding:`, `held_by:`, `since:` as written — None where the rule names none of them; one missing is read
-    empty and left for the rulebook's check to name."""
+    empty and left for the rulebook's check to name. `held_by:` is one line, its rule ids comma-separated."""
     said = {key: str(front.get(key) or "").strip() for key in ANSWERS}
     if not any(said.values()):
         return None

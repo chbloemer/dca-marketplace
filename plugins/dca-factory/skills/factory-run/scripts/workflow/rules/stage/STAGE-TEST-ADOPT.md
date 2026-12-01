@@ -3,6 +3,7 @@ id: STAGE-TEST-ADOPT
 part: told
 why: a test written for an adoption could pass whatever the code did unless a break showed it turn red
 origin: 8df3a45e
+held_by: GATE-ADOPT, GATE-BREAK-PROOF
 stages:
 - test
 kinds:

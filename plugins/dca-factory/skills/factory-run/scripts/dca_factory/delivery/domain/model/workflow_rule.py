@@ -100,9 +100,10 @@ class RuleGroup(Value):
 
 
 class RuleAnswers(Value):
-    """A told rule written against a judge's finding class (`finding: <target>/<type>`): the gate check or the lesson
-    that holds the class (`held_by:`), and since when the stages are told it (`since: YYYY-MM-DD`) — a class the
-    judge confirms again after that day was not held by the sentence."""
+    """What holds a told rule beside its sentence (`held_by:` — the gate checks and runner rules that refuse a breach,
+    `lesson`, or `none: <why only the stage can do it>`), and for one written against a judge's finding class
+    (`finding: <target>/<type>`) since when the stages are told it (`since: YYYY-MM-DD`) — a class the judge confirms
+    again after that day was not held by the sentence."""
 
     finding: RuleText
     held_by: RuleText

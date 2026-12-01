@@ -3,6 +3,7 @@ id: STAGE-BUILD-1
 part: told
 why: a build made the tests pass with a page that ignored the stated look and qualities
 origin: f81d58d3
+held_by: none: whether a page meets the stated look and qualities is judged, never checked
 stages:
 - build
 section: Do

@@ -3,6 +3,7 @@ id: STAGE-DOCUMENT-1
 part: told
 why: the code gained domain names the glossary never defined, so the language drifted from the code
 origin: cb147a90
+held_by: GATE-GLOSSARY
 stages:
 - document
 section: Do

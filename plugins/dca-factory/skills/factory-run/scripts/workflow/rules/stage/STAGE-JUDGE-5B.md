@@ -3,6 +3,7 @@ id: STAGE-JUDGE-5B
 part: told
 why: a planned removal or change left undone was ranked minor and the story passed without it
 origin: 7b136e47
+held_by: GATE-PLAN-FILES
 stages:
 - judge
 section: Do
