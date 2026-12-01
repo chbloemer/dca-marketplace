@@ -52,6 +52,8 @@ class Tool(typing.NamedTuple):
     session_key: str = ""     #: the field of its stream that names the session (`stream_session`)
     resume: typing.Tuple[str, ...] = ()  #: the words that continue a session, `{session}` its id, put after the
                               #: command's subcommand; () — the tool cannot be resumed and a stage runs fresh
+    reports_session: bool = False  #: a resumed process's reported usage counts the whole session from its start, not
+                              #: the process alone — the stage's share is then the difference (`stage_usage_lines`)
 
 
 def codex_profile() -> typing.Tuple[str, ...]:
@@ -79,7 +81,7 @@ TOOLS = (
          add_dirs="all", deny=True, allow_list=True, effort=("--effort", "{level}"), default_model="opus",
          plugins=True, plugin_home=".claude/plugins",
          credentials=("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"),
-         session_key="session_id", resume=("--resume", "{session}")),
+         session_key="session_id", resume=("--resume", "{session}"), reports_session=True),
     # The user's config.toml (MCP servers, profiles, a model) stays out; the login does not. stdin is closed by the
     # runner: `codex exec` also reads a prompt from stdin, and an unattended run has none.
     Tool("codex", ("codex", "exec", "--json", *codex_profile()),

@@ -24,7 +24,7 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import MarkdownErr
 from ..claims.remote_claims import cached_claims
 from ..claims.checkout_claim import claim_path, listener_line, read_claim
 from ..git.checkout import Checkouts
-from .usage_files import resolve_window
+from .usage_files import resolve_window, stage_usage_lines
 from .run_marks import running_stages, story_title
 from .journal_files import flaky_tests
 from ....application.status.texts import parse_time
@@ -140,7 +140,8 @@ def journal_timeline(runs: str, story_id: str) -> typing.List[typing.Tuple[datet
     events: typing.List[typing.Tuple[datetime.datetime, str, str, Facts]] = []
     # A union merge can hold one window twice — read on one branch, still pending on the other: the read
     # one first, so the pending one is the duplicate that is skipped.
-    for line in sorted(read_text(journal).splitlines(), key=lambda l: ("log=" in l or "session=" in l)):
+    for line in sorted(stage_usage_lines(evidence_dir(runs, story_id), read_text(journal).splitlines()),
+                       key=lambda l: ("log=" in l or "session=" in l)):
         parts = line.split("\t")
         moment = parse_time(parts[0]) if len(parts) >= 3 else None
         if moment is None:

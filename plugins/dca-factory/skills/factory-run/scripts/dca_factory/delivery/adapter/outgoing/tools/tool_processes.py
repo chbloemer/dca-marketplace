@@ -15,6 +15,7 @@ import typing
 
 from ..files.journal_files import journal_path
 from ..files.stream_records import freeze_stream
+from ..files.usage_files import stage_usage_lines
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .....sharedkernel.adapter.outgoing.profile.profile_files import place
@@ -258,8 +259,17 @@ class ToolProcesses:
             fields += f"\tseconds={seconds}"
         if fmt != "none" and len(lines) > 1:
             print("\n".join(lines[1:]))
-        self._host.journal_line(story, f"{utc()}\tusage\t{stage}\ttool={tool}"
-                                + (f"\trequest={request}" if request else "") + f"\t{fields}")
+        session = self.session_of(raw) if os.path.isfile(raw) else ""
+        if session:
+            fields += f"\tsession_id={session}"
+        line = f"{utc()}\tusage\t{stage}\ttool={tool}" + (f"\trequest={request}" if request else "") + f"\t{fields}"
+        if story and fields != "unknown":
+            # a resumed stage's usage starts where the stage starts, not where its session started (WP-243 #43)
+            journal = journal_path(place("runs"), story)
+            with contextlib.suppress(OSError, GateError):
+                earlier = read_text(journal).splitlines() if os.path.isfile(journal) else []
+                line = stage_usage_lines(os.path.dirname(journal), earlier + [line])[-1]
+        self._host.journal_line(story, line)
         # what only the stream says — a shared window's parts, the denied calls — goes into the journal now (WP-150)
         if story and os.path.isfile(raw):
             with contextlib.suppress(OSError, GateError, ValueError):
