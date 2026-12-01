@@ -2,7 +2,7 @@
 
 In order, before any question; then the summary.
 
-1. **Language and build system.** `build.gradle(.kts)` / `pom.xml` → Java branch; `*.sln` / `*.csproj` → .NET
+1. **Language and build system.** `build.gradle(.kts)` / `pom.xml` → Java branch; `*.sln` / `*.slnx` / `*.csproj` → .NET
    branch. Java: version (`toolchain`, `sourceCompatibility`, `<java.version>`), Spring Boot version, Spring Modulith
    present or not. .NET: `TargetFramework`, the test framework in use (xUnit / NUnit / MSTest), a
    `Directory.Build.props` or not. Git repository or not (`git rev-parse --is-inside-work-tree`); this skill creates

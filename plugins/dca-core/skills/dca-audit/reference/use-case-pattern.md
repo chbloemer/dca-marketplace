@@ -35,10 +35,11 @@ below the layer (`session`, `cartrecovery`, `checkoutcompletion`), not a module,
 
 ### Folder name (lowercase, no separator)
 
-**Always lowercase without a separator**: `placeorder`, `getorderbyid`, `cancelorder` — not `placeOrder`,
-`place-order`, `PlaceOrder`. Why: the folders are Java packages — lowercase by convention, no `-` (`place-order`
-does not compile; `placeOrder` compiles but breaks the convention). The readability loss (`getorderbyid`) is
-accepted: consistency weighs more, and the PascalCase classes inside carry readability.
+- {#dca-audit/use-case-folder-lowercase} **Always lowercase without a separator** (Java): `placeorder`,
+  `getorderbyid`, `cancelorder` — not `placeOrder`, `place-order`, `PlaceOrder`. Why: the folders are Java packages —
+  lowercase by convention, no `-` (`place-order` does not compile; `placeOrder` compiles but breaks the convention).
+  The readability loss (`getorderbyid`) is accepted: consistency weighs more, and the PascalCase classes inside carry
+  readability.
 
 ## 2. File roles in detail
 
@@ -222,7 +223,7 @@ application/
 - **Wrongly local:** a second use case duplicates the port (or imports it from a foreign use-case folder, which
   violates the rules); refactor as soon as it is shared.
 - **Tie-breaker:** in doubt, `shared/` — moving shared → local touches one use case, the other way round re-wires
-  several callers.
+  several callers. A port shared in doubt is not wrongly shared; that takes a second caller ruled out.
 
 ### Anti-pattern: per-use-case repository
 
@@ -258,8 +259,6 @@ not per use case: consolidate into one `OrderRepository` in `application/shared/
 - The use-case implementation depends **on interfaces only** (input and output ports), never on concrete adapter
   classes.
 
-Mapping request and response at the adapter edge: [DTO Mapping Strategy](../../dca-new/SKILL.md#dto-mapping-at-the-adapter-boundary).
-
 ## 5. Static rules
 
 The rule suite (`dca-archunit` / `DomainCentric.ArchRules`, the same id in both languages; `/dca-init` wires the
@@ -293,7 +292,7 @@ Full list with selection and check: `archunit-rule-catalog.md` beside this file.
 | Command result carries the whole view | `SubmitDeliveryResult` with 14 string/decimal fields no controller reads | Shrink to `(sessionId, currentStep, status)`; the next page asks the query |
 | Incoming adapter recalculates | `*PageViewModel` injects `TaxCalculator`/`CartTotalCalculator` to derive a value from the result | Put the value into the result or read model; the adapter reads and formats (`DCA-HEX-012`) |
 | Use case has two public methods | `placeOrder()` + `placeOrderUrgent()` | Split into two use cases or parameterise through a command field |
-| Folder is `place-order` or `placeOrder` | Compile error or convention drift | Rename to `placeorder` |
+| Folder is `place-order` or `placeOrder` | Compile error or convention drift | Rename to `placeorder` (`rule:dca-audit/use-case-folder-lowercase`) |
 | Output port in the domain layer | `domain/port/OrderRepository.java` | Move to `application/shared/` (ports belong to the application layer) |
 | `*UseCase` without a `*InputPort` interface | Adapter depends directly on the implementation | Introduce the `*InputPort` interface, re-wire the adapter |
 | More than five output ports injected | "God use case" | Split the use case (different bounded use-case cuts) or introduce a domain service |
@@ -346,11 +345,8 @@ public sealed class PlaceOrderUseCase : IPlaceOrderInputPort
   `FindByIdAsync`/`SaveAsync` are inherited from the repository interface.
 - **Architecture tests** run against the Debug build (`dotnet test tests/*.ArchitectureTests`).
 
-## 7. Related references
+## 7. Related references in other skills
 
-- [checklist.md](checklist.md) — per-layer audit checks (Application — Use Cases, Application — Output Ports)
-- [naming-conventions.md](naming-conventions.md) — complete naming tables
-- [archunit-rule-catalog.md](archunit-rule-catalog.md) — the static rules that enforce the pattern
 - DTO mapping — how adapters map to commands and results: the `dca-new` skill's `reference/dto-mapping.md`
 - Module selection — which rule sets enforce the use-case pattern: the `dca-init` skill's
   `reference/module-selection-guide.md`

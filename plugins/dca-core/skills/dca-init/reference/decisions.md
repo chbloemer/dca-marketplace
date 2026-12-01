@@ -44,7 +44,7 @@ C. **Rule sets** (INIT-RULES) — multi-select; the answer is the `dca.rules.set
    `dca.rule.<id>.reason`; worked towards → `dca.rules.warn` — both visible in the report, preferred over a silent
    gap. Accepted baseline → `dca-add freeze`, after this skill.
 
-D. **Suffix conventions** (INIT-SUFFIX where the code uses two) — defaults: `*UseCase` for the use-case class,
+D. **Suffix conventions** (INIT-SUFFIX, INIT-FAILURE-SUFFIX where the code uses two) — defaults: `*UseCase` for the use-case class,
    `*InputPort` for its interface, `*Controller` for MVC (server-rendered) controllers, `*Resource` for REST adapters
    (.NET `Controller` for both). `*ApplicationService` / `*Service` → `withUseCaseSuffix(...)`; `*Page` / `*Handler`
    for MVC controllers → `withControllerSuffix(...)`; `*Controller` / `*Endpoint` for REST →
@@ -54,7 +54,7 @@ D. **Suffix conventions** (INIT-SUFFIX where the code uses two) — defaults: `*
    The failure suffix is the project's choice, not the suite's: a domain or use-case failure is named by the rule it
    breaks, `failure_suffix:` says what follows — `Exception` by default, as Java and .NET expect, `none` where the
    team names failures without it (`InsufficientStock`). Retrofit: read it from the existing failures; both in use →
-   ask.
+   ask (INIT-FAILURE-SUFFIX).
 
 E. **Spring Modulith** (INIT-MODULITH; Java, only when detected) — add `dev.domaincentric:dca-archunit-spring-modulith`
    and a second thin test, `class ModulithTest extends DcaSpringModulithTest` with the same layout? It runs

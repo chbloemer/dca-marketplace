@@ -158,7 +158,7 @@ class TaskControllerIntegrationTest {
 }
 ```
 
-The `IntegrationTest` base class below is the port tests' (the wired application, the reset); an adapter test
+The `IntegrationTest` base class above is the port tests' (the wired application, the reset); an adapter test
 starts only its slice and needs no reset — it writes nothing.
 
 ## .NET

@@ -108,7 +108,7 @@ capability's line under `## Stack` is written by `dca-add`.
 
 A delivery pipeline may run this skill for a written request; its prompt says so, names the person and where a
 question goes. The request is the yes: write the change as given, without showing it. Never guess or ask in chat
-what it leaves open (`dca-describe/open-question-recorded`): write one decision record where the prompt names —
+what it leaves open (`rule:dca-describe/open-question-recorded`): write one decision record where the prompt names —
 question, options `- a: …` with what each means for the description, a recommendation, the front matter the
 prompt asks — and end, description unchanged where the answer is missing. Rerun with the answer, write what it
 settles. Never start a pipeline or commit.

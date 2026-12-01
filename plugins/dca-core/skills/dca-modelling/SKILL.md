@@ -104,11 +104,10 @@ Beside a rule: `DCA-…` when the suite checks it, `rule:<skill>/<slug>` when an
   before the code): a domain event of the context where the outcome happens, named exactly as the measure names it —
   no synonym, no translation. The aggregate raises it at the transition completing the flow; the use case publishes
   it (`DCA-USE-009`).
-- {#dca-modelling/outcome-event-published-in-test} The use case's test proves the outcome event **published**, with
-  its values, observed where the project observes published events in tests (a recorder of the application's events,
-  a listener the test registers, the outbox, the receiving system's stub) — never only the aggregate's registered
-  `domainEvents()`, green also when the use case does not publish (`rule:testing/can-turn-red`, the general form).
-  The aggregate's unit test asserts the registration; it is not this proof.
+- {#dca-modelling/outcome-event-published-in-test} The use case completing the flow has a test that proves the
+  outcome event **published**, with its values — observed where the application publishes it, never only through
+  `domainEvents()` (`rule:testing/published-event-asserted`, the general form). The aggregate's unit test asserting the
+  registration is not this proof.
 
 ### Integration Events
 - `IntegrationEvent` — a hierarchy of its own, not a `DomainEvent`; past tense + `Event` (`OrderPlacedEvent`);

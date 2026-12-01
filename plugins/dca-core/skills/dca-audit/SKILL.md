@@ -16,15 +16,17 @@ description: |
 
 # dca-audit
 
-Brownfield entry after `dca-init`; also the reader of a change before commit.
+Brownfield entry beside `dca-init` — reads its setup where it ran, runs without it; also the reader of a change
+before commit.
 
 - Conventions: the project's `DcaLayout` (architecture test) and `dca.profile.yaml` at the root (the `AGENTS.md`
   line ``- configuration: `dca.profile.yaml` `` points at it); absent file or key → DCA defaults.
 - Java and C# against the same checklist; `reference/naming-conventions.md` maps the languages.
 - Where a checklist item cites a suite rule (incl. the semantic ones `DCA-USE-015/016/017`, `DCA-HEX-012`,
   `DCA-TAC-021`, `DCA-MAP-008`), confirm only what that rule cannot see — never repeat it.
-- {#dca-audit/finding-names-its-rule} Every must-fix or should-fix names the rule beside its check — `DCA-…`,
-  `rule:<skill>/<slug>` or the audit's own `dca-audit/<slug>`; a check with nothing beside it yields a nit at most.
+- {#dca-audit/finding-names-its-rule} Every must-fix or should-fix names the rule beside its check — `DCA-…` or
+  `rule:<skill>/<slug>` (the audit's own `rule:dca-audit/<slug>` among them); a check with nothing beside it yields a
+  nit at most.
 
 ## The method's view beside the general ones
 
@@ -148,7 +150,7 @@ block's standing. Never stretch a checklist section to hold them.
 ## Twin implementation checkpoint
 
 Where the project has a twin (same system, second language or stack), review a behaviour change with its
-counterpart (`reference/checklist.md`, `dca-audit/twin-reviewed-together`), in the same ubiquitous language; never
+counterpart (`reference/checklist.md`, `rule:dca-audit/twin-reviewed-together`), in the same ubiquitous language; never
 let the two fork silently. No twin → skip.
 
 ## Reference

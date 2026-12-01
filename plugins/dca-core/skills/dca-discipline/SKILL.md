@@ -164,8 +164,8 @@ the invariant's options.
 | `domain/` | 1, 2, 3, 4, 5 |
 | `application/{usecase}/` — or `application/{feature}/{usecase}/` in a feature-grouped context (one form per context, `DCA-USE-014`; no feature cycles, `DCA-CYC-005`) | 2, 3, 4, 5 (`@Transactional` / `InTransactionAsync` lives here) |
 | `application/shared/` | 2 (interfaces only — no impls) |
-| `adapter/incoming/` | 2 (`dca-discipline/incoming-adapter-derives-nothing`), 3, 5 (no `@Transactional`), 6 (the answer) |
-| `adapter/outgoing/` | 2 (`dca-discipline/outgoing-adapter-no-decision`), 3; `@Transactional` allowed on persistence adapters |
+| `adapter/incoming/` | 2 (`rule:dca-discipline/incoming-adapter-derives-nothing`), 3, 5 (no `@Transactional`), 6 (the answer) |
+| `adapter/outgoing/` | 2 (`rule:dca-discipline/outgoing-adapter-no-decision`), 3; `@Transactional` allowed on persistence adapters |
 | `infrastructure/` | — (framework code belongs here; C#: DI registration `Add{Context}Context()`) |
 
 C# PascalCase folders (`Domain/`, `Application/{UseCase}/`, `Adapter/Incoming/`…) take the same rules. Operation

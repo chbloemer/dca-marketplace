@@ -24,7 +24,8 @@ deviation is no finding.
 the command, the result and the domain event (`OrderPlaced`). A use-case verb the context's glossary does not carry
 is a finding: the word was translated, not decided.
 
-**Use-case folder names:** lowercase, no separator (`placeorder`, `getorderbyid`, not `placeOrder` or `place-order`).
+**Use-case folder names:** `placeorder`, `getorderbyid` (`rule:dca-audit/use-case-folder-lowercase`); .NET
+`PlaceOrder`.
 
 **Feature folder names** (optional group of use cases, `application/{feature}/{usecasename}/`): lowercase terms of
 the ubiquitous language (`ordering`, `cartrecovery`, `checkoutcompletion`) — never technical buckets (`commands`,

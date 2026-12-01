@@ -72,7 +72,7 @@ layout. A context the map lacks → `dca-describe`, never added silently.
 
 The context's style is a line of the technical description (`product/tech.md`, or `tech:` in `dca.profile.yaml`):
 `Refusals (<context>): thrown | returned`, else `Refusals: thrown | returned`. No line → the context's existing use
-cases; neither → ask the person (both equal, the template never picks) and write the answer as that line via
+cases; neither → ask the person (returned preferred, thrown allowed; the template never picks) and write the answer as that line via
 `dca-describe`, never into this run alone. A context never mixes styles.
 
 | | Thrown | Returned |

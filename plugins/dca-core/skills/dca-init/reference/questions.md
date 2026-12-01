@@ -45,6 +45,14 @@ questions names them.
 - default: the one more classes use
 - answer goes to: `DcaLayout` (`withUseCaseSuffix`, `withInputPortSuffix`, `withControllerSuffix`, `withRestControllerSuffix`)
 
+### INIT-FAILURE-SUFFIX
+- look up: `failure_suffix:` in an existing `dca.profile.yaml`; else Phase 1 item 5 — the names of the domain and use-case failures
+- asked: when the failures are named both ways — some ending in `Exception`, some not
+- question: Failures end in `Exception` (`<a>`) and without it (`<b>`). Which form do new failures take?
+- options: `Exception` · none
+- default: the one more failures use
+- answer goes to: `failure_suffix:` in `dca.profile.yaml` (`Exception` or `none`)
+
 ### INIT-RULES
 - look up: an existing `dca-archunit.properties` (`dca.rules.sets`)
 - asked: always, where none exists

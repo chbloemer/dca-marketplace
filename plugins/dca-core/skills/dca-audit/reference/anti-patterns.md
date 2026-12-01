@@ -4,15 +4,17 @@ Phase 3, beside `reference/checklist.md`: symptom and reason, to explain each fi
 symptom and fix, the entry names its section.
 
 ### Anemic aggregate
-Symptoms: mostly getters/setters; business logic in the use case. Why: aggregates protect invariants.
+Symptoms: mostly getters/setters; business logic in the use case. Why: aggregates protect invariants
+(`rule:review-ddd/invariant-inside`).
 
 ### God use case
 Review prompts, not numerical thresholds: more than five output ports, a long method, multiple nested if-blocks.
-Why: one cohesive operation; a big one suggests a missing domain service or a mis-bounded context.
+Why: one cohesive operation; a big one suggests a missing domain service or a mis-bounded context. The same question
+for one port — its caller groups, never a method count — is `rule:review-hexagonal/god-port`.
 
 ### Leaky output port
 Symptoms: the port name reveals the implementation (`*JdbcRepository`, `*RestClient`, `*KafkaPublisher`).
-Why: ports are technology-agnostic.
+Why: ports are technology-agnostic (`rule:review-hexagonal/port-in-domain-terms`).
 
 ### Port without an application-side caller
 Symptoms: an `OutputPort` subtype no use case depends on and that is not the identity port — cookie or token

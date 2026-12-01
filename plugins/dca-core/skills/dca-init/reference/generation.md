@@ -34,7 +34,7 @@ Build files change only in the DCA part: dependencies and the architecture sourc
    `ArchitectureTest`, overriding `layout()` the same way; the dependency comes from the `test-architecture.gradle` /
    `pom` snippet.
 8. `dca.profile.yaml` and the `AGENTS.md` section, as below (`{{verifyCommand}}` = `./gradlew test-architecture` or
-   `mvn test`).
+   `./mvnw test`).
 
 **.NET**
 

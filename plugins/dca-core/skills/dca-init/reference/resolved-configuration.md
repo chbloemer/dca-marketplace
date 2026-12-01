@@ -33,7 +33,8 @@ For Java use-case templates:
 
 Queries and explicit-boundary writes leave transactional import/annotation empty. A command that publishes still
 needs a real transaction implementation: for none, draw an explicit boundary around load/mutate/save/publish. An
-annotation only supplies metadata; configure the runtime transaction manager separately. NAM-002 is diagnostic. Other
+annotation only supplies metadata; configure the runtime transaction manager separately. `DCA-NAM-002` lists use cases without an injectable stereotype
+for information and never fails. Other
 presets use their resolved role FQNs; injectable empty → explicit constructor wiring as with none. `.NET` uses
 constructor injection and the project's registration style; write operations use ITransactionBoundary.
 

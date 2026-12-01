@@ -26,7 +26,7 @@ so the project must implement those (retrofit path: decision A).
 | Layout | `DcaLayout.forBasePackage(..)` | `DcaLayout.ForRootNamespace(..)` |
 | Context declaration | `@BoundedContext` on `package-info.java` | `[BoundedContext]` on a marker class in the context root namespace |
 | Rule selection | `dca-archunit.properties` on the test class path | `dca-archunit.properties` copied next to the test assembly |
-| Run | `./gradlew test-architecture` / `mvn test` | `dotnet test` (Debug) |
+| Run | `./gradlew test-architecture` / `./mvnw test` | `dotnet test` (Debug) |
 
 Read each phase's reference when the phase comes, not before.
 
@@ -66,14 +66,14 @@ Read `reference/decisions.md` (what each decision means) before asking:
 
 - **A. Marker policy** (INIT-MARKERS) — per marker-like type: `Migrate`, `Alias` (recommended for large code
   bases) or `Role` (`reference/own-vocabulary.md`).
-- **B. Layout** (INIT-LAYOUT) — each deviation a `DcaLayout` builder call; framework preset detected, written
-  only when detection cannot decide; INIT-EXCLUDE, INIT-LOCAL-PORTS, undeclared shared kernel →
-  `reference/own-vocabulary.md`; folders the layout cannot express are a migration, not configuration.
+- **B. Layout** — each deviation a `DcaLayout` builder call, detected, not asked; framework preset detected,
+  written only when detection cannot decide; INIT-EXCLUDE, INIT-LOCAL-PORTS, undeclared shared kernel →
+  `reference/own-vocabulary.md`; folders the layout cannot express (INIT-LAYOUT) are a migration, not configuration.
 - **C. Rule sets** (INIT-RULES) — the `dca.rules.sets` line; recommendation by profile and subdomain type in
   `reference/module-selection-guide.md`. Rejected rule → `dca.rules.off` + reason; worked towards →
   `dca.rules.warn`; accepted baseline → `dca-add freeze`.
-- **D. Suffix conventions** (INIT-SUFFIX) — use case, input port, controller, REST adapter, failure suffix;
-  recorded in `dca.profile.yaml`.
+- **D. Suffix conventions** (INIT-SUFFIX, INIT-FAILURE-SUFFIX) — use case, input port, controller, REST adapter,
+  failure suffix; recorded in `dca.profile.yaml`.
 - **E. Spring Modulith** (INIT-MODULITH; Java, only when detected) — the second thin test.
 - **F. Context map** (INIT-CONTEXT-MAP, never asked) — `ContextMapDocumentationTest`, when more than one
   context is declared.
@@ -101,7 +101,7 @@ abort* (default skip). No build-file change outside the DCA part.
 
 ```bash
 ./gradlew test-architecture          # Java, Gradle
-mvn test -Dtest='ArchitectureTest'   # Java, Maven
+./mvnw test -Dtest='ArchitectureTest' # Java, Maven
 dotnet test tests/<Solution>.ArchitectureTests   # .NET — Debug; the rules refuse Release builds
 ```
 

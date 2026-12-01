@@ -228,7 +228,7 @@ The explicit exception to "domain services over supplied facts"; legitimate, not
 
 ---
 
-## Application — Output Ports (`application/shared/` oder `application/{usecasename}/`)
+## Application — Output Ports (`application/shared/` or `application/{usecasename}/`)
 
 ### Basics
 
@@ -258,11 +258,11 @@ On every port:
 
 - [ ] **Cohesion check:** all methods serve the same use case or aggregate concern; a port mixing `findById`,
   `sendNotification` and `calculateTax` is three ports — `rule:review-hexagonal/god-port`
-- [ ] **Anti-pattern flag — God port:** more than ~5 methods on one port, or methods used by disjoint sets of use
-  cases — `rule:review-hexagonal/god-port`
+- [ ] **Anti-pattern flag — God port:** the port's methods fall into groups used by disjoint sets of use cases, or it
+  mirrors an implementation (header interface) — `rule:review-hexagonal/god-port`
   - Symptom: `OrderPort` has `findById`, `save`, `delete`, `findByCustomer`, `searchByDateRange`, `exportToCsv`,
     `archive`, `restore`.
-  - Fix: split by responsibility — `OrderRepository` (findById, save), `OrderSearchPort` (findByCustomer,
+  - Fix: split along the caller groups — `OrderRepository` (findById, save), `OrderSearchPort` (findByCustomer,
     searchByDateRange), `OrderArchivePort` (archive, restore, exportToCsv).
   - Why: every adapter implements methods it does not need; unrelated use cases couple.
 - [ ] **Anti-pattern flag — Anemic port:** generic, domain-meaningless name (`*DataAccessor`, `*PersistenceHandler`,
@@ -299,7 +299,8 @@ On every port:
   `application/shared/` (cross-use-case imports inside `application/` are a smell) — `DCA-USE-023`
 - [ ] **Anti-pattern flag — Over-shared port:** in `application/shared/`, only one use case imports it AND no plausible
   second caller exists → consider moving to the use case's folder.
-- [ ] **Tie-breaker:** when uncertain, `application/shared/` — moving shared→local is cheap, local→shared costly.
+- [ ] **Tie-breaker:** when uncertain, `application/shared/` — moving shared→local is cheap, local→shared costly. It
+  wins over the over-shared flag: that flag needs a second caller ruled out, never a doubt about one.
 
 ### Identity and authorization (the identity port)
 
@@ -332,8 +333,6 @@ On every port:
   path that holds no owner to name uses `findById`. — `rule:dca-modelling/owned-event-carries-owner`
 - [ ] Refusals are rendered in the adapter (`403` vs `404` is a protocol decision); the use case returns "nothing here
   for you". — `rule:review-hexagonal/status-follows-failure`
-
-See [use-case-pattern.md §3](use-case-pattern.md#3-decision-guide-local-versus-shared-output-port) for the full decision guide.
 
 ### Repository vs. Store correctness
 
@@ -581,6 +580,11 @@ special runtime name. Ordinary, inherited and explicit input-port implementation
 separately validates `IUseCase<TIn,TOut>.ExecuteAsync(input, CancellationToken)` returning `Task<T>` through the
 interface map; it does not count declared public methods.
 
+For every declared ACL interaction, the matching adapter must contain a class that uses that upstream's channel
+contract and the declaring context's own domain or application model (`DCA-MAP-008`). Two translators for different
+upstreams may share an adapter package; evidence for one upstream does not satisfy another interaction. This
+identifies a structural translation site, without proving translation quality.
+
 ### Declared relationships against the designed map
 
 The strategic declarations on the context root (`@Upstream`, `@ExternalUpstream`, `@Partnership` on
@@ -601,11 +605,6 @@ declaration and the real dependencies disagree. No rule sees the designed map:
 - [ ] The map's subdomain type agrees with the rule sets the project runs (`dca-archunit.properties`) and with its
   pattern-selection decision: a Core context held only to the structural baseline, or a Supporting context held to the
   full tactical set, is a question for that decision, not a code fix
-
-For every declared ACL interaction, the matching adapter must contain a class that uses that upstream's channel
-contract and the declaring context's own domain or application model (`DCA-MAP-008`). Two translators for different
-upstreams may share an adapter package; evidence for one upstream does not satisfy another interaction. This
-identifies a structural translation site, without proving translation quality.
 
 - [ ] {#dca-audit/twin-reviewed-together} Twin implementation (if the project has one): the counterpart change is
   reviewed alongside — same use case, same `events/` contracts and wire JSON; an intentional difference carries a

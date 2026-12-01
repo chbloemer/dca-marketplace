@@ -150,12 +150,12 @@ Then two lists:
 ## Phase 5: Output
 
 The report shape — summary lines, Block A, Block B, the findings, *Outside the method*, the rules to switch on next
-and the strengths — is the contract of the answer, in `SKILL.md` § Phase 5. Two notes for the review pass behind it:
+and the strengths — is the contract of the answer, in `SKILL.md` § Phase 5. One note for the review pass behind it:
 
 ### Wiring and metadata
 
 - A stereotype or a configuration registering an operation is equally valid. Static references cannot prove runtime
-  wiring; NAM-002 is informational only.
+  wiring; `DCA-NAM-002` lists them for information and never fails.
 - Presets also configure member roles (`injectionSite`, `persistenceMapping` in Java; attribute namespace roles in
   .NET). Review prohibited roles on types and members, including composed annotations/derived attributes; unknown
   metadata is unclassified and allowed by these checks.

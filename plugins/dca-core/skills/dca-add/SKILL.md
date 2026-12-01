@@ -55,7 +55,7 @@ memory.
 2. Prerequisite: `module-selection-guide.md` ("Common reasons to leave a set out", "Order of strictness") — the one
    place for it. Typical: `tactical` needs classes implementing the markers; `strategic`/`contextmap` more than one
    declared context; `naming` the suffixes configured in `DcaLayout`.
-3. Append the set; run `./gradlew test-architecture` / `mvn test -Dtest='ArchitectureTest'` /
+3. Append the set; run `./gradlew test-architecture` / `./mvnw test -Dtest='ArchitectureTest'` /
    `dotnet test tests/<Solution>.ArchitectureTests` (Debug).
 4. Violations are findings, not a failed step. User picks per rule: fix now, `dca.rules.warn` (or
    `dca.rules.warn.sets = <set>`), or `freeze`. Rejected rule → `dca.rules.off` + `dca.rule.<id>.reason` (stays
