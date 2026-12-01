@@ -60,7 +60,7 @@ CARRIERS = (
 DEFAULT_CARRIER = "carrier.build"
 #: Skills with rule ids that are no stage's carrier: a person runs them over a project, a context or a diff — never
 #: proposed for a carrier line, never placed by the migration.
-NO_CARRIER = ("dca-audit",)
+NO_CARRIER = ("dca-audit", "dca-init", "dca-new", "dca-add", "dca-describe")
 
 
 def carrier_keys_of(skill: str) -> typing.List[str]:

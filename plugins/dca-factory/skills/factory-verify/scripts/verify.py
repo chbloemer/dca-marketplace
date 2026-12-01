@@ -5001,14 +5001,16 @@ def verify_setup(runner, verbose=False):
                                     env={"FACTORY_PLUGIN_DIR": source})
         carried = {w.strip() for l in other_lines if l.startswith(("carrier.", "knowledge:"))
                    for w in l.split(":", 1)[1].split(",") if w.strip()}
-        unselected = [n for n in sorted(rule_skills) if n not in carried and n != "dca-audit"
+        person_run = ("dca-audit", "dca-init", "dca-new", "dca-add", "dca-describe")   # a person runs them; no stage
+        unselected = [n for n in sorted(rule_skills) if n not in carried and n not in person_run
                       and os.path.isdir(os.path.join(other, ".codex", "skills", n))]
         check("carriers: --check proposes the installed craft skills with rule ids no carrier line names, each marked "
-              "as not selected — the method's audit, which no stage carries, not —, and writes nothing",
+              "as not selected — the skills a person runs (audit, init, new, add, describe), which no stage carries, not "
+              "—, and writes nothing",
               "review" not in installed or not unselected or (
                   checked.count("? rule sets") == 1
                   and all(f"`{n}` (not selected for this project)" in checked for n in unselected)
-                  and "dca-audit" not in checked and tree_digest(other) == before),
+                  and not any(f"`{n}`" in checked for n in person_run) and tree_digest(other) == before),
               f"{unselected}; {checked.strip()[-600:]}")
         # update never changes an existing carrier line
         text = open(profile_of(other), encoding="utf-8").read()
