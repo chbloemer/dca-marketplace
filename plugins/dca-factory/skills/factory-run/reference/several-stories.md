@@ -75,7 +75,7 @@ for this pass when that stage ran in the process; one the process did not run is
 per line, in `.dca-factory/evidence/<story>/<stage>.<time>.out`. When the person asks what a stage is
 doing, run `bash .agents/factory/factory.sh follow --once` (or `--story <id>`) and show its lines — what
 the stage reads, edits and runs, its answers, its turns and cost at the end; `follow` without `--once`
-keeps printing for a person at a terminal; `--process builder` (or `verifier`, `review-ddd`, …) one process,
+keeps printing for a person at a terminal; `--process builder` (or `verifier`, `review`, …) one process,
 `--all` every process of a story — also of a delivered one. It starts nothing.
 
 **Inside a shared process.** `factory.sh status --story <id>` shows a shared builder's or verifier's

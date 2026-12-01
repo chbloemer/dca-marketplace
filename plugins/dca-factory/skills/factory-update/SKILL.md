@@ -62,11 +62,13 @@ a report of what changed. You commit nothing; the human reviews and commits.
    keeps its own lines. A line that is there stays where it stands, so an update leaves `.gitignore`
    unchanged when nothing is missing.
 6. **Name what was renamed.** The method plugins renamed skills (`review-domain` → `review-ddd`,
-   `review-boundaries` → `review-hexagonal`, `review-craft` → `review-clean-code`, `ddd-modelling` →
-   `dca-modelling`, `dca-bootstrap` → `dca-init`, `dca-scaffold` → `dca-new`). The update removes a
+   `review-boundaries` → `review-hexagonal`, `review-craft` → `review-clean-code`, `review-clean-code` →
+   `clean-code`, `ddd-modelling` → `dca-modelling`, `dca-bootstrap` → `dca-init`, `dca-scaffold` → `dca-new`). The update removes a
    copy under an old name that is byte for byte the old plugin's own and keeps one the project
    edited; it names each profile line that still uses an old name with its new form. Show those
-   lines — the profile is the human's to change, and a run stops on an old name until it is.
+   lines — the profile is the human's to change, and a run stops on an old name until it is. One move the update
+   writes itself: the review lines from before contract 51 (`review.<perspective>:`, perspectives in `reviews:`)
+   become the rule sets of the one review in `reviews:`; it says each line it changed.
 7. **End with what the project gained since.** Run `bash .agents/factory/factory.sh setup --check`
    and show its lines: detected keys the profile lacks, values that differ from detection, and — where
    the method's conventions file names a `verify_command:` — whether the profile's `architecture:` still

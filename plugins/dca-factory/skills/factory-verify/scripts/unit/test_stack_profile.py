@@ -12,8 +12,8 @@ PROFILE = {
     "compile": "./gradlew testClasses", "test": "./gradlew test --rerun", "test.integration": "./gradlew it",
     "format": "{{format}}", "architecture": "make arch",
     "model.claude": "claude-opus-5-5", "model.claude.tidy": "haiku extra words",
-    "carrier.build": "dca-core:dca-modelling", "review.ddd": "dca-craft:review-ddd", "knowledge": "dca-knowledge",
-    "reviews": "security, ddd", "review.security": "sec-review",
+    "carrier.build": "dca-core:dca-modelling", "knowledge": "dca-knowledge",
+    "reviews": "dca-craft:review-ddd, clean-code, team-conventions",
 }
 
 
@@ -28,13 +28,13 @@ class StackProfileTest(unittest.TestCase):
         self.profile = stack_profile(PROFILE)
 
     def test_a_unit_takes_its_own_tool_and_effort_then_its_heads_then_the_profiles(self):
-        profile = stack_profile({"tool": "claude", "tool.review": "codex x", "tool.review.ddd": "opencode",
+        profile = stack_profile({"tool": "claude", "tool.review": "codex x", "tool.request.wish": "opencode",
                                  "effort.codex": "low", "effort.codex.review": "high"})
-        self.assertEqual(profile.tool_for(Unit("review:ddd")), ToolName("opencode"))
-        self.assertEqual(profile.tool_for(Unit("review:clean-code")), ToolName("codex"))
+        self.assertEqual(profile.tool_for(Unit("request:wish")), ToolName("opencode"))
+        self.assertEqual(profile.tool_for(Unit("review")), ToolName("codex"))
         self.assertEqual(profile.tool_for(Unit("build")), ToolName("claude"))
         self.assertEqual(stack_profile({}).tool_for(Unit("build")), ToolName(""))
-        self.assertEqual(profile.effort_for(ToolName("codex"), Unit("review:ddd")), ProfileValue("high"))
+        self.assertEqual(profile.effort_for(ToolName("codex"), Unit("review")), ProfileValue("high"))
         self.assertEqual(profile.effort_for(ToolName("codex"), Unit("build")), ProfileValue("low"))
         self.assertEqual(profile.effort_for(ToolName("claude"), Unit("build")), ProfileValue(""))
 
@@ -46,15 +46,22 @@ class StackProfileTest(unittest.TestCase):
     def test_the_command_heads_are_the_declared_programs_once_each_without_a_placeholder(self):
         self.assertEqual(["./gradlew", "make"], [h.value for h in self.profile.command_heads()])
 
-    def test_the_perspectives_are_the_built_ins_and_the_profiles_each_with_its_carrier(self):
-        self.assertEqual((Perspective(SkillName("ddd"), SkillName("review-ddd")),
-                          Perspective(SkillName("hexagonal"), SkillName("review-hexagonal")),
-                          Perspective(SkillName("clean-code"), SkillName("review-clean-code")),
-                          Perspective(SkillName("security"), SkillName("sec-review"))), self.profile.perspectives())
+    def test_the_rule_sets_are_the_skills_reviews_names_without_their_plugin_a_projects_own_alike(self):
+        self.assertEqual(("review-ddd", "clean-code", "team-conventions"),
+                         tuple(s.value for s in self.profile.rule_sets()))
+        self.assertEqual((), stack_profile({}).rule_sets())
 
-    def test_the_carriers_are_the_named_skills_without_their_plugin(self):
-        self.assertEqual(["dca-knowledge", "dca-modelling", "review-ddd", "sec-review"],
+    def test_the_perspectives_are_the_built_ins_with_their_rule_sets_then_every_other_rule_set(self):
+        self.assertEqual((Perspective(SkillName("ddd"), SkillName("review-ddd")),
+                          Perspective(SkillName("hexagonal"), SkillName("")),
+                          Perspective(SkillName("clean-code"), SkillName("clean-code")),
+                          Perspective(SkillName("team-conventions"), SkillName("team-conventions"))),
+                         self.profile.perspectives())
+
+    def test_the_carriers_are_the_named_skills_without_their_plugin_and_the_review_beside_the_rule_sets(self):
+        self.assertEqual(["clean-code", "dca-knowledge", "dca-modelling", "review", "review-ddd", "team-conventions"],
                          [s.value for s in self.profile.carriers()])
+        self.assertEqual([], [s.value for s in stack_profile({"knowledge": ""}).carriers()])
 
 
 class AskProfileTest(unittest.TestCase):
@@ -68,7 +75,7 @@ class AskProfileTest(unittest.TestCase):
         self.assertEqual(("haiku",), self.ask(Question.MODEL, tool="claude", stage="tidy"))
         self.assertEqual(("./gradlew", "make"), self.ask(Question.COMMAND_HEADS))
         self.assertIn("carrier.build dca-core:dca-modelling", self.ask(Question.CARRIER_LINES))
-        self.assertEqual("security\tsec-review", self.ask(Question.PERSPECTIVES)[-1])
+        self.assertEqual("team-conventions\tteam-conventions", self.ask(Question.PERSPECTIVES)[-1])
 
 
 if __name__ == "__main__":

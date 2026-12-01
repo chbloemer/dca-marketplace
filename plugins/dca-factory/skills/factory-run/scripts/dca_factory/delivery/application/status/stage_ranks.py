@@ -14,7 +14,7 @@ def process_ranks() -> typing.Dict[str, typing.Tuple[str, float]]:
     stage, which converges them, the shared verifier after that stage."""
     builder = [s.name.value for s in workflow().in_window(Window.BUILDER)]
     verifier = [s.name.value for s in workflow().in_window(Window.VERIFIER)]
-    return {"builder": (builder[-1], 0.5), "review:": (verifier[0], -0.2), "verifier": (verifier[0], 0.5)}
+    return {"builder": (builder[-1], 0.5), "review": (verifier[0], -0.2), "verifier": (verifier[0], 0.5)}
 
 #: The backlog before every stage, the decisions after them.
 OUTSIDE_RANKS = {"backlog": -1, "decisions": 98}
@@ -25,7 +25,7 @@ def stage_rank(stage: str) -> float:
     order = tuple(name.value for name in workflow().order(StoryKind.STORY))
     if stage in order:
         return order.index(stage)
-    process = "review:" if stage.startswith("review:") else stage
+    process = "review" if stage.startswith("review:") else stage
     ranks = process_ranks()
     if process in ranks:
         anchor, offset = ranks[process]

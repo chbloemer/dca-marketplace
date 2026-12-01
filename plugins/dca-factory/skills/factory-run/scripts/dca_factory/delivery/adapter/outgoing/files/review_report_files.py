@@ -1,7 +1,7 @@
-"""A review report in the review skills' format, read and weighed against the project, and the findings kept of it
+"""The review's report in the review skill's format, read and weighed against the project, and the findings kept of it
 (WP-235).
 
-The review skills define the format, for use by hand and here alike; `read_report` is the gate's one parser of it and
+The review skill defines the format, for use by hand and here alike; `read_report` is the gate's one parser of it and
 `review_form` what `--contract review` prints. A report names its findings under `## Findings`, one block each:
 
     - place: <path from the project root>:<line>
@@ -14,7 +14,8 @@ or says `none` there. Nothing else of the file is read — no other section, no 
 the project holds it: a non-blank line of a project document (the agent instructions, a conventions document, a
 decision record, a glossary, a node of the project's knowledge catalog — never a line of a tool's skill folder beside
 it), the id of a rule the project's rule suites name (the catalog's rule nodes, a `rules.json` in the project) or one
-an installed skill names beside its rule (`{#<skill>/<slug>}`, in any tool's skill folder of the project), a term a
+an installed skill names beside its rule (`{#<skill>/<slug>}`, in any tool's skill folder of the project — a published
+rule set or the project's own, read alike), a term a
 glossary of the project heads. A skill's rule is cited by its id, never by its line: any line of a skill would anchor
 anything, a named rule only what breaks it. No branch per language, per tool or per project: every source is found the
 same way in every project."""
@@ -30,10 +31,9 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import MarkdownErr
 from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
 from .....sharedkernel.adapter.outgoing.platform.paths import below, posix
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
-from ....application.profile.profile_rules import perspectives_of
 from ....application.shared.review_reports import ReviewReports
 from ....domain.model.review_report import (
-    AnchorStanding, PlaceStanding, ReportForm, ReviewFinding, ReviewReport, ReviewSift, WeighedFinding)
+    REVIEW_REPORT, AnchorStanding, PlaceStanding, ReportForm, ReviewFinding, ReviewReport, ReviewSift, WeighedFinding)
 from ....domain.model.story import StoryId
 from ....domain.model.story_words import Detail
 from ..tools.agents import TOOLS
@@ -77,7 +77,7 @@ REVIEW_RULES = """\
     is cited by its id, never by its line;
   - `term:<word>` — a term a glossary of the project heads (`term:<glossary file>#<word>` names the glossary).
 - severity: must-fix or should-fix. A nit is no finding: style no anchor names is left out.
-- No other section is read — no strengths, no summary, no follow-ups. A report not in this form goes back to its
+- No other section is read — no strengths, no summary, no follow-ups. A report not in this form goes back to the
   reviewer."""
 
 
@@ -299,7 +299,7 @@ def skill_rule_ids(cwd: str) -> typing.Set[str]:
 
 
 class ReviewReportFiles(ReviewReports):
-    """The reports under `<runs>/<story>/reviews/`, the story's diff in its evidence folder, the kept findings in
+    """The report `<runs>/<story>/reviews/review.md`, the story's diff in its evidence folder, the kept findings in
     `<runs>/<story>/reviews.md` and the journal's `signal reviews` group."""
 
     def __init__(self, cwd: str, runs: str, profile: typing.Mapping[str, typing.Any]) -> None:
@@ -312,20 +312,15 @@ class ReviewReportFiles(ReviewReports):
         diff_path = os.path.join(evidence_dir(self._runs, story.value), "story.diff")
         diff = read_text(diff_path) if os.path.isfile(diff_path) else None
         added = added_lines(diff) if diff is not None and not diff.startswith("# no diff") else None
-        reports = []
-        for name, _carrier in perspectives_of(self._profile):
-            path = os.path.join(self._runs, story.value, "reviews", f"{name}.md")
-            if not os.path.isfile(path):
-                reports.append(ReviewReport(Detail(name), ReportForm.MISSING))
-                continue
-            form, findings, said = read_report(read_text(path))
-            weighed = []
-            for finding in findings:
-                standing, why = anchors.resolve(finding.anchor.value)
-                weighed.append(WeighedFinding(finding, place_standing(finding.place.value, added), standing,
-                                              Detail(why)))
-            reports.append(ReviewReport(Detail(name), form, tuple(weighed), Detail(said)))
-        return ReviewSift(tuple(reports))
+        path = review_path(self._runs, story.value)
+        if not os.path.isfile(path):
+            return ReviewSift((ReviewReport(Detail(REVIEW_REPORT), ReportForm.MISSING),))
+        form, findings, said = read_report(read_text(path))
+        weighed = []
+        for finding in findings:
+            standing, why = anchors.resolve(finding.anchor.value)
+            weighed.append(WeighedFinding(finding, place_standing(finding.place.value, added), standing, Detail(why)))
+        return ReviewSift((ReviewReport(Detail(REVIEW_REPORT), form, tuple(weighed), Detail(said)),))
 
     def keep(self, story: StoryId, sift: ReviewSift) -> None:
         write_utf8(os.path.join(self._runs, story.value, KEPT_FILE), kept_text(story, sift))
@@ -334,7 +329,7 @@ class ReviewReportFiles(ReviewReports):
             for weighed in report.findings:
                 reason = weighed.dropped()
                 finding = weighed.finding
-                items.append(("review", report.perspective.value, dict(
+                items.append(("review", finding.rule_set().value, dict(
                     place=finding.place.value or "-", anchor=finding.anchor.value or "-",
                     severity=finding.severity.value or "-",
                     **({"dropped": reason.value} if reason is not None else {"kept": "1"}))))
@@ -342,8 +337,13 @@ class ReviewReportFiles(ReviewReports):
                        kept=sum(len(r.kept()) for r in sift.reports),
                        dropped=sum(len(r.dropped()) for r in sift.reports),
                        refused=",".join(p.value for p in sift.refused()) or "-",
-                       missing=",".join(r.perspective.value for r in sift.reports
+                       missing=",".join(r.name.value for r in sift.reports
                                         if r.form is ReportForm.MISSING) or "-")
+
+
+def review_path(runs: str, story_id: str) -> str:
+    """The one review report of a story."""
+    return os.path.join(runs, story_id, "reviews", f"{REVIEW_REPORT}.md")
 
 
 def cell(text: str) -> str:
@@ -351,31 +351,32 @@ def cell(text: str) -> str:
 
 
 def kept_text(story: StoryId, sift: ReviewSift) -> str:
-    """The kept findings as tidy and the judge read them: one row each, and per perspective what came of its report."""
-    rows = [f"| {r.perspective.value} | {cell(w.finding.place.value)} | {w.finding.severity.value.lower()} | "
+    """The kept findings as tidy and the judge read them: one row each with the rule set its anchor names, and what came
+    of the report."""
+    rows = [f"| {w.finding.rule_set().value} | {cell(w.finding.place.value)} | {w.finding.severity.value.lower()} | "
             f"{cell(w.finding.anchor.value)} | {cell(w.finding.defect.value)} |"
             for r in sift.reports for w in r.kept()]
     said = []
     for report in sift.reports:
-        name = report.perspective.value
         if report.form is ReportForm.MISSING:
-            said.append(f"- {name}: no report — the judge runs this pass itself")
+            said.append("- no report — the judge runs its passes itself")
         elif report.refused():
-            said.append(f"- {name}: no report in the review skills' format ({report.said.value}) — none of it is kept; "
-                        f"the judge runs this pass itself")
+            said.append(f"- no report in the review skill's format ({report.said.value}) — none of it is kept; the "
+                        f"judge runs its passes itself")
         else:
-            said.append(f"- {name}: {len(report.kept())} kept, {len(report.dropped())} dropped")
-    table = ("| Perspective | File:line | Severity | Anchor | Defect |\n|---|---|---|---|---|\n" + "\n".join(rows)
+            said.append(f"- {len(report.kept())} kept, {len(report.dropped())} dropped")
+    table = ("| Rule set | File:line | Severity | Anchor | Defect |\n|---|---|---|---|---|\n" + "\n".join(rows)
              if rows else "none")
     return (f"# Review findings — {story.value}\n\n"
-            "The findings of the review perspectives that hold: each on a line the story's diff adds or changes, each "
-            "citing an anchor the project holds. The gate wrote this file from `reviews/<perspective>.md`; what it "
-            "dropped, with the reason, is in the journal (`signal reviews`). Read this file, never the reports.\n\n"
-            f"## Kept\n\n{table}\n\n## Perspectives\n\n" + "\n".join(said) + "\n")
+            "The review's findings that hold: each on a line the story's diff adds or changes, each citing an anchor "
+            "the project holds — `Rule set` the skill a `rule:<skill>/<slug>` anchor names, `project` for the "
+            f"project's own rules. The gate wrote this file from `reviews/{REVIEW_REPORT}.md`; what it dropped, with "
+            "the reason, is in the journal (`signal reviews`). Read this file, never the report.\n\n"
+            f"## Kept\n\n{table}\n\n## Report\n\n" + "\n".join(said) + "\n")
 
 
 def refused_reviews(runs: str, story_id: str) -> typing.List[str]:
-    """The perspectives whose report the last sift refused as not in the form."""
+    """The reports the last sift refused as not in the form — the review's, or none."""
     last = latest_signal(journal_events(runs, story_id), "reviews")
     named = str(last[0].get("refused", "")) if last is not None else ""
     return [name for name in named.split(",") if name and name != "-"]

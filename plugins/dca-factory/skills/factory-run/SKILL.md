@@ -151,8 +151,8 @@ top of this session, and refuses to inside one. Asked for "one process per stage
 report which tier ran, and which variant (shared or separate stages).
 
 **Before running a stage in this session, read `reference/execution-tiers.md`** — what each tier
-carries, the shared builder and verifier (the default; `reference/shared-stages.md`), the reviews
-that run beside each other before the judge, and the stage marks: `factory-cli.py --stage-start
+carries, the shared builder and verifier (the default; `reference/shared-stages.md`), the one review
+that runs before tidy and the judge, and the stage marks: `factory-cli.py --stage-start
 <stage> --story <id>` right before a stage and `--stage-end` right after its file is written, with
 the gate called **after** the end mark. Then `reference/running-stages.md` — a finding goes where the
 stage table routes its class (`back: <class>`), what every stage prompt names, and the model per stage.

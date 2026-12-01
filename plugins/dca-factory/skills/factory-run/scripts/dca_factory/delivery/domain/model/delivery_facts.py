@@ -84,9 +84,9 @@ class DocumentFacts(Value):
 
 
 class PerspectiveReports(Value):
-    """The review perspectives: the ones with a report, without a file, with a file that is no report — and the
-    perspectives the judge's confirmed findings name that the profile does not know (`unknown`), and those whose report
-    the sift refused twice as not in the review skills' format (`refused` — the judge ran that pass itself)."""
+    """The review's report: read, without a file, a file that is no report — and the perspectives the judge's confirmed
+    findings name that the profile does not know (`unknown`), and the report the sift refused twice as not in the review
+    skill's format (`refused` — the judge ran its passes itself). Each tuple names the report, or is empty."""
 
     read: typing.Tuple[Detail, ...]
     missing: typing.Tuple[Detail, ...]

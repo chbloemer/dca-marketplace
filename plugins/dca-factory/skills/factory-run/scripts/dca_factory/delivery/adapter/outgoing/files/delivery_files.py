@@ -1,5 +1,5 @@
 """What a delivery rests on, as files: the production code and the events it declares, the paths a document names, the
-plan's proposed terms and the glossaries, the review perspectives, the installed pipeline."""
+plan's proposed terms and the glossaries, the review's report, the installed pipeline."""
 
 from __future__ import annotations
 
@@ -157,7 +157,7 @@ def production_files(cwd: str) -> typing.List[str]:
     return found
 
 
-#: A review report carries its findings under these ranks (the review skills' own format).
+#: A review report carries its findings under these ranks (a review skill's own format, from before the one form).
 REVIEW_RANKS = ("must-fix", "should-fix", "nit")
 
 

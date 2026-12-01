@@ -28,6 +28,7 @@ RENAMED_SKILLS = (
     ("ddd-modelling", "dca-modelling", "dca-core"),
     ("dca-bootstrap", "dca-init", "dca-core"),
     ("dca-scaffold", "dca-new", "dca-core"),
+    ("review-clean-code", "clean-code", "dca-craft"),
 )
 RENAMED_KEYS = (("review.domain", "review.ddd"), ("review.boundaries", "review.hexagonal"),
                 ("review.craft", "review.clean-code"))

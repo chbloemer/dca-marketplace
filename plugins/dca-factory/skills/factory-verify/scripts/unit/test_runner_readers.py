@@ -138,12 +138,12 @@ class ToolAndEffortPerUnit(unittest.TestCase):
     def test_the_unit_names_its_tool_then_the_profile_default_then_the_runs(self):
         with project() as p:
             write(os.path.join(p.root, profiles.PROFILE_FILE),
-                  "tool: claude\ntool.verifier: codex\ntool.review: opencode\ntool.review.ddd: codex\n")
+                  "tool: claude\ntool.verifier: codex\ntool.review: opencode\ntool.request.wish: codex\n")
             run = a_run(p)
             self.assertEqual(run.tools.tool_for("builder", "claude"), "claude")
             self.assertEqual(run.tools.tool_for("verifier", "claude"), "codex")
-            self.assertEqual(run.tools.tool_for("review:ddd", "claude"), "codex")
-            self.assertEqual(run.tools.tool_for("review:hexagonal", "claude"), "opencode")
+            self.assertEqual(run.tools.tool_for("request:wish", "claude"), "codex")
+            self.assertEqual(run.tools.tool_for("review", "claude"), "opencode")
             self.assertEqual(run.tools.tools_of_run("claude"), ["claude", "codex", "opencode"])
             os.environ["FACTORY_TOOL_EXPLICIT"] = "1"
             self.assertEqual(run.tools.tool_for("verifier", "claude"), "claude")

@@ -21,10 +21,11 @@ Scoring reads each story's `judge.md` (`## Confirmed defects`, the factory's con
 confirmed row ranked `major` or `blocker` names one of its files or says one of its words; a control story's rows
 ranked `major` or `blocker` are **false alarms**. recall = found / defects. Counted, never rated by a model.
 
-Precision is the reviewers' side: **raised** — the findings the review perspectives wrote that reached tidy and the
-judge: where the gate sifted the reports, the findings it kept (the journal's last `signal reviews` group, `kept=`; the
+Precision is the review's side: **raised** — the findings the review wrote that reached tidy and the judge: where
+the gate sifted the report (one per story since the one review process; one per perspective before), the findings it
+kept (the journal's last `signal reviews` group, `kept=`; the
 ones it dropped are counted apart, `dropped`); before the sift, each list item or table row under `### must-fix`,
-`### should-fix` and `### nits` of `reviews/<perspective>.md`, or, where the reviewers write into the story's
+`### should-fix` and `### nits` of each file under `reviews/`, or, where the reviewers write into the story's
 `findings.md`, its rows; **upheld** — the judge's confirmed rows of any rank plus the `findings.md` rows
 tidy marked `fixed-by-tidy`, never more than raised. precision = upheld / raised; the rest were rejected as unfounded.
 Fewer findings at the same recall is the goal: `findings per story` is printed beside it.

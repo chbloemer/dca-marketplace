@@ -23,7 +23,6 @@ from .....spec.api import derived, placement_lines, story_entries
 from ....domain.service.design_checks import CLAUSES_MARKER, INVARIANTS_MARKER
 from ....domain.service.test_checks import HANDOVER_BUDGET
 from .criteria_files import criteria_of
-from ....application.profile.profile_rules import BUILT_IN_PERSPECTIVES
 from .delivery_files import plan_proposals
 from .design_files import plan_invariants, read_clause_rows, read_invariant_rows, scenario_clauses
 from .hand_over_files import carried
@@ -154,7 +153,7 @@ judge — {folder}/judge.md (the runner reads the verdict; the document gate rea
   (pass: deliverable; changes-requested: back one round; story-conflict: a human, never build)
 - `back:` in the block — the class of the confirmed defect whose stage comes first in the run order, where it is no
   code defect (`weak-test`, `test-defect`); the stage table routes it, without it a `code-defect`
-- `## Perspectives covered`: `- <perspective>: reviews.md (<carrier>) | in-session — <why no report> | not covered — <why>`
+- `## Perspectives covered`: `- <perspective>: reviews.md (<rule set>) | in-session — <why no report> | not covered — <why>`
 - `## Confirmed defects`: `| Perspective | File:line | Severity | In plain words | Defect | Fix |` — file as a path from
   the project root with its line; severity blocker | major | minor; only blocker and major prevent `pass`; `In plain
   words` is one short sentence a person understands at once, no code name or line ("the checkout controller checks
@@ -183,19 +182,21 @@ document — {folder}/document.md (gate after the stage: story-pass, outcome, do
     if stage == "review":
         return f"""{CONTRACT_HEAD}
 
-review — {folder}/reviews/<perspective>.md (one per perspective: {', '.join(BUILT_IN_PERSPECTIVES)} and the profile's
-`reviews:`), sifted into {folder}/{KEPT_FILE} (`story-gate.py --reviews --story <id>`, `review-anchors`)
-- written by the perspective's carrier — the review skill `review.<perspective>:` names, or `review-<perspective>` —
-  in that skill's output format, which the gate reads as:
+review — {folder}/reviews/review.md (one review process per story), sifted into {folder}/{KEPT_FILE}
+(`story-gate.py --reviews --story <id>`, `review-anchors`)
+- written by the `review` skill with every rule set the profile's `reviews:` names loaded beside it — skills whose rules
+  carry ids `{{#<skill>/<slug>}}`, a project's own as much as a published one —, in the review skill's report format,
+  which the gate reads as:
 {review_form()}
 - the reviewer reads the diff (`{evidence}/story.diff`), the story, plan.md, tests.md, build.md and the product and
   technical description; it opens a file only where the diff's context does not carry the question; it changes nothing
-- the gate keeps the findings that hold in {KEPT_FILE} and journals every finding kept or dropped with its reason
-  (`signal reviews`); a report not in the form is refused and goes back to its reviewer once
+- the gate keeps the findings that hold in {KEPT_FILE} — each with its rule set, the skill a `rule:<skill>/<slug>`
+  anchor names, `project` for the project's own rules — and journals every finding kept or dropped with its reason
+  (`signal reviews`); a report not in the form is refused and goes back to the reviewer once
 - tidy and the judge read {KEPT_FILE} alone: the judge confirms each kept finding in the code, drops what it cannot point
-  at, deduplicates across perspectives, and names the file per perspective under `## Perspectives covered`
-- a perspective without a report — none written, or refused twice — is a note at the document gate (the judge ran that
-  pass itself and says so)"""
+  at, and names under `## Perspectives covered` what came of each pass
+- no report — none written, or refused twice — is a note at the document gate (the judge ran its passes itself and
+  says so)"""
     if stage == "glossary":
         return f"""{CONTRACT_HEAD}
 

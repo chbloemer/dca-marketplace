@@ -123,8 +123,8 @@ class RunStoryUseCase(RunStoryInputPort):
             if step.move is Move.CARRIED:
                 ran.append(stage)
                 continue
-            # The reviews read the built change before tidy (before the judge where the kind runs no tidy): one process
-            # per perspective, at once.
+            # The review reads the built change before tidy (before the judge where the kind runs no tidy): one process,
+            # every rule set the profile names loaded in it.
             if Around.REVIEWS in step.around:
                 reviewed = self._steps.reviews(story, dry)
                 if reviewed is not RunOutcome.RAN_THROUGH:

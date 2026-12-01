@@ -39,19 +39,17 @@ them. `reference/shared-stages.md` says what each process carries, how a session
 what to check after the end mark — read it before running either in a session. Say in the report which
 variant ran.
 
-**The reviews run beside each other, before the judge.** In every tier tidy and the judge work from the
-findings the gate kept of one review report per perspective — `.dca-factory/runs/<story>/reviews/<perspective>.md`,
-the three built-ins plus the profile's `reviews:`, each written by the carrier `review.<perspective>:` names, in
-that skill's output format (`--contract review`) — instead of reviewing in their own context. The runner starts one tool process per perspective **at once** and waits
-for all before the judge (an adoption gets none: nothing was built); each is a `review:<perspective>`
-window in the journal with its cost. In a session, start one subagent per perspective at once where
-the tool has them — the reviewer agents the craft plugin carries are these — each writing its file;
-without subagents, run each review skill in-session one after another and still write the files. Then
-`story-gate.py --reviews --story <id>` keeps the findings that hold in `.dca-factory/runs/<story>/reviews.md` — the
-file tidy and the judge read — and refuses a report not in the form: write it again in the form. A perspective without
-a report is the judge's own pass, named so under `## Perspectives covered`; the document gate notes it (`reviews`).
-`factory-cli.py --perspectives` lists the perspectives with their carriers; `--contract review` the
-file's shape.
+**One review runs before tidy and the judge.** In every tier tidy and the judge work from the findings the
+gate kept of the story's one review report — `.dca-factory/runs/<story>/reviews/review.md`, written by the `review`
+skill with every rule set the profile's `reviews:` names loaded beside it, in that skill's report format
+(`--contract review`) — instead of reviewing in their own context. The runner starts one tool process and waits for it
+before tidy (an adoption gets none: nothing was built); it is the `review` window in the journal with its cost. In a
+session, start one subagent where the tool has them — the craft plugin's reviewer agent is this one —, else run the
+review skill in-session; either writes the file. Then `story-gate.py --reviews --story <id>` keeps the findings that
+hold in `.dca-factory/runs/<story>/reviews.md` — the file tidy and the judge read — and refuses a report not in the
+form: write it again in the form. Without a report the passes are the judge's own, named so under `## Perspectives
+covered`; the document gate notes it (`reviews`). `factory-cli.py --perspectives` lists the judge's passes with the
+rule set each carries; `--contract review` the file's shape.
 
 In the subagent and in-session tiers, mark every stage so its cost is known: run
 `python3 .agents/factory/factory-cli.py --stage-start <stage> --story <id>` right before it and

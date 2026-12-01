@@ -1568,22 +1568,34 @@ def verify_runner(runner, verbose=False):
         check("runner: the plan gate runs before its stage, every other gate after it",
               order == expected, f"got {order}")
         check("runner: a dry run changes nothing", code == 0 and not os.path.isdir(os.path.join(root, ".dca-factory", "runs", "STORY-1", "plan.md")))
-        check("reviews: a dry run names one reviewer per built-in perspective, each with its carrier and its file",
-              output.count("would run (review:") == 3 and "apply the `review-ddd` skill" in output
-              and ".dca-factory/runs/STORY-1/reviews/hexagonal.md" in output
-              and output.index("would run (review:ddd)") < output.index("── stage judge"), [l[:120] for l in output.splitlines() if "review:" in l][:3])
-        check("reviews: a reviewer is told what reaches it by name — its own brief, not what every stage is told",
-              "brief/review.md" in output and not any("review:" in l and "every-stage.md" in l for l in output.splitlines()),
-              [l[:200] for l in output.splitlines() if "would run (review:" in l][:1])
+        check("reviews: a dry run names one review process per story — the review skill, its one report — before the judge",
+              output.count("would run (review)") == 1 and "apply the `review` skill" in output
+              and ".dca-factory/runs/STORY-1/reviews/review.md" in output and "no rule set named" in output
+              and output.index("would run (review)") < output.index("── stage judge"),
+              [l[:160] for l in output.splitlines() if "review" in l][:3])
+        check("reviews: the reviewer is told what reaches it by name — its own brief, not what every stage is told",
+              "brief/review.md" in output and not any("would run (review)" in l and "every-stage.md" in l
+                                                       for l in output.splitlines()),
+              [l[:200] for l in output.splitlines() if "would run (review)" in l][:1])
+        with open(os.path.join(root, "dca-factory.profile.yaml"), "a", encoding="utf-8") as handle:
+            handle.write("reviews: review-ddd, review-hexagonal, clean-code, team-conventions\n")
+        for skill in ("review", "review-ddd", "review-hexagonal", "clean-code", "team-conventions"):
+            write_file(root, f".claude/skills/{skill}/SKILL.md", f"---\nname: {skill}\ndescription: x\n---\n")
+        _code, named = run_runner(runner, root, "run", "--story", "STORY-1", "--tool", "claude", "--dry-run")
+        check("reviews: every rule set the profile names — a project's own skill among them — is loaded into the one "
+              "review process, never a process of its own",
+              named.count("would run (review)") == 1 and "would run (review:" not in named
+              and "rule sets `review-ddd`, `review-hexagonal`, `clean-code`, `team-conventions` loaded beside it" in named,
+              [l[:240] for l in named.splitlines() if "review" in l][:3] or named[-400:])
         # what a session does with those paths is in what every stage is told, which the prompt names
         common = told_text(runner)
         check("runner: every stage prompt says where things are — the profile, the run folder, the gate's contract "
               "through the cli and what every stage is told, which says never the gate's source; a reviewer's names "
               "its own brief instead",
-              output.count("the stack profile is dca-factory.profile.yaml") == 9
-              and output.count("factory-cli.py --contract <stage>") == 9
+              output.count("the stack profile is dca-factory.profile.yaml") == 7
+              and output.count("factory-cli.py --contract <stage>") == 7
               and output.count(".dca-factory/evidence/STORY-1/brief/every-stage.md") == 6
-              and output.count(".dca-factory/evidence/STORY-1/brief/review.md") == 3
+              and output.count(".dca-factory/evidence/STORY-1/brief/review.md") == 1
               and "Never read the gate's source" in common and "Never read the gate's source" not in output,
               [l[:160] for l in output.splitlines() if "would run" in l][:2])
         document_skill = told_text(runner, "document")
@@ -1603,8 +1615,8 @@ def verify_runner(runner, verbose=False):
         check("runner: an adopted story runs plan, test and judge — build, tidy and document are skipped",
               order == ["gate plan", "stage plan", "stage test", "gate test", "stage judge"]
               and "stage document  (skipped: an adopted story is not built)" in output, f"got {order}")
-        check("reviews: an adopted story gets no reviewers — nothing was built",
-              "would run (review:" not in output and "reviews:" not in output)
+        check("reviews: an adopted story gets no review — nothing was built",
+              "would run (review" not in output and "   review: " not in output)
 
     # 1b. a journey walks what is delivered: no build, no tidy
     for root in throwaway():
@@ -1709,7 +1721,7 @@ def verify_runner(runner, verbose=False):
         shared = [l for l in output.splitlines() if "would run" in l and "Carry out these stages" in l]
         check("task: the shared builder carries plan and build, and no test stage; the reviews and tidy follow it",
               bool(shared) and "this one session: plan, build." in shared[0] and "brief/test.md" not in shared[0]
-              and "── stage tidy" in output and output.index("would run (review:") < output.index("── stage tidy"),
+              and "── stage tidy" in output and output.index("would run (review)") < output.index("── stage tidy"),
               [l[:240] for l in shared][:1] or output[-300:])
         code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--tool", "claude", "--dry-run",
                                   "--separate-stages")
@@ -1977,11 +1989,11 @@ def verify_runner(runner, verbose=False):
     # loop — a stage silently skipped, a report naming stages that never ran — fails here rather
     # than after an hour of real work.
     stand_in = (
-        # a reviewer writes the review skills' format; with FIXTURE_REVIEW_REFUSED the ddd reviewer writes its skill's own
-        # format first — refused by the sift, it runs once more and its prompt is kept in that file
-        'case "$FACTORY_STAGE" in review:*) mkdir -p .dca-factory/runs/STORY-1/reviews; '
-        '  f=".dca-factory/runs/STORY-1/reviews/${FACTORY_STAGE#review:}.md"; '
-        '  if [ -n "${FIXTURE_REVIEW_REFUSED:-}" ] && [ "$FACTORY_STAGE" = review:ddd ]; then '
+        # the review writes the review skill's format; with FIXTURE_REVIEW_REFUSED it writes a skill's own format first —
+        # refused by the sift, it runs once more and its prompt is kept in that file
+        'case "$FACTORY_STAGE" in review) mkdir -p .dca-factory/runs/STORY-1/reviews; '
+        '  f=".dca-factory/runs/STORY-1/reviews/review.md"; '
+        '  if [ -n "${FIXTURE_REVIEW_REFUSED:-}" ]; then '
         '    if [ ! -f "$FIXTURE_REVIEW_REFUSED" ]; then : > "$FIXTURE_REVIEW_REFUSED"; '
         '      printf "# Review\\n\\n## Findings\\n\\n### must-fix (0)\\n\\n### nits (0)\\n" > "$f"; exit 0; fi; '
         '    printf "%s" "$FACTORY_PROMPT" > "$FIXTURE_REVIEW_REFUSED"; fi; '
@@ -2035,35 +2047,35 @@ def verify_runner(runner, verbose=False):
         journal_text = open(live_journal(os.path.join(journal, "journal.tsv")), encoding="utf-8").read() \
             if os.path.isfile(live_journal(os.path.join(journal, "journal.tsv"))) else ""
         check("runner: the journal records a start and an end per stage",
-              len([l for l in journal_text.splitlines() if "\tstage-end\t" in l and "\treview:" not in l]) == 6)
-        # WP-81: one reviewer per perspective before the judge, each its own window, each leaving its file
+              len([l for l in journal_text.splitlines() if "\tstage-end\t" in l and l.split("\t")[2] != "review"]) == 6)
+        # one review process per story before the judge: the `review` window — run twice here only because the sift sent
+        # its first report back —, leaving reviews/review.md
         names = [l.split("\t")[2] for l in journal_text.splitlines() if "\tstage-start\t" in l]
-        reviews = [n for n in names if n.startswith("review:")]
+        reviews = [n for n in names if n.startswith("review")]
         review_files = sorted(os.listdir(os.path.join(root, ".dca-factory", "runs", "STORY-1", "reviews"))) \
             if os.path.isdir(os.path.join(root, ".dca-factory", "runs", "STORY-1", "reviews")) else []
-        check("reviews: three reviewers start before the judge, each a window of its own, each leaving reviews/<perspective>.md",
-              sorted(set(reviews)) == ["review:clean-code", "review:ddd", "review:hexagonal"]
-              and names.index("judge") > max(names.index(r) for r in reviews)
-              and review_files == ["clean-code.md", "ddd.md", "hexagonal.md"]
-              and "reviews: ddd, hexagonal, clean-code" in output
-              and len([l for l in journal_text.splitlines() if "\tusage\treview:" in l]) == 4,
+        check("reviews: one review process, the `review` window in the journal and the usage, before the judge, "
+              "leaving reviews/review.md",
+              reviews == ["review", "review"] and names.index("judge") > len(names) - 1 - names[::-1].index("review")
+              and review_files == ["review.md"] and "   review: the project's written rules alone — one process" in output
+              and len([l for l in journal_text.splitlines() if "\tusage\treview\t" in l]) == 2,
               (names, review_files))
-        # WP-235: the sift reads every report in the review skills' format; one in a review skill's own format is refused and
+        # WP-235: the sift reads the report in the review skill's format; one in a review skill's own format is refused and
         # goes back to its reviewer once, told why — and the kept findings, not the reports, are tidy's input
         retried = open(refused_marker, encoding="utf-8").read() if os.path.isfile(refused_marker) else ""
         kept_file = os.path.join(root, ".dca-factory", "runs", "STORY-1", "reviews.md")
         kept_text = open(kept_file, encoding="utf-8").read() if os.path.isfile(kept_file) else ""
-        check("reviews: a report in the review skill's own format is refused by the sift and goes back to its reviewer "
-              "once, told why; the others run once",
-              reviews.count("review:ddd") == 2 and reviews.count("review:hexagonal") == 1
-              and "The gate refused your report as not in the review skills' format" in retried
-              and "reviews: ddd — not in the review skills' format, back to the reviewer once" in output
-              and "gate:fail review-anchors — reviews/ddd.md is not in the review skills' format" in output,
+        check("reviews: a report in a skill's own format is refused by the sift and goes back to the reviewer once, "
+              "told why",
+              reviews.count("review") == 2
+              and "The gate refused your report as not in the review skill's format" in retried
+              and "review: not in the review skill's format, back to the reviewer once" in output
+              and "gate:fail review-anchors — reviews/review.md is not in the review skill's format" in output,
               (reviews, retried[-300:], [l for l in output.splitlines() if "review-anchors" in l][:4]))
         check("reviews: the reviewer is told the skill's output format is the one the gate reads, and the sift keeps "
               "what holds in reviews.md, journaled as a `signal reviews` group",
-              "the skill's output format is the one the gate reads" in retried
-              and "## Kept\n\nnone\n" in kept_text and "- ddd: 0 kept, 0 dropped" in kept_text
+              "the skill's report format is the one the gate reads" in retried
+              and "## Kept\n\nnone\n" in kept_text and "- 0 kept, 0 dropped" in kept_text
               and len([l for l in journal_text.splitlines() if "\tsignal\treviews\t" in l]) == 2,
               (kept_text[-300:], [l for l in journal_text.splitlines() if "\tsignal\treviews\t" in l]))
         check("runner: a tree snapshot is kept around every stage",
@@ -2120,7 +2132,7 @@ def verify_runner(runner, verbose=False):
                 code, output = run_runner(runner, root, *args, env=env)
                 journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
                 starts = [l.split("\t")[2] for l in open(journal, encoding="utf-8").read().splitlines()
-                          if "\tstage-start\t" in l and "\tstage-start\treview:" not in l] if os.path.isfile(journal) else []
+                          if "\tstage-start\t" in l and "\tstage-start\treview\t" not in l] if os.path.isfile(journal) else []
                 lines = lambda path: (open(path, encoding="utf-8").read().splitlines() if os.path.isfile(path) else [])
                 events = [l.split("\t") for l in lines(journal)]
                 extras = {"calls": lines(os.path.join(root, "build", "runner-calls.log")),
@@ -2139,12 +2151,12 @@ def verify_runner(runner, verbose=False):
               code == 0 and starts == ["builder", "tidy", "judge", "document"] and delivered
               and stage_lines == ["stage plan+test+build", "stage tidy", "stage judge", "stage document"]
               and "ran through plan,test,build,tidy,judge,document." in output
-              and [o for o in order if o.startswith("review:")] == order[1:4] and order[4:5] == ["tidy"],
+              and [o for o in order if o == "review"] == order[1:2] and order[2:3] == ["tidy"],
               f"exit {code}; starts {starts}; {stage_lines}; order {order}; {output.strip().splitlines()[-3:]}")
-        check("shared builder: the judge runs no review the reviewers before tidy wrote — three review processes, "
-              "none after tidy",
-              len([o for o in order if o.startswith("review:")]) == 3 and "tidy" in order
-              and not any(o.startswith("review:") for o in order[order.index("tidy"):]), order)
+        check("shared builder: one review process per story, before tidy, and none after it — the judge runs no "
+              "review of its own",
+              len([o for o in order if o.startswith("review")]) == 1 and "tidy" in order
+              and not any(o.startswith("review") for o in order[order.index("tidy"):]), order)
         shared_tidy = extras["tidy_prompt"]
         check("shared builder: tidy starts a session of its own, never the builder's resumed — no session handed to "
               "the tool, none journaled",
@@ -2177,9 +2189,8 @@ def verify_runner(runner, verbose=False):
               "prompt the same input sentence",
               code == 0 and delivered and "── stage tidy  (tool: stand-in, fresh context)" in output
               and extras["tidy_env"] == [] and bool(extras["tidy"]) and "\tresumed=" not in extras["tidy"][0]
-              and [o for o in extras["order"] if o.startswith("review:")]
-              and extras["order"].index("tidy")
-              > max(i for i, o in enumerate(extras["order"]) if o.startswith("review:"))
+              and [o for o in extras["order"] if o.startswith("review")] == ["review"]
+              and extras["order"].index("tidy") > extras["order"].index("review")
               and input_sentence(shared_tidy) != ""
               and input_sentence(extras["tidy_prompt"]) == input_sentence(shared_tidy),
               (code, delivered, extras["order"], extras["tidy_env"], input_sentence(extras["tidy_prompt"]),
@@ -2260,7 +2271,7 @@ def verify_runner(runner, verbose=False):
                 code, output = run_runner(runner, root, *args, env=env)
                 journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
                 starts = [l.split("\t")[2] for l in open(journal, encoding="utf-8").read().splitlines()
-                          if "\tstage-start\t" in l and "\tstage-start\treview:" not in l] if os.path.isfile(journal) else []
+                          if "\tstage-start\t" in l and "\tstage-start\treview\t" not in l] if os.path.isfile(journal) else []
                 document = os.path.join(root, ".dca-factory", "runs", "STORY-1", "document.md")
                 paths = ""
                 if os.path.isfile(document):
@@ -2332,7 +2343,7 @@ def verify_runner(runner, verbose=False):
                 code, output = run_runner(runner, root, *args, env=env)
                 journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
                 starts = [l.split("\t")[2] for l in open(journal, encoding="utf-8").read().splitlines()
-                          if "\tstage-start\t" in l and "\tstage-start\treview:" not in l] if os.path.isfile(journal) else []
+                          if "\tstage-start\t" in l and "\tstage-start\treview\t" not in l] if os.path.isfile(journal) else []
                 prompts_file = os.path.join(root, "prompts.txt")
                 prompts = open(prompts_file, encoding="utf-8").read() if os.path.isfile(prompts_file) else ""
                 jumps[:] = ["\t".join(l.split("\t")[1:5]) for l in open(journal, encoding="utf-8").read().splitlines()
@@ -2392,7 +2403,7 @@ def verify_runner(runner, verbose=False):
                                       "--shared-builder", "--shared-verifier", env=env)
             journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
             lines = open(journal, encoding="utf-8").read().splitlines() if os.path.isfile(journal) else []
-            starts = [l.split("\t")[2] for l in lines if "\tstage-start\t" in l and "\tstage-start\treview:" not in l]
+            starts = [l.split("\t")[2] for l in lines if "\tstage-start\t" in l and "\tstage-start\treview\t" not in l]
             stray = [l for l in lines if "\twrote\tplan.md\t" in l and "same=1" in l]
             check("story-pass: a test stage sent back by the judge that "
                   + ("rewrites its file" if rewrite else "changes nothing")
@@ -2521,7 +2532,7 @@ def verify_runner(runner, verbose=False):
                                   "--shared-builder", env=env)
         journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
         starts = [l.split("\t")[2] for l in open(journal, encoding="utf-8").read().splitlines()
-                  if "\tstage-start\t" in l and "\tstage-start\treview:" not in l] if os.path.isfile(journal) else []
+                  if "\tstage-start\t" in l and "\tstage-start\treview\t" not in l] if os.path.isfile(journal) else []
         prompts = open(os.path.join(root, "builder-prompts.txt"), encoding="utf-8").read().strip().splitlines() \
             if os.path.isfile(os.path.join(root, "builder-prompts.txt")) else []
         check("shared builder: a refused re-check is a round — the builder runs again from that stage with the gate's "
@@ -2593,7 +2604,7 @@ def verify_runner(runner, verbose=False):
                 code, output = run_runner(runner, root, *args, env=env)
                 journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
                 starts = [l.split("\t")[2] for l in open(journal, encoding="utf-8").read().splitlines()
-                          if "\tstage-start\t" in l and "\tstage-start\treview:" not in l] if os.path.isfile(journal) else []
+                          if "\tstage-start\t" in l and "\tstage-start\treview\t" not in l] if os.path.isfile(journal) else []
                 prompts_file = os.path.join(root, "test-prompts.txt")
                 prompts = open(prompts_file, encoding="utf-8").read().strip().splitlines() if os.path.isfile(prompts_file) else []
                 back_lines[:] = ["\t".join(l.split("\t")[1:5]) for l in open(journal, encoding="utf-8").read().splitlines()
@@ -2672,7 +2683,7 @@ def verify_runner(runner, verbose=False):
                                   "--shared-builder", "--shared-verifier", env=env)
         journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
         starts = [l.split("\t")[2] for l in open(journal, encoding="utf-8").read().splitlines()
-                  if "\tstage-start\t" in l and "\tstage-start\treview:" not in l] if os.path.isfile(journal) else []
+                  if "\tstage-start\t" in l and "\tstage-start\treview\t" not in l] if os.path.isfile(journal) else []
         check("story-pass: tests.md rewritten after the gates read it is judged again, never redone — the round asks "
               "the test, build and tidy gates first on today's files, no stage of them runs again, the verifier does, "
               "delivered",
@@ -3181,22 +3192,11 @@ exit 0
               and "STORY-2 tidy" not in invocations(root),
               f"exit {code}; {output.strip().splitlines()[-4:]}; {invocations(root)}")
 
-    # nine invocations per story: the six stages and the three reviewers between build and tidy — started at once, so
-    # their order in the log is not the run's to decide; `norm` sorts each run of reviewer entries
-    six = ["plan", "test", "build", "review:clean-code", "review:ddd", "review:hexagonal", "tidy", "judge", "document"]
+    # seven invocations per story: the six stages and the one review between build and tidy
+    six = ["plan", "test", "build", "review", "tidy", "judge", "document"]
 
     def norm(ran):
-        out, i = list(ran), 0
-        while i < len(out):
-            if " review:" in out[i]:
-                j = i
-                while j < len(out) and " review:" in out[j]:
-                    j += 1
-                out[i:j] = sorted(out[i:j])
-                i = j
-            else:
-                i += 1
-        return out
+        return list(ran)
     for root in throwaway():
         env = backlog_fixture(root)
         code, output = run_runner(runner, root, "run", env=env)
@@ -3208,7 +3208,7 @@ exit 0
               "STORY-3  blocked" in output, [l for l in output.splitlines() if "STORY-3" in l])
         answer(root)
         code, output = run_runner(runner, root, "run", env=env)
-        ran = norm(invocations(root)[10:])
+        ran = norm(invocations(root)[8:])
         check("backlog: after the answer the story resumes at the stage that asked, then its dependant runs",
               code == 0 and ran == [f"STORY-1 {s}" for s in six] + [f"STORY-3 {s}" for s in six],
               f"exit {code}, invocations {ran}, last lines: {output.strip().splitlines()[-4:]}")
@@ -3217,7 +3217,7 @@ exit 0
         check("backlog: the resumed stage's answer is stamped applied", "## Applied" in record)
         code, output = run_runner(runner, root, "run", env=env)
         check("backlog: with everything delivered a run invokes nothing",
-              code == 0 and len(invocations(root)) == 28 and "nothing more can run" in output,
+              code == 0 and len(invocations(root)) == 22 and "nothing more can run" in output,
               f"exit {code}, {len(invocations(root))} invocations")
 
     # 1h. --watch: waits on the answer without invoking anything, then picks the story up itself
@@ -3244,10 +3244,10 @@ exit 0
                 code = "timeout"
         output = open(log_path, encoding="utf-8", errors="replace").read()
         check("watch: waiting for an answer invokes no agent",
-              idle_before == 10 and idle_after == idle_before,
+              idle_before == 8 and idle_after == idle_before,
               f"{idle_before} invocations when the wait began, {idle_after} three seconds later")
         check("watch: a confirmed answer is picked up without anyone restarting the story",
-              code == 0 and len(invocations(root)) == 28 and "nothing waits on an answer" in output,
+              code == 0 and len(invocations(root)) == 22 and "nothing waits on an answer" in output,
               f"exit {code}, {len(invocations(root))} invocations, last lines: {output.strip().splitlines()[-3:]}")
 
     # 1i. the limits: --max-stages stops dispatch and keeps the work, the stop file ends a run
@@ -3347,16 +3347,16 @@ exit 0
         journal = open(live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-2", "journal.tsv")), encoding="utf-8").read()
         stages = usage_json(os.path.join(root, ".agents", "factory", "story-gate.py"), root, "STORY-2")
         check("usage: each invocation's tokens land in the story's journal",
-              code == 0 and journal.count("\tusage\t") == 9 and "output=900" in journal,
+              code == 0 and journal.count("\tusage\t") == 7 and "output=900" in journal,
               f"exit {code}; usage lines {journal.count(chr(9) + 'usage' + chr(9))}")
         check("usage: the report sums tokens and cost per stage and per story",
-              len(stages) == 9 and sum(e["tokens"] for e in stages.values()) == 9000
-              and round(sum(e["cost"] for e in stages.values()), 2) == 0.09
-              and sum(e["output"] for e in stages.values()) == 8100,
+              len(stages) == 7 and sum(e["tokens"] for e in stages.values()) == 7000
+              and round(sum(e["cost"] for e in stages.values()), 2) == 0.07
+              and sum(e["output"] for e in stages.values()) == 6300,
               {k: (e["tokens"], e["output"], e["cost"]) for k, e in stages.items()})
         check("usage: the stage's final message still reaches the log", "done" in output, output[-200:])
         _, _, _, sched = schedule_of(os.path.join(root, ".agents", "factory", "story-gate.py"), root)
-        check("usage: the schedule shows a story's tokens", "9,000 tokens" in sched,
+        check("usage: the schedule shows a story's tokens", "7,000 tokens" in sched,
               [l for l in sched.splitlines() if "STORY-2" in l])
     for root in throwaway():
         env = backlog_fixture(root)
@@ -3375,7 +3375,7 @@ exit 0
         code, output = run_runner(runner, root, "run", "--story", "STORY-2", "--tool", "stand-in", env=env)
         stages = usage_json(os.path.join(root, ".agents", "factory", "story-gate.py"), root, "STORY-2")
         check("usage: a tool that reports nothing is counted as unknown, never as zero",
-              sum(e["runs"] - e["measured"] for e in stages.values()) == 9
+              sum(e["runs"] - e["measured"] for e in stages.values()) == 7
               and all(e["tokens"] == 0 for e in stages.values()), {k: (e["runs"], e["measured"]) for k, e in stages.items()})
 
     # 1l. a resumed document stage whose file already holds is not invoked again
@@ -3533,7 +3533,7 @@ exit 0
         code, output = run_runner(runner, root, "run", "--story", "STORY-2", "--tool", "stand-in",
                                   env=dict(env, CLAUDE_CODE_SESSION_ID="some-session"))
         check("runner: a stand-in starts no tool and is not refused inside a session",
-              code == 0 and len(invocations(root)) == 9, f"exit {code}")
+              code == 0 and len(invocations(root)) == 7, f"exit {code}")
 
     # 1q. a custom command is handed the stage's model and the journal says it was not applied by the runner
     for root in throwaway():
@@ -3572,7 +3572,7 @@ exit 0
                                   env=dict(env, FACTORY_STALE_AFTER="0"))
         released = not os.path.exists(os.path.join(root, ".git", "dca-factory-worker.lock"))
         check("runner: it takes over a stale claim, runs, and gives the checkout back at the end",
-              code == 0 and len(invocations(root)) == 9 and released, f"exit {code}, released {released}")
+              code == 0 and len(invocations(root)) == 7 and released, f"exit {code}, released {released}")
 
     # 1q. a session starts knowing where the pipeline stands: AGENTS.md for every tool, a hook for Claude
     for root in throwaway():
@@ -3660,9 +3660,10 @@ exit 0
               # a row from before contract 23 reads with the sentence empty, its defect in its place
               and old.get("plain") == "" and old["defect"] == "an old row"
               and old["action"]["skill"].endswith("STORY-0: an old row")
-              # the perspectives the profile asks for now, the built-ins first — a view shows those reviewers alone
+              # the judge's perspectives the profile asks for now, the built-ins first, each with the rule set the
+              # profile names for it — none named here
               and [p.get("name") for p in view.get("perspectives", [])] == ["ddd", "hexagonal", "clean-code"]
-              and view["perspectives"][0].get("carrier") == "review-ddd",
+              and view["perspectives"][0].get("carrier") == "",
               [view.get("claims"), view.get("findings")])
         write_file(root, ".dca-factory/claims.tsv",
                    "STORY-1\tanna@example.org\tlaptop-a\t2026-01-02T03:04:05Z\t0\tother-epic\tSort the list\n")
@@ -4841,11 +4842,11 @@ def verify_setup(runner, verbose=False):
         wanted = [f"{key}: {skill}" for key, skill in (("knowledge", "dca-knowledge"), ("carrier.plan", "dca-modelling"),
                                                          ("carrier.build", "dca-modelling"),
                                                          ("carrier.glossary", "ubiquitous-language"),
-                                                         ("carrier.domain", "context-map"), ("carrier.test", "testing"),
-                                                         ("review.ddd", "review-ddd"),
-                                                         ("review.hexagonal", "review-hexagonal"),
-                                                         ("review.clean-code", "review-clean-code"))
+                                                         ("carrier.domain", "context-map"), ("carrier.test", "testing"))
                   if skill in installed]
+        rule_sets = [s for s in ("review-ddd", "review-hexagonal", "clean-code") if s in installed]
+        if rule_sets:
+            wanted.append(f"reviews: {', '.join(rule_sets)}")
         code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--tool", "claude", "--dry-run")
         check("carriers: with the method plugins beside it, a line for every installed carrier, and the first run "
               "passes the carrier check", wanted and all(w in lines for w in wanted) and code == 0,
@@ -4867,17 +4868,16 @@ def verify_setup(runner, verbose=False):
                   "carrier.discover: product-discovery" in (active_lines(profile_of(root)) or [])
                   and os.path.isfile(os.path.join(root, ".claude", "skills", "product-discovery", "SKILL.md")) and again == 0,
                   f"exit {again}; {written.strip()[-200:]} {after.strip()[-200:]}")
-        check("carriers: the method's audit skill is not written as a judge perspective — no `review.dca:`, no `reviews:` "
-              "from the setup; an adoption opts in by hand",
-              not any(l.startswith(("review.dca", "reviews:")) for l in lines),
+        check("carriers: the method's audit skill is no rule set of the review — setup never names it in `reviews:`; "
+              "an adoption opts in by hand",
+              not any(l.startswith("review.") or (l.startswith("reviews:") and "dca-audit" in l) for l in lines),
               [l for l in lines if l.startswith(("review", "reviews"))])
-        check("carriers: the built-in perspectives get their reviewer and a link, and stay out of `reviews:` — "
-              "every judge runs the same one",
-              "review-ddd" not in installed or (
-                  all(f"{k}: {k.replace('.', '-')}" in lines for k in ("review.ddd", "review.hexagonal", "review.clean-code"))
+        check("carriers: setup names the rule sets of the built-in passes in `reviews:` and links them with the review "
+              "skill — every review loads the same ones",
+              "review" not in installed or (
+                  "reviews: review-ddd, review-hexagonal, clean-code" in lines
                   and all(os.path.isfile(os.path.join(root, ".claude", "skills", n, "SKILL.md"))
-                          for n in ("review-ddd", "review-hexagonal", "review-clean-code"))
-                  and not any(l.startswith("reviews:") and ("ddd" in l or "hexagonal" in l) for l in lines)),
+                          for n in ("review", "review-ddd", "review-hexagonal", "clean-code"))),
               [l for l in lines if l.startswith(("review", "reviews"))])
     # WP-182: the frontend craft is the project's where it has a browser surface — with rules of its own as well, which
     # the craft then follows
@@ -4913,11 +4913,11 @@ def verify_setup(runner, verbose=False):
               "product/overview.md" not in agents.split("<!-- dca-factory: start -->")[1], agents[-400:])
     # WP-63 7a: renamed skills — the run stops on an old name, update removes an unedited old copy
     for root in throwaway():
-        build_project(root, profile=PROFILE + "carrier.build: ddd-modelling\nreview.domain: review-domain\n")
+        build_project(root, profile=PROFILE + "carrier.build: ddd-modelling\nreviews: review-ddd, review-clean-code\n")
         code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--tool", "claude", "--dry-run")
         check("renames: a profile naming a renamed skill stops the run, with the new line for each",
               code == 2 and "carrier.build: ddd-modelling → carrier.build: dca-modelling" in output
-              and "review.domain: review-domain → review.ddd: review-ddd" in output and "── stage" not in output,
+              and "reviews: review-clean-code → reviews: clean-code" in output and "── stage" not in output,
               output.strip().splitlines()[-5:])
     for root, home in throwaway(2):
         cache = os.path.join(home, ".claude", "plugins", "cache", "m")
@@ -4946,6 +4946,26 @@ def verify_setup(runner, verbose=False):
         check("renames: update names the old profile key with its new form and writes nothing into the profile",
               "carrier.build: ddd-modelling → carrier.build: dca-modelling" in output
               and "carrier.build: ddd-modelling" in open(profile_of(root), encoding="utf-8").read(), output.strip()[-300:])
+    # contract 51: one review process loads the rule sets `reviews:` names; update writes a profile's old review lines
+    # — the perspectives `reviews:` added, the skill each `review.<perspective>:` named, a reviewer's unit key — into it
+    for root in throwaway():
+        build_project(root)
+        run_setup(runner, root, "--tool", "none", "--from", source)
+        with open(profile_of(root), "a", encoding="utf-8") as handle:
+            handle.write("reviews: [ddd, hexagonal, clean-code]\nreview.ddd: dca-craft:review-ddd\n"
+                         "review.clean-code: review-clean-code\ntool.review.ddd: claude\n")
+        code, output = run_runner(project_runner(root), root, "update", "--from", source)
+        text = open(profile_of(root), encoding="utf-8").read()
+        again, second = run_runner(project_runner(root), root, "update", "--from", source)
+        check("reviews: update migrates a profile's old `reviews: [ddd, hexagonal, clean-code]` and its `review.<p>:` "
+              "lines into the rule sets of the one review, once",
+              code == 0 and "\nreviews: dca-craft:review-ddd, review-hexagonal, clean-code\n" in text
+              and "review.ddd:" not in text and "review.clean-code:" not in text
+              and "\ntool.review: claude\n" in text and "tool.review.ddd" not in text
+              and "→ `reviews: dca-craft:review-ddd, review-hexagonal, clean-code`" in output
+              and again == 0 and "→ `reviews:" not in second
+              and open(profile_of(root), encoding="utf-8").read() == text,
+              (code, [l for l in text.splitlines() if "review" in l], [l for l in output.splitlines() if "review" in l]))
     for home in throwaway():
         cache = os.path.join(home, ".claude", "plugins", "cache", "m")
         write_file(os.path.join(cache, "dca-factory", "9.0.0"), ".claude-plugin/plugin.json", "{}")
@@ -5203,14 +5223,14 @@ def verify_setup(runner, verbose=False):
 
     for root in throwaway():
         build_project(root, profile=PROFILE + 'model.claude.tidy: "haiku"\nmodel.claude: sonnet\n'
-                                             "carrier.build: dca-core:dca-modelling\nreview.ddd: review-ddd\n")
+                                             "carrier.build: dca-core:dca-modelling\nreviews: review-ddd\n")
         run_setup(runner, root, "--tool", "none", "--from", source)
         heads = cli(root, "--command-heads")[1].split()
         check("cli: --get, --command-heads, --carriers, --carrier-lines and --model read the profile as the gate does",
               cli(root, "--get", "carrier.build")[1] == "dca-core:dca-modelling"
               and cli(root, "--get", "nothing-here")[1] == ""
               and heads and len(heads) == len(set(heads)) and all(not h.startswith("{{") for h in heads)
-              and cli(root, "--carriers")[1].split("\n") == ["dca-modelling", "review-ddd"]
+              and cli(root, "--carriers")[1].split("\n") == ["dca-modelling", "review", "review-ddd"]
               and "carrier.build dca-core:dca-modelling" in cli(root, "--carrier-lines")[1].split("\n")
               and cli(root, "--model", "claude", "tidy")[1] == "haiku" and cli(root, "--model", "claude", "build")[1] == "sonnet"
               and cli(root, "--model", "codex", "build")[1] == "",
@@ -7908,21 +7928,18 @@ def run_groups(args):
                                   "adapter call in the controller | go through the port | open |  |  |  |" in text
                                   else [text[-500:]])(open(os.path.join(root, "product/epics/sample/STORY-1/findings.md"),
                                                            encoding="utf-8").read()))),
-        # WP-81: one review file per perspective; a missing one is a note, a malformed one is refused.
-        (Case("document: three review files in the skills' format pass the reviews check", "document", 0,
+        # one review file per story; a missing one is a note, a malformed one is refused.
+        (Case("document: the review's one file in the skill's format passes the reviews check", "document", 0,
               must_pass=("reviews",)),
-         dict(green=both_green, ledger=both_green, document=DOCUMENT, extra_sources=tuple(
-             (f".dca-factory/runs/STORY-1/reviews/{name}.md", "# Review\n\n## Findings\n\n### must-fix (0)\n\n### should-fix (0)\n\n### nits (0)\n")
-             for name in ("ddd", "hexagonal", "clean-code")))),
-        (Case("document: a perspective without a review file is a note, not a refusal", "document", 0,
-              text=("gate:note reviews — no review file for hexagonal",)),
-         dict(green=both_green, ledger=both_green, document=DOCUMENT, extra_sources=tuple(
-             (f".dca-factory/runs/STORY-1/reviews/{name}.md", "# Review\n\n## Findings\n\n### must-fix (0)\n\n### should-fix (0)\n\n### nits (0)\n")
-             for name in ("ddd", "clean-code")))),
+         dict(green=both_green, ledger=both_green, document=DOCUMENT, extra_sources=(
+             (".dca-factory/runs/STORY-1/reviews/review.md", "# Review\n\n## Findings\n\nnone\n"),))),
+        (Case("document: a story without a review file is a note, not a refusal", "document", 0,
+              text=("gate:note reviews — no review file (reviews/review.md)",)),
+         dict(green=both_green, ledger=both_green, document=DOCUMENT)),
         (Case("document: a review file without a findings section is refused", "document", 1,
               must_fail=("reviews",), text=("is no review report",)),
          dict(green=both_green, ledger=both_green, document=DOCUMENT, extra_sources=(
-             (".dca-factory/runs/STORY-1/reviews/ddd.md", "# Review\n\nLooks fine to me.\n"),))),
+             (".dca-factory/runs/STORY-1/reviews/review.md", "# Review\n\nLooks fine to me.\n"),))),
         # WP-176: a finding names a review perspective — experimental, a note; a known one says nothing.
         (Case("document: a confirmed finding under a perspective the profile does not know is a note", "document", 0,
               text=("gate:note judge-perspective — a confirmed finding names a perspective the profile does not know: plan",)),
@@ -7956,12 +7973,15 @@ def run_groups(args):
               "|---|---|---|---|---|---|---|---|---|\n"
               "| clean-code | src/main/Thing.java:9 | minor | Test | `duplication` | extraneous | a fixture copied "
               "| duplicate | lift it |\n"),))),
-        (Case("document: `reviews:` in the profile adds a perspective the check expects a file for", "document", 0,
-              text=("gate:note reviews — no review file for security",)),
-         dict(green=both_green, ledger=both_green, document=DOCUMENT, profile=PROFILE + "reviews: security\n",
-              extra_sources=tuple(
-             (f".dca-factory/runs/STORY-1/reviews/{name}.md", "# Review\n\n## Findings\n\n### must-fix (0)\n\n### should-fix (0)\n\n### nits (0)\n")
-             for name in ("ddd", "hexagonal", "clean-code")))),
+        (Case("document: a rule set `reviews:` names is a perspective of the judge's, and still one review file",
+              "document", 0, must_pass=("reviews",), absent=("judge-perspective",)),
+         dict(green=both_green, ledger=both_green, document=DOCUMENT,
+              profile=PROFILE + "reviews: clean-code, team-conventions\n", extra_sources=(
+             (".dca-factory/runs/STORY-1/reviews/review.md", "# Review\n\n## Findings\n\nnone\n"),
+             (".dca-factory/runs/STORY-1/judge.md", "---\nverdict: pass\n---\n\n## Confirmed defects\n"
+              "| Perspective | File:line | Severity | In plain words | Defect | Fix |\n|---|---|---|---|---|---|\n"
+              "| team-conventions | src/main/Thing.java:5 | minor | an amount kept as a number | money as a number "
+              "| a Money value |\n")))),
         # 0.52.1: the measure counts the stage's own text — the pipeline's `## Paths` does not — with a share per criterion.
         (Case("document: a long pipeline-written Paths section earns no size note", "document", 0,
               must_pass=("documented",), absent=("gate:note size",)),
@@ -8860,9 +8880,9 @@ def run_groups(args):
         expectations.append(("parity: a scenario without its `Title:` line fails the contract, not left out",
                              completed.returncode == 1 and "gate:fail contract" in completed.stdout
                              and "scenario.thing.untitled" in completed.stdout, completed.stdout.strip()[-300:]))
-    # WP-235: the sift of the review reports — a finding reaches tidy and the judge (reviews.md) only with an anchor
-    # the project holds, on a line the story's diff adds or changes; a nit section is not read; a report in a review
-    # skill's own format is refused
+    # WP-235: the sift of the review's report — a finding reaches tidy and the judge (reviews.md) only with an anchor
+    # the project holds, on a line the story's diff adds or changes, filed under the rule set its anchor names; a nit
+    # section is not read; a report in a review skill's own format is refused
     for root in throwaway():
         build_project(root)
         write_file(root, "AGENTS.md", "# AGENTS.md\n\n- A rule over a value lives in the value.\n")
@@ -8870,7 +8890,7 @@ def run_groups(args):
                    "diff --git a/src/main/Thing.java b/src/main/Thing.java\nnew file mode 100644\n--- /dev/null\n"
                    "+++ b/src/main/Thing.java\n@@ -0,0 +1,3 @@\n+class Thing {\n+  int count;\n+}\n")
         block = "- place: {place}\n  anchor: {anchor}\n  severity: {severity}\n  defect: {defect}\n"
-        write_file(root, ".dca-factory/runs/STORY-1/reviews/ddd.md", "# Review\n\n## Findings\n\n"
+        write_file(root, ".dca-factory/runs/STORY-1/reviews/review.md", "# Review\n\n## Findings\n\n"
                    + block.format(place="src/main/Thing.java:2", anchor="AGENTS.md:3", severity="should-fix",
                                   defect="the count's rule stands beside it")
                    + block.format(place="src/main/Thing.java:1", anchor="", severity="must-fix",
@@ -8880,8 +8900,6 @@ def run_groups(args):
                    + "\n### nits\n\n" + block.format(place="src/main/Thing.java:3", anchor="AGENTS.md:3",
                                                         severity="should-fix", defect="under a nit heading")
                    + "\n## Strengths\n\n- tidy names\n")
-        write_file(root, ".dca-factory/runs/STORY-1/reviews/hexagonal.md", "# Review\n\n## Findings\n\nnone\n")
-        write_file(root, ".dca-factory/runs/STORY-1/reviews/clean-code.md", "# Review\n\n## Findings\n\nnone\n")
         sifted = subprocess.run([sys.executable, args.gate, "--reviews", "--story", "STORY-1"], cwd=root,
                                 capture_output=True, text=True, encoding="utf-8", errors="replace")
         kept_path = os.path.join(root, ".dca-factory", "runs", "STORY-1", "reviews.md")
@@ -8890,50 +8908,61 @@ def run_groups(args):
         expectations.append(("reviews: an unanchored finding never reaches reviews.md, which tidy and the judge read; "
                              "an anchor that resolves on a line the story changed does; a nit section is not read",
                              sifted.returncode == 0
-                             and "| ddd | src/main/Thing.java:2 | should-fix | AGENTS.md:3 |" in kept
+                             and "| project | src/main/Thing.java:2 | should-fix | AGENTS.md:3 |" in kept
                              and "Thing.java:1" not in kept and "Other.java" not in kept and "Thing.java:3" not in kept
-                             and "gate:note review-anchors — ddd: dropped src/main/Thing.java:1 — it cites no anchor"
-                             in sifted.stdout
-                             and "ddd: dropped src/main/Other.java:9 — its line is not one the story's diff adds or "
-                                 "changes" in sifted.stdout,
+                             and "gate:note review-anchors — dropped src/main/Thing.java:1 (project) — it cites no "
+                                 "anchor" in sifted.stdout
+                             and "dropped src/main/Other.java:9 (project) — its line is not one the story's diff adds "
+                                 "or changes" in sifted.stdout,
                              sifted.stdout.strip()[-600:] + "\n" + kept[-400:]))
-        expectations.append(("reviews: every finding kept or dropped is journaled with its reason — kept=1 dropped=2 "
-                             "per story, a `review` line per finding",
+        expectations.append(("reviews: every finding kept or dropped is journaled with its reason and its rule set — "
+                             "kept=1 dropped=2 per story, a `review` line per finding",
                              "\tsignal\treviews\t" in journaled and "\tkept=1\tdropped=2\t" in journaled
-                             and journaled.count("\treview\tddd\t") == 3 and "\tdropped=no-anchor\t" in journaled,
+                             and journaled.count("\treview\tproject\t") == 3 and "\tdropped=no-anchor\t" in journaled,
                              [l for l in journaled.splitlines() if "review" in l][:5]))
-        # a skill's rule anchors a finding by the id the installed skill names beside it, never by the skill's line
+        # a rule set's rule anchors a finding by the id the installed skill names beside it, never by the skill's line —
+        # a published craft skill and the project's own skill named in `reviews:` alike
+        with open(os.path.join(root, "dca-factory.profile.yaml"), "a", encoding="utf-8") as handle:
+            handle.write("reviews: clean-code, team-conventions\n")
         write_file(root, ".opencode/skills/clean-code/SKILL.md",
                    "# /clean-code\n\n- {#clean-code/decision-once} One decision in one place.\n")
-        write_file(root, ".dca-factory/runs/STORY-1/reviews/clean-code.md", "# Review\n\n## Findings\n\n"
+        write_file(root, ".claude/skills/team-conventions/SKILL.md",
+                   "# Team conventions\n\n- {#team-conventions/counts-are-values} A count is a value of its own.\n")
+        write_file(root, ".dca-factory/runs/STORY-1/reviews/review.md", "# Review\n\n## Findings\n\n"
                    + block.format(place="src/main/Thing.java:2", anchor="rule:clean-code/decision-once",
                                   severity="should-fix", defect="the count is decided twice")
+                   + block.format(place="src/main/Thing.java:3", anchor="rule:team-conventions/counts-are-values",
+                                  severity="should-fix", defect="the count is a bare number")
                    + block.format(place="src/main/Thing.java:1", anchor=".opencode/skills/clean-code/SKILL.md:3",
                                   severity="should-fix", defect="anchored to the skill's line")
-                   + block.format(place="src/main/Thing.java:3", anchor="rule:clean-code/no-such-rule",
+                   + block.format(place="src/main/Thing.java:1", anchor="rule:clean-code/no-such-rule",
                                   severity="should-fix", defect="an id no installed skill names"))
         by_id = subprocess.run([sys.executable, args.gate, "--reviews", "--story", "STORY-1"], cwd=root,
                                capture_output=True, text=True, encoding="utf-8", errors="replace")
         kept = read_or_empty(kept_path)
-        expectations.append(("reviews: a finding citing a rule an installed skill names by its id is kept; one citing "
-                             "the skill's line or an id no installed skill names is dropped",
+        expectations.append(("reviews: a finding anchored to a named rule set's id is kept under that rule set — a "
+                             "project's own skill as much as a published one; one citing the skill's line or an id no "
+                             "installed skill names is dropped",
                              by_id.returncode == 0
                              and "| clean-code | src/main/Thing.java:2 | should-fix | rule:clean-code/decision-once |"
-                             in kept and "| clean-code | src/main/Thing.java:1 " not in kept
-                             and "| clean-code | src/main/Thing.java:3 " not in kept
-                             and "clean-code: dropped src/main/Thing.java:1 — its anchor does not resolve" in by_id.stdout
-                             and "clean-code: dropped src/main/Thing.java:3 — its anchor does not resolve (no rule suite "
-                                 "and no installed skill of the project names clean-code/no-such-rule)" in by_id.stdout,
+                             in kept
+                             and "| team-conventions | src/main/Thing.java:3 | should-fix | "
+                                 "rule:team-conventions/counts-are-values |" in kept
+                             and "src/main/Thing.java:1 " not in kept
+                             and "dropped src/main/Thing.java:1 (project) — its anchor does not resolve" in by_id.stdout
+                             and "dropped src/main/Thing.java:1 (clean-code) — its anchor does not resolve (no rule "
+                                 "suite and no installed skill of the project names clean-code/no-such-rule)"
+                             in by_id.stdout,
                              by_id.stdout.strip()[-700:] + "\n" + kept[-400:]))
-        write_file(root, ".dca-factory/runs/STORY-1/reviews/clean-code.md",
+        write_file(root, ".dca-factory/runs/STORY-1/reviews/review.md",
                    "# Clean Code Review\n\n## Findings\n\n### must-fix (0)\n\nNothing found.\n\n### nits (1)\n\n"
                    "- **src/main/Thing.java:2** — a name\n")
         refused = subprocess.run([sys.executable, args.gate, "--reviews", "--story", "STORY-1"], cwd=root,
                                  capture_output=True, text=True, encoding="utf-8", errors="replace")
-        expectations.append(("reviews: a report in a review skill's own format is refused — back to its reviewer",
-                             refused.returncode == 1 and "gate:fail review-anchors — reviews/clean-code.md is not in "
-                             "the review skills' format" in refused.stdout
-                             and "- clean-code: no report in the review skills' format" in read_or_empty(kept_path),
+        expectations.append(("reviews: a report in a review skill's own format is refused — back to the reviewer",
+                             refused.returncode == 1 and "gate:fail review-anchors — reviews/review.md is not in "
+                             "the review skill's format" in refused.stdout
+                             and "- no report in the review skill's format" in read_or_empty(kept_path),
                              refused.stdout.strip()[-400:]))
     for name, ok, detail in drain(expectations):
         print(f"  {'ok   ' if ok else 'FAIL '} {name}")
@@ -9398,20 +9427,22 @@ def run_groups(args):
         code_g, text_g = contract("glossary")
         code_r, text_r = contract("review")
         code_x, text_x = contract("verify")
-        expectations.append(("contract: --contract review says who writes reviews/<perspective>.md, in the review skills' format "
-                             "— a block per finding with its anchor, no nits —, and that tidy and the judge read the "
-                             "kept findings in reviews.md",
-                             code_r == 0 and "reviews/<perspective>.md" in text_r and "- place: " in text_r
+        expectations.append(("contract: --contract review says the one review process writes reviews/review.md with "
+                             "the rule sets of `reviews:`, in the review skill's format — a block per finding with its "
+                             "anchor, no nits —, and that tidy and the judge read the kept findings in reviews.md",
+                             code_r == 0 and "reviews/review.md (one review process per story)" in text_r
+                             and "every rule set the profile's `reviews:` names" in text_r and "- place: " in text_r
                              and "  anchor: " in text_r and "severity: must-fix | should-fix" in text_r
                              and "### must-fix" not in text_r and "read reviews.md alone" in text_r, text_r[:200]))
         with open(os.path.join(root, "dca-factory.profile.yaml"), "a", encoding="utf-8") as handle:
-            handle.write("reviews: security, frontend\nreview.security: dca-craft:review-security\n")
+            handle.write("reviews: dca-craft:review-ddd, clean-code, team-conventions\n")
         listed = subprocess.run([sys.executable, args.cli, "--perspectives"], cwd=root, capture_output=True, text=True,
                                 encoding="utf-8", errors="replace").stdout.splitlines()
-        expectations.append(("perspectives: the three built-ins first, then the profile's `reviews:`, each with the carrier "
-                             "`review.<name>:` names or `review-<name>`, the plugin prefix dropped",
-                             listed == ["ddd\treview-ddd", "hexagonal\treview-hexagonal", "clean-code\treview-clean-code",
-                                        "security\treview-security", "frontend\treview-frontend"], listed))
+        expectations.append(("perspectives: the three built-ins first, each with the rule set the profile names for it "
+                             "(none for hexagonal here), then every other rule set as a pass of its own, the plugin "
+                             "prefix dropped",
+                             listed == ["ddd\treview-ddd", "hexagonal\t", "clean-code\tclean-code",
+                                        "team-conventions\tteam-conventions"], listed))
         expectations.append(("contract: --contract glossary says how a proposed term is found and the entry's shape; "
                              "--contract document says the same rule and names no `## Checks` for build",
                              code_g == 0 and "found by `titel` or by `title`" in text_g and "**Definition:**" in text_g
@@ -12058,8 +12089,8 @@ e=".dca-factory/evidence/$FACTORY_STORY"
 rec="product/epics/sample/$FACTORY_STORY/decisions/01.md"
 mkdir -p "$d"
 case "$FACTORY_STAGE" in
-  review:*) mkdir -p "$d/reviews"
-    printf '# Review\\n\\n## Findings\\n\\nnone\\n' > "$d/reviews/${FACTORY_STAGE#review:}.md" ;;
+  review) mkdir -p "$d/reviews"
+    printf '# Review\\n\\n## Findings\\n\\nnone\\n' > "$d/reviews/review.md" ;;
   plan) printf '## Context\\n## Changes\\n## Acceptance criteria\\n' > "$d/plan.md" ;;
   test) cat "$FIXTURE_DIR/tests.md" > "$d/tests.md" ;;
   build)

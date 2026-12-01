@@ -70,7 +70,7 @@
 #   factory.sh integrate <story>             a published story whose merge request lost the race: delivered again
 #   factory.sh follow [--story <id>] [--process <name>] [--once [--lines <n>]] [--all] [--format text|json]
 #                    what the stage in flight does, one line per tool call, as it happens; --process one
-#                    process (builder, verifier, review-ddd, …), --all every process of a story; starts nothing
+#                    process (builder, verifier, review, …), --all every process of a story; starts nothing
 #   factory.sh discover --check <topic>      the discovery report of one topic against its contract
 #   factory.sh discover --list [--format text|md|json]   every topic, its proposed epics and which are epics
 #   factory.sh help [--format text|md|json]  the factory explained: the flow and where this project stands,

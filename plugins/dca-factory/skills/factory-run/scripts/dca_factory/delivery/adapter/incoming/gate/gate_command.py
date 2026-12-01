@@ -18,10 +18,10 @@ file; a flag that moved there is handed over, so an older caller still gets its 
     story-gate.py --check-contract                     the profile's contract and model keys alone
     story-gate.py --record-base | --record-changes <stage>   the tree a story's diff is taken against,
                                                        and what a stage changed (with --story)
-    story-gate.py --reviews --story <id>               the review perspectives' reports: the findings that
+    story-gate.py --reviews --story <id>               the review's report: the findings that
                                                        cite an anchor the project holds on a line the story
                                                        wrote, kept in <runs>/<story>/reviews.md; exit 1 when a
-                                                       report is not in the review skills' format
+                                                       report is not in the review skill's format
 
 Options:
     --epics <dir>       where the epics and stories are (default: the profile's `epics:`, else product/epics)

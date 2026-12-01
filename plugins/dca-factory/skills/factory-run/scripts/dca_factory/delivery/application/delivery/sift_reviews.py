@@ -1,5 +1,5 @@
-"""Sift the reviews: after the review perspectives and before tidy and the judge, keep the findings that cite an
-anchor the project holds on a line the story wrote, and refuse a report not in the review skills' format (WP-235)."""
+"""Sift the reviews: after the review and before tidy and the judge, keep the findings that cite an
+anchor the project holds on a line the story wrote, and refuse a report not in the review skill's format (WP-235)."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ class SiftReviewsInputPort(UseCase[SiftReviewsCommand, Findings], typing.Protoco
 
 
 class SiftReviewsUseCase(SiftReviewsInputPort):
-    """Each report read in the review skills' format and every finding weighed (`ReviewSift`); what holds is kept for tidy and
+    """The report read in the review skill's format and every finding weighed (`ReviewSift`); what holds is kept for tidy and
     the judge, the rest recorded with its reason. A report not in the form is refused: the runner sends it back to its
     reviewer."""
 

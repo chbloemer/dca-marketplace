@@ -79,9 +79,9 @@ from .plan_fact_files import declared_suffixes, plan_changes, plan_context, rend
 from ....domain.model.plan_facts import ChangeRow, DeclaredSuffix, PlanFactsHeld
 from .judge_rows_files import judge_rows
 from .journal_files import journal_events
-from .review_report_files import read_report
+from .review_report_files import read_report, review_path
 from .signals import latest_signal
-from ....domain.model.review_report import ReportForm
+from ....domain.model.review_report import REVIEW_REPORT, ReportForm
 from .round_questions import cited_places, judge_sent_back, judged_defects
 from .domain_types import changed_domain_types
 from .run_marks import current_stage_files, STORY_DIGEST, judged_of
@@ -947,30 +947,28 @@ class StageEvidenceFiles(StageEvidence):
         return ProposalFacts(Count(len(proposals)), True, tuple(Detail(m) for m in missing), unread)
 
     def reviews(self, story: StoryId) -> PerspectiveReports:
-        """Where the sift ran (`signal reviews` in the journal), what it made of each report; else each report read
-        as it stands: in the review skills' format, or — a story whose reviews ran before the sift — in a review skill's own
-        sections."""
-        folder = os.path.join(self._runs, story.value, "reviews")
+        """Where the sift ran (`signal reviews` in the journal), what it made of the review's report; else the report
+        read as it stands: in the review skill's format, or — a story reviewed before the sift — in a review skill's
+        own sections."""
         read: typing.List[str] = []
         missing: typing.List[str] = []
         malformed: typing.List[str] = []
         refused: typing.List[str] = []
         sifted = latest_signal(journal_events(self._runs, story.value), "reviews")
-        for name, _carrier in perspectives_of(self._profile):
-            path = os.path.join(folder, f"{name}.md")
-            if sifted is not None:
-                said = {key: str(sifted[0].get(key, "")).split(",") for key in ("missing", "refused")}
-                (missing if name in said["missing"] else refused if name in said["refused"] else read).append(name)
-                continue
-            if not os.path.isfile(path):
-                missing.append(name)
-                continue
+        name = REVIEW_REPORT
+        path = review_path(self._runs, story.value)
+        if sifted is not None:
+            said = {key: str(sifted[0].get(key, "")).split(",") for key in ("missing", "refused")}
+            (missing if name in said["missing"] else refused if name in said["refused"] else read).append(name)
+        elif not os.path.isfile(path):
+            missing.append(name)
+        else:
             text = read_text(path)
             if read_report(text)[0] is ReportForm.MALFORMED and not any(rank in text.lower() for rank in REVIEW_RANKS) \
                     and "nothing found" not in text.lower() and "no finding" not in text.lower():
                 malformed.append(name)
-                continue
-            read.append(name)
+            else:
+                read.append(name)
         known = {name for name, _carrier in perspectives_of(self._profile)}
         judge = os.path.join(self._runs, story.value, "judge.md")
         named = [row.perspective.strip().lower() for row in confirmed_defects(read_text(judge))] if os.path.isfile(judge) else []

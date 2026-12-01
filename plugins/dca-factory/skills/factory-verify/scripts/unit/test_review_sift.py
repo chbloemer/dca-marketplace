@@ -1,8 +1,9 @@
-"""The sift of the review reports (WP-235, GATE-REVIEW-ANCHORS): a report is read in the factory's one form, and a
-finding reaches tidy and the judge only with an anchor the project holds, on a line the story's diff adds or changes.
-What is dropped is journaled with its reason; a nit section is never read; a report in a review skill's own format is
-refused, back to its reviewer. A skill's rule anchors a finding by the id the installed skill names beside it, never by a
-line of the skill."""
+"""The sift of the review report (WP-235, GATE-REVIEW-ANCHORS): the one review process's report is read in the
+factory's one form, and a finding reaches tidy and the judge only with an anchor the project holds, on a line the
+story's diff adds or changes, filed under the rule set its anchor names. What is dropped is journaled with its reason; a
+nit section is never read; a report in a review skill's own format is refused, back to the reviewer. A rule set's rule
+anchors a finding by the id the installed skill names beside it — a published one or the project's own alike —, never
+by a line of the skill."""
 
 import os
 import shutil
@@ -179,7 +180,7 @@ class ReviewSiftCase(unittest.TestCase):
     def test_a_finding_on_a_skills_rule_id_is_kept_and_one_on_its_line_dropped(self):
         self.write(".claude/skills/clean-code/SKILL.md", CLEAN_CODE)
         block = "- place: src/Order.java:{n}\n  anchor: {anchor}\n  severity: should-fix\n  defect: decided twice\n"
-        self.write(".dca-factory/runs/S-1/reviews/clean-code.md", "## Findings\n\n"
+        self.write(".dca-factory/runs/S-1/reviews/review.md", "## Findings\n\n"
                    + block.format(n=3, anchor="rule:clean-code/decision-once")
                    + block.format(n=4, anchor=".claude/skills/clean-code/SKILL.md:5")
                    + block.format(n=5, anchor="rule:clean-code/no-such-rule"))
@@ -191,11 +192,28 @@ class ReviewSiftCase(unittest.TestCase):
                          {"src/Order.java:3": "kept", "src/Order.java:4": Dropped.UNRESOLVED.value,
                           "src/Order.java:5": Dropped.UNRESOLVED.value})
 
+    def test_a_projects_own_skill_named_as_a_rule_set_anchors_like_a_published_one(self):
+        # a team's conventions written as a skill with rule ids, in the project's own skill folder, named in `reviews:`
+        self.write(".claude/skills/team-conventions/SKILL.md",
+                   "# Team conventions\n\n- {#team-conventions/money-is-a-value} An amount is a `Money`, never a number.\n")
+        self.profile = {"knowledge": "knowledge", "reviews": "clean-code, team-conventions"}
+        block = "- place: src/Order.java:{n}\n  anchor: {anchor}\n  severity: should-fix\n  defect: an amount as a number\n"
+        self.write(".dca-factory/runs/S-1/reviews/review.md", "## Findings\n\n"
+                   + block.format(n=2, anchor="rule:team-conventions/money-is-a-value")
+                   + block.format(n=3, anchor="rule:team-conventions/no-such-rule"))
+        self.sift()
+        kept = self.read(os.path.join(self.runs, "S-1", KEPT_FILE))
+        self.assertIn("| team-conventions | src/Order.java:2 | should-fix | rule:team-conventions/money-is-a-value |", kept)
+        self.assertNotIn("src/Order.java:3", kept)
+        _head, items = latest_signal(journal_events(self.runs, "S-1"), "reviews", "review")
+        self.assertEqual([(name, fields.get("dropped", "kept")) for name, fields in items],
+                         [("team-conventions", "kept"), ("team-conventions", Dropped.UNRESOLVED.value)])
+
     @unittest.skipUnless(os.path.isdir(os.path.join(CRAFT_SKILLS, "clean-code")),
                          "the craft skills are not beside this pipeline")
     def test_the_craft_skills_ids_resolve_as_they_are_written(self):
         # the skills' markup and the sift's reader are one format: every id the installed clean-code skill names
-        # resolves, and the ones the review skills cite as examples are among them
+        # resolves, and the ones the review skill cites as examples are among them
         installed = os.path.join(self.root, ".claude/skills/clean-code")
         shutil.rmtree(installed)
         shutil.copytree(os.path.join(CRAFT_SKILLS, "clean-code"), installed)
@@ -213,14 +231,12 @@ class ReviewSiftCase(unittest.TestCase):
         self.assertEqual(ProjectAnchors(self.root, {}).sources(), "")
 
     def test_an_unanchored_finding_never_reaches_the_kept_findings_tidy_reads(self):
-        self.write(".dca-factory/runs/S-1/reviews/ddd.md", FORM)
-        self.write(".dca-factory/runs/S-1/reviews/hexagonal.md", "## Findings\n\nnone\n")
-        self.write(".dca-factory/runs/S-1/reviews/clean-code.md", "## Findings\n\nnone\n")
+        self.write(".dca-factory/runs/S-1/reviews/review.md", FORM)
         findings = self.sift()
         self.assertFalse(any(f.state is FindingState.FAIL for f in findings), findings)
         kept = self.read(os.path.join(self.runs, "S-1", KEPT_FILE))
-        self.assertIn("| ddd | src/Order.java:2 | should-fix | AGENTS.md:5 |", kept)
-        self.assertIn("| ddd | src/Order.java:1 | must-fix | rule:DCA-HEX-002 |", kept)
+        self.assertIn("| project | src/Order.java:2 | should-fix | AGENTS.md:5 |", kept)
+        self.assertIn("| project | src/Order.java:1 | must-fix | rule:DCA-HEX-002 |", kept)
         for dropped in ("src/Order.java:3", "src/Order.java:4", "src/Old.java:1", "src/Order.java:5"):
             self.assertNotIn(dropped, kept)
         head, items = latest_signal(journal_events(self.runs, "S-1"), "reviews", "review")
@@ -232,40 +248,44 @@ class ReviewSiftCase(unittest.TestCase):
                                    "src/Old.java:1": Dropped.OFF_CHANGE.value})
 
     def test_a_nit_is_dropped_and_a_finding_without_a_recorded_change_too(self):
-        self.write(".dca-factory/runs/S-1/reviews/ddd.md",
+        self.write(".dca-factory/runs/S-1/reviews/review.md",
                    "## Findings\n\n- place: src/Order.java:2\n  anchor: AGENTS.md:5\n  severity: nit\n  defect: x\n")
         self.sift()
         _head, items = latest_signal(journal_events(self.runs, "S-1"), "reviews", "review")
         self.assertEqual([fields.get("dropped") for _n, fields in items], [Dropped.SEVERITY.value])
         os.remove(os.path.join(self.root, ".dca-factory/evidence/S-1/story.diff"))
-        self.write(".dca-factory/runs/S-1/reviews/ddd.md",
+        self.write(".dca-factory/runs/S-1/reviews/review.md",
                    "## Findings\n\n- place: src/Order.java:2\n  anchor: AGENTS.md:5\n  severity: must-fix\n  defect: x\n")
         self.sift()
         _head, items = latest_signal(journal_events(self.runs, "S-1"), "reviews", "review")
         self.assertEqual([fields.get("dropped") for _n, fields in items], [Dropped.NO_CHANGE.value])
 
     def test_a_report_in_a_skills_own_format_is_refused_back_to_its_reviewer(self):
-        self.write(".dca-factory/runs/S-1/reviews/clean-code.md", SKILL_FORMAT)
-        self.write(".dca-factory/runs/S-1/reviews/ddd.md", "## Findings\n\nnone\n")
+        self.write(".dca-factory/runs/S-1/reviews/review.md", SKILL_FORMAT)
         findings = self.sift()
         failed = [f for f in findings if f.state is FindingState.FAIL]
         self.assertEqual(len(failed), 1)
-        self.assertIn("reviews/clean-code.md is not in the review skills' format", failed[0].said.value)
-        self.assertEqual(refused_reviews(self.runs, "S-1"), ["clean-code"])
+        self.assertIn("reviews/review.md is not in the review skill's format", failed[0].said.value)
+        self.assertEqual(refused_reviews(self.runs, "S-1"), ["review"])
         kept = self.read(os.path.join(self.runs, "S-1", KEPT_FILE))
-        self.assertIn("- clean-code: no report in the review skills' format", kept)
-        self.assertIn("- hexagonal: no report — the judge runs this pass itself", kept)
+        self.assertIn("- no report in the review skill's format", kept)
         self.assertIn("## Kept\n\nnone\n", kept)
 
-    def test_the_document_gate_reads_what_the_sift_made_of_each_report(self):
-        self.write(".dca-factory/runs/S-1/reviews/clean-code.md", SKILL_FORMAT)
-        self.write(".dca-factory/runs/S-1/reviews/ddd.md", "## Findings\n\nnone\n")
+    def test_one_report_per_story_whatever_the_rule_sets_and_the_document_gate_reads_what_the_sift_made_of_it(self):
+        self.profile = {"reviews": "review-ddd, review-hexagonal, clean-code, team-conventions"}
+        os.makedirs(os.path.join(self.runs, "S-1"))
+        self.sift()
+        self.assertEqual(StageEvidenceFiles(self.root, self.runs, "", self.profile).reviews(StoryId("S-1")).missing[0].value,
+                         "review")
+        self.write(".dca-factory/runs/S-1/reviews/review.md", SKILL_FORMAT)
         self.sift()
         facts = StageEvidenceFiles(self.root, self.runs, "", self.profile).reviews(StoryId("S-1"))
-        self.assertEqual([d.value for d in facts.read], ["ddd"])
-        self.assertEqual([d.value for d in facts.missing], ["hexagonal"])
-        self.assertEqual([d.value for d in facts.refused], ["clean-code"])
-        self.assertEqual(facts.malformed, ())
+        self.assertEqual(([d.value for d in facts.read], [d.value for d in facts.missing],
+                          [d.value for d in facts.refused], facts.malformed), ([], [], ["review"], ()))
+        self.write(".dca-factory/runs/S-1/reviews/review.md", "## Findings\n\nnone\n")
+        self.sift()
+        facts = StageEvidenceFiles(self.root, self.runs, "", self.profile).reviews(StoryId("S-1"))
+        self.assertEqual([d.value for d in facts.read], ["review"])
 
 
 if __name__ == "__main__":

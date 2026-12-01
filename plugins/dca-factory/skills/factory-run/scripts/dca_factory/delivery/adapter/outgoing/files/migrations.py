@@ -28,6 +28,8 @@ from .....sharedkernel.adapter.outgoing.profile.profile_files import (journals_u
 from .....spec.api import (
     context_folder, derived, JOURNEYS_FILE, merge, read_delta, read_spec, render_spec, SCENARIOS_FILE, story_entries)
 from ..git.repository import git
+from ..install.sources import RENAMED_KEYS, RENAMED_SKILLS
+from ....domain.model.stack_profile import PERSPECTIVE_RULE_SETS
 from ..spec.story_spec_files import spec_target, story_spec
 from .findings_files import FINDINGS_FILE
 from .kept_files import TESTS_BASELINE
@@ -435,6 +437,85 @@ def migrate_configuration(cwd: str, say: Say) -> None:
         say(f"AGENTS.md: the `- conventions:` line points at {METHOD_PROFILE}")
 
 
+#: A profile line of the review before one process loaded rule sets (contract 51): `review.<perspective>: <skill>`.
+OLD_REVIEW_LINE = re.compile(r"^review\.([A-Za-z0-9_-]+)\s*:\s*(.*)$")
+#: A unit key of one of those reviewers: `tool.review.<perspective>`, `effort.<tool>.review.<perspective>`.
+OLD_REVIEW_UNIT = re.compile(r"^(tool|effort\.[A-Za-z0-9_-]+)\.review\.[A-Za-z0-9_-]+\s*:\s*(.*)$")
+REVIEWS_LINE = re.compile(r"^reviews\s*:\s*(.*)$")
+
+
+def migrated_reviews(text: str) -> typing.Tuple[str, typing.List[str]]:
+    """<text> of a profile with its review lines in the form of contract 51, and what changed. Before, the judge's
+    three perspectives always ran, `reviews:` added more, and `review.<perspective>:` named the skill of each; now one
+    review loads the rule sets `reviews:` names. Each perspective becomes the skill its line named (renamed skills
+    followed, `RENAMED_SKILLS`), else its rule set in `PERSPECTIVE_RULE_SETS`, else `review-<perspective>` as before;
+    the `review.<perspective>:` lines go. A unit key of one reviewer becomes the review's (`tool.review`) where the
+    profile has none. The old form is told by a `review.<perspective>:` line or by a perspective of the table in
+    `reviews:` whose rule set has another name (`ddd`); without either the text is the new form already and stays —
+    idempotent: a rule set's name is never a key of the table that maps it elsewhere."""
+    lines = text.splitlines()
+    keys = dict(RENAMED_KEYS)
+    named: typing.Dict[str, str] = {}
+    for line in lines:
+        found = OLD_REVIEW_LINE.match(line)
+        if found:
+            perspective = keys.get(f"review.{found.group(1)}", f"review.{found.group(1)}")[len("review."):]
+            named.setdefault(perspective, (found.group(2).split() or [""])[0])
+    units = [i for i, line in enumerate(lines) if OLD_REVIEW_UNIT.match(line)]
+    table = dict(PERSPECTIVE_RULE_SETS)
+    at = next((i for i, line in enumerate(lines) if REVIEWS_LINE.match(line)), None)
+    reviews_line = REVIEWS_LINE.match(lines[at]) if at is not None else None
+    added = [w for w in re.split(r"[,\s\[\]]+", reviews_line.group(1)) if w] if reviews_line is not None else []
+    old_words = [w for w in added if table.get(w, w) != w]
+    if not named and not old_words and not units:
+        return text, []
+    said: typing.List[str] = []
+    out = list(lines)
+    if named or old_words:
+        renamed = {old: new for old, new, _plugin in RENAMED_SKILLS}
+        sets: typing.List[str] = []
+        for perspective in list(table) + added:
+            skill = named.get(perspective, "")
+            plugin, _, bare = skill.rpartition(":")
+            while bare in renamed:
+                bare = renamed[bare]
+            rule_set = (f"{plugin}:{bare}" if plugin else bare) if bare else table.get(perspective, f"review-{perspective}")
+            if rule_set not in sets:
+                sets.append(rule_set)
+        line = f"reviews: {', '.join(sets)}"
+        first = at if at is not None else min(i for i, old in enumerate(lines) if OLD_REVIEW_LINE.match(old))
+        out[first] = line
+        was = [f"review.{p}" for p in named] + ([f"reviews: {reviews_line.group(1).strip()}"] if reviews_line else [])
+        said.append(f"{', '.join(f'`{w}`' for w in was)} → `{line}`")
+    families: typing.Dict[str, str] = {}
+    for i in units:
+        found = OLD_REVIEW_UNIT.match(lines[i])
+        assert found is not None
+        families.setdefault(found.group(1), found.group(2).strip())
+    for family, value in families.items():
+        if any(line.startswith(f"{family}.review:") for line in lines):
+            said.append(f"`{family}.review.<perspective>` lines removed — `{family}.review:` names the review's")
+            continue
+        out[next(i for i in units if lines[i].startswith(f"{family}.review."))] = f"{family}.review: {value}"
+        said.append(f"`{family}.review.<perspective>` → `{family}.review: {value}` (the one review process)")
+    keep = [line for i, line in enumerate(out)
+            if not (OLD_REVIEW_LINE.match(lines[i]) and line == lines[i])
+            and not (i in units and line == lines[i])]
+    return "\n".join(keep) + ("\n" if text.endswith("\n") else ""), said
+
+
+def migrate_reviews(profile_path: typing.Optional[str], say: Say) -> None:
+    """The profile's review lines into the form of contract 51 (`migrated_reviews`), once."""
+    if not profile_path or not os.path.isfile(profile_path):
+        return
+    text = read_text(profile_path)
+    migrated, said = migrated_reviews(text)
+    if migrated != text:
+        write_utf8(profile_path, migrated)
+        for what in said:
+            say(f"{shown(profile_path)}: {what}")
+
+
 def migrate_layout(cwd: str) -> int:
     """`factory.sh update`'s one move to the layout with one owner per place: the profile to the root
     (`backlog:` → `epics:`), `project/backlog/` → `project/epics/`, each story into a folder of its own with its
@@ -601,6 +682,7 @@ def migrate_layout(cwd: str) -> int:
     migrate_evidence(cwd, runs, say)
     migrate_delivery(cwd, epics, runs, say)
     migrate_configuration(cwd, say)
+    migrate_reviews(profile_path, say)
     migrate_glossaries(cwd, say)
     migrate_designed_glossaries(cwd, say)
     migrate_spec(cwd, epics, runs, say)

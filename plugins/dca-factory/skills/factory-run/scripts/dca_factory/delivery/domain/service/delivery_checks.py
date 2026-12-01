@@ -168,10 +168,9 @@ class DeliveryChecks(DomainService):
 
     @staticmethod
     def reviews(story: Story, evidence: StageEvidence) -> Findings:
-        """One review report per perspective, sifted before tidy and the judge (`GATE-REVIEW-ANCHORS`). A missing
-        file, or a report the sift refused twice, is a note — the judge then ran that pass itself and says so —; an
-        unsifted file that is no report is refused: the judge would converge from nothing while the report claims a
-        perspective."""
+        """The review's one report, sifted before tidy and the judge (`GATE-REVIEW-ANCHORS`). A missing file, or a
+        report the sift refused twice, is a note — the judge then ran its passes itself and says so —; an unsifted file
+        that is no report is refused: the judge would converge from nothing while the report claims a review."""
         facts = evidence.reviews(story.id)
         if facts.malformed:
             return (REVIEWS.fail(Said(
@@ -181,21 +180,21 @@ class DeliveryChecks(DomainService):
         found = []
         if facts.missing:
             found.append(REVIEWS.note(Said(
-                f"no review file for {', '.join(m.value for m in facts.missing)} (reviews/<perspective>.md) — the judge "
-                f"ran that pass itself, and `## Perspectives covered` says so")))
+                f"no review file (reviews/{', reviews/'.join(m.value for m in facts.missing)}.md) — the judge ran its "
+                f"passes itself, and `## Perspectives covered` says so")))
         if facts.refused:
             found.append(REVIEWS.note(Said(
-                f"no report in the review skills' format for {', '.join(m.value for m in facts.refused)} — refused twice by "
-                f"the sift, none of its findings kept; the judge ran that pass itself, and `## Perspectives covered` "
-                f"says so")))
+                f"no report in the review skill's format (reviews/{', reviews/'.join(m.value for m in facts.refused)}.md) "
+                f"— refused twice by the sift, none of its findings kept; the judge ran its passes itself, and "
+                f"`## Perspectives covered` says so")))
         if facts.read:
-            found.append(REVIEWS.ok(Said(f"{len(facts.read)} review file(s) for the judge to converge from: "
-                                         f"{', '.join(r.value for r in facts.read)}")))
+            found.append(REVIEWS.ok(Said(f"the review's report for the judge to converge from: "
+                                         f"{', '.join(f'reviews/{r.value}.md' for r in facts.read)}")))
         # experimental: said, not refused, until the judges keep to it (WP-176)
         if facts.unknown:
             found.append(JUDGE_PERSPECTIVE.note(Said(
                 f"a confirmed finding names a perspective the profile does not know: "
-                f"{', '.join(u.value for u in facts.unknown)} — a finding names one of the review perspectives, so "
+                f"{', '.join(u.value for u in facts.unknown)} — a finding names a built-in pass or a rule set, so "
                 f"the figures per perspective stay whole")))
         return tuple(found)
 

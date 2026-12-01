@@ -19,7 +19,7 @@ class Question(enum.Enum):
     COMMAND_HEADS = "command-heads"     # the first word of every declared command
     CARRIERS = "carriers"               # the skills it names, without a plugin prefix
     CARRIER_LINES = "carrier-lines"     # the keys that name a skill, with the skill
-    PERSPECTIVES = "perspectives"       # the judge's perspectives with their carriers
+    PERSPECTIVES = "perspectives"       # the judge's perspectives with the rule set each carries
 
 
 @dataclasses.dataclass(frozen=True)

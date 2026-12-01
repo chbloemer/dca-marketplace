@@ -1,6 +1,6 @@
-"""A review perspective's report as the factory reads it, and what the gate keeps of it (WP-235): one block per
-finding — its place on the story's change, the anchor it breaks, its severity and the defect in one sentence — or
-`none`. A finding without an anchor that resolves, or on a line the story did not write, is taste or someone else's:
+"""The review's report as the factory reads it, and what the gate keeps of it (WP-235): one block per finding — its
+place on the story's change, the anchor it breaks, its severity and the defect in one sentence — or `none`. One review
+process writes it, against every rule set the profile names; a finding's rule set is read off its anchor. A finding without an anchor that resolves, or on a line the story did not write, is taste or someone else's:
 it is dropped, with the reason, before tidy and the judge read the findings."""
 
 from __future__ import annotations
@@ -16,10 +16,15 @@ from .verdict import CheckName, Findings, Said
 REVIEW_ANCHORS = CheckName("review-anchors")
 #: The severities a finding may carry; anything else — a nit — is no finding.
 SEVERITIES = ("must-fix", "should-fix")
+#: The report the one review process writes, under the story's `reviews/` folder.
+REVIEW_REPORT = "review"
+#: What a finding anchored in the project itself — a document's line, a rule of its checks, a glossary term — is filed
+#: under, beside the rule sets.
+PROJECT_RULES = "project"
 
 
 class ReportForm(enum.Enum):
-    """What a perspective's report is: findings in the review skills' format, `none`, not in the form, or no file at all."""
+    """What the report is: findings in the review skill's format, `none`, not in the form, or no file at all."""
 
     FINDINGS = "findings"
     NONE = "none"
@@ -76,6 +81,13 @@ class ReviewFinding(Value):
     severity: Detail
     defect: Detail
 
+    def rule_set(self) -> Detail:
+        """The rule set the finding was found under: the skill a `rule:<skill>/<slug>` anchor names, else the project's
+        own rules (`project`)."""
+        kind, _, named = self.anchor.value.replace("`", "").strip().partition(":")
+        skill, slash, slug = named.strip().partition("/")
+        return Detail(skill if kind.strip().lower() == "rule" and slash and skill and slug else PROJECT_RULES)
+
 
 class WeighedFinding(Value):
     """A finding with what the project says of its place and its anchor — `said` why the anchor does not resolve."""
@@ -108,9 +120,9 @@ class WeighedFinding(Value):
 
 
 class ReviewReport(Value):
-    """One perspective's report: its form, its findings weighed — `said` why it is not in the form."""
+    """The review's report: its form, its findings weighed — `said` why it is not in the form."""
 
-    perspective: Detail
+    name: Detail
     form: ReportForm
     findings: typing.Tuple[WeighedFinding, ...] = ()
     said: Detail = Detail("")
@@ -124,39 +136,40 @@ class ReviewReport(Value):
         return tuple(f for f in self.findings if f.dropped() is not None)
 
     def refused(self) -> bool:
-        """Whether the report is not in the review skills' format — it goes back to its reviewer."""
+        """Whether the report is not in the review skill's format — it goes back to its reviewer."""
         return self.form is ReportForm.MALFORMED
 
 
 class ReviewSift(Value):
-    """Every perspective's report of one story, sifted."""
+    """The review's report of one story, sifted — a tuple, so a story without a report reads as one without findings."""
 
     reports: typing.Tuple[ReviewReport, ...]
 
     def refused(self) -> typing.Tuple[Detail, ...]:
-        """The perspectives whose report is not in the form."""
-        return tuple(r.perspective for r in self.reports if r.refused())
+        """The reports not in the form."""
+        return tuple(r.name for r in self.reports if r.refused())
 
     def findings(self) -> Findings:
-        """The gate's report: a refusal per report not in the form, a note per finding dropped and per perspective
-        without a report, and what was kept."""
+        """The gate's report: a refusal for a report not in the form, a note per finding dropped and for a missing
+        report, and what was kept."""
         found = []
         for report in self.reports:
-            name = report.perspective.value
+            name = report.name.value
             if report.form is ReportForm.MISSING:
                 found.append(REVIEW_ANCHORS.note(Said(
-                    f"no report for {name} (reviews/{name}.md) — the judge runs that pass itself")))
+                    f"no report (reviews/{name}.md) — the judge runs its passes itself")))
                 continue
             if report.refused():
                 found.append(REVIEW_ANCHORS.fail(Said(
-                    f"reviews/{name}.md is not in the review skills' format ({report.said.value}) — `## Findings`, then "
+                    f"reviews/{name}.md is not in the review skill's format ({report.said.value}) — `## Findings`, then "
                     f"one block per finding (`- place:`, `anchor:`, `severity:`, `defect:`) or `none`; "
                     f"`factory-cli.py --contract review` prints it")))
                 continue
             for weighed in report.dropped():
                 found.append(REVIEW_ANCHORS.note(Said(
-                    f"{name}: dropped {weighed.finding.place.value or '(no place)'} — {weighed.why_dropped().value}")))
+                    f"dropped {weighed.finding.place.value or '(no place)'} ({weighed.finding.rule_set().value}) — "
+                    f"{weighed.why_dropped().value}")))
             found.append(REVIEW_ANCHORS.ok(Said(
-                f"{name}: {len(report.kept())} finding(s) kept, {len(report.dropped())} dropped"
-                if report.form is ReportForm.FINDINGS else f"{name}: none")))
+                f"{len(report.kept())} finding(s) kept, {len(report.dropped())} dropped"
+                if report.form is ReportForm.FINDINGS else "none")))
         return tuple(found)

@@ -98,8 +98,8 @@
 #              default model, codex and opencode their own. A --model/-m
 #              in FACTORY_<TOOL>_ARGS overrides it for one person, and the run says so
 # tool         the tool a run starts its units with where `factory.sh run --tool` names none;
-#              tool.<unit> per unit — tool.builder, tool.verifier, tool.review.<perspective> (tool.review for
-#              all), with `stages: separate` tool.<stage>, tool.integrate, and tool.request (tool.request.<kind>
+#              tool.<unit> per unit — tool.builder, tool.verifier, tool.review (the one review process),
+#              with `stages: separate` tool.<stage>, tool.integrate, and tool.request (tool.request.<kind>
 #              for one kind of request: wish, answer, …). A unit is one process: in the
 #              shared default plan to tidy is the builder, judge with document the verifier. `--tool` names
 #              one tool for every unit of a run. Every tool named here is checked before the first stage
@@ -221,15 +221,18 @@
 #              separated — `<stage>:<section>` (`plan:Do not`), `every:<section>` for what every stage is told.
 #              A group whose removal changes neither verdict, rounds, review counts nor cost beyond the bench's
 #              spread is a bet the model no longer needs
-# reviews      perspectives the judge stage covers *in addition to* its built-in ones
-# review.<p>   the reviewer that should carry one perspective. A review *skill* works in every
-#              tool; a review *agent* only in a tool that has agents — where it is missing, the
-#              judge runs the built-in pass itself and says so
+# reviews      the rule sets the one review process per story loads beside the `review` skill, comma-separated:
+#              skills whose rules carry ids `{#<skill>/<slug>}` — a published craft skill or the project's own in
+#              its skill folder. A finding cites a rule of one as `rule:<skill>/<slug>`; the project's documents,
+#              its rule suites and its glossaries are anchors without a line here. Each one named, and `review`,
+#              must be installed in the project (`factory.sh update` links them). Unset: the review checks the
+#              project's written rules alone. Before contract 51 it named perspectives beside `review.<p>:` lines;
+#              `factory.sh update` writes those into it
 
 # Which gate file contract this profile is written for. The gate refuses a run when the number is
 # higher than the gate it is asked to run against — the project would be relying on keys that copy
 # of the script does not know, and a key ignored in silence is a check that has quietly gone.
-contract: 50
+contract: 51
 
 release: required
 compile: {{COMPILE_COMMAND}}
@@ -263,16 +266,11 @@ formatFix: {{FORMAT_FIX_COMMAND}}
 #carrier.glossary: <the skill that keeps the glossary>
 #carrier.domain: <the skill that keeps the designed context map>
 #carrier.discover: <the skill that carries product discovery>
-# The reviewer of each built-in perspective. `factory.sh setup` names the review skill installed beside
-# the pipeline and links it into the project, so every judge runs the same one; without a line the judge
-# looks for a project skill whose description covers the perspective, and runs the pass itself otherwise.
-#review.ddd: <the review skill for the domain model>
-#review.hexagonal: <the review skill for ports and adapters>
-#review.clean-code: <the review skill for the code>
+# The rule sets the one review loads. `factory.sh setup` names those installed beside the pipeline and links them
+# into the project, so every review checks against the same ones; a project's own skill with rule ids joins the list.
+#reviews: review-ddd, review-hexagonal, clean-code
 # Which stages can run on a cheaper model without the judge finding more: fill in only what the
 # project has measured (factory.sh status --story <story> shows the model and the cost per stage).
 #model.claude.tidy: <model>
 #model.claude.document: <model>
-#reviews: security, performance
-#review.security: <the review skill that carries it>
 # The method's audit skill (dca-audit) is no judge perspective: a person runs it to examine a project by hand.

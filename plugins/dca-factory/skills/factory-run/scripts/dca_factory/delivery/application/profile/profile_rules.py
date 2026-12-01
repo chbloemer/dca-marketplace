@@ -6,12 +6,12 @@ from __future__ import annotations
 import typing
 
 from ...domain.model.stack_profile import (
-    BUILT_IN_PERSPECTIVES, ProfileKey, ProfileValue, StackProfile, ToolName, Unit)
+    BUILT_IN_PERSPECTIVES, REVIEW_SKILL, ProfileKey, ProfileValue, StackProfile, ToolName, Unit)
 from ...domain.model.stage import StageName
 from ..delivery.pipeline_rules import decides
 
-__all__ = ["BUILT_IN_PERSPECTIVES", "carrier_lines", "carriers", "command_heads", "first_word", "model_for",
-           "perspectives_of", "stack_profile", "tool_for", "effort_for"]
+__all__ = ["BUILT_IN_PERSPECTIVES", "REVIEW_SKILL", "carrier_lines", "carriers", "command_heads", "first_word", "model_for",
+           "perspectives_of", "rule_sets_of", "stack_profile", "tool_for", "effort_for"]
 
 Profile = typing.Mapping[str, typing.Any]
 
@@ -47,6 +47,11 @@ def effort_for(profile: Profile, tool: str, unit: typing.Optional[str]) -> str:
 
 def perspectives_of(profile: Profile) -> typing.List[typing.Tuple[str, str]]:
     return [(p.name.value, p.carrier.value) for p in stack_profile(profile).perspectives()]
+
+
+def rule_sets_of(profile: Profile) -> typing.List[str]:
+    """The rule sets the one review loads beside the review skill, in the profile's order."""
+    return [skill.value for skill in stack_profile(profile).rule_sets()]
 
 
 def carrier_lines(profile: Profile) -> typing.List[typing.Tuple[str, str]]:

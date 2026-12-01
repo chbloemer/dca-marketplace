@@ -12,5 +12,5 @@ order: 2
 
 # STAGE-JUDGE-2
 
-A **carrier** is what this tool can run under that name: a review skill (every tool) or a review agent (where the tool
-has them). Resolve each perspective in this order:
+A pass you run yourself — no review report — is carried by its rule set, a skill every tool offers. Resolve each
+pass in this order:

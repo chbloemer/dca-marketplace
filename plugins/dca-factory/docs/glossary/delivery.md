@@ -276,13 +276,22 @@ a run is decided here.
 
 **Type:** Value Object
 
-**Operations:** model for (`model_for`), command heads (`command_heads`), carriers (`carriers`), perspectives
-(`perspectives`)
+**Operations:** model for (`model_for`), command heads (`command_heads`), carriers (`carriers`), rule sets
+(`rule_sets`), perspectives (`perspectives`)
 
 ### Perspective (Perspective)
 
-**Definition:** One way the judge looks at a story — the three built-ins `ddd`, `hexagonal`, `clean-code` and any the
-profile's `reviews:` adds — with the skill it looks with (`review.<name>:`, else `review-<name>`).
+**Definition:** One way the judge looks at a story — the three built-ins `ddd`, `hexagonal`, `clean-code`, each with
+the rule set that carries it where the profile's `reviews:` names it, and every other rule set named there as a pass of
+its own name.
+
+**Type:** Value Object
+
+### Rule set
+
+**Definition:** A skill whose rules carry ids (`{#<skill>/<slug>}`), named in the profile's `reviews:` — a published
+craft skill or the project's own. The one review process of a story loads every rule set beside the review skill; a
+finding cites a rule of one as `rule:<skill>/<slug>`.
 
 **Type:** Value Object
 

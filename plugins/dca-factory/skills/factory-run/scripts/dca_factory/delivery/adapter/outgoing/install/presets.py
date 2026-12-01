@@ -21,6 +21,7 @@ import typing
 from .....sharedkernel.adapter.outgoing.platform.files import read_utf8, write_utf8
 from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from .....sharedkernel.adapter.outgoing.profile.profile_files import retired_profile_key
+from ....domain.model.stack_profile import PERSPECTIVE_RULE_SETS
 
 Values = typing.Dict[str, str]
 
@@ -33,9 +34,7 @@ CARRIERS = (
     ("knowledge", "dca-knowledge", "governance"),
     ("carrier.plan", "dca-modelling", "governance"),
     ("carrier.build", "dca-modelling", "governance"),
-    ("review.ddd", "review-ddd", "-"),
-    ("review.hexagonal", "review-hexagonal", "-"),
-    ("review.clean-code", "review-clean-code", "-"),
+    *(("reviews", rule_set, "-") for _perspective, rule_set in PERSPECTIVE_RULE_SETS),
     ("carrier.glossary", "ubiquitous-language", "-"),
     ("carrier.domain", "context-map", "-"),
     ("carrier.test", "testing", "-"),
@@ -233,10 +232,8 @@ class Detection:
         needed = {"-": True, "governance": governance, "frontend": self.frontend_default(values)}
         for key, skill, needs in CARRIERS:
             if skill in self.skills and needed.get(needs, False):
-                values[key] = skill
-                # the three built-in perspectives always run; `reviews:` lists only those added to them
-                if key.startswith("review.") and key not in ("review.ddd", "review.hexagonal", "review.clean-code"):
-                    values["reviews"] = ", ".join(filter(None, [values.get("reviews", ""), key[len("review."):]]))
+                # `reviews:` lists every rule set the one review loads; the other keys name one skill
+                values[key] = ", ".join(filter(None, [values.get(key, ""), skill])) if key == "reviews" else skill
         # What a stage reads once before it writes code, from the method's conventions file (its API node) — the file
         # is the source, the profile the factory's view of it; the runner reads only the profile.
         if values.get("knowledge") and conventions and os.path.isfile(conventions):
@@ -326,10 +323,8 @@ def switch(key: str) -> str:
         return f"the plan skeleton names the bare type `{key[len('refusedTypes.'):]}` refuses, and the plan gate holds it"
     if key.startswith("carrier."):
         return f"the {key[len('carrier.'):]} role is carried by that skill"
-    if key.startswith("review."):
-        return f"the judge's {key[len('review.'):]} perspective is carried by that skill"
     if key == "reviews":
-        return "the judge covers these perspectives as well"
+        return "the one review checks each change against these rule sets"
     if key in LOCATIONS:
         return "the stages read it there"
     return SWITCHES.get(key, "")
@@ -405,7 +400,7 @@ def new_profile(values: Values, applied: typing.List[str], template: str, target
             out[slot] = f"{key}: {value}"
     write_utf8(target, "\n".join(out) + "\n")
     print(f"factory: wrote {target} from {', '.join(applied) or 'no preset (nothing detected)'} — check the")
-    print("factory:   commands, then add knowledge:, carrier.<role>: and review.<perspective>: where the project has them")
+    print("factory:   commands, then add knowledge:, carrier.<role>: and reviews: (the rule sets) where the project has them")
     return 0
 
 

@@ -1,4 +1,4 @@
-"""The review perspectives' reports of a story, read and weighed against the project, and the findings kept of them."""
+"""The review's report of a story, read and weighed against the project, and the findings kept of it."""
 
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ from ...domain.model.story import StoryId
 
 
 class ReviewReports(OutputPort, typing.Protocol):
-    """The reports under the story's run folder, one per perspective of the profile."""
+    """The report under the story's run folder, written by the one review process."""
 
     def read(self, story: StoryId) -> ReviewSift:
-        """Every perspective's report: its form, and each finding with where its place stands against the story's
+        """The review's report: its form, and each finding with where its place stands against the story's
         change and whether its anchor resolves in the project."""
         ...
 

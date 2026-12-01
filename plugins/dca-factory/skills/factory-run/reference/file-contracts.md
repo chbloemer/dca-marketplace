@@ -13,7 +13,7 @@ stories are under `product/epics/` unless `epics:` does.
 | test | the story, `plan.md`, the product description's qualities where the plan names them | `.dca-factory/runs/<story>/tests.md` (with the `gate:tests` table, the `gate:invariants` table: one row per rule of the plan's `## Invariants`, each with its own unit test, and — contract 15 — the `gate:clauses` table: one row per `Then` and each `And` after it, with the line that asserts it and its level; a clause about what is stored never at `adapter`; a text a `Then` quotes as shown — not a control's name — in the file of a test of its criterion) |
 | build | the story, `plan.md`, `tests.md`, the product description's look and qualities | `.dca-factory/runs/<story>/build.md` |
 | tidy | the story, `plan.md`, `build.md`, and the code as the build stage left it | `.dca-factory/runs/<story>/tidy.md` |
-| judge | the story and its epic, `plan.md`, `tests.md`, `build.md`, the story diff, the product and the technical description, the profile's `reviews:`/`review.<perspective>:` lines, and in a repeat round `.judge-previous.md` | `.dca-factory/runs/<story>/judge.md` |
+| judge | the story and its epic, `plan.md`, `tests.md`, `build.md`, the story diff, the product and the technical description, the profile's `reviews:` line, and in a repeat round `.judge-previous.md` | `.dca-factory/runs/<story>/judge.md` |
 | document | the story, `plan.md`, `build.md`, `judge.md`, the story diff, the project's documents and glossaries, and its own file as the pipeline's skeleton | `.dca-factory/runs/<story>/document.md` — started by `factory-cli.py --document-skeleton <story>`: the headings, and under `## Paths` every changed path and run file as it resolves from the project root; the stage fills the tables and cites from that section |
 
 The tidy stage's moves reach the judge and the document stage through the story diff, not through
@@ -139,7 +139,7 @@ nothing rewrites it. A line without `seq=` takes its position in the file.
 
 | Kind | Name | Fields | Written by |
 |---|---|---|---|
-| `stage-start` | the stage, `builder`, `verifier`, `review:<perspective>` or `integrate` | `tool=`; `holder=runner:<host>:<pid>` the runner process that holds it — the stage runs while that process does (a session's own start names none, and is judged by its age); `model_requested=` and `model_applied=no (<why>)` where the profile names a model; `stages=` for a shared window | the runner, `--stage-start` |
+| `stage-start` | the stage, `builder`, `verifier`, `review` or `integrate` | `tool=`; `holder=runner:<host>:<pid>` the runner process that holds it — the stage runs while that process does (a session's own start names none, and is judged by its age); `model_requested=` and `model_applied=no (<why>)` where the profile names a model; `stages=` for a shared window | the runner, `--stage-start` |
 | `stage-end` | as at its start | `exit=0`, `nonzero` or `owned` | the runner, `--stage-end` |
 | `step-start` · `step-end` | the runner's own step: `integrate` (merge, gate, fast-forward), `merge` (a resumed story brought onto the main line), `format` (`formatFix:` over a resolution) | `by=runner` at the start, `exit=0` or `stopped` at the end | the runner — read as running where no stage runs; no stage's figures count it. A delivery ends the integrate step itself, with its `gate` line, before its commit: the delivery commit holds the story's whole record |
 | `window-start` · `window-end` | the work outside a stage (`backlog`, `decisions`) | `tool=` at the start; `request=<id>` where a request's process opened it | `--window-start`, `--window-end` |
@@ -161,7 +161,7 @@ nothing rewrites it. A line without `seq=` takes its position in the file.
 | `stream` | the stream's file name | `process=`, `parts=<n>`, `denied=<n>` — the stream is frozen and never read for the record again | as `part` |
 | `signal` | `plan`, `rules` or `judge` | `run=<id>` shared with its items; `open=<n>` (what the plan's `## Open assumptions` leaves open) for `plan`; `named=<n>` for `rules`; `sha=` of judge.md and `findings=<n>` for `judge` | the plan gate's pass; the test gate's rule check; the document gate when it reads a judge's `pass` (once per judge.md) |
 | `rule` | the rule's test selector | `run=`, `element=`, `rules=<numbers>`, `verdict=red\|killed\|survived\|no-break\|unchecked` | the test gate, with its `signal rules` |
-| `signal` `reviews` · `review` | `reviews`; a `review` line's name is its perspective | the group's head: `run=`, `kept=<n>`, `dropped=<n>`, `refused=` and `missing=` (perspectives, `-` for none); a `review` line per finding: `run=`, `place=`, `anchor=`, `severity=`, and `kept=1` or `dropped=severity\|no-defect\|no-anchor\|unresolved-anchor\|no-place\|no-change\|off-change` | the sift of the review reports (`story-gate.py --reviews`), after the reviewers — the figures count kept and dropped findings per story from the last group |
+| `signal` `reviews` · `review` | `reviews`; a `review` line's name is the finding's rule set (`project` for the project's own rules) | the group's head: `run=`, `kept=<n>`, `dropped=<n>`, `refused=` and `missing=` (`review` or `-`); a `review` line per finding: `run=`, `place=`, `anchor=`, `severity=`, and `kept=1` or `dropped=severity\|no-defect\|no-anchor\|unresolved-anchor\|no-place\|no-change\|off-change` | the sift of the review report (`story-gate.py --reviews`), after the reviewers — the figures count kept and dropped findings per story from the last group |
 | `finding` | the perspective of a confirmed defect | `run=`, `severity=`, `file=`, `code=domain-concept\|domain-boundary\|domain-invariant\|domain-term` or empty | the document gate, with its `signal judge` |
 | `record` | the record's version (`1`) | `unknown=plan,judge,streams` for the facts whose material was gone | the delivery, before its commit; `factory.sh update` once for a story from before (`migrate_record`), the prune before it deletes |
 | `pruned` | `-` | `files=<n>`, `days=<n>` | the prune, on every writing command |
@@ -357,11 +357,11 @@ for the story as it now is, or its gate passes it as it stands.
 Delivered, the worktree and the branch go. A story set `superseded` with a worktree, or a worktree whose id no story
 has any more, loses both when the runner next starts; nothing of it reaches the main line.
 
-## Review files — `.dca-factory/runs/<story>/reviews/<perspective>.md` and `reviews.md`
+## Review file — `.dca-factory/runs/<story>/reviews/review.md` and `reviews.md`
 
-One file per perspective the judge covers: `ddd`, `hexagonal`, `clean-code` and whatever the profile's
-`reviews:` adds, each written by the review skill `review.<perspective>:` names (`review-<perspective>` where the
-profile names none), in that skill's output format — the one the gate reads:
+One file per story, written by the one review process: the `review` skill with every rule set the profile's
+`reviews:` names loaded beside it — skills whose rules carry ids `{#<skill>/<slug>}`, a published craft skill or the
+project's own in its skill folder, read alike —, in the review skill's report format, the one the gate reads:
 `## Findings`, then one block per finding (`- place: <path>:<line>`, `anchor:`, `severity: must-fix | should-fix`,
 `defect:`), or `none`. No nits, no other section read. The anchor is where the project writes the rule down: a line
 of a project document (`<file>:<line>` — the agent instructions, a conventions document, a decision record, a glossary,
@@ -369,20 +369,21 @@ a node of the knowledge catalog — never a line of a skill), a rule a rule suit
 catalog's rule nodes, a `rules.json`) or a skill installed in the project names beside its rule as `{#<id>}`
 (`rule:clean-code/decision-once`, found in every tool's skill folder of the project), or a glossary term
 (`term:<word>`). The runner's prompt names the catalog where the project has one.
-The review skills describe the format and how to find each anchor; `--contract review` prints what the gate reads.
+The review skill describes the format and how to find each anchor; `--contract review` prints what the gate reads.
 
-The runner starts the reviewers at once once the build gate passed, before tidy (before the judge where the kind runs
-no tidy), one process each; a session starts one subagent each where the tool has them. Then the gate sifts the
-reports (`story-gate.py --reviews --story <id>`, `GATE-REVIEW-ANCHORS`): a finding whose severity is no must-fix or
-should-fix, which names no defect, whose anchor is missing or does not resolve in the project, or whose place is no
-line the story's diff adds or changes is dropped; what holds is written to `.dca-factory/runs/<story>/reviews.md`,
-and every finding, kept or dropped with its reason, is journaled as a `signal reviews` group. A report not in the form
-is refused and goes back to its reviewer once (`RUN-REVIEWS-1`); refused again, it counts as no report. Tidy takes the
-kept findings, the judge converges from them — confirms each in the code or drops it with the reason — and names the
-file per perspective under `## Perspectives covered`; neither reads the reports themselves. A perspective without a
-report is the judge's own pass. The document gate reads what the sift made of each report (`reviews`): no report is a
-note; a report the sift never read and that is no report is refused. A repeat round writes new files; the old ones are
-not kept.
+The runner starts the review once the build gate passed, before tidy (before the judge where the kind runs no tidy),
+one process — a `review` window in the journal with its cost; a session starts one subagent where the tool has them.
+Then the gate sifts the report (`story-gate.py --reviews --story <id>`, `GATE-REVIEW-ANCHORS`): a finding whose
+severity is no must-fix or should-fix, which names no defect, whose anchor is missing or does not resolve in the
+project, or whose place is no line the story's diff adds or changes is dropped; what holds is written to
+`.dca-factory/runs/<story>/reviews.md` — each row with its rule set, the skill a `rule:<skill>/<slug>` anchor names,
+`project` for the project's own rules —, and every finding, kept or dropped with its reason, is journaled as a
+`signal reviews` group. A report not in the form is refused and goes back to the reviewer once (`RUN-REVIEWS-1`);
+refused again, it counts as no report. Tidy takes the kept findings, the judge converges from them — confirms each in
+the code or drops it with the reason — and names under `## Perspectives covered` what came of each pass; neither reads
+the report itself. Without a report the passes are the judge's own. The document gate reads what the sift made of the
+report (`reviews`): no report is a note; a report the sift never read and that is no report is refused. A repeat round
+writes a new file; the old one is not kept.
 
 ## Findings — `<story>/findings.md`, in the story's folder
 

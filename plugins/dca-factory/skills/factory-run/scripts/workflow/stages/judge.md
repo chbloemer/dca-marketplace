@@ -26,7 +26,7 @@ carries:
 
 # judge
 
-Reviews the story's change from the review perspectives and returns one verdict, which decides what comes after it; no gate of its own.
+Reviews the story's change from the review's passes and returns one verdict, which decides what comes after it; no gate of its own.
 
 <!-- frame: what the stage is told, each rule by its marker -->
 
@@ -35,8 +35,8 @@ Read what every stage is told first (its file: in the prompt).
 Input, nothing else: the story and its `epic.md`; `plan.md` with its `amendments.md`, `tests.md`, `build.md`; `.dca-factory/evidence/<story>/story.diff`
 (open a whole file only where the diff's context does not carry the question; explore no further than a finding
 needs); `product/overview.md`, `product/tech.md` (or `product:`, `tech:`); **the review findings**
-`.dca-factory/runs/<story>/reviews.md`, what the gate kept of the reports reviewers wrote before you, each in a context
-of its own; in a repeat round `.dca-factory/runs/<story>/.judge-previous.md`.
+`.dca-factory/runs/<story>/reviews.md`, what the gate kept of the report the one review process wrote before you, in a
+context of its own; in a repeat round `.dca-factory/runs/<story>/.judge-previous.md`.
 Output: `.dca-factory/runs/<story>/judge.md`. No code change.
 
 A change against the product description (a surface it does not list, state kept where it says otherwise, a page
@@ -48,34 +48,31 @@ server-rendered, an unlisted integration).
 
 <!-- rule: STAGE-JUDGE-1 -->
 
-The project adds perspectives and names who runs them:
+The project names the rule sets:
 
 | Profile key | Meaning |
 |---|---|
-| `reviews: dca, security` | **additional** perspectives, on top of the three. Default: none |
-| `review.ddd: <carrier>` | the reviewer that should carry a perspective — for the three built-ins too (`review.hexagonal:`, `review.clean-code:`, `review.<added>:`) |
+| `reviews: review-ddd, review-hexagonal, clean-code, team-conventions` | the rule sets the one review loads — skills whose rules carry ids, published or the project's own. `review-ddd`, `review-hexagonal` and `clean-code` carry the three built-in passes; any other is a pass of its own name. Default: none |
 
 <!-- rule: STAGE-JUDGE-2 -->
 
-1. the carrier `review.<name>:` names — a review **skill** in the project is offered by every tool: load it, run its
-   pass; only an **agent** can be missing;
-2. else a project review skill whose description covers that perspective — match on what the description says it
-   reviews, never on the name alone;
-3. else, for the three built-ins, the question below — a fallback, never a shortcut where a skill is installed.
+1. its rule set in `reviews:` — load it with the `review` skill, run its pass;
+2. else a project skill whose description covers that pass — match on what the description says it covers, never on
+   the name alone;
+3. else, for the three built-ins, the question below — a fallback, never a shortcut where a rule set is installed.
 
-Say which of the three it was. A named carrier this tool lacks is a missing preference, not a missing review: the
-built-in pass runs and the report says "in-session; `<carrier>` not available here". An **added** perspective without
-its carrier is **not covered** — nothing stands in for it.
+Say which of the three it was. A rule set that is not installed leaves a built-in pass to its question ("in-session;
+`<rule set>` not installed"); any other pass without its rule set is **not covered** — nothing stands in for it.
 
 <!-- rule: STAGE-JUDGE-3 -->
 2. **hexagonal** — do the dependencies point inward? (`review-hexagonal`: framework-free domain,
    ports inside and adapters outside, no raw cross-context import, command/query/result shape,
    translation at the edge, an adapter that keeps what its port promises.)
-3. **clean-code** — is it readable? (`review-clean-code`: names, one level of abstraction, no
+3. **clean-code** — is it readable? (`clean-code`: names, one level of abstraction, no
    duplication that carries a decision twice, no dead code, no comment on history.)
 
-Each perspective is described once — in the review skill named in parentheses (`review.<name>:`, installed by
-`factory.sh setup`). Installed → load it; the question alone only without it, and `## Perspectives covered` says so.
+Each pass is described once — in the rule set named in parentheses (in `reviews:`, installed by `factory.sh
+setup`). Installed → load it; the question alone only without it, and `## Perspectives covered` says so.
 
 **Major findings — check each, whatever a reviewer said:**
 
@@ -95,8 +92,8 @@ Against the story: a scenario is covered only when its test arranges the `Given`
 every `Then` and `And` with the scenario's values. Behaviour under the story's `## Out of scope` or the product's
 `## Not part of the product` that the change delivers anyway is a finding.
 
-An added perspective = one more pass with its own rows; adding one is a profile line plus its skill, never an edit
-here.
+Another rule set = one more pass with its own rows; adding one is a word in `reviews:` plus its skill, never an
+edit here.
 
 Then converge:
 
@@ -155,7 +152,7 @@ back:                             (only when a confirmed defect is no code defec
 # Judge — <story id>
 
 ## Perspectives covered
-- <perspective>: reviews.md (<carrier>) | in-session — <why there was no report> | not covered — <why>
+- <perspective>: reviews.md (<rule set>) | in-session — <why there was no report> | not covered — <why>
 
 ## Confirmed defects
 | Perspective | File:line | Severity | Target | Type | Qualifier | In plain words | Defect | Fix |

@@ -688,8 +688,8 @@ final messages — leave `.dca-factory/evidence/` out of the repository where th
 ## What it carries, and what it does not
 
 It carries no architecture method of its own. Markers, rules, the knowledge catalog and the
-project description belong to `dca-core`, the glossary, the context map and the general review
-perspectives to `dca-craft`; build commands belong to the project's stack profile. The dependency
+project description belong to `dca-core`, the glossary, the context map, the review and its rule
+sets to `dca-craft`; build commands belong to the project's stack profile. The dependency
 runs one way: the factory uses those skills where they are installed — as carriers named in the
 profile, the description skill in `/factory-setup` — calls none that writes code, and none of them
 knows about the factory. This plugin owns only the process: which stage runs when, which file it hands over, and
@@ -699,12 +699,12 @@ what must be true before the next one starts.
 
 | Skill | Does |
 |---|---|
-| `factory-run` | runs one story (an adopted story — `status: adopted`, behaviour the project already has — runs plan, test, judge and the adopt gate, which maps every scenario to a green test and applies a break to every test the adoption wrote, on a scratch copy; contract 9: the happy path end to end, every other scenario integrated, the test gate holding the levels; a `kind: journey` item runs plan, test, judge, document and is green at its test gate; a `kind: task` — a change no actor sees, no criterion — runs plan, build, tidy, judge, document on the whole existing suite, changes no test that existed before and closes the finding rows its `closes:` names): gate → plan → test → gate → build → gate → tidy → gate → reviews (one process per perspective, at once) → judge → document → gate; owns the file contracts, the escalation and the tier it runs the stages in. Several stories: `factory.sh backlog` reads every story's state off the files, and `factory.sh run` without `--story` runs them in that order. `/factory-run <your words>` takes a wish: the gate tells an id from a wish (`--resolve`), `factory-backlog` writes the story with fixed questions (`reference/questions.md`: which epic, the criteria, run now), and the run follows once it is released |
+| `factory-run` | runs one story (an adopted story — `status: adopted`, behaviour the project already has — runs plan, test, judge and the adopt gate, which maps every scenario to a green test and applies a break to every test the adoption wrote, on a scratch copy; contract 9: the happy path end to end, every other scenario integrated, the test gate holding the levels; a `kind: journey` item runs plan, test, judge, document and is green at its test gate; a `kind: task` — a change no actor sees, no criterion — runs plan, build, tidy, judge, document on the whole existing suite, changes no test that existed before and closes the finding rows its `closes:` names): gate → plan → test → gate → build → gate → tidy → gate → review (one process, every rule set of `reviews:`) → judge → document → gate; owns the file contracts, the escalation and the tier it runs the stages in. Several stories: `factory.sh backlog` reads every story's state off the files, and `factory.sh run` without `--story` runs them in that order. `/factory-run <your words>` takes a wish: the gate tells an id from a wish (`--resolve`), `factory-backlog` writes the story with fixed questions (`reference/questions.md`: which epic, the criteria, run now), and the run follows once it is released |
 | plan | story → `.dca-factory/runs/<story>/plan.md`: elements that change, criteria, test shape per criterion (e2e for the happy path, the use case through its port, an adapter for its translation), the invariants of every domain type it changes |
 | test | plan → tests plus `.dca-factory/runs/<story>/tests.md` with the criterion-to-test table, and a unit test of its own per invariant rule the plan names, in the `gate:invariants` table `--files-skeleton` writes (the test gate's `invariants`); from contract 15 one row per `Then`/`And` of every scenario with the line that asserts it and its level (`clauses`) — a clause about what is stored is asserted through the input port, never against a stub; a text a `Then` quotes as shown stands in a test of its criterion (`tests-assert-then`; a control's name is left out) |
 | build | red tests → production code plus `.dca-factory/runs/<story>/build.md` |
 | tidy | a green build → the refactor half of red–green–refactor inside the story's footprint, plus `.dca-factory/runs/<story>/tidy.md`; changes no test and no behaviour |
-| judge | the change → `.dca-factory/runs/<story>/judge.md`: ddd, hexagonal and clean-code in one verdict, plus any perspective the profile adds (`reviews:`; the method's audit, `dca-audit`, is not one — a person runs it by hand) |
+| judge | the change → `.dca-factory/runs/<story>/judge.md`: ddd, hexagonal and clean-code in one verdict, plus a pass for each further rule set the profile names (`reviews:`; the method's audit, `dca-audit`, is no rule set — a person runs it by hand) |
 | document | the change → `.dca-factory/runs/<story>/document.md`: glossary, context map and reader documentation follow the code |
 | integrate | a merge conflict between a story's worktree and the main line → the conflicted files, both changes holding, and `.dca-factory/runs/<story>/integrate.md`; the runner commits, squashes and gates the result |
 | `factory-setup` | sets the factory up and does only what is missing: the project description (through the description skill), git, the runner, the profile lines detection finds (`factory.sh setup [--check \| --write]`). Idempotent; never touches an installed runner |
@@ -827,12 +827,12 @@ all — the file contracts and the gate are what make a run honest, not the runn
 | OpenCode | `--standalone` (a server of its own — attached to the background service, a stage would run with that process's configuration and permissions), an empty `OPENCODE_CONFIG_DIR` of the pipeline's (no user `opencode.json`, plugins or MCP servers; the login stays; a folder the person sets wins), and a permission block in `OPENCODE_CONFIG_CONTENT`: the pipeline's shell list, edits refused under the protected folders (named relative to the project — an absolute edit rule matches nothing), the linked folders as external ones it may write, the main checkout's protected folders refused by their path; `FACTORY_OPENCODE_PERMISSIONS=off` leaves the block out. Probed live on 2.0.20 | providers configured only in the user's `opencode.json` (a built-in one, or the project's own `opencode.json`, works); its usage: the last step's figures are often missing from `--format json`, so the cost read is a lower bound |
 | Codex | `--ignore-user-config` (no `~/.codex/config.toml`: its MCP servers, profiles and model stay out; the login stays) — a model then comes from `FACTORY_CODEX_ARGS`; its sandbox keeps `.agents/` read-only in every writable root, so the installed pipeline is out of reach | user skills under `~/.codex/skills`; the evidence and skill folders stay writable (the hash and the gate stand behind them) |
 
-Carriers the profile names (`carrier.<stage>`, `review.<perspective>`, `knowledge`) are therefore installed into
+Carriers the profile names (`carrier.<stage>`, the rule sets under `reviews:` with the `review` skill, `knowledge`) are therefore installed into
 the project: `setup --tool claude` puts them into `.claude/skills/` (one entry per skill, linked or copied like
 the pipeline's own, beside them), and the runner stops before the first stage when one is missing. The reviewer
-agents of `dca-craft` are not installed: a skill works in every tool, an agent only where its plugin is enabled,
-so a runner stage — and a Codex or OpenCode session — runs the review skills the profile names, and the judge says
-so; the agents are a comfort for a Claude Code session with the plugin. `FACTORY_ISOLATION=off` runs the stages
+agent of `dca-craft` is not installed: a skill works in every tool, an agent only where its plugin is enabled, so
+the runner's review — and a Codex or OpenCode session — runs the `review` skill with the rule sets the profile names;
+the agent is a comfort for a Claude Code session with the plugin. `FACTORY_ISOLATION=off` runs the stages
 with the tool's full setup instead, and says so. Measured in a small project (claude 2.1.281): the first turn of a
 stage starts at 16.2k tokens instead of 25.9k. For a local model through OpenCode and LM Studio, the runner reads
 the loaded context window and warns below `FACTORY_LOCAL_CONTEXT_MIN` (default 65536 tokens). The journal records
@@ -935,9 +935,9 @@ the project's own rules, markers, glossary and documents, which is what the gate
 that lists the API the code implements, a design system's component list; the prompt gives them as paths.
 `factory.sh setup` takes it from the method's conventions file where the method names one.
 
-A stage's *craft* — how this project writes end-user tests, how it implements, which review
-perspectives it adds — is bound in the profile too: `carrier.<stage>:` and
-`review.<perspective>:`/`reviews:`. A skill named there works in every tool; an agent only where a
+A stage's *craft* — how this project writes end-user tests, how it implements, which rule sets
+its review checks against — is bound in the profile too: `carrier.<stage>:` and `reviews:` (a
+project's own skill with rule ids is a rule set like a published one). A skill named there works in every tool; an agent only where a
 tool has agents, and a carrier this tool cannot offer falls back to the stage's own description
 with that fact in the report.
 

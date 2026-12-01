@@ -27,7 +27,7 @@ class Around(enum.Enum):
 
     PAUSE = "pause"             # the requests about other stories are worked before it
     GATE_BEFORE = "gate-before"  # its gate runs before it
-    REVIEWS = "reviews"         # the reviews run before it, one process per perspective
+    REVIEWS = "reviews"         # the review runs before it, one process
     GATE_AFTER = "gate-after"   # its gate runs once its file is written
     VERDICT = "verdict"         # the judge's verdict decides what comes after it
 
@@ -44,6 +44,6 @@ class RouteStep(Value):
 #: Why a kind runs no stage of the builder: what a person reads beside the skipped stage.
 SKIP_REASONS = {StoryKind.JOURNEY: "a journey builds nothing", StoryKind.ADOPT: "an adopted story is not built",
                 StoryKind.TASK: "a task has no criterion to test — the existing suite is its evidence"}
-#: The kinds that change the code, so the review perspectives have a change to read before the judge; an adoption
+#: The kinds that change the code, so the review has a change to read before the judge; an adoption
 #: changes nothing.
 REVIEWED_KINDS = frozenset((StoryKind.STORY, StoryKind.JOURNEY, StoryKind.TASK))

@@ -52,7 +52,7 @@ from ..files.journal_files import journal_events, journal_writer
 from ..files.kept_files import stale_red_proof
 from ..stack.commands import run as run_command
 from ..git.integration import integration_target, lost_text
-from ....application.profile.profile_rules import first_word, perspectives_of
+from ....application.profile.profile_rules import REVIEW_SKILL, first_word, rule_sets_of
 from ..tools.agents import TOOL, TOOLS, checkout_walls
 from .gate_process import GateProcess, hashing
 from ..files.guarded_files import announced_changes, guarded_set, present_files
@@ -78,11 +78,12 @@ from ..stack.mutation_runs import mutation_command, run_mutation, score_of
 from ....domain.service.stage_brief import Brief, written
 from ..files.brief_files import brief_dir, EVERY_STAGE, given_digest, write_brief, write_every_stage, write_file, write_told_everywhere
 
-#: The process the reviewers are, and the brief it is told.
+#: The one review process of a story — its unit, its journal window, its stream's name —, and the brief it is told.
 REVIEW_PROCESS = "review"
 REVIEW_BRIEF = "review.md"
 from ..files.request_files import default_by, REQUEST_JOURNAL, requests_dir
 from ..files.review_report_files import KEPT_FILE, ProjectAnchors, refused_reviews
+from ....domain.model.review_report import REVIEW_REPORT
 from ....application.requests.list_requests import target_text
 from ..files.run_readers import contradiction_in, needs_human_lines, open_decision_files, verdict_of_story
 from ....application.requests.request_queue import RequestQueue
@@ -813,7 +814,7 @@ class Run(ProfileSource):
         """What the stage the reviews run before (`Workflow.reviewed_before`) works from, named in its prompt: it
         starts in a session of its own — never the builder's —, so its input is the story's change as the one change
         set's views hold it (`story.diff`, `changed.txt`) and the review findings the gate kept of it (`reviews.md`,
-        `GATE-REVIEW-ANCHORS`) — never the reviewers' reports, whose dropped findings are not its. "" for any other
+        `GATE-REVIEW-ANCHORS`) — never the review's report, whose dropped findings are not its. "" for any other
         stage."""
         if workflow().reviewed_before(StoryKind(self.kind_of(story))) != StageName(stage):
             return ""
@@ -1017,42 +1018,41 @@ class Run(ProfileSource):
                 f"{self.brief_lines(story, stages, dry)} {READ_ONCE}")
 
     def run_reviews(self, story: str, tool: str, dry: bool) -> int:
-        """One tool process per perspective, started at once, each writing reviews/<perspective>.md in its
-        review skill's format; the gate then keeps the findings that hold in reviews.md, which tidy and the judge read."""
+        """One review process per story: the review skill with every rule set the profile names loaded beside it,
+        writing reviews/review.md in the skill's format; the gate then keeps the findings that hold in reviews.md, which
+        tidy and the judge read."""
         self.profile()
         profile = read_profile(resolve_profile(None, os.getcwd()))
-        rows = [(name, carrier) for name, carrier in perspectives_of(profile) if name]
-        if not rows:
-            return 0
-        names = [row[0] for row in rows]
+        sets = rule_sets_of(profile)
         # where this project writes its rules down beyond its documents — the factory's knowledge, never the skill's
         sources = ProjectAnchors(os.getcwd(), profile).sources()
-        carriers = dict(rows)
         folder = f"{self.runs}/{story}/reviews"
-        print(f"   reviews: {', '.join(names)} — one process each, at once; the gate keeps the findings that hold in "
-              f"{self.runs}/{story}/{KEPT_FILE}")
-        # A reviewer is told what reaches it by name (`processes: [review]`), not what every stage is told; the form of
-        # its report is its review skill's, the one the gate reads.
+        report = f"{folder}/{REVIEW_REPORT}.md"
+        against = ", ".join(sets) or "the project's written rules alone"
+        print(f"   review: {against} — one process; the gate keeps the "
+              f"findings that hold in {self.runs}/{story}/{KEPT_FILE}")
+        # The reviewer is told what reaches it by name (`processes: [review]`), not what every stage is told; the form
+        # of its report is the review skill's, the one the gate reads.
         every = f"{posix(brief_dir(self.runs, story))}/{REVIEW_BRIEF}"
         if not dry:
             write_file(every, self.cases.told_to(self, REVIEW_PROCESS).value.rstrip() + "\n")
-        prompts = {name: (f"Review the change of backlog story {story} from the {name} perspective: apply the "
-                          f"`{carriers[name]}` skill to the diff {self.evidence(story)}/story.diff, as *A review the "
-                          f"runner started* in {every} says; the skill's output format is the one the gate reads.{sources} Its "
-                          f"input beside the diff: the story and its epic (epic.md beside it), "
-                          f"{self.runs}/{story}/plan.md with its amendments.md, tests.md and build.md, and the "
-                          f"product and technical description. Your report: {folder}/{name}.md. "
-                          f"{self.where_things_are(self.tools.tool_for(f'review:{name}', tool), story, unit=f'review:{name}')}")
-                   for name in names}
+        loaded = (f"with the rule sets {', '.join(f'`{s}`' for s in sets)} loaded beside it — check the change against "
+                  f"each, a finding citing its rule as `rule:<skill>/<slug>`" if sets
+                  else "with no rule set named — check the change against the project's written rules")
+        prompt = (f"Review the change of backlog story {story}: apply the `{REVIEW_SKILL.value}` skill, {loaded}, to the "
+                  f"diff {self.evidence(story)}/story.diff, as *A review the runner started* in {every} says; the "
+                  f"skill's report format is the one the gate reads.{sources} Its input beside the diff: the story and "
+                  f"its epic (epic.md beside it), {self.runs}/{story}/plan.md with its amendments.md, tests.md and "
+                  f"build.md, and the product and technical description. Your report: {report}. "
+                  f"{self.where_things_are(self.tools.tool_for(REVIEW_PROCESS, tool), story, unit=REVIEW_PROCESS)}")
         if dry:
-            for name in names:
-                print(f"   would run (review:{name}): {prompts[name]}")
+            print(f"   would run ({REVIEW_PROCESS}): {prompt}")
             return 0
-        refused = self.may_dispatch(story, "the reviews", count=len(names))
+        refused = self.may_dispatch(story, "the review")
         if refused == "budget":
-            return self.budget_note(story, "the reviews")
+            return self.budget_note(story, "the review")
         if refused == "stages":
-            err(f"factory: --max-stages {self.max_stages} reached before the reviews of {story} ({len(names)} process(es)).")
+            err(f"factory: --max-stages {self.max_stages} reached before the review of {story}.")
             return 4
         if isinstance(refused, int):
             return refused
@@ -1061,49 +1061,36 @@ class Run(ProfileSource):
         # a repeat round reviews today's change, never last round's — and keeps nothing of last round's findings
         for old in glob.glob(f"{folder}/*.md") + glob.glob(f"{self.runs}/{story}/{KEPT_FILE}"):
             os.remove(old)
-        self.reviewers(story, tool, names, prompts)
-        again = self.sift_reviews(story)
-        if again:
-            report = f"{self.runs}/{story}/.gate-reviews.txt"
-            print(f"   reviews: {', '.join(again)} — not in the review skills' format, back to the reviewer once")
-            self.reviewers(story, tool, again, {name: prompts[name] + (
-                f" The gate refused your report as not in the review skills' format ({report}): write it again, "
-                f"in the skill's output format.") for name in again})
+        self.reviewer(story, tool, prompt)
+        if self.sift_reviews(story):
+            gate_report = f"{self.runs}/{story}/.gate-reviews.txt"
+            print("   review: not in the review skill's format, back to the reviewer once")
+            self.reviewer(story, tool, prompt + (
+                f" The gate refused your report as not in the review skill's format ({gate_report}): write it again, "
+                f"in the skill's report format."))
             self.sift_reviews(story)
         self.checkpoint()
         return 0
 
-    def reviewers(self, story: str, tool: str, names: typing.Sequence[str],
-                  prompts: typing.Mapping[str, str]) -> None:
-        """The reviewers of <names>, one tool process each, started at once and waited for."""
-        folder = f"{self.runs}/{story}/reviews"
+    def reviewer(self, story: str, tool: str, prompt: str) -> None:
+        """The review process, one tool process, waited for — one window in the journal and in the usage, `review`."""
+        report = f"{self.runs}/{story}/reviews/{REVIEW_REPORT}.md"
+        used = self.tools.tool_for(REVIEW_PROCESS, tool)
         began = time.time()
-        raws = {}
-        used = {name: self.tools.tool_for(f"review:{name}", tool) for name in names}
-        for name in names:
-            self.journal_line(story, f"{utc()}\tstage-start\treview:{name}\ttool={used[name]}"
-                                     f"{self.tools.effort_field(used[name], f'review:{name}')}\tholder={self.holder}")
-            raws[name] = f"{self.evidence(story)}/review-{name}.{utc('%H%M%S')}.out"
-        codes: typing.Dict[str, int] = {}
-        threads = [threading.Thread(target=lambda n=name: codes.__setitem__(
-                       n, self.invoke(used[n], prompts[n], raws[n], f"review:{n}", story, count=False)))
-                   for name in names]
-        for thread in threads:
-            thread.start()
-        for thread in threads:
-            thread.join()
-        self.invocations += len(names)
-        seconds = int(time.time() - began)
-        for name in names:
-            self.processes.record_usage(story, f"review:{name}", used[name], raws[name], seconds)
-            self.journal_line(story, f"{utc()}\tstage-end\treview:{name}\texit={exit_field(codes.get(name, 1))}")
-            if not os.path.isfile(f"{folder}/{name}.md"):
-                err(f"factory: the {name} reviewer left no {folder}/{name}.md — the judge runs that pass itself and says so.")
+        self.journal_line(story, f"{utc()}\tstage-start\t{REVIEW_PROCESS}\ttool={used}"
+                                 f"{self.tools.effort_field(used, REVIEW_PROCESS)}\tholder={self.holder}")
+        raw = f"{self.evidence(story)}/{REVIEW_PROCESS}.{utc('%H%M%S')}.out"
+        code = self.invoke(used, prompt, raw, REVIEW_PROCESS, story, count=False)
+        self.invocations += 1
+        self.processes.record_usage(story, REVIEW_PROCESS, used, raw, int(time.time() - began))
+        self.journal_line(story, f"{utc()}\tstage-end\t{REVIEW_PROCESS}\texit={exit_field(code)}")
+        if not os.path.isfile(report):
+            err(f"factory: the reviewer left no {report} — the judge runs its passes itself and says so.")
 
     @decides("RUN-REVIEWS-1")
     def sift_reviews(self, story: str) -> typing.List[str]:
-        """The gate keeps the review findings that hold (`GATE-REVIEW-ANCHORS`); the perspectives whose report it
-        refused as not in the review skills' format, each of which goes back to its reviewer once."""
+        """The gate keeps the review findings that hold (`GATE-REVIEW-ANCHORS`); the report it refused as not in the
+        review skill's format, which goes back to the reviewer once — empty where it refused none."""
         if not self.gates.installed():
             return []
         os.makedirs(f"{self.runs}/{story}", exist_ok=True)

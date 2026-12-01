@@ -240,8 +240,8 @@ class StatusOverview:
         for part in description:
             part["mark"] = "done" if part["present"] and not part["missing"] and not part["empty"] else "question"
         findings = self._findings()
-        # the review perspectives the profile asks for now — a view shows a story's `review:<name>` processes for
-        # these alone, never a reviewer a profile named before (an old `reviews/dca.md`, a `review:dca` in the journal)
+        # the judge's perspectives the profile asks for now — a view shows a story's older `review:<name>` processes
+        # for these alone (an old `reviews/dca.md`, a `review:dca` in the journal); the one `review` process always
         perspectives = [dict(name=name, carrier=carrier) for name, carrier in facts.perspectives(profile)]
         # an action whose request is written already says so instead of offering it twice
         mark_pending([a for row in rows for a in row["actions"]] + [a for epic in epics for a in epic["actions"]]

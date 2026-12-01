@@ -117,7 +117,7 @@ class ToolChoice:
 
     def tool_for(self, unit: str, given: str) -> str:
         """The tool one unit runs with: `--tool` when the person named one for this run (FACTORY_TOOL_EXPLICIT), else
-        the profile's `tool.<unit>` (a review `tool.review.<perspective>`, then `tool.review`), else `tool:`, else
+        the profile's `tool.<unit>` (the review `tool.review`), else `tool:`, else
         the run's tool."""
         if os.environ.get("FACTORY_TOOL_EXPLICIT") or os.environ.get("FACTORY_TOOL_CMD"):
             return given

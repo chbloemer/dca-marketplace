@@ -415,7 +415,7 @@ class Workflow(AggregateRoot[WorkflowName]):
         return min((self.target(kind, asked), named), key=route.index)
 
     def reviewed_before(self, kind: StoryKind) -> typing.Optional[StageName]:
-        """The stage the review perspectives run before, in processes of their own: the tidy stage, which takes the
+        """The stage the review runs before, in a process of its own: the tidy stage, which takes the
         minor findings of its own change, where the kind runs it; else the judge; None for a kind nobody reviews."""
         if kind not in REVIEWED_KINDS:
             return None

@@ -334,9 +334,9 @@ PROFILE_KEYS = frozenset((
 ))
 
 #: Key families: `<prefix><name>`, with an open list of names — a test command (`test.integration`), what a
-#: command covers (`covers.test`), a carrier (`carrier.build`), a perspective's reviewer (`review.ddd`), a model
-#: (`model.claude`, `model.claude.tidy`; the model check holds tool and stage).
-PROFILE_FAMILIES = ("test.", "covers.", "carrier.", "review.", "model.", "tool.", "effort.", "layer.", "refusedTypes.")
+#: command covers (`covers.test`), a carrier (`carrier.build`), a model (`model.claude`, `model.claude.tidy`; the model
+#: check holds tool and stage).
+PROFILE_FAMILIES = ("test.", "covers.", "carrier.", "model.", "tool.", "effort.", "layer.", "refusedTypes.")
 
 #: Keys an earlier contract read and this one does not, with what took their place — a profile that still declares one
 #: is told so by the contract check, never ignored without a word. A key ending in `.` names a family.
@@ -345,6 +345,8 @@ RETIRED_KEYS = {
              "test's source; delete the line",
     "title.": "since contract 50 a test's title is what the runner's report names it — the gate reads no title from "
               "the test's source; delete the line",
+    "review.": "since contract 51 one review process loads the rule sets `reviews:` names — `factory.sh update` writes "
+               "the skill this line names into `reviews:` and removes the line",
 }
 
 
