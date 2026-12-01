@@ -62,6 +62,13 @@ class StageBriefTest(unittest.TestCase):
         self.assertIn("what every gate holds a story to: `GATE-STORY`, `GATE-CONTRACT` (`--contract plan`", text)
         self.assertIn("`GATE-HAPPY-PATH` — when:", text)
 
+    def test_a_rule_told_to_a_process_beside_the_stages_reaches_no_stage(self):
+        told_to_reviewers = [r.id for r in RULES.values() if r.part is RulePart.TOLD and r.processes and not r.stages]
+        self.assertTrue(told_to_reviewers)
+        for stage in ("plan", "test", "build", "tidy", "judge", "document", "integrate"):
+            told = [t.rule for t in brief(stage).told]
+            self.assertFalse(set(told_to_reviewers) & set(told), stage)
+
     def test_a_stage_the_kind_does_not_run_or_the_workflow_lacks_has_no_brief(self):
         with self.assertRaises(ValueError):
             brief("build", StoryKind.JOURNEY)

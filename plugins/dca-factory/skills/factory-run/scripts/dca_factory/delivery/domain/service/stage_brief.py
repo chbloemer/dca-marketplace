@@ -175,7 +175,7 @@ class StageBrief(DomainService):
         """What every stage is told, for a session that works no stage — a request: every stage's frame with the told
         rules of <rules> that name no stage and no kind, then those no frame places."""
         held = {r.id: r for r in rules if r.part is RulePart.TOLD and r.in_force and r.told is not None
-                and not r.stages and not r.kinds}
+                and not r.stages and not r.kinds and not r.processes}
         placed = {r.id for r in rules if r.part is RulePart.TOLD}
         frame = self._workflow.every_stage
         parts: typing.List[str] = []
@@ -252,8 +252,9 @@ def rest_text(rule: WorkflowRule) -> StageText:
 
 
 def holds(rule: WorkflowRule, stage: StageName, kind: StoryKind) -> bool:
-    """A rule holds at <stage> for <kind> unless it names other stages or other kinds."""
-    return (not rule.stages or stage in rule.stages) and (not rule.kinds or kind in rule.kinds)
+    """A rule holds at <stage> for <kind> unless it names other stages or other kinds — or names only processes beside
+    the stages (the reviewers), which are told it on their own (`told_to`)."""
+    return (stage in rule.stages if rule.stages else not rule.processes) and (not rule.kinds or kind in rule.kinds)
 
 
 def written(brief: Brief, told: StageText, every_stage: typing.Optional[Place] = None) -> StageText:
