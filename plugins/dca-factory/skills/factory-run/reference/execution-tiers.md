@@ -31,9 +31,9 @@ tier ran.
   from a hook file, `~/.claude/factory-hooks.json` or the one `FACTORY_CLAUDE_HOOKS` names: its `hooks`
   object alone is merged into the stage's `--settings`, the rest of the person's settings stays out.
 
-**Shared stages — the default.** Plan to tidy run in one context (the "shared builder", window
-`builder`), judge and document in another (the "shared verifier", window `verifier`) — never in one: the
-judge's independence from the builder is the point of the split. The profile's `stages: separate`,
+**Shared stages — the default.** Plan to build run in one context (the "shared builder", window
+`builder`) — tidy, after the reviews, in a process of its own —, judge and document in another (the
+"shared verifier", window `verifier`) — never in one: the judge's independence from the builder is the point of the split. The profile's `stages: separate`,
 `factory.sh run --separate-stages` or `FACTORY_SHARED_BUILDER=0` / `FACTORY_SHARED_VERIFIER=0` separate
 them. `reference/shared-stages.md` says what each process carries, how a session marks its window and
 what to check after the end mark — read it before running either in a session. Say in the report which

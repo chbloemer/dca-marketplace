@@ -182,8 +182,6 @@ class Run(ProfileSource):
         self.worker = worker or f"runner:{socket.gethostname() or 'host'}:{os.getpid()}"
         self.suites_key = secrets.token_hex(16)
         self.invocations = 0
-        #: the builder's session per story, as (tool, id), for the stage the reviews ran before (WP-235)
-        self.sessions: typing.Dict[str, typing.Tuple[str, str]] = {}
         self.gate_first = False
         self.max_stages = options.max_stages
         self.story_budget = options.story_budget
@@ -542,12 +540,12 @@ class Run(ProfileSource):
         return list(dict.fromkeys(f for f in found if not at_or_below(f, inside)))
 
     def invoke(self, tool: str, prompt: str, raw: str, stage: str, story: typing.Optional[str],
-               count: bool = True, session: str = "") -> int:
-        """One stage's tool process (`ToolProcesses.invoke`), counted against `--max-stages` where `count`; it
-        continues <session> where one is named."""
+               count: bool = True) -> int:
+        """One stage's tool process (`ToolProcesses.invoke`), a session of its own, counted against `--max-stages`
+        where `count`."""
         if count:
             self.invocations += 1
-        return self.processes.invoke(tool, prompt, raw, stage, story, session)
+        return self.processes.invoke(tool, prompt, raw, stage, story)
 
     # --- what the files say --------------------------------------------------------------------------------
     def verdict_of(self, story: str) -> str:
@@ -810,12 +808,25 @@ class Run(ProfileSource):
                 f"account is not yours to continue. The working tree is as that attempt left it; the round record "
                 f"names what it changed, and part of it may be right.")
 
+    def reviewed_change(self, story: str, stage: str) -> str:
+        """What the stage the reviews run before (`Workflow.reviewed_before`) works from, named in its prompt: it
+        starts in a session of its own — never the builder's —, so its input is the story's change as the one change
+        set's views hold it (`story.diff`, `changed.txt`) and the reviewers' reports of it. "" for any other stage."""
+        if workflow().reviewed_before(StoryKind(self.kind_of(story))) != StageName(stage):
+            return ""
+        evidence = self.evidence(story)
+        reports = sorted(posix(path) for path in glob.glob(f"{self.runs}/{story}/reviews/*.md"))
+        return (f" You start in a session of your own, without the builder's: your input is the story's change — "
+                f"{evidence}/story.diff, its files in {evidence}/changed.txt — and the reviewers' reports of it, "
+                f"{', '.join(reports) if reports else f'none under {self.runs}/{story}/reviews/'}.")
+
     def prompt_for(self, stage: str, story: str, dry: bool = False) -> str:
         fresh = self.fresh_sentence(story, [stage], dry)
+        reviewed = self.reviewed_change(story, stage)
         if fresh is not None:
             guard = self.guard_sentence() if stage in stage_named() and stage_named()[stage].guarded else ""
             return (f"{self.opening(stage, story, dry)}{self.worktree_sentence()} "
-                    f"{self.where_things_are(self.tool_in_flight, story, unit=stage)}{guard}{fresh}")
+                    f"{self.where_things_are(self.tool_in_flight, story, unit=stage)}{guard}{reviewed}{fresh}")
         repeat = ""
         if os.path.isfile(f"{self.runs}/{story}/.gate-{stage}.txt"):
             repeat = f" The gate refused this stage before: {self.runs}/{story}/.gate-{stage}.txt."
@@ -830,7 +841,7 @@ class Run(ProfileSource):
             repeat = f" This is a repeat round; the previous verdict: {self.runs}/{story}/.judge-previous.md."
         guard = self.guard_sentence() if stage in stage_named() and stage_named()[stage].guarded else ""
         return (f"{self.opening(stage, story, dry)}{self.worktree_sentence()} "
-                f"{self.where_things_are(self.tool_in_flight, story, unit=stage)}{guard}{repeat}")
+                f"{self.where_things_are(self.tool_in_flight, story, unit=stage)}{guard}{reviewed}{repeat}")
 
     def integrate_prompt(self, story: str, conflicts: str, lost: typing.Optional[Lost] = None) -> str:
         if lost:
@@ -936,12 +947,6 @@ class Run(ProfileSource):
         began = time.time()
         invoked = self.owned_invoke(story, window, lambda: self.invoke(tool, prompt, raw, window, story))
         self.processes.record_usage(story, window, tool, raw, int(time.time() - began))
-        if window == "builder":
-            session = self.processes.session_of(raw) if invoked == 0 else ""
-            if session:
-                self.sessions[story] = (tool, session)
-            else:
-                self.sessions.pop(story, None)
         self.journal_line(story, f"{utc()}\tstage-end\t{window}\texit={exit_field(invoked)}")
         # What the window changed is recorded however it ended: a file a stage made before the tool failed or a signal
         # stopped it is the story's all the same, and only `stages-made.txt` takes an untracked file into its commit.
@@ -1149,21 +1154,8 @@ class Run(ProfileSource):
             finally:
                 sys.stdout, sys.stderr = saved
 
-    def continue_builder(self, story: str, tool: str, stage: str) -> int:
-        """<stage> in the builder's own session, resumed with the stage's prompt, where this run's builder named one and
-        the stage's tool can continue it (`ToolProcesses.resumes`) — it keeps its context and its cache; else in a
-        process of its own. As `run_one` ends."""
-        used = self.tools.tool_for(stage, tool)
-        kept = self.sessions.pop(story, None)
-        session = kept[1] if kept and kept[0] == used and self.processes.resumes(used) else ""
-        how = "the builder's session resumed" if session else (
-            "fresh context — the tool cannot resume the builder's session" if kept else "fresh context")
-        print(f"── stage {stage}  (tool: {used}, {how})")
-        self.tool_in_flight = used
-        return self.run_one(story, tool, stage, session)
-
-    def run_one(self, story: str, tool: str, stage: str, session: str = "") -> int:
-        """One stage in a process of its own — or continuing <session>; 0 when it ran and its file stands, else the
+    def run_one(self, story: str, tool: str, stage: str) -> int:
+        """One stage in a process of its own, a new session of its tool; 0 when it ran and its file stands, else the
         run's exit code."""
         self.checkpoint()
         if not self.renew():
@@ -1204,12 +1196,11 @@ class Run(ProfileSource):
             print(f"factory: model.{tool}.{stage}: {requested} — {note}")
         self.gates.owned("start", stage, story)
         self.journal_line(story, f"{stage_started}\tstage-start\t{stage}\ttool={tool}{model_fields}"
-                                 f"{self.tools.effort_field(tool, stage)}" + (f"\tresumed={session}" if session else "")
-                                 + f"\tholder={self.holder}")
+                                 f"{self.tools.effort_field(tool, stage)}\tholder={self.holder}")
         raw = f"{evidence}/{stage}.{utc('%H%M%S')}.out"
         began = time.time()
         invoked = self.owned_invoke(story, stage, lambda: self.invoke(tool, self.prompt_for(stage, story), raw, stage,
-                                                                       story, session=session))
+                                                                       story))
         self.processes.record_usage(story, stage, tool, raw, int(time.time() - began))
         # recorded however the stage ended, as a shared window's: the files it made reach the story's commit
         self.gates.observe(story, Edge.END, stage)

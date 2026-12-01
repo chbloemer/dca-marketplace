@@ -161,9 +161,10 @@ class RunStoryUseCase(RunStoryInputPort):
             if dry:
                 self._steps.dry(story, stage)
             else:
-                # The stage the reviews ran before goes on in the builder's own session (WP-235): it keeps its context.
-                continues = Window.BUILDER in command.shared and self._window(step.stage) is Window.BUILDER
-                ran_stage = self._steps.continued(story, stage) if continues else self._steps.stage(story, stage)
+                # Every stage outside a shared window runs in a process of its own — the one the reviews ran before
+                # too, shared builder or not: it works from the story's change and the reviews, never from the
+                # builder's context (WP-243 #48).
+                ran_stage = self._steps.stage(story, stage)
                 if ran_stage is not RunOutcome.RAN_THROUGH:
                     return ran_stage
                 after = self._after_stage(story, kind, step.stage)
@@ -504,11 +505,6 @@ class RunStoryUseCase(RunStoryInputPort):
     def _runs(kind: StoryKind, stage: StageName) -> bool:
         found = workflow().stage(stage)
         return found is not None and kind in found.kinds
-
-    @staticmethod
-    def _window(stage: StageName) -> typing.Optional[Window]:
-        found = workflow().stage(stage)
-        return found.window if found is not None else None
 
     @staticmethod
     def _traits(stage: str) -> typing.FrozenSet[Trait]:

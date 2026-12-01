@@ -1,6 +1,7 @@
 """One reader per tool (WP-95): every tool's recorded stream read for its usage, its parts, its denials and its
 `follow` lines through the same common events — and the names of the tools taken from the records alone."""
 
+import inspect
 import os
 import unittest
 
@@ -8,6 +9,7 @@ import support  # noqa: F401 — puts the package on the path
 from dca_factory.delivery.adapter.incoming.cli import cli_command as cli
 from dca_factory.delivery.adapter.outgoing.tools import streams
 from dca_factory.delivery.adapter.outgoing.tools import agents
+from dca_factory.delivery.adapter.outgoing.tools import tool_processes
 from dca_factory.delivery.adapter.outgoing.stack import commands
 from dca_factory.delivery.domain.service import profile_checks
 from dca_factory.sharedkernel.adapter.outgoing.profile import profile_files as profiles
@@ -133,8 +135,8 @@ class NamesFromTheRecords(unittest.TestCase):
 
 
 class Sessions(unittest.TestCase):
-    """A stage continues the builder's session where the tool can (WP-235): the id from the stream, the words that
-    resume it from the record."""
+    """Every stage starts a session of its own, for every tool (WP-243 #48); the session a stream names is read only
+    for a journal a runner wrote while it resumed the builder's session for tidy (`stage_usage_lines`)."""
 
     def test_each_recorded_stream_names_its_session_by_the_records_key(self):
         keys = [tool.session_key for tool in agents.TOOLS]
@@ -143,14 +145,12 @@ class Sessions(unittest.TestCase):
                               ("opencode-recorded.jsonl", "ses_ed36aa86affeE4tMmCXtqRatuR")):
             self.assertEqual(streams.stream_session(stream(name), keys), session, name)
 
-    def test_the_resume_words_follow_the_subcommand_and_a_tool_without_them_starts_fresh(self):
-        claude = agents.tool_command(agents.TOOL["claude"], session="s-1")[1]
-        self.assertEqual(claude[:3], ["claude", "--resume", "s-1"])
-        opencode = agents.tool_command(agents.TOOL["opencode"], session="s-1")[1]
-        self.assertEqual(opencode[:4], ["opencode", "run", "--session", "s-1"])
-        codex = agents.tool_command(agents.TOOL["codex"], session="s-1")[1]
-        self.assertNotIn("s-1", codex)
-        self.assertNotIn("--resume", agents.tool_command(agents.TOOL["claude"])[1])
+    def test_no_tool_command_continues_a_session(self):
+        for tool in agents.TOOLS:
+            argv = agents.tool_command(tool)[1]
+            self.assertFalse({"--resume", "--continue", "--session", "resume"} & set(argv), (tool.name, argv))
+        self.assertNotIn("session", inspect.signature(agents.tool_command).parameters)
+        self.assertNotIn("session", inspect.signature(tool_processes.ToolProcesses.invoke).parameters)
 
 
 if __name__ == "__main__":

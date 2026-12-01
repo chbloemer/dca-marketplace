@@ -12,7 +12,6 @@ import typing
 
 from ..files.journal_files import journal_path
 from ..files.stream_records import freeze_stream
-from ..files.usage_files import stage_usage_lines
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .....sharedkernel.adapter.outgoing.profile.profile_files import place
@@ -21,7 +20,7 @@ from .....sharedkernel.adapter.outgoing.platform.processes import (DEVNULL, Proc
                                                                     child_environment, spawnable, start, stop_tree)
 from .agents import TOOL, tool_command
 from ....domain.model.reach import Reach, VariableName
-from .streams import stream_limit, stream_session, usage_lines
+from .streams import stream_limit, usage_lines
 from .tool_choice import seconds_of, ToolChoice
 from ....application.shared.run_stop import SIGNAL_EXITS, Stopped  # noqa: F401 — raised by the processes, caught by the runner
 
@@ -94,15 +93,14 @@ class ToolProcesses:
         flags, note = self._choice.model_choice(tool, model_stage)
         print(f"   model: {flags}{note}")
 
-    def invoke(self, tool: str, prompt: str, raw: str, stage: str, story: typing.Optional[str],
-               session: str = "") -> int:
+    def invoke(self, tool: str, prompt: str, raw: str, stage: str, story: typing.Optional[str]) -> int:
         """One stage's tool process; its output kept in <raw>, where the tool also says what the stage cost. A process
         that ran into the tool's usage limit is kept beside it (`<raw>` with `-limit<n>` before `.out`, its usage
         journaled), the runner waits for the reset and the same stage runs again — no round counted, no story set
         aside (#161)."""
         attempt = 0
         while True:
-            code = self.invoke_once(tool, prompt, raw, stage, story, session)
+            code = self.invoke_once(tool, prompt, raw, stage, story)
             fmt = self._choice.usage_format(tool)
             limited = stream_limit(raw, None if fmt == "none" else fmt) if raw != os.devnull else None
             if not limited:
@@ -143,9 +141,8 @@ class ToolProcesses:
         print(f"factory: the usage limit reset — {stage} runs again.")
         return True
 
-    def invoke_once(self, tool: str, prompt: str, raw: str, stage: str, story: typing.Optional[str],
-                    session: str = "") -> int:
-        """One tool process, as `invoke` starts it — continuing <session> where one is named (`resumes`)."""
+    def invoke_once(self, tool: str, prompt: str, raw: str, stage: str, story: typing.Optional[str]) -> int:
+        """One tool process, as `invoke` starts it — a new session of the tool, never one continued."""
         host, choice = self._host, self._choice
         flags, _note = choice.model_choice(tool, stage)
         command = os.environ.get("FACTORY_TOOL_CMD")
@@ -158,8 +155,7 @@ class ToolProcesses:
         env.update(FACTORY_WORKER=host.worker, FACTORY_STAGE=stage or "", FACTORY_STORY=story or "",
                    FACTORY_REQUEST=host.request_in_flight)
         if command:
-            env.update(FACTORY_PROMPT=prompt, FACTORY_RUNS=host.runs, FACTORY_MODEL=choice.model_key(tool, stage),
-                       FACTORY_RESUME=session)
+            env.update(FACTORY_PROMPT=prompt, FACTORY_RUNS=host.runs, FACTORY_MODEL=choice.model_key(tool, stage))
             code = self.tool_process(["sh", "-c", command], env, raw, stdin=None, stage=stage)
             if raw != os.devnull and not os.environ.get("FACTORY_USAGE_FORMAT"):
                 with contextlib.suppress(OSError):
@@ -177,23 +173,9 @@ class ToolProcesses:
                                        effort=level,
                                        offline=allowed.offline, web=allowed.researches,
                                        guarded=host.guarded_walls(story) if hasattr(host, "guarded_walls") else [],
-                                       session=session,
                                        walled=host.checkout_walls() if hasattr(host, "checkout_walls") else [])
         env.update(variables)
         return self.tool_process(spawnable(argv + [prompt]), env, raw, stdin=DEVNULL, stage=stage)
-
-    @staticmethod
-    def resumes(tool: str) -> bool:
-        """Whether a stage can continue a session of <tool>: its record names how (`Tool.resume`); a command that
-        stands in for the tool (FACTORY_TOOL_CMD) where FACTORY_TOOL_RESUMES=on says it reads FACTORY_RESUME."""
-        if os.environ.get("FACTORY_TOOL_CMD"):
-            return os.environ.get("FACTORY_TOOL_RESUMES", "") == "on"
-        return tool in TOOL and bool(TOOL[tool].resume)
-
-    @staticmethod
-    def session_of(raw: str) -> str:
-        """The session one process's output names, by any tool record's `session_key`; "" where none."""
-        return stream_session(raw, [record.session_key for record in TOOL.values()])
 
     def tool_process(self, argv: typing.List[str], env: typing.Mapping[str, str], raw: str,
                      stdin: typing.Optional[int], stage: str) -> int:
@@ -231,16 +213,8 @@ class ToolProcesses:
             fields += f"\tseconds={seconds}"
         if fmt != "none" and len(lines) > 1:
             print("\n".join(lines[1:]))
-        session = self.session_of(raw) if os.path.isfile(raw) else ""
-        if session:
-            fields += f"\tsession_id={session}"
+        # every process is a session of its own, so what it reports is its stage's alone
         line = f"{utc()}\tusage\t{stage}\ttool={tool}" + (f"\trequest={request}" if request else "") + f"\t{fields}"
-        if story and fields != "unknown":
-            # a resumed stage's usage starts where the stage starts, not where its session started (WP-243 #43)
-            journal = journal_path(place("runs"), story)
-            with contextlib.suppress(OSError, GateError):
-                earlier = read_text(journal).splitlines() if os.path.isfile(journal) else []
-                line = stage_usage_lines(os.path.dirname(journal), earlier + [line])[-1]
         self._host.journal_line(story, line)
         # what only the stream says — a shared window's parts, the denied calls — goes into the journal now (WP-150)
         if story and os.path.isfile(raw):

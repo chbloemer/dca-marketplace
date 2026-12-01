@@ -14,6 +14,6 @@ goes.fail: again
 
 # RUN-WINDOW-1
 
-**When:** the builder stages (plan to build) run shared — tidy follows the reviews in the builder's session, resumed where the tool can
+**When:** the builder stages (plan to build) run shared — tidy follows the reviews in a session of its own, from the story's change and the reviews
 
 **Why:** one process carries what one mind would, and the runner checks what it claims

@@ -55,7 +55,9 @@ def usage_reader(line_or_fields: typing.Union[str, typing.Mapping[str, str]]) ->
     return int(word) if word.isdigit() else 1
 
 
-#: The mark of a usage line whose figures are its stage's own share of a resumed session (`stage_usage_lines`).
+#: The mark of a usage line whose figures are its stage's own share of a resumed session (`stage_usage_lines`) —
+#: written by a runner that resumed the builder's session for tidy; the runner starts every stage in a session of its
+#: own now.
 STAGE_SHARE = "share=stage"
 
 
@@ -74,6 +76,8 @@ def _process_session(evidence: str, stage: str, ordinal: int) -> str:
 def stage_usage_lines(evidence: str, lines: typing.List[str]) -> typing.List[str]:
     """The journal's lines with every usage line of a resumed stage turned into the stage's own share (WP-243 #43).
 
+    Only a journal a runner wrote while it resumed the builder's session for tidy has such a line; the runner starts
+    every stage in a session of its own now (WP-243 #48), and a journal without `resumed=` is returned as it is.
     A usage window is the stage's, not the session's: a stage that resumed a session (`resumed=<id>` on its
     stage-start) began where the earlier stages of that session ended. Where its tool reports the whole session
     (`reports_session`), its share is the session-log entries after its start where the log is on this machine, else

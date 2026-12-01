@@ -39,8 +39,10 @@ The refactor step the build stage skips, taken with every test green and without
 
 Read what every stage is told first (its file: in the prompt).
 
-Input, nothing else: the story, `plan.md` with its `amendments.md`, `build.md`, the reviewers' `reviews/<perspective>.md`, and the green code the build left — the files
-`.dca-factory/evidence/<story>/changed.txt` lists. Every file you change is a row under `## Moves` — the gate writes the rows' first column from what you changed.
+Input, nothing else — you start in a session of your own, without the earlier stages' context: the story, `plan.md`
+with its `amendments.md`, `build.md`, the story's change `.dca-factory/evidence/<story>/story.diff` with the files it
+touches (`changed.txt` beside it), the reviewers' `reviews/<perspective>.md`, and the green code those files hold.
+Every file you change is a row under `## Moves` — the gate writes the rows' first column from what you changed.
 Output: the tidied code and `.dca-factory/runs/<story>/tidy.md`.
 
 The refactor half of red–green–refactor: the only stage that improves code no criterion asks for — and it may not

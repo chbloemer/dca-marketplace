@@ -2,7 +2,8 @@
 stages of that session ended. Its usage equals the session's usage minus the earlier stage's — read from the session
 log after the stage's start where the log is here, else as the difference; the cost always as the difference. An old
 journal line, written with the session's figures, is corrected on reading; a line the runner wrote as the stage's
-share is counted once."""
+share is counted once. Such lines stand only in journals a runner wrote while it resumed the builder's session for
+tidy; every stage starts a session of its own now (WP-243 #48), and those journals are still read."""
 
 import json
 import os

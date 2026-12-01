@@ -2046,10 +2046,14 @@ def verify_runner(runner, verbose=False):
               len([f for f in kept if f.startswith("gate-")]) >= 4)
 
     # 1b'. --shared-builder: plan to build in one process, gated by it and re-checked by the runner; the reviews read
-    # the built change, then tidy continues the builder's session where the tool can resume it (WP-235). The stand-in
-    # names its session as Claude's stream does and keeps the session it was asked to continue.
+    # the built change, then tidy runs in a session of its own from the change and the reviews — never the builder's
+    # session resumed (WP-243 #48). The stand-in names its session as Claude's stream does, keeps tidy's prompt and the
+    # variables it was started with outside the project, and its tidy changes one file, as a tidy that moved something.
     builder_cmd = ('printf \'{"type":"system","subtype":"init","session_id":"s-%s"}\\n\' "$FACTORY_STAGE"; '
-                   'if [ -n "${FACTORY_RESUME:-}" ]; then echo "$FACTORY_STAGE $FACTORY_RESUME" >> resumed.txt; fi; '
+                   'if [ "$FACTORY_STAGE" = tidy ]; then '
+                   'printf "%s" "$FACTORY_PROMPT" > "$FIXTURE_KEPT/tidy-prompt.txt"; '
+                   'env | grep -E "^FACTORY_[A-Z_]*(RESUME|SESSION)" > "$FIXTURE_KEPT/tidy-env.txt"; '
+                   'printf "tidied\\n" > tidied.txt; fi; '
                    'if [ "$FACTORY_STAGE" = builder ]; then for s in plan test build; do '
                    'FACTORY_STAGE=$s sh -c "$FIXTURE_STAND_IN"; '
                    'if [ "$s" = test ] && [ -z "${FIXTURE_SKIP_TEST_GATE:-}" ]; then '
@@ -2059,9 +2063,9 @@ def verify_runner(runner, verbose=False):
                    'if [ -n "${FIXTURE_TOUCH:-}" ]; then printf "changed after the gate\\n" > after-the-gate.txt; fi; fi; done; '
                    'else sh -c "$FIXTURE_STAND_IN"; fi')
     for _ in one_shard():
-        def shared_run(skip_test_gate=False, dry=False, resumes=False, build_gate=False, touch=False, repository=False,
-                       **project):
-            with tmpdir() as root:
+        def shared_run(skip_test_gate=False, dry=False, build_gate=False, touch=False, repository=False,
+                       separate=False, **project):
+            with tmpdir() as root, tmpdir() as kept_dir:
                 build_project(root, **project)
                 copy_scripts(runner, root)
                 if repository:
@@ -2077,17 +2081,16 @@ def verify_runner(runner, verbose=False):
                     handle.write(" ".join(re.sub(r"[./#]", "", s) for s in both_green) + "\n")
                 env = {"FACTORY_TOOL_CMD": builder_cmd, "FIXTURE_STAND_IN": stand_in,
                        "FIXTURE_TESTS": shell_path(tests_path), "FIXTURE_PY": shell_path(sys.executable),
-                       "FIXTURE_GREEN": shell_path(os.path.join(root, "greens.txt"))}
+                       "FIXTURE_GREEN": shell_path(os.path.join(root, "greens.txt")),
+                       "FIXTURE_KEPT": shell_path(kept_dir)}
                 if skip_test_gate:
                     env["FIXTURE_SKIP_TEST_GATE"] = "1"
-                if resumes:
-                    env["FACTORY_TOOL_RESUMES"] = "on"
                 if build_gate:
                     env["FIXTURE_BUILD_GATE"] = "1"
                 if touch:
                     env["FIXTURE_TOUCH"] = "1"
-                args = ["run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in", "--shared-builder"] \
-                    + (["--dry-run"] if dry else [])
+                args = ["run", "--story", "STORY-1", "--from", "plan", "--tool", "stand-in",
+                        "--separate-stages" if separate else "--shared-builder"] + (["--dry-run"] if dry else [])
                 code, output = run_runner(runner, root, *args, env=env)
                 journal = live_journal(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "journal.tsv"))
                 starts = [l.split("\t")[2] for l in open(journal, encoding="utf-8").read().splitlines()
@@ -2096,7 +2099,8 @@ def verify_runner(runner, verbose=False):
                 events = [l.split("\t") for l in lines(journal)]
                 extras = {"calls": lines(os.path.join(root, "build", "runner-calls.log")),
                           "suites": lines(os.path.join(root, ".dca-factory", "evidence", "STORY-1", "suites.tsv")),
-                          "resumed": lines(os.path.join(root, "resumed.txt")),
+                          "tidy_prompt": "\n".join(lines(os.path.join(kept_dir, "tidy-prompt.txt"))),
+                          "tidy_env": lines(os.path.join(kept_dir, "tidy-env.txt")),
                           "order": [e[2] for e in events if len(e) > 2 and e[1] == "stage-start"],
                           "tidy": [l for l in lines(journal) if "\tstage-start\ttidy\t" in l],
                           "journal": lines(journal)}
@@ -2115,20 +2119,22 @@ def verify_runner(runner, verbose=False):
               "none after tidy",
               len([o for o in order if o.startswith("review:")]) == 3 and "tidy" in order
               and not any(o.startswith("review:") for o in order[order.index("tidy"):]), order)
-        check("shared builder: a stand-in that cannot resume runs tidy fresh — the runner names why, no session passed",
-              "── stage tidy  (tool: stand-in, fresh context — the tool cannot resume the builder's session)" in output
-              and extras["resumed"] == [] and bool(extras["tidy"]) and "\tresumed=" not in extras["tidy"][0],
-              ([l for l in output.splitlines() if l.startswith("── stage tidy")], extras["resumed"], extras["tidy"]))
+        shared_tidy = extras["tidy_prompt"]
+        check("shared builder: tidy starts a session of its own, never the builder's resumed — no session handed to "
+              "the tool, none journaled",
+              "── stage tidy  (tool: stand-in, fresh context)" in output and extras["tidy_env"] == []
+              and bool(extras["tidy"]) and "\tresumed=" not in extras["tidy"][0],
+              ([l for l in output.splitlines() if l.startswith("── stage tidy")], extras["tidy_env"], extras["tidy"]))
+        reviewed = [f".dca-factory/runs/STORY-1/reviews/{name}.md" for name in ("clean-code", "ddd", "hexagonal")]
+        check("shared builder: tidy's prompt names its input — the story's change (story.diff, changed.txt) and every "
+              "reviewer's report —, as nothing of the builder's context reaches it",
+              ".dca-factory/evidence/STORY-1/story.diff" in shared_tidy
+              and ".dca-factory/evidence/STORY-1/changed.txt" in shared_tidy
+              and all(path in shared_tidy for path in reviewed) and "without the builder's" in shared_tidy,
+              shared_tidy[-700:])
         check("shared builder: the runner re-checks the build gate itself, and tidy's gate runs after tidy",
               "── gate build  (re-checked by the runner)" in output and "── gate tidy" in output,
               [l for l in output.splitlines() if l.startswith("── gate")])
-        code, output, starts, delivered, extras = shared_run(resumes=True)
-        check("shared builder: a tool that resumes continues the builder's own session for tidy — the session its "
-              "stream named, journaled as `resumed=`, delivered",
-              code == 0 and delivered and extras["resumed"] == ["tidy s-builder"]
-              and "── stage tidy  (tool: stand-in, the builder's session resumed)" in output
-              and bool(extras["tidy"]) and "\tresumed=s-builder" in extras["tidy"][0],
-              (code, extras["resumed"], extras["tidy"], [l for l in output.splitlines() if l.startswith("── stage")]))
         # WP-79 A3: the runner's gates record their passing suite runs, and a gate on a recorded tree runs none. The
         # stand-in's own test gate (2 calls, one per command), the build re-check (2) and tidy's own gate after the
         # tidy stage changed the tree (2) are the only calls — the reviews between them run no suite.
@@ -2137,6 +2143,19 @@ def verify_runner(runner, verbose=False):
               len(extras["calls"]) == 6 and "recorded at" in output and len(extras["suites"]) >= 2,
               f"calls {extras['calls']}; suites {len(extras['suites'])} row(s); "
               f"{[l for l in output.splitlines() if 'recorded at' in l][:2]}")
+        code, output, starts, delivered, extras = shared_run(separate=True)
+        input_sentence = lambda prompt: (re.findall(r" You start in a session of your own.*?\.md\.", prompt) or [""])[0]
+        check("separate stages: tidy runs as with the shared builder — a session of its own after the reviews, its "
+              "prompt the same input sentence",
+              code == 0 and delivered and "── stage tidy  (tool: stand-in, fresh context)" in output
+              and extras["tidy_env"] == [] and bool(extras["tidy"]) and "\tresumed=" not in extras["tidy"][0]
+              and [o for o in extras["order"] if o.startswith("review:")]
+              and extras["order"].index("tidy")
+              > max(i for i, o in enumerate(extras["order"]) if o.startswith("review:"))
+              and input_sentence(shared_tidy) != ""
+              and input_sentence(extras["tidy_prompt"]) == input_sentence(shared_tidy),
+              (code, delivered, extras["order"], extras["tidy_env"], input_sentence(extras["tidy_prompt"]),
+               input_sentence(shared_tidy)))
         # WP-243 #2: a verdict is kept with the digest of what it judged — the session's own build gate passed on the
         # tree it left, so the runner's re-check takes that pass and judges nothing twice; a file changed after it is a
         # changed input, judged again

@@ -258,9 +258,6 @@ class RunnerStages(StoryRunJournal, StageSteps):
         self._announce(stage)
         return outcome_of(self._run.run_one(story, self._tool, stage))
 
-    def continued(self, story: str, stage: str) -> RunOutcome:
-        return outcome_of(self._run.continue_builder(story, self._tool, stage))
-
     def dry(self, story: str, stage: str) -> None:
         tool = self._announce(stage)
         self._run.processes.dry_lines(tool, self._run.prompt_for(stage, story, dry=True), stage)

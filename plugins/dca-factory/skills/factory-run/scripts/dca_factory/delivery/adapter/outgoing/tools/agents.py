@@ -51,10 +51,8 @@ class Tool(typing.NamedTuple):
     credentials: typing.Tuple[str, ...] = ()  #: the variables it signs in with — kept for a run that gets no other
                               #: secret (a story whose text came from outside), or the tool could not start
     session_key: str = ""     #: the field of its stream that names the session (`stream_session`)
-    resume: typing.Tuple[str, ...] = ()  #: the words that continue a session, `{session}` its id, put after the
-                              #: command's subcommand; () — the tool cannot be resumed and a stage runs fresh
-    reports_session: bool = False  #: a resumed process's reported usage counts the whole session from its start, not
-                              #: the process alone — the stage's share is then the difference (`stage_usage_lines`)
+    reports_session: bool = False  #: a process that continued a session reports usage for the whole session — read
+                              #: in a journal of a runner that resumed tidy (`stage_usage_lines`); none does now
 
 
 def codex_profile() -> typing.Tuple[str, ...]:
@@ -82,7 +80,7 @@ TOOLS = (
          add_dirs="all", deny=True, allow_list=True, effort=("--effort", "{level}"), default_model="opus",
          plugins=True, plugin_home=".claude/plugins",
          credentials=("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"),
-         session_key="session_id", resume=("--resume", "{session}"), reports_session=True),
+         session_key="session_id", reports_session=True),
     # The user's config.toml (MCP servers, profiles, a model) stays out; the login does not. stdin is closed by the
     # runner: `codex exec` also reads a prompt from stdin, and an unattended run has none.
     Tool("codex", ("codex", "exec", "--json", *codex_profile()),
@@ -92,8 +90,6 @@ TOOLS = (
          online=("-c", "permissions.factory.network.enabled=true"),
          offline=("-c", "permissions.factory.network.enabled=false"),
          credentials=("OPENAI_API_KEY", "CODEX_API_KEY"),
-         # `codex exec resume <id>` exists but takes no --add-dir (probed 0.153): a worktree's linked folders would
-         # not be writable, so a stage runs fresh
          session_key="thread_id"),
     # `opencode run` otherwise attaches to a background service started with another configuration: the permission
     # block, the isolation and the model would be that process's. A config folder of its own keeps the person's
@@ -103,7 +99,7 @@ TOOLS = (
          usage="opencode-json", skills=".opencode/skills", model_flag="-m", args_env="FACTORY_OPENCODE_ARGS",
          add_dirs="permission", permission_env="OPENCODE_CONFIG_CONTENT",
          credentials=("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY"),
-         session_key="sessionID", resume=("--session", "{session}")),        # `opencode run --session` (probed 2.3.2)
+         session_key="sessionID"),
 )
 
 
@@ -296,13 +292,12 @@ def tool_command(tool: Tool, model: str = "", writable: typing.Sequence[str] = (
                  protected: typing.Sequence[str] = (), allowed: str = "",
                  effort: str = "", offline: bool = False,
                  web: bool = False, guarded: typing.Sequence[str] = (),
-                 session: str = "", walled: typing.Sequence[str] = ()) -> typing.Tuple[typing.Dict[str, str], typing.List[str]]:
+                 walled: typing.Sequence[str] = ()) -> typing.Tuple[typing.Dict[str, str], typing.List[str]]:
     """What starts one stage with this tool: the variables it is started with and its arguments, the prompt not
     among them — the caller appends it. `offline`: a request's run, which gets no network; `web`: one that researches
     the web, a discovery's, which gets the tools for it (WP-184); `guarded`: the files and globs that judge a stage,
-    absolute, refused to every editing tool as the protected folders are; `session`: the session it continues, where
-    the tool can (`Tool.resume`); `walled`: the main checkout outside the stage's own (`checkout_walls`), refused to
-    every editing tool — a tool whose sandbox already confines writes to its working folders (codex) needs none."""
+    absolute, refused to every editing tool as the protected folders are; `walled`: the main checkout outside the
+    stage's own (`checkout_walls`), refused to every editing tool — a tool whose sandbox already confines writes to its working folders (codex) needs none."""
     # a variable the person set is theirs and wins — a config folder that carries their local providers, say
     env = {name: value.replace("{empty}", empty_folder()) for name, value in tool.isolation_env
            if os.environ.get("FACTORY_ISOLATION", "on") != "off" and not os.environ.get(name)}
@@ -313,9 +308,6 @@ def tool_command(tool: Tool, model: str = "", writable: typing.Sequence[str] = (
                                      walled=walled)
         env[tool.permission_env] = block
     argv = list(tool.command) + list(tool.offline if offline else tool.online)
-    if session and tool.resume:
-        at = len(tool.help) - 1                      # after the binary and its subcommand
-        argv[at:at] = [word.replace("{session}", session) for word in tool.resume]
     if tool.allow_list:
         argv += ["--allowed-tools", f"Read,Write,Edit,Glob,Grep,Skill,{WEB_TOOLS + ',' if web else ''}{allowed}"]
     if tool.add_dirs in ("all", "writable"):
