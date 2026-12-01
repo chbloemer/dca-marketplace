@@ -48,7 +48,6 @@ Output: the test sources and `.dca-factory/runs/<story>/tests.md`. **No** produc
 
 ## Do
 
-<!-- rule: STAGE-TEST-1 -->
 <!-- rule: STAGE-TEST-2 -->
 <!-- rule: STAGE-TEST-2A -->
 <!-- rule: STAGE-TEST-2B -->
@@ -132,8 +131,5 @@ Ask nobody.
 
 ## Do not
 
-<!-- rule: STAGE-TEST-NOT1 -->
 <!-- rule: STAGE-TEST-NOT2 -->
-<!-- rule: STAGE-TEST-NOT3 -->
 <!-- rule: STAGE-TEST-NOT4 -->
-<!-- rule: STAGE-TEST-NOT5 -->

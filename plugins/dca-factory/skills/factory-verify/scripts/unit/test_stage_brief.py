@@ -12,7 +12,7 @@ from dca_factory.delivery.adapter.incoming.cli.brief_view import brief_model, ma
 from dca_factory.delivery.domain.model.jump import RuleId
 from dca_factory.delivery.domain.model.stack_profile import SkillName
 from dca_factory.delivery.domain.model.stage import StageName, StoryKind
-from dca_factory.delivery.domain.model.workflow_rule import RulePart
+from dca_factory.delivery.domain.model.workflow_rule import RulePart, RuleText, WorkflowRule, Written
 from dca_factory.delivery.domain.model.brief_facts import BriefFacts
 from dca_factory.delivery.domain.model.story_words import Place
 from dca_factory.delivery.domain.model.story_state import Detail
@@ -20,8 +20,14 @@ from dca_factory.delivery.domain.service.stage_brief import Carrier, CarrierRole
 
 
 
-def brief(stage, kind=StoryKind.STORY, carriers=()):
-    return StageBrief(workflow()).of(StageName(stage), kind, list(RULES.values()),
+#: A told rule of every stage that no frame places, the rest of it written elsewhere.
+UNPLACED = WorkflowRule.restore(RuleId("STAGE-FILES-99"), RulePart.TOLD, RuleText(""), RuleText("a reason"),
+                                told=RuleText("A rule no frame places."), section=RuleText("Somewhere"),
+                                see=Written("factory-run/reference/file-contracts.md"))
+
+
+def brief(stage, kind=StoryKind.STORY, carriers=(), more=()):
+    return StageBrief(workflow()).of(StageName(stage), kind, list(RULES.values()) + list(more),
                                      [RuleId(r) for r in judging(stage, kind)], carriers)
 
 
@@ -33,7 +39,10 @@ class StageBriefTest(unittest.TestCase):
         self.assertTrue(told[0].startswith("STAGE-COMMON-"), told[:3])
         self.assertLess(told.index("STAGE-COMMON-1"), told.index(own[0]))
         # a told rule of every stage no frame places closes what every stage is told
-        self.assertLess(max(told.index(r) for r in told if r.startswith("STAGE-FILES-")), told.index(own[0]))
+        placed = [t.rule.value for t in brief("build", more=(UNPLACED,)).told]
+        self.assertLess(placed.index("STAGE-FILES-99"), placed.index(own[0]))
+        self.assertGreater(placed.index("STAGE-FILES-99"), max(placed.index(r) for r in placed
+                                                              if r.startswith("STAGE-COMMON-")))
         self.assertEqual(own[:3], ["STAGE-BUILD-1", "STAGE-BUILD-1A", "STAGE-BUILD-2"])
         self.assertFalse([r for r in told if r.startswith(("STAGE-PLAN-", "STAGE-TEST-"))])
 
@@ -89,10 +98,11 @@ class StageBriefTest(unittest.TestCase):
         self.assertEqual(brief_model(first)["told"][0]["rule"], first.told[0].rule.value)
 
     def test_what_every_stage_is_told_is_the_same_for_each_stage_and_apart_from_its_own(self):
-        plan, build = brief("plan"), brief("build")
+        plan, build = brief("plan", more=(UNPLACED,)), brief("build", more=(UNPLACED,))
         self.assertEqual(plan.common, build.common)
         self.assertIn(RULES["STAGE-COMMON-1"].told.value, plan.common.value)
-        self.assertIn(RULES["STAGE-FILES-9"].told.value, plan.common.value)
+        self.assertIn(UNPLACED.told.value, plan.common.value)
+        self.assertIn("(The rest of it: `factory-run/reference/file-contracts.md`.)", plan.common.value)
         self.assertNotIn(RULES["STAGE-COMMON-1"].told.value, build.own.value)
         self.assertIn("## The build file", build.own.value)
         self.assertEqual(f"{build.common.value}\n\n{build.own.value}", build.said.value)

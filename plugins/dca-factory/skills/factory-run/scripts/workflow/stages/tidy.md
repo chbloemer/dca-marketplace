@@ -55,7 +55,6 @@ change what the code *does*.
 <!-- rule: STAGE-TIDY-4A -->
 <!-- rule: STAGE-TIDY-5 -->
 <!-- rule: STAGE-TIDY-6 -->
-<!-- rule: STAGE-TIDY-7 -->
 <!-- rule: STAGE-TIDY-9 -->
 <!-- rule: STAGE-TIDY-10 -->
 
@@ -90,6 +89,5 @@ a finished stage, better than a move made to have made one.
 
 ## Do not
 
-<!-- rule: STAGE-TIDY-NOT1 -->
 <!-- rule: STAGE-TIDY-NOT2 -->
 <!-- rule: STAGE-TIDY-NOT3 -->

@@ -41,7 +41,6 @@ Output: `.dca-factory/runs/<story>/plan.md` only. No test, no production code, n
 <!-- rule: STAGE-PLAN-3 -->
 <!-- rule: STAGE-PLAN-4 -->
 <!-- rule: STAGE-PLAN-5 -->
-<!-- rule: STAGE-PLAN-6 -->
 <!-- rule: STAGE-PLAN-6A -->
 <!-- rule: STAGE-PLAN-7 -->
 <!-- rule: STAGE-PLAN-8 -->
@@ -136,4 +135,3 @@ skeleton's; the factory reads it and nothing of the prose.
 <!-- rule: STAGE-PLAN-NOT1 -->
 <!-- rule: STAGE-PLAN-NOT2 -->
 <!-- rule: STAGE-PLAN-NOT3 -->
-<!-- rule: STAGE-PLAN-NOT4 -->

@@ -37,13 +37,13 @@ class DisabledFileTest(unittest.TestCase):
 
     def test_a_disabled_rule_reads_back_and_is_in_force_nowhere(self):
         with tempfile.TemporaryDirectory() as folder:
-            saved = RuleFiles(folder).save(disabled(RULES["STAGE-BUILD-5"]))
+            saved = RuleFiles(folder).save(disabled(RULES["STAGE-BUILD-4A"]))
             self.assertEqual(SINCE, saved.disabled.value)
             self.assertFalse(saved.in_force)
             self.assertIn("state: disabled", RuleFiles.text(saved))
             gate = RuleFiles(folder).save(disabled(RULES["GATE-RED-PROOF"]))
             self.assertEqual(SINCE, gate.disabled.value)
-        self.assertTrue(RULES["STAGE-BUILD-5"].in_force)
+        self.assertTrue(RULES["STAGE-BUILD-4A"].in_force)
 
     def test_state_and_reason_go_together_and_the_reason_starts_with_a_day(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -74,11 +74,11 @@ class DisabledInForceTest(unittest.TestCase):
         RULES.update(self.kept)
 
     def test_no_brief_tells_a_disabled_told_rule(self):
-        RULES["STAGE-BUILD-5"] = disabled(RULES["STAGE-BUILD-5"])
+        RULES["STAGE-BUILD-4A"] = disabled(RULES["STAGE-BUILD-4A"])
         told = [t.rule.value for t in StageBrief(workflow()).of(
             StageName("build"), StoryKind.STORY, list(RULES.values()),
             [RuleId(r) for r in judging("build", StoryKind.STORY)], ()).told]
-        self.assertNotIn("STAGE-BUILD-5", told)
+        self.assertNotIn("STAGE-BUILD-4A", told)
         self.assertIn("STAGE-BUILD-8", told)
 
     def test_a_check_whose_rules_are_all_disabled_does_not_run_and_is_no_gate_line(self):

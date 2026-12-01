@@ -219,7 +219,6 @@ class SkillsTest(unittest.TestCase):
         self.assertEqual("workflow/rules/stage/STAGE-BUILD-1.md", told["STAGE-BUILD-1"]["source"])
         self.assertEqual("workflow/stages/build.md", told["STAGE-BUILD-1"]["bound"])
         self.assertEqual("workflow/every-stage.md", told["STAGE-COMMON-1"]["bound"])
-        self.assertEqual("factory-run/reference/file-contracts.md", told["STAGE-FILES-9"]["bound"])
         self.assertTrue(told["STAGE-BUILD-1"]["text"].startswith("Read the plan and the failing tests. Implement the "
                                                                  "smallest change"), told["STAGE-BUILD-1"]["text"])
         plan = next(s for s in view["flow"]["story"]["steps"] if s["stage"] == "plan")
@@ -228,7 +227,7 @@ class SkillsTest(unittest.TestCase):
         self.assertTrue(any(r["kinds"] == ["task"] for r in told.values()))
         retired = {r["id"] for r in view["retired"]}
         self.assertIn("STAGE-BACKLOG-1", retired)
-        self.assertNotIn("STAGE-FILES-9", retired)
+        self.assertNotIn("STAGE-COMMON-1", retired)
 
     def test_a_marker_left_in_a_skill_and_a_cited_unknown_id_are_problems(self):
         with tempfile.TemporaryDirectory() as root:

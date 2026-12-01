@@ -45,9 +45,7 @@ Make both changes true — never pick one.
 <!-- rule: STAGE-INTEGRATE-1 -->
 <!-- rule: STAGE-INTEGRATE-2 -->
 <!-- rule: STAGE-INTEGRATE-3 -->
-<!-- rule: STAGE-INTEGRATE-4 -->
 <!-- rule: STAGE-INTEGRATE-5 -->
-<!-- rule: STAGE-INTEGRATE-6 -->
 <!-- rule: STAGE-INTEGRATE-7 -->
 
 ## The integrate file
@@ -67,7 +65,3 @@ applied:                          (a `- <story>-<nn>` line per answered record y
 
 One row per conflicted file. No gate outcome here.
 
-## Do not
-
-<!-- rule: STAGE-INTEGRATE-NOT1 -->
-<!-- rule: STAGE-INTEGRATE-NOT2 -->

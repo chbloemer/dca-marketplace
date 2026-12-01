@@ -43,11 +43,9 @@ The runner's prompt gives only the stage, story, brief, paths, commands and an e
 
 <!-- rule: STAGE-COMMON-1 -->
 
-<!-- rule: STAGE-COMMON-2 -->
 <!-- rule: STAGE-COMMON-3 -->
 <!-- rule: STAGE-COMMON-4 -->
 <!-- rule: STAGE-COMMON-5 -->
-<!-- rule: STAGE-COMMON-7 -->
 
 ## A stage on its own
 
@@ -57,7 +55,6 @@ The runner's prompt gives only the stage, story, brief, paths, commands and an e
 
 <!-- rule: STAGE-COMMON-9 -->
 
-<!-- rule: STAGE-COMMON-10 -->
 <!-- rule: STAGE-COMMON-11 -->
 <!-- rule: STAGE-COMMON-12 -->
 <!-- rule: STAGE-COMMON-13 -->
@@ -66,12 +63,8 @@ The runner's prompt gives only the stage, story, brief, paths, commands and an e
 
 ## A repeat round
 
-<!-- rule: STAGE-COMMON-17 -->
-
 <!-- rule: STAGE-COMMON-18 -->
 <!-- rule: STAGE-COMMON-19 -->
-<!-- rule: STAGE-COMMON-21 -->
-<!-- rule: STAGE-COMMON-23 -->
 
 ## A review the runner started
 
@@ -83,13 +76,9 @@ The runner's prompt gives only the stage, story, brief, paths, commands and an e
 
 <!-- rule: STAGE-COMMON-26 -->
 
-<!-- rule: STAGE-COMMON-27 -->
-
 ## Who carries a stage
 
 <!-- rule: STAGE-COMMON-28 -->
-
-<!-- rule: STAGE-COMMON-29 -->
 
 ## A question is a decision record
 

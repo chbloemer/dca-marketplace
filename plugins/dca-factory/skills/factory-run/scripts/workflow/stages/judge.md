@@ -202,5 +202,4 @@ back:                             (only when a confirmed defect is no code defec
 ## Do not
 
 <!-- rule: STAGE-JUDGE-NOT1 -->
-<!-- rule: STAGE-JUDGE-NOT2 -->
 <!-- rule: STAGE-JUDGE-NOT3 -->
