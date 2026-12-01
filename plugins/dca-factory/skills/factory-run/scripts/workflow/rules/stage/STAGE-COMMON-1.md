@@ -10,4 +10,4 @@ order: 1
 
 # STAGE-COMMON-1
 
-A prompt beginning *Carry out the … stage*, *Carry out these stages* or *Review the change* comes from the runner. Then:
+A prompt beginning *Carry out the … stage* or *Carry out these stages* comes from the runner. Then:

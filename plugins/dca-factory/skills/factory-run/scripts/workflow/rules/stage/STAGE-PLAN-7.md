@@ -14,9 +14,8 @@ order: 7
 
 # STAGE-PLAN-7
 
-7. List criteria by **key**, verbatim — later stages and the gate join on them — each with its level (step 8); the
-   text stays in the story. `factory-cli.py --plan-skeleton <story>` writes headings and one line per key (the runner
-   runs it; by hand, run it first). A story in scenarios keeps its rules and each scenario's steps.
+7. List criteria by **key**, verbatim, each with its level (step 8) — the skeleton writes one line per key; the text
+   stays in the story. A story in scenarios keeps its rules and each scenario's steps.
    - `## Out of scope` is not planned, however close.
    - Every concrete detail the story specifies (wording, placement, ordering) gets a criterion — else no test covers
      it and no stage builds it.

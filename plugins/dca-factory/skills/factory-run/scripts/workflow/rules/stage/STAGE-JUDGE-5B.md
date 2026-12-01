@@ -12,10 +12,9 @@ order: 9
 
 # STAGE-JUDGE-5B
 
-5b. A **planned change left undone** (a file `## Files` removes still there, a listed change not made, a step build.md
-   could not take) is a confirmed `major` (`plan`): `changes-requested`. Not takeable for a real reason and the story
-   unmet without it → the plan was wrong: `story-conflict`, never a pass. The build gate holds `new` / `removed`
-   (`plan-files`); the rest is yours.
+5b. A **planned change left undone** (a listed change not made, a step build.md could not take) is a confirmed
+   `major` (`plan`): `changes-requested`. Not takeable for a real reason and the story unmet without it → the plan
+   was wrong: `story-conflict`, never a pass. Files planned `new` or `removed`: the build gate's (`plan-files`).
    Exception, `minor`: the build **left out an addition on purpose** (a type, a field, a layer), named under
    `## Deviations from the plan` with a reason that holds in the code — every criterion met without it, no planned
    invariant lost, nothing the plan removes left, no convention asking for it. Record a `minor` (`plan`) naming the

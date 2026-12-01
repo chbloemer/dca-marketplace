@@ -29,16 +29,12 @@ order: 8
      - A refusal: the port test asserts the case the use case returns (with its values) or the failure it throws; the
        adapter stub answers with that same case or throws that same failure. Any other change: the stub answers with
        the outcome the port test asserts.
-     - A quoted shown text stands in the adapter test as quoted — the test gate looks for it.
      - The adapter shape names its test after the **state the adapter shows** (`showsATitleOf200Characters`), never the
-       scenario's action — the stub hands it that state, the test cannot perform the action. The test stage uses that
-       name; `tests-planned` holds it.
+       scenario's action — the stub hands it that state, the test cannot perform the action.
      - **Adapter shape only where the `Then` names something the adapter itself produces** (a quoted text the person
        did not enter, a status, a redirect, a control, a message, a mark). A value the use case computes or keeps
        (trimmed, counted, shown as entered) that the surface merely shows → port shape alone: an adapter test beside
-       it answers from a stub that already holds the value — **it reads back its stub.** The plan gate refuses an
-       adapter shape whose `Then` names no control, message, hint, page, status, or quoted text beyond the `When`'s
-       input (`adapter-shape`).
+       it answers from a stub that already holds the value — **it reads back its stub.**
      - **Thrown or returned refusals is the project's choice, never the plan's**: the skeleton's `refusals:` line.
        None there → the context's existing use cases (closed result with refusal cases, or thrown failure types),
        named in `## Context` (`refusals: <style> — <where read>`); neither, in a story that refuses → stop once with
@@ -52,6 +48,5 @@ order: 8
      decision nobody took. `integration: none` → next level the project has, and say so.
    - Never a level needing a framework the project lacks (a stack decision). A level never justifies a new surface:
      that is step 4's `needs-human`, not a new adapter.
-   - The test gate: a test the end-user command runs belongs to the happy path or a `browser-only` scenario.
    - **Journey** (`kind: journey`): no happy path, builds nothing — one journey test walking the epic's `## Journey`
      through the delivered stories, asserting the epic's outcome event, in the `test.journey:` source set.

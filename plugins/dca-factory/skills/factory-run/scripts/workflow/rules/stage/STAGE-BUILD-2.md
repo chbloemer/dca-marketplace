@@ -20,5 +20,5 @@ order: 3
    - The incoming adapter does not check such a rule again: a missing field is passed on as missing (no default turning
      absence into empty, no annotation repeating the value object's refusal) — the value object's refusal answers.
    - `## Files` says `removed` → `git rm <path>`; `new` → write it; a file removed at one path and new at another with
-     the same content → `git mv <old> <new>`, never retyped. Either left undone is refused (`plan-files`), whatever
-     build.md explains. A wrong removal or new file is the plan's error → `needs_human:`.
+     the same content → `git mv <old> <new>`, never retyped. A wrong removal or new file is the plan's
+     error → `needs_human:`.
