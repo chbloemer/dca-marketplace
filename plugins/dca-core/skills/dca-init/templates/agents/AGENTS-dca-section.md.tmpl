@@ -28,6 +28,9 @@ The skill that carries each kind of work — use it in a session as a delivery s
 - browser tests: `e2e-testing` — end-user tests through the browser
 {{/if}}
 {{#if review}}
-- review: {{reviewSkills}} — before a change is committed
+- review: `review` against the rule sets {{reviewRuleSets}} — before a change is committed; a finding cites the rule's id
+{{/if}}
+{{#if audit}}
+- audit: `dca-audit` — the method's audit of the project, a context or a diff
 {{/if}}
 <!-- dca-core: end -->

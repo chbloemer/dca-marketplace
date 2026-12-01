@@ -92,8 +92,8 @@ dependencies and the architecture source set or project.
 - The section carries the line the general skills read — ``- configuration: `dca.profile.yaml` ``, a fixed
   name, the agents' pointer to the file — and the skills by
   role from Phase 1 item 7, each only where it is installed; a role with nothing installed is left out.
-  `{{reviewSkills}}` lists the installed ones of `review-ddd`, `review-hexagonal`, `review-clean-code` and
-  `dca-audit`. The `- configuration:` and `- <role>:` lines are read by other tools (general skills find the
+  `{{review}}` holds where `review` is installed, `{{reviewRuleSets}}` lists the installed skills whose rules carry
+  ids (`{#<skill>/<slug>}`), `dca-audit` aside; `{{audit}}` holds where `dca-audit` is installed. The `- configuration:` and `- <role>:` lines are read by other tools (general skills find the
   configuration through them, a delivery pipeline its carrier names), so keep their form.
 - Where the project keeps a `CLAUDE.md` without `@AGENTS.md`, say that Claude Code does not read the section
   then, and offer to add the `@AGENTS.md` line.

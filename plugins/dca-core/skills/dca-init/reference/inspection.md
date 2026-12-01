@@ -73,9 +73,11 @@ What to determine, in order, before any question; then the summary.
 7. **Installed skills.** Which of the skills the `AGENTS.md` section names by role are installed: the session
    lists them, or a project skill directory holds them (`.claude/skills/`, `.agents/skills/`,
    `.codex/skills/`, `.opencode/skills/`). The roles are build (`dca-modelling`), guard (`dca-discipline`),
-   glossary (`ubiquitous-language`), map (`context-map`), browser tests (`e2e-testing`) and review
-   (`review-ddd`, `review-hexagonal`, `review-clean-code`, `dca-audit`). A skill that is not installed is
-   left out of the section, never named.
+   glossary (`ubiquitous-language`), map (`context-map`), browser tests (`e2e-testing`), review (`review`, with
+   the installed skills whose rules carry ids `{#<skill>/<slug>}` as its rule sets — `dca-modelling`,
+   `dca-discipline`, `review-ddd`, `review-hexagonal`, `clean-code`, `testing`, …; `dca-audit` has its own role)
+   and audit (`dca-audit`). A skill
+   that is not installed is left out of the section, never named.
 
 8. **Summarize** to the user before asking anything:
    > Found: Gradle 9, Java 25, Spring Boot 4.0, Spring Modulith present · base package `com.acme.shop`

@@ -16,5 +16,5 @@ The templates' placeholders, their source, an example.
 | `{{productionProjects}}`, `{{assemblyAnchors}}` | detected (.NET) | `../../src/Acme.Shop.Cart/Acme.Shop.Cart.csproj`, `Cart.CartContext` |
 | `{{contextMapPath}}` | decision F | `docs/architecture/context-map.md` |
 | `{{verifyCommand}}` | build system | `./gradlew test-architecture` |
-| `{{build}}`, `{{guard}}`, `{{glossary}}`, `{{map}}`, `{{browserTests}}`, `{{review}}`, `{{reviewSkills}}` | Phase 1 item 7 | `true`; `` `review-ddd`, `dca-audit` `` |
+| `{{build}}`, `{{guard}}`, `{{glossary}}`, `{{map}}`, `{{browserTests}}`, `{{review}}`, `{{audit}}`, `{{reviewRuleSets}}` | Phase 1 item 7 | `true`; `` `dca-modelling`, `dca-discipline`, `review-ddd`, `clean-code` `` |
 | `{{catalogPath}}` | decision G (`live catalog`) | `~/…/dca-knowledge-catalog/bundle` |
