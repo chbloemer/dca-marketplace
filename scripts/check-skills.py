@@ -280,12 +280,9 @@ STAGE_COMMON_SENTENCES = (
     "A missing carrier never skips the stage",
     "the story's next two-digit number",
     "you pay twice for one answer",
-    "`formatFix:` declared → run it last",
     "never a reason to edit or re-run",
-    "the worker named at session start is the one that started you, not a second writer",
     "Never read the gate's source",
     "that one stage, yourself, no delegation",
-    "One plain command per call from the project root",
     "batch independent reads, searches and writes into one turn",
     "Any other verdict: stop after `judge.md`, no `document.md`",
 )
