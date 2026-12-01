@@ -4501,10 +4501,16 @@ def verify_setup(runner, verbose=False):
                   f"({extra.splitlines()[0]} · {extra.splitlines()[1]})",
                   ("? e2eTest in required" in checked) == want, checked.strip()[-400:])
 
-    # `rule_sets:` is the person's list: a skill of the project's own that declares rule ids is proposed, never written
+    # `rule_sets:` is the person's list: every installed skill with rule ids it does not name — published or the
+    # project's own, in any tool's folder — is proposed in one line with the line to paste, never written
     for root in throwaway():
         fixture(root, PRESET_FIXTURES["gradle"])
         run_setup(runner, root, "--tool", "none", "--from", lone)
+        with open(profile_of(root), "a", encoding="utf-8") as handle:
+            handle.write("rule_sets: clean-code\n")
+        write_file(root, ".claude/skills/clean-code/SKILL.md", "# /clean-code\n\n- {#clean-code/decision-once} Once.\n")
+        write_file(root, ".claude/skills/testing/SKILL.md", "# /testing\n\n- {#testing/seen-red} Seen red first.\n")
+        write_file(root, ".codex/skills/adr/SKILL.md", "# /adr\n\n- {#adr/one-decision} One decision.\n")
         write_file(root, ".claude/skills/team-conventions/SKILL.md",
                    "# Team conventions\n\n- {#team-conventions/money-is-a-value} Money.\n"
                    "- {#team-conventions/no-null} No null.\n")
@@ -4512,26 +4518,35 @@ def verify_setup(runner, verbose=False):
         write_file(root, ".claude/skills/notes/SKILL.md", "# Notes without rule ids\n")
         before = tree_digest(root)
         code, checked = run_setup(runner, root, "--check")
-        check("setup: --check proposes a skill of the project's own with rule ids that `rule_sets:` lacks, and writes "
-              "nothing",
-              "`team-conventions` declares 3 rule ids and is not in rule_sets: — add?" in checked.replace(
-                  "? team-conventions   declares", "`team-conventions` declares")
+        optional = " (not selected for this project)"
+        proposal = next((l for l in checked.splitlines() if "? rule_sets" in l), "")
+        paste = re.search(r"to add all\s+`(rule_sets: [^`]*)`", checked)
+        # testing is a carrier setup selects (the pipeline found beside the project has it), adr is installed for a
+        # tool without plugins and not selected, team-conventions is the project's own
+        check("setup: --check proposes every installed skill with rule ids `rule_sets:` lacks — a published one and the "
+              "project's own alike — in one line with the line to paste, marks those setup would not select, and "
+              "writes nothing",
+              checked.count("? rule_sets") == 1 and proposal.endswith("declare rule ids and are not in it — add?")
+              and f"`team-conventions`{optional}" in proposal and f"`adr`{optional}" in proposal
+              and (f"`testing`{optional}" not in proposal) and paste is not None
+              and paste.group(1).startswith("rule_sets: clean-code, ")
+              and all(f", {n}" in paste.group(1) for n in ("adr", "team-conventions"))
               and "notes" not in checked and tree_digest(root) == before,
-              f"exit {code}; {checked.strip()[-500:]}")
+              f"exit {code}; {checked.strip()[-900:]}")
         _code, brief = run_runner(project_runner(root), root, "status", "--brief")
-        check("setup: the status line names the unlisted rule set as a question",
-              "`team-conventions` declares 3 rule ids and is not in rule_sets: — add?" in brief, brief.strip()[-300:])
+        check("setup: the status line names the unlisted rule sets in one question",
+              sum("rule_sets: — add?" in l for l in brief.splitlines()) == 1
+              and f"`team-conventions`{optional}" in brief, brief.strip()[-600:])
         run_setup(runner, root, "--write")
-        check("setup: --write never writes a rule set of the project's own — the person adds it",
-              not any(l.startswith("rule_sets:") and "team-conventions" in l
-                      for l in active_lines(profile_of(root)) or []), active_lines(profile_of(root)))
+        check("setup: --write never changes an existing `rule_sets:` — the person adds to it",
+              [l for l in active_lines(profile_of(root)) or [] if l.startswith("rule_sets:")] == ["rule_sets: clean-code"],
+              active_lines(profile_of(root)))
         text = open(profile_of(root), encoding="utf-8").read()
         with open(profile_of(root), "w", encoding="utf-8") as handle:
-            handle.write(re.sub(r"(?m)^rule_sets:(.*)$", r"rule_sets:\1, team-conventions", text)
-                         if re.search(r"(?m)^rule_sets:", text) else text + "rule_sets: team-conventions\n")
+            handle.write(text.replace("rule_sets: clean-code\n", (paste.group(1) if paste else "") + "\n"))
         checked = run_setup(runner, root, "--check")[1]
-        check("setup: --check asks no more once `rule_sets:` names it",
-              "? team-conventions" not in checked and "declares 3 rule ids" not in checked, checked.strip()[-300:])
+        check("setup: --check asks no more once `rule_sets:` names them",
+              "? rule_sets" not in checked and "declare rule ids" not in checked, checked.strip()[-300:])
 
     # item 4: a new stack is one file — a made-up one in FACTORY_STACKS_DIR, no change to the script
     for root, stacks in throwaway(2):
@@ -4859,6 +4874,17 @@ def verify_setup(runner, verbose=False):
     installed = {name for plugin in os.listdir(plugins_dir) if plugin != "dca-factory"
                  for name in (os.listdir(os.path.join(plugins_dir, plugin, "skills"))
                               if os.path.isdir(os.path.join(plugins_dir, plugin, "skills")) else [])}
+    # the skills beside the pipeline that declare rule ids, read from their files; and what a first setup of a governed
+    # project without a browser or skills of its own selects among them — the rule sets' and the carriers' order
+    rule_skills = {name for plugin in os.listdir(plugins_dir) if plugin != "dca-factory"
+                   for name in (os.listdir(os.path.join(plugins_dir, plugin, "skills"))
+                                if os.path.isdir(os.path.join(plugins_dir, plugin, "skills")) else [])
+                   if re.search(r"\{#" + re.escape(name) + r"/[a-z0-9-]+\}", "".join(
+                       open(os.path.join(dirpath, f), encoding="utf-8", errors="replace").read()
+                       for dirpath, _dirs, files in os.walk(os.path.join(plugins_dir, plugin, "skills", name))
+                       for f in files if f.endswith(".md")))}
+    fresh_rule_sets = [n for n in ("review-ddd", "review-hexagonal", "clean-code", "ubiquitous-language", "context-map",
+                                   "testing", "product-discovery") if n in installed and n in rule_skills]
     for root in throwaway():
         build_project(root)
         os.remove(profile_of(root))
@@ -4876,9 +4902,8 @@ def verify_setup(runner, verbose=False):
                                                          ("carrier.glossary", "ubiquitous-language"),
                                                          ("carrier.domain", "context-map"), ("carrier.test", "testing"))
                   if skill in installed]
-        rule_sets = [s for s in ("review-ddd", "review-hexagonal", "clean-code") if s in installed]
-        if rule_sets:
-            wanted.append(f"rule_sets: {', '.join(rule_sets)}")
+        if fresh_rule_sets:
+            wanted.append(f"rule_sets: {', '.join(fresh_rule_sets)}")
         code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--tool", "claude", "--dry-run")
         check("carriers: with the method plugins beside it, a line for every installed carrier, and the first run "
               "passes the carrier check", wanted and all(w in lines for w in wanted) and code == 0,
@@ -4905,13 +4930,47 @@ def verify_setup(runner, verbose=False):
               not any(l.startswith(("review.", "reviews:")) or (l.startswith("rule_sets:") and "dca-audit" in l)
                       for l in lines),
               [l for l in lines if l.startswith(("review", "rule_sets"))])
-        check("carriers: setup names the rule sets of the built-in passes in `rule_sets:` and links them with the "
-              "review skill — every review loads the same ones",
+        check("carriers: a first setup names in `rule_sets:` every skill it selects for the project that declares "
+              "rule ids — the rule sets of the built-in passes and the carriers alike, no frontend, e2e-testing or "
+              "skill-writing without their need — and links each with the review skill",
               "review" not in installed or (
-                  "rule_sets: review-ddd, review-hexagonal, clean-code" in lines
+                  f"rule_sets: {', '.join(fresh_rule_sets)}" in lines
+                  and {"review-ddd", "review-hexagonal", "clean-code", "testing"} <= set(fresh_rule_sets)
                   and all(os.path.isfile(os.path.join(root, ".claude", "skills", n, "SKILL.md"))
-                          for n in ("review", "review-ddd", "review-hexagonal", "clean-code"))),
+                          for n in ["review"] + fresh_rule_sets)),
               [l for l in lines if l.startswith(("review", "rule_sets"))])
+    # the same list whatever tool the project uses — a tool without plugins gets every craft skill linked, and
+    # still the profile names only what setup selects; the rest is the person's to add, marked as not selected
+    for other in throwaway():
+        build_project(other)
+        os.remove(profile_of(other))
+        fixture(other, governed)
+        run_setup(runner, other, "--tool", "codex", "--from", source)
+        other_lines = active_lines(profile_of(other)) or []
+        check("carriers: the first setup's `rule_sets:` is the same for a tool without plugins",
+              "review" not in installed or f"rule_sets: {', '.join(fresh_rule_sets)}" in other_lines,
+              [l for l in other_lines if l.startswith("rule_sets")])
+        before = tree_digest(other)
+        _code, checked = run_runner(project_runner(other), other, "setup", "--check",
+                                    env={"FACTORY_PLUGIN_DIR": source})
+        unselected = [n for n in sorted(rule_skills) if n not in fresh_rule_sets
+                      and os.path.isdir(os.path.join(other, ".codex", "skills", n))]
+        check("carriers: --check proposes the installed craft skills with rule ids setup did not select, each "
+              "marked so, and writes nothing",
+              "review" not in installed or not unselected or (
+                  checked.count("? rule_sets") == 1
+                  and all(f"`{n}` (not selected for this project)" in checked for n in unselected)
+                  and tree_digest(other) == before),
+              f"{unselected}; {checked.strip()[-600:]}")
+        # update never changes an existing `rule_sets:`
+        text = open(profile_of(other), encoding="utf-8").read()
+        with open(profile_of(other), "w", encoding="utf-8") as handle:
+            handle.write(re.sub(r"(?m)^rule_sets:.*$", "rule_sets: clean-code", text))
+        run_runner(project_runner(other), other, "update", "--from", source)
+        check("carriers: update leaves an existing `rule_sets:` as the person wrote it",
+              [l for l in active_lines(profile_of(other)) or [] if l.startswith("rule_sets")]
+              == ["rule_sets: clean-code"],
+              [l for l in active_lines(profile_of(other)) or [] if l.startswith("rule_sets")])
     # WP-182: the frontend craft is the project's where it has a browser surface — with rules of its own as well, which
     # the craft then follows
     if "frontend" in installed:
@@ -4928,12 +4987,32 @@ def verify_setup(runner, verbose=False):
                 check("carriers: a project with a browser surface gets `carrier.frontend: frontend` — "
                       + ("its tech.md's styling method as well" if own else "without a styling method named"),
                       "carrier.frontend: frontend" in lines, [l for l in lines if l.startswith("carrier.")])
+                if "frontend" in rule_skills:
+                    check("carriers: the frontend craft's rules are a rule set where setup selects it",
+                          any(l.startswith("rule_sets:") and "frontend" in l.split(":", 1)[1].replace(" ", "").split(",")
+                              for l in lines), [l for l in lines if l.startswith("rule_sets")])
         for root in throwaway():
             build_project(root)
             os.remove(profile_of(root))
             run_setup(runner, root, "--tool", "claude", "--from", source)
             check("carriers: a project without a browser surface gets no carrier.frontend",
                   not any(l.startswith("carrier.frontend") for l in (active_lines(profile_of(root)) or [])))
+    # a browser runner selects the end-user testing craft, skills the project writes the skill-writing craft — each a
+    # rule set where it declares rule ids
+    wanted_by_need = [n for n in ("e2e-testing", "skill-writing") if n in installed and n in rule_skills]
+    if wanted_by_need:
+        for root in throwaway():
+            build_project(root)
+            os.remove(profile_of(root))
+            fixture(root, {"build.gradle": "dependencies { testImplementation 'com.microsoft.playwright:playwright:1' }\n",
+                           "skills/house-style/SKILL.md": "---\nname: house-style\ndescription: x\n---\n"})
+            run_setup(runner, root, "--tool", "claude", "--from", source)
+            named = [w.strip() for l in active_lines(profile_of(root)) or [] if l.startswith("rule_sets:")
+                     for w in l.split(":", 1)[1].split(",")]
+            check("carriers: a browser runner names e2e-testing, skills of the project's own name skill-writing in "
+                  "`rule_sets:`, and the install puts them where the stages find them",
+                  all(n in named and os.path.isfile(os.path.join(root, ".claude", "skills", n, "SKILL.md"))
+                      for n in wanted_by_need), named)
     for root in throwaway():
         write_file(root, "dca.profile.yaml", "overview: docs/what.md\nverify_command: ./gradlew archTest\n")
         run_setup(runner, root, "--tool", "none", "--from", lone)

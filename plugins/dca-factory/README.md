@@ -940,9 +940,10 @@ it writes and is checked by — is bound in the profile too: `carrier.<stage>:` 
 project's own skill with rule ids is a rule set like a published one). `rule_sets:` is one list for three readers:
 plan, build and tidy load every rule set beside their carriers, the review checks the change against exactly those,
 and a finding's `rule:<skill>/<slug>` resolves in them alone — a skill installed but not named anchors nothing
-(`rule-set-not-named`). A skill of the project's own with rule ids joins the list on the person's word: `setup
---check` asks, it never writes it. A skill named there works in every tool; an agent only where a
-tool has agents, and a carrier this tool cannot offer falls back to the stage's own description
+(`rule-set-not-named`). A first setup names every skill with rule ids it selects for the project — the rule sets
+and the carriers alike, the same for every tool —; any other skill with rule ids installed in the project, published
+or its own, joins the list on the person's word: `setup --check` proposes them in one line, it never writes it. A
+skill named there works in every tool; an agent only where a tool has agents, and a carrier this tool cannot offer falls back to the stage's own description
 with that fact in the report.
 
 See `skills/factory-run/reference/backlog-contract.md` and `.../file-contracts.md`; the rules every stage holds

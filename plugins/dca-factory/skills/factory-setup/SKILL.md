@@ -76,11 +76,16 @@ docs/                      what exists and why — written after the code, some 
    another's data or on the order passes every story and fails the first full run. Propose adding `e2eTest`
    to `required:` where the suite starts the application itself; write it on the person's word — `required:`
    is theirs. A suite that needs a system started by hand stays out and runs in CI.
-4a'''. **The project's own rule sets.** `rule_sets:` is the one list of the rules the project writes and is
-   checked by: plan, build and tidy load them, the review checks against them, and a finding's
-   `rule:<skill>/<slug>` resolves in them alone. Where a skill of the project's own declares rule ids and is not
-   in the list, `setup --check` asks *`<skill>` declares N rule ids and is not in rule_sets: — add?*. Ask the
-   person; on their word add the name to `rule_sets:` by hand — `setup --write` never writes it.
+4a'''. **The rule sets.** `rule_sets:` is the one list of the rules the project writes and is checked by:
+   plan, test, build and tidy load them, the review checks against them, and a finding's `rule:<skill>/<slug>`
+   resolves in them alone. A first setup writes it: every skill it selects for this project that declares rule
+   ids — the rule sets and the carriers alike, e2e-testing where there is a browser runner, frontend where there
+   is a browser surface, skill-writing where the project writes skills —, the same for every tool, and installs
+   them. From then on the list is the person's. Where a skill with rule ids is installed in any of the project's
+   skill folders — published or the project's own — and not in the list, `setup --check` names them all in one
+   proposal (*`<skill>`, `<skill>` (not selected for this project) declare rule ids and are not in
+   it — add?*) with the line to paste. Ask the person; on their word write that line — `setup --write` and
+   `factory.sh update` never change an existing `rule_sets:`.
 4b. **Acceptance.** Where the product description's `## Surfaces` names web pages and the profile
    has no `acceptance:`, propose `acceptance: pages` — a story with something to see then waits for a
    human's look before it is delivered — and a `run:` line with how a person starts the application.

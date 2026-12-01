@@ -293,8 +293,9 @@ its own name.
 craft skill or the project's own. `rule_sets:` is the one list of the rules the project writes and is checked by: the
 stages that decide or write the change (plan, build, tidy — `ruled`) load every rule set beside their carriers, the one
 review process of a story loads them beside the review skill, and a finding's `rule:<skill>/<slug>` resolves in them
-alone — a rule of an installed skill the list does not name is dropped (`rule-set-not-named`). A skill of the project's
-own joins the list only on the person's word: `setup --check` asks, it never writes it.
+alone — a rule of an installed skill the list does not name is dropped (`rule-set-not-named`). A first setup names every
+skill with rule ids it selects for the project; any other installed one — published or the project's own — joins the
+list only on the person's word: `setup --check` proposes it, it never writes it.
 
 **Type:** Value Object
 

@@ -228,10 +228,14 @@
 #              finding's `rule:<skill>/<slug>` resolves in them alone — a skill installed but not named here
 #              anchors nothing (`rule-set-not-named`). The project's documents, its rule suites and its
 #              glossaries are anchors without a line here. Each one named, and `review`, must be installed in
-#              the project (`factory.sh update` links them); `setup --check` asks about a skill of the project's
-#              own with rule ids that is not named, and never writes it. Unset: the stages load none and the
-#              review checks the project's written rules alone. `factory.sh update` writes the older forms —
-#              `reviews:`, `review.<p>:` lines — into it
+#              the project (setup and `factory.sh update` link them). A first setup names every skill it
+#              selects for this project that declares rule ids — the rule sets and the carriers alike, the same
+#              for every tool; from then on the list is the person's: `setup --check` proposes every skill with
+#              rule ids installed in the project's skill folders that is not named — published or the project's
+#              own, the ones setup would not select for this project marked so — and never writes it, and
+#              `factory.sh update` never changes it. Unset: the stages load none and the review checks the
+#              project's written rules alone. `factory.sh update` writes the older forms — `reviews:`,
+#              `review.<p>:` lines — into it
 
 # Which gate file contract this profile is written for. The gate refuses a run when the number is
 # higher than the gate it is asked to run against — the project would be relying on keys that copy
@@ -270,10 +274,10 @@ formatFix: {{FORMAT_FIX_COMMAND}}
 #carrier.glossary: <the skill that keeps the glossary>
 #carrier.domain: <the skill that keeps the designed context map>
 #carrier.discover: <the skill that carries product discovery>
-# The rule sets of the project — what plan, build and tidy load and the review checks against. `factory.sh setup`
-# names those installed beside the pipeline and links them into the project; a project's own skill with rule ids
-# joins the list on the person's word.
-#rule_sets: review-ddd, review-hexagonal, clean-code
+# The rule sets of the project — what plan, build and tidy load and the review checks against. A first
+# `factory.sh setup` names every skill with rule ids it selects for this project and links them into it; any other
+# skill with rule ids — the project's own as well — joins the list on the person's word (`setup --check` lists them).
+#rule_sets: review-ddd, review-hexagonal, clean-code, ubiquitous-language, context-map, testing, product-discovery
 # Which stages can run on a cheaper model without the judge finding more: fill in only what the
 # project has measured (factory.sh status --story <story> shows the model and the cost per stage).
 #model.claude.tidy: <model>

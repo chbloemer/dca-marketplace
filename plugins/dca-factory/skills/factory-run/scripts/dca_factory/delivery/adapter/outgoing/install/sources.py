@@ -171,8 +171,8 @@ def presets_dir(skills: typing.Optional[str], own: str, tool_dirs: typing.Sequen
     return folder if os.path.isdir(folder) else None
 
 
-def method_skill_names(presets: str, own: str, tool_dirs: typing.Sequence[str]) -> typing.List[str]:
-    """The skill names of the method plugins beside the pipeline whose presets are in <presets>."""
+def method_skill_folders(presets: str, own: str, tool_dirs: typing.Sequence[str]) -> typing.List[str]:
+    """The skill folders of the method plugins beside the pipeline whose presets are in <presets>."""
     if presets and os.path.isfile(os.path.join(presets, "..", "..", "scripts", "story-gate.py")):
         skills = os.path.abspath(os.path.join(presets, "..", "..", ".."))
     elif os.path.isfile(os.path.join(own, GATE_IN_SKILLS)):
@@ -181,6 +181,11 @@ def method_skill_names(presets: str, own: str, tool_dirs: typing.Sequence[str]) 
         skills = plugin_skills(own, tool_dirs) or ""
         if not skills:
             return []
-    names = {os.path.basename(os.path.dirname(entry)) for folder in method_skill_dirs(skills)
+    return method_skill_dirs(skills)
+
+
+def method_skill_names(presets: str, own: str, tool_dirs: typing.Sequence[str]) -> typing.List[str]:
+    """The skill names of the method plugins beside the pipeline whose presets are in <presets>."""
+    names = {os.path.basename(os.path.dirname(entry)) for folder in method_skill_folders(presets, own, tool_dirs)
              for entry in glob.glob(os.path.join(folder, "*", "SKILL.md")) if os.path.isfile(entry)}
     return sorted(names)

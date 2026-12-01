@@ -12,6 +12,7 @@ from ....application.shared.pipeline_install import (
     InstallManifest, InstallStopped, PipelineInstall, Placement, ProfileOutcome, Proposal, SkillMode, Stop)
 from ..files.install_manifest import folder_key, read_manifest
 from ..files.pipeline_digest import STAMP
+from ..files.review_report_files import folder_rules
 from .....sharedkernel.adapter.outgoing.platform.files import open_utf8
 from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from .....sharedkernel.adapter.outgoing.platform.processes import child_environment, posix_shell, run
@@ -19,8 +20,8 @@ from . import presets as detection
 from .project_files import GATE, agents_block, claude_permissions, copy_pipeline, hooks_path, project_ignores
 from .skill_folders import (InstallFailed, SkillFolder, can_symlink, makedirs, manifest_field, manifest_names, must,
                             prune_renamed_copies, skills_mode, warn, write_skill_ignores)
-from .sources import (GATE_IN_SKILLS, RENAMED_KEYS, RENAMED_SKILLS, gate_field, inside, later, method_skill_names,
-                      plugin_skills, presets_dir, source_kind)
+from .sources import (GATE_IN_SKILLS, RENAMED_KEYS, RENAMED_SKILLS, gate_field, inside, later, method_skill_folders,
+                      method_skill_names, plugin_skills, presets_dir, source_kind)
 
 PROFILE = "dca-factory.profile.yaml"          # at the project root: the person's, committed; the one fixed path
 
@@ -104,7 +105,11 @@ class PipelineInstaller(PipelineInstall):
 
     def presets(self, folder: typing.Optional[str], mode: str, *rest: str) -> int:
         names = method_skill_names(folder or "", self.own, self.tool_dirs())
-        return detection.run(detection.Detection(folder or "", self.python, detection.conventions_file(), names),
+        # Which of them are rule sets is read from their files — a skill that names rules `{#<skill>/<slug>}` —, never
+        # from a list of names here.
+        rules = {name for found in method_skill_folders(folder or "", self.own, self.tool_dirs())
+                 for name in folder_rules(found)}
+        return detection.run(detection.Detection(folder or "", self.python, detection.conventions_file(), names, rules),
                              mode, rest)
 
     def skill_folder(self, folder: str, source: str, adopt: typing.Sequence[str] = ()) -> SkillFolder:

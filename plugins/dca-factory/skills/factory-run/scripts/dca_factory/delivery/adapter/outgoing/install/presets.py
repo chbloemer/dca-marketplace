@@ -23,20 +23,24 @@ from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from .....sharedkernel.adapter.outgoing.profile.profile_files import retired_profile_key
 from ....domain.model.stack_profile import PERSPECTIVE_RULE_SETS, RULE_SETS_KEY
 from ..files.review_report_files import SKILL_FOLDERS, folder_rules
-from .skill_folders import manifest_names
 
 Values = typing.Dict[str, str]
 
 #: The roles a method skill fills, and what the role needs: the architecture governance a preset detects
-#: (`governance`), a browser surface (`frontend`), or nothing (`-`). A line is written only where the skill is
-#: installed beside the pipeline — a named carrier that is missing stops a run — and stays commented out otherwise, so
-#: resolution by description applies. No guard: the rule suite holds the invariants at the gate, and a skill read on
-#: every build costs more than what it adds there; a project that wants one names `carrier.guard:` itself.
+#: (`governance`), a browser surface (`frontend`), a browser runner (`browser`), skills the project writes itself
+#: (`skills`), or nothing (`-`). A line is written only where the skill is installed beside the pipeline — a named
+#: carrier that is missing stops a run — and stays commented out otherwise, so resolution by description applies. Every
+#: skill selected here that declares rule ids (`{#<skill>/<slug>}`, read from its files) is a rule set of the project:
+#: `rule_sets:` names them all, the same for every tool, and the install puts each where the stages find it. No guard:
+#: the rule suite holds the invariants at the gate, and a skill read on every build costs more than what it adds there;
+#: a project that wants one names `carrier.guard:` itself.
 CARRIERS = (
     ("knowledge", "dca-knowledge", "governance"),
     ("carrier.plan", "dca-modelling", "governance"),
     ("carrier.build", "dca-modelling", "governance"),
     *((RULE_SETS_KEY, rule_set, "-") for _perspective, rule_set in PERSPECTIVE_RULE_SETS),
+    (RULE_SETS_KEY, "e2e-testing", "browser"),
+    (RULE_SETS_KEY, "skill-writing", "skills"),
     ("carrier.glossary", "ubiquitous-language", "-"),
     ("carrier.domain", "context-map", "-"),
     ("carrier.test", "testing", "-"),
@@ -85,6 +89,8 @@ SUITE_DEPTH = 12
 #: Files that make a browser surface: templates, stylesheets, component files.
 SURFACE = ("**/*.css **/*.scss **/*.sass **/*.less **/*.html **/*.pug **/*.jade **/*.cshtml **/*.razor **/*.jsx "
            "**/*.tsx **/*.vue **/*.svelte **/*.erb **/*.twig **/*.hbs **/*.njk **/*.jinja **/*.j2")
+#: The files of a skill the project writes itself — outside the tools' skill folders, which the walk leaves out.
+SKILL_SOURCES = "**/SKILL.md"
 
 
 class PresetError(Exception):
@@ -103,13 +109,16 @@ def conventions_file() -> str:
 class Detection:
     """One detection over the project in the working directory, with the presets in <directory>."""
 
-    def __init__(self, directory: str, python: str, conventions: str, skills: typing.Iterable[str]) -> None:
+    def __init__(self, directory: str, python: str, conventions: str, skills: typing.Iterable[str],
+                 rule_skills: typing.Iterable[str] = ()) -> None:
         self.directory = directory
         #: A project uv manages runs its own interpreter, with its own dependencies: the project's tools (pytest, the
         #: rule suite, the type checker) are installed there, not beside the pipeline's Python.
         self.python = "uv run python" if os.path.isfile("uv.lock") else python
         self.conventions = conventions
         self.skills = set(skills)
+        #: Those of <skills> that declare rule ids — the rule sets among them.
+        self.rule_skills = set(rule_skills)
         self.tree: typing.Optional[typing.List[str]] = None
 
     def files(self) -> typing.List[str]:
@@ -168,17 +177,11 @@ class Detection:
                     pass
         return " ".join(dict.fromkeys(found))
 
-    def unlisted_rule_sets(self, named: typing.Collection[str]) -> typing.List[typing.Tuple[str, int]]:
-        """The project's own skills that declare rule ids (`{#<skill>/<slug>}`) and are not among <named>, with how many
-        each declares: in every tool's skill folder, a skill neither a plugin beside the pipeline provides nor the
-        install put there. In the order of the folders, once each."""
-        found: typing.Dict[str, typing.Set[str]] = {}
-        for folder in SKILL_FOLDERS:
-            installed = set(manifest_names(folder))
-            for name, ids in folder_rules(folder).items():
-                if name not in named and name not in self.skills and name not in installed:
-                    found.setdefault(name, set()).update(ids)
-        return [(name, len(ids)) for name, ids in found.items()]
+    @staticmethod
+    def installed_rule_sets() -> typing.List[str]:
+        """Every skill in the project's skill folders — every tool's — that declares rule ids (`{#<skill>/<slug>}`):
+        published or the project's own alike, in the order of the folders, once each."""
+        return list(dict.fromkeys(name for folder in SKILL_FOLDERS for name in folder_rules(folder)))
 
     def frontend_default(self, values: Values) -> bool:
         """Whether the frontend craft is the project's: it has a browser surface — a browser runner or the files of a
@@ -243,11 +246,19 @@ class Detection:
                 if said:
                     values[key] = said
         # What depends on the installed method skills: a carrier line only for a skill that is there.
-        needed = {"-": True, "governance": governance, "frontend": self.frontend_default(values)}
+        needed = {"-": True, "governance": governance, "frontend": self.frontend_default(values),
+                  "browser": values.get("browser", "none") not in ("", "none"),
+                  "skills": bool(self.matches(SKILL_SOURCES))}
+        selected: typing.List[str] = []
         for key, skill, needs in CARRIERS:
             if skill in self.skills and needed.get(needs, False):
-                # `rule_sets:` lists every rule set of the project; the other keys name one skill
-                values[key] = ", ".join(filter(None, [values.get(key, ""), skill])) if key == RULE_SETS_KEY else skill
+                selected.append(skill)
+                if key != RULE_SETS_KEY:
+                    values[key] = skill
+        # `rule_sets:` names every selected skill that declares rule ids — a carrier's as much as a rule set's row
+        rule_sets = [skill for skill in dict.fromkeys(selected) if skill in self.rule_skills]
+        if rule_sets:
+            values[RULE_SETS_KEY] = ", ".join(rule_sets)
         # What a stage reads once before it writes code, from the method's conventions file (its API node) — the file
         # is the source, the profile the factory's view of it; the runner reads only the profile.
         if values.get("knowledge") and conventions and os.path.isfile(conventions):
@@ -423,15 +434,33 @@ def rule_set_words(value: str) -> typing.List[str]:
     return list(dict.fromkeys(word for word in re.split(r"[,\s\[\]]+", value) if word))
 
 
+def unnamed_rule_sets(named: typing.Sequence[str], selected: typing.Sequence[str],
+                      installed: typing.Sequence[str]) -> typing.List[str]:
+    """The rule sets <named> (a `rule_sets:` value's words, a `plugin:` prefix kept) leaves out: those detection selects
+    for this project, then every other skill with rule ids installed in the project — once each, in that order."""
+    have = {word.rsplit(":", 1)[-1] for word in named}
+    return [name for name in dict.fromkeys(list(selected) + list(installed)) if name not in have]
+
+
+def said_rule_sets(unlisted: typing.Sequence[str], optional: typing.Collection[str]) -> str:
+    """<unlisted> as one sentence's subject and verb: each one setup would not select for this project marked so."""
+    listed = ", ".join(f"`{name}`" + (" (not selected for this project)" if name in optional else "")
+                       for name in unlisted)
+    return listed + (" declares rule ids and is" if len(unlisted) == 1 else " declare rule ids and are")
+
+
 def check_profile(values: Values, applied: typing.List[str], rest: typing.List[str],
                   detection: typing.Optional[Detection] = None) -> int:
     profile = active(rest[0])
     missing, differing = proposals(values, profile)
-    # A skill of the project's own that declares rule ids is a rule set only where the person names it: proposed, never
-    # written — `setup --write` takes what detection finds, and this is a decision.
+    # An existing `rule_sets:` is the person's list: a skill with rule ids it does not name — one detection selects for
+    # this project, or any installed in a skill folder, published or the project's own — is proposed, never written.
+    # Its value differing from detection's is no note of its own: the proposal says what is missing.
+    differing = [entry for entry in differing if entry[0] != RULE_SETS_KEY]
     named = rule_set_words(profile.get(RULE_SETS_KEY, values.get(RULE_SETS_KEY, "")))
-    unlisted = detection.unlisted_rule_sets({word.rsplit(":", 1)[-1] for word in named}) if detection else []
-    with_them = f"{RULE_SETS_KEY}: {', '.join(named + [name for name, _count in unlisted])}"
+    selected = rule_set_words(values.get(RULE_SETS_KEY, ""))
+    unlisted = unnamed_rule_sets(named, selected, detection.installed_rule_sets() if detection else [])
+    optional = [name for name in unlisted if name not in selected]
     # Every scenario but a story's happy path runs at the integration level (contract 9), so a profile without one
     # stops the first plan. Nothing detects a decision, so it is named until it is taken.
     no_level = not any(k.startswith("test.") for k in list(profile) + list(values)) and "integration" not in profile \
@@ -455,8 +484,8 @@ def check_profile(values: Values, applied: typing.List[str], rest: typing.List[s
         if browser_out:
             print("factory: profile — the browser suite (e2eTest) is not in `required:`, so no gate runs it whole "
                   "(factory.sh setup --check)")
-        for name, count in unlisted:
-            print(f"factory: profile — `{name}` declares {count} rule ids and is not in {RULE_SETS_KEY}: — add? "
+        if unlisted:
+            print(f"factory: profile — {said_rule_sets(unlisted, optional)} not in {RULE_SETS_KEY}: — add? "
                   "(factory.sh setup --check)")
         return 0
     # The same view as the status: a table, marks, and what to do in an agent and in a shell.
@@ -494,11 +523,16 @@ def check_profile(values: Values, applied: typing.List[str], rest: typing.List[s
         print(f"        {label('to add it')}   `required: {' '.join(required + ['e2eTest'])}` — where the suite starts "
               "the application itself;")
         print(f"        {label('')}   one that needs a system started by hand stays out and runs in CI\n")
-    for name, count in unlisted:
-        print("    " + paint(f"? {name}", "33") + f"   declares {count} rule ids and is not in {RULE_SETS_KEY}: — add?")
-        print(f"        {label('why')}   the project's own skill: plan, build and tidy load a rule set, the review "
-              "checks against it and its ids anchor a finding — only where it is named")
-        print(f"        {label('to add it')}   `{with_them}` — your decision; setup never writes it\n")
+    if unlisted:
+        print("    " + paint(f"? {RULE_SETS_KEY}", "33") + f"   {said_rule_sets(unlisted, optional)} not in it — add?")
+        print(f"        {label('why')}   plan, build and tidy load a rule set, the review checks against it and its "
+              "ids anchor a finding — only where it is named")
+        print(f"        {label('to add all')}   `{RULE_SETS_KEY}: {', '.join(named + unlisted)}` — your decision; "
+              "setup never writes it")
+        chosen = [name for name in unlisted if name in selected]
+        if optional and chosen:
+            print(f"        {label('or selected')}   `{RULE_SETS_KEY}: {', '.join(named + chosen)}`")
+        print()
     for key, why in retired:
         print("    " + paint(f"× {key}", "33") + f"   read no more — {why}\n")
     if not missing and not differing and not unlisted:
@@ -516,9 +550,10 @@ def check_profile(values: Values, applied: typing.List[str], rest: typing.List[s
         print()
         return 0
     if unlisted:
-        print(f"  {paint('Next', '1')}   decide whether {', '.join(name for name, _count in unlisted)} "
-              f"{'is a rule set' if len(unlisted) == 1 else 'are rule sets'} of this project — add it to "
-              f"`{RULE_SETS_KEY}:` by hand, or leave it out.")
+        print(f"  {paint('Next', '1')}   decide whether {', '.join(unlisted)} "
+              f"{'is a rule set' if len(unlisted) == 1 else 'are rule sets'} of this project — add "
+              f"{'it' if len(unlisted) == 1 else 'them'} to `{RULE_SETS_KEY}:` by hand, or leave "
+              f"{'it' if len(unlisted) == 1 else 'them'} out.")
         print()
         return 0
     print(f"  {paint('Next', '1')}   Nothing to add." + (" The notes are yours to keep." if differing else ""))
