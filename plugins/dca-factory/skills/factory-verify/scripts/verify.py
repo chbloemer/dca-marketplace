@@ -598,6 +598,8 @@ RUNNER_STUB = """#!/bin/sh
 # red until its marker file says otherwise, and it takes several `--select` filters in one run,
 # as a build tool does. Every invocation is one line in runner-calls.log.
 #   usage: runner.sh <source-set path> [--select <Class>#<method>]...
+# A test declared with `@DisplayName("<name>")` is reported by that name, the method's nowhere — what Gradle's JUnit
+# XML does; a file `display-names` (`<method>=<name>` lines) names what that one pattern cannot read.
 set=$1; shift
 mkdir -p build; echo "runner.sh $set $*" >> build/runner-calls.log
 code=0
@@ -612,20 +614,25 @@ while [ $# -gt 0 ]; do
     continue
   fi
   cls=$(echo "$selector" | sed 's/#.*//')
+  name=$simple_method
+  shown=$(tr '\\n' ' ' < "$(find "$set" -name "$simple.java" | head -1)" \\
+    | grep -o "@DisplayName(\\"[^\\"]*\\")[^;{}()]*$simple_method *(" | head -1 | sed 's/^@DisplayName("\\([^"]*\\)").*/\\1/')
+  [ -f display-names ] && shown=$(grep "^$simple_method=" display-names | head -1 | sed 's/^[^=]*=//')
+  [ -n "$shown" ] && name=$shown
   mkdir -p build/test-results/run
   report="build/test-results/run/TEST-$simple.$simple_method.xml"
   # a test whose file says ASSERTS_NOTHING passes whatever the code does — an assertion that went
   if [ -f "green/$(echo "$selector" | tr -d './#')" ] \\
       || grep -q ASSERTS_NOTHING "$(find "$set" -name "$simple.java" | head -1)"; then
     printf '<testsuite name="%s"><testcase classname="%s" name="%s"/></testsuite>\\n' \\
-      "$cls" "$cls" "$simple_method" > "$report"
+      "$cls" "$cls" "$name" > "$report"
     echo "1 test ran, 0 failed: $selector"
     continue
   fi
   failure=no
   [ -f "timeout/$(echo "$selector" | tr -d './#')" ] && failure="TimeoutError: locator.click: Timeout 30000ms exceeded."
   printf '<testsuite name="%s"><testcase classname="%s" name="%s"><failure>%s</failure></testcase></testsuite>\\n' \\
-    "$cls" "$cls" "$simple_method" "$failure" > "$report"
+    "$cls" "$cls" "$name" "$failure" > "$report"
   if [ -f "timeout/$(echo "$selector" | tr -d './#')" ]; then
     echo "TimeoutError: locator.click: Timeout 30000ms exceeded."
     echo "Call log: waiting for getByRole('button', { name: 'Add' })"
@@ -641,15 +648,13 @@ GATE_CONTRACT = int(re.search(r"^CONTRACT = (\d+)", open(os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "..", "factory-run", "scripts", "dca_factory", "contract.py"),
     encoding="utf-8").read(), re.M).group(1))
 
-#: The fixture's tests are JUnit-shaped: how their runner reports a title is profile data, the presets' line.
-JUNIT_TITLE = 'title: \'@DisplayName\\(\\s*"((?:[^"\\\\]|\\\\.)*)"\\s*\\)[^;{}]*?\\b{method}\\s*\\(\'\n'
 PROFILE = """compile: true
 test: sh runner.sh src/test/java
 test.pages: sh runner.sh src/test-pages/java
 filterFlag: --select
 filterFormat: "{class}#{method}"
 architecture: true
-""" + JUNIT_TITLE
+"""
 
 #: A rule suite's report as the tests of a DCA rule suite write it: a Rust case named after its rule, a .NET case
 #: carrying the rule in its argument — both failing — and a passing one.
@@ -4231,29 +4236,26 @@ _DOTNET = ['compile: dotnet build', 'test: dotnet test --logger trx', 'e2eTest: 
 _PYTEST = ['test: {py} -m pytest -q --junitxml=test-results/pytest.xml',
            'e2eTest: {py} -m pytest -q --junitxml=test-results/pytest.xml', 'filterFormat: "{file}::{method}"',
            'covers.test: **']
-#: The title extractors the stack presets write — profile data, the gate knows no language (WP-243 #23).
-_TITLE_JUNIT = "title: '@DisplayName\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"\\s*\\)[^;{}]*?\\b{method}\\s*\\('"
-_TITLE_DOTNET = "title: '(?:DisplayName|Description)\\s*=\\s*\"((?:[^\"\\\\]|\\\\.)*)\"[^;{}]*?\\b{method}\\s*\\('"
 PRESET_GOLDEN = {
-    "gradle": _GRADLE + [_TITLE_JUNIT],
-    "gradle-playwright": _GRADLE + [_TITLE_JUNIT, "browser: playwright"],
+    "gradle": _GRADLE,
+    "gradle-playwright": _GRADLE + ["browser: playwright"],
     "gradle-playwright-e2e": [_GRADLE[0] + " testE2eClasses", _GRADLE[1], "e2eTest: ./gradlew test-e2e --rerun"]
-                             + _GRADLE[3:] + [_TITLE_JUNIT, "browser: playwright"],
-    "gradle-conventions": _GRADLE[:5] + ["architecture: ./gradlew archTest", _TITLE_JUNIT],
-    "gradle-integration": _GRADLE + [_TITLE_JUNIT, "test.integration: ./gradlew test-integration --rerun"],
-    "maven": _MAVEN + [_TITLE_JUNIT],
-    "maven-integration": _MAVEN + [_TITLE_JUNIT, "test.integration: ./mvnw test", "covers.test.integration: src/test-integration/"],
-    "dotnet-integration": _DOTNET + [_TITLE_DOTNET, "test.integration: dotnet test tests/App.IntegrationTests --logger trx"],
-    "maven-playwright": _MAVEN + [_TITLE_JUNIT, "browser: playwright"],
-    "dotnet": _DOTNET + [_TITLE_DOTNET],
-    "dotnet-unit": _DOTNET[:1] + ["test: dotnet test tests/App.UnitTests --logger trx"] + _DOTNET[2:-1] + [_TITLE_DOTNET],
+                             + _GRADLE[3:] + ["browser: playwright"],
+    "gradle-conventions": _GRADLE[:5] + ["architecture: ./gradlew archTest"],
+    "gradle-integration": _GRADLE + ["test.integration: ./gradlew test-integration --rerun"],
+    "maven": _MAVEN,
+    "maven-integration": _MAVEN + ["test.integration: ./mvnw test", "covers.test.integration: src/test-integration/"],
+    "dotnet-integration": _DOTNET + ["test.integration: dotnet test tests/App.IntegrationTests --logger trx"],
+    "maven-playwright": _MAVEN + ["browser: playwright"],
+    "dotnet": _DOTNET,
+    "dotnet-unit": _DOTNET[:1] + ["test: dotnet test tests/App.UnitTests --logger trx"] + _DOTNET[2:-1],
     "dotnet-levels": _DOTNET[:1] + ["test: dotnet test tests/App.UnitTests --logger trx",
                                     "e2eTest: dotnet test tests/App.E2E/App.E2E.csproj --logger trx"] + _DOTNET[3:5]
-                     + ["architecture: dotnet test tests/App.ArchitectureTests", _DOTNET[6], _TITLE_DOTNET,
+                     + ["architecture: dotnet test tests/App.ArchitectureTests", _DOTNET[6],
                         "browser: playwright",
                         "test.integration: dotnet test tests/App.IntegrationTests --logger trx"],
     "dotnet-playwright": _DOTNET[:2] + ["e2eTest: dotnet test tests/App.E2E/App.E2E.csproj --logger trx"]
-                         + _DOTNET[3:] + [_TITLE_DOTNET, "browser: playwright"],
+                         + _DOTNET[3:] + ["browser: playwright"],
     "pytest-ini": _PYTEST, "pytest-pyproject": _PYTEST, "pytest-setupcfg": _PYTEST,
     "pytest-uv": [l.replace("{py}", "uv run python") for l in _PYTEST],
     "pytest-dca-ruff": _PYTEST[:3] + ["architecture: {py} -m dca_rules && {py} -m mypy",
@@ -4266,17 +4268,17 @@ PRESET_GOLDEN = {
                       'e2eTest: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(test)"', "filterFlag: -E",
                       'filterFormat: "test(/(^|::){method}$/)"', "format: cargo fmt --all --check", "formatFix: cargo fmt --all",
                       'test.integration: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(test)"',
-                      "testReport: target/nextest/ci/junit.xml", "covers.test: **", "title.e2eTest: name"],
+                      "testReport: target/nextest/ci/junit.xml", "covers.test: **"],
     "cargo": ["compile: cargo build --workspace --all-targets", "test: cargo test --workspace",
               "e2eTest: cargo test --workspace", 'filterFormat: "{method}"', "format: cargo fmt --all --check",
-              "formatFix: cargo fmt --all", "covers.test: **", "title.e2eTest: name",
+              "formatFix: cargo fmt --all", "covers.test: **",
               "integration: none"],
     "cargo-dca": ["compile: cargo build --workspace --all-targets", "test: cargo test --workspace",
                   "e2eTest: cargo test --workspace", 'filterFormat: "{method}"',
                   "architecture: cargo test --workspace dca_",
                   "lint: cargo clippy --workspace --all-targets -- -D clippy::disallowed_types -D clippy::disallowed_methods",
                   "format: cargo fmt --all --check", "formatFix: cargo fmt --all",
-                  "covers.test: **", "title.e2eTest: name", "integration: none", "experimentalRules: Cargo.toml :: ^\\s*experimental\\s*=\\s*(.+)$", "refusedTypes.DCA-TAC-025: experimental :: a bare primitive, text or point in time in a domain type — each such field gets a value type", "refusedTypes.DCA-USE-022: experimental :: a bare primitive or text as a use case's result"],
+                  "covers.test: **", "integration: none", "experimentalRules: Cargo.toml :: ^\\s*experimental\\s*=\\s*(.+)$", "refusedTypes.DCA-TAC-025: experimental :: a bare primitive, text or point in time in a domain type — each such field gets a value type", "refusedTypes.DCA-USE-022: experimental :: a bare primitive or text as a use case's result"],
     "cargo-nextest-dca": ["compile: cargo build --workspace --all-targets",
                           'test: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(lib) | kind(bin)"',
                           'e2eTest: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(test)"', "filterFlag: -E",
@@ -4285,7 +4287,7 @@ PRESET_GOLDEN = {
                           "lint: cargo clippy --workspace --all-targets -- -D clippy::disallowed_types -D clippy::disallowed_methods",
                           "format: cargo fmt --all --check", "formatFix: cargo fmt --all",
                           'test.integration: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(test)"',
-                          "testReport: target/nextest/ci/junit.xml", "covers.test: **", "title.e2eTest: name",
+                          "testReport: target/nextest/ci/junit.xml", "covers.test: **",
                           "experimentalRules: Cargo.toml :: ^\\s*experimental\\s*=\\s*(.+)$", "refusedTypes.DCA-TAC-025: experimental :: a bare primitive, text or point in time in a domain type — each such field gets a value type", "refusedTypes.DCA-USE-022: experimental :: a bare primitive or text as a use case's result"],
     "cargo-nextest-e2e": ["compile: cargo build --workspace --all-targets",
                           'test: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(lib) | kind(bin)"',
@@ -4294,8 +4296,7 @@ PRESET_GOLDEN = {
                           "formatFix: cargo fmt --all",
                           'test.integration: cargo nextest run --workspace --profile ci --no-tests=pass -E "kind(test) & !package(e2e)"',
                           "testReport: target/nextest/ci/junit.xml", "covers.test: **",
-                          "covers.e2eTest: e2e/, crates/e2e/", "covers.test.integration: tests/, crates/*/tests/",
-                          "title.e2eTest: name"],
+                          "covers.e2eTest: e2e/, crates/e2e/", "covers.test.integration: tests/, crates/*/tests/"],
     "empty": [],
 }
 
@@ -6334,26 +6335,53 @@ def run_groups(args):
         (Case("test: an end-user test for a scenario that is not the happy path is refused", "test", 1,
               must_fail=("levels",), text=("shows-the-thing (com.example.WidgetPageTest#showsTheThing)",)),
          dict(profile=PROFILE.replace("test.pages:", "e2eTest:"))),
-        (Case("test: an end-user test without its scenario's title as display name is refused", "test", 1,
-              must_fail=("test-titles",), text=('"Shows the thing"',)),
+        (Case("test: an end-user test the report names by its function, which does not read as its scenario's title, "
+              "is refused", "test", 1,
+              must_fail=("test-titles",), text=('"Shows the thing"', "the report names it 'showsTheThing'")),
          dict(profile=PROFILE.replace("test.pages:", "e2eTest:"),
               story=STORY.replace(" (happy path):", ":").replace("- shows-the-thing:", "- shows-the-thing (happy path):"),
               extra_sources=(("src/test-pages/java/com/example/WidgetPageTest.java",
                               "class WidgetPageTest { void showsTheThing() {} }\n"),))),
-        (Case("test: a scenario's `Title:` line is the title its end-user test carries", "test", 0,
-              must_pass=("test-titles",)),
+        (Case("test: a scenario's `Title:` line is the title the report names its end-user test by", "test", 0,
+              must_pass=("test-titles", "tests-red")),
          dict(profile=PROFILE.replace("test.pages:", "e2eTest:") + "contract: 14\n",
               story=STORY_SCENARIOS.replace("#### shows-the-thing\n", "#### shows-the-thing (happy path)\nTitle: The list shows what is recorded\n")
               .replace("#### shows-nothing-when-empty (happy path)", "#### shows-nothing-when-empty"),
               extra_sources=(("src/test-pages/java/com/example/WidgetPageTest.java",
                               "class WidgetPageTest { @DisplayName(\"The list shows what is recorded\") void showsTheThing() {} }\n"),))),
-        (Case("test: a `Title:` with a quote matches the escaped literal its end-user test carries", "test", 0,
+        # The bench's case: a Gradle project's end-user test carries the title verbatim as its display name, the report
+        # lists it under exactly that name, and the profile names no title pattern — the report decides, no profile
+        # line does.
+        (Case("test: an end-user test the report lists under its scenario's title passes without a profile line", "test",
+              0, must_pass=("test-titles", "tests-red"), text=("by its scenario's title",),
+              absent=("no key the pipeline reads",)),
+         dict(profile=PROFILE.replace("test.pages:", "e2eTest:") + "contract: 14\n",
+              story=STORY_SCENARIOS.replace("#### shows-the-thing\n", "#### shows-the-thing (happy path)\n"
+                                            "Title: Eine neue Aufgabe erscheint am Ende der Liste\n")
+              .replace("#### shows-nothing-when-empty (happy path)", "#### shows-nothing-when-empty"),
+              extra_sources=(("src/test-pages/java/com/example/WidgetPageTest.java",
+                              "class WidgetPageTest { @DisplayName(\"Eine neue Aufgabe erscheint am Ende der Liste\") "
+                              "void showsTheThing() {} }\n"),))),
+        (Case("test: an end-user test the report lists under another display name is refused as unreported, naming the "
+              "cause and the runner's remedy", "test", 1, must_fail=("tests-red",),
+              text=("or by its scenario's title 'Shows the thing'", "a report that carries the test's own name"),
+              absent=("gate:fail test-titles",)),
+         dict(profile=PROFILE.replace("test.pages:", "e2eTest:"),
+              story=STORY.replace(" (happy path):", ":").replace("- shows-the-thing:", "- shows-the-thing (happy path):"),
+              extra_sources=(("src/test-pages/java/com/example/WidgetPageTest.java",
+                              "class WidgetPageTest { @DisplayName(\"Something is shown\") void showsTheThing() {} }\n"),))),
+        # No report, no title: the check reads the run's report, so a refusal before the run leaves it unrun.
+        (Case("test: the title check does not run before the run's report exists", "test", 1,
+              must_fail=("levels",), must_skip=("test-titles",)),
+         dict(profile=PROFILE.replace("test.pages:", "e2eTest:"))),
+        (Case("test: a `Title:` with a quote matches the report's unescaped name", "test", 0,
               must_pass=("test-titles",)),
          dict(profile=PROFILE.replace("test.pages:", "e2eTest:") + "contract: 14\n",
               story=STORY_SCENARIOS.replace("#### shows-the-thing\n", "#### shows-the-thing (happy path)\nTitle: The list shows a \"Recorded\" heading\n")
               .replace("#### shows-nothing-when-empty (happy path)", "#### shows-nothing-when-empty"),
               extra_sources=(("src/test-pages/java/com/example/WidgetPageTest.java",
-                              "class WidgetPageTest { @DisplayName(\"The list shows a \\\"Recorded\\\" heading\") void showsTheThing() {} }\n"),))),
+                              "class WidgetPageTest { @DisplayName(\"The list shows a \\\"Recorded\\\" heading\") void showsTheThing() {} }\n"),
+                             ("display-names", "showsTheThing=The list shows a &quot;Recorded&quot; heading\n")))),
         (Case("test: an end-user test the plan gave browser-only passes the level check", "test", 0,
               must_pass=("levels",)),
          dict(profile=PROFILE.replace("test.pages:", "e2eTest:"), extra_sources=(
@@ -6862,17 +6890,17 @@ def run_groups(args):
                               '\'name="otherMethod"><failure>no</failure></testcase></testsuite>\\n\' '
                               '> build/test-results/run/TEST-WidgetUnitTest.xml\n'
                               'echo "1 test ran"\nexit 1\n'),))),
-        (Case("test: a title the profile reads from the declaration identifies the test in the report", "test", 0,
-              must_pass=("tests-red",), text=("by the title the profile reads",)),
+        (Case("test: a display name that is the scenario's title identifies the test in the report", "test", 0,
+              must_pass=("tests-red",), text=("by its scenario's title",)),
          dict(story=STORY.replace("- shows-the-thing: The reader sees the thing.\n", ""),
               tests="# Tests\n\n<!-- gate:tests -->\n| criterion | test |\n| --- | --- |\n"
                     "| shows-nothing-when-empty | com.example.WidgetUnitTest#showsNothingWhenEmpty |\n",
               profile="compile: true\ntest: sh titled-runner.sh\ncovers.test: **\n"
-                      'filterFlag: --select\nfilterFormat: "{class}#{method}"\narchitecture: true\n' + JUNIT_TITLE,
+                      'filterFlag: --select\nfilterFormat: "{class}#{method}"\narchitecture: true\n',
               extra_sources=(
                   ("src/test/java/com/example/WidgetUnitTest.java",
                    "class WidgetUnitTest {\n"
-                   '  @DisplayName("shows an invitation when nothing is recorded")\n'
+                   '  @DisplayName("Shows nothing when empty")\n'
                    "  void showsNothingWhenEmpty() {}\n"
                    '  @DisplayName("another title")\n'
                    "  void somethingElse() {}\n}\n"),
@@ -6880,19 +6908,23 @@ def run_groups(args):
                    '#!/bin/sh\nmkdir -p build/test-results/run\n'
                    'printf \'<testsuite>\''
                    '\'<testcase classname="com.example.WidgetUnitTest" \''
-                   '\'name="shows an invitation when nothing is recorded">\''
+                   '\'name="Shows nothing when empty">\''
                    '\'<failure>not yet</failure></testcase>\''
                    '\'<testcase classname="com.example.WidgetUnitTest" name="another title"/>\''
                    '\'</testsuite>\\n\' > build/test-results/run/TEST-WidgetUnitTest.xml\n'
                    'echo "2 tests ran"\nexit 1\n'),
               ))),
-        (Case("test: a title with an escaped quote matches the report's unescaped name", "test", 0,
-              must_pass=("tests-red",), text=("by the title the profile reads",)),
-         dict(story=STORY.replace("- shows-the-thing: The reader sees the thing.\n", ""),
+        (Case("test: a scenario's title with a quote matches the report's unescaped name", "test", 0,
+              must_pass=("tests-red",), text=("by its scenario's title",)),
+         dict(story=STORY_SCENARIOS.replace("### Rule: What is recorded is shown\n\n#### shows-the-thing\n"
+                                            "- Given one thing is recorded\n- When the reader opens the list\n"
+                                            "- Then the list shows the thing\n\n", "")
+              .replace("#### shows-nothing-when-empty (happy path)\n",
+                       "#### shows-nothing-when-empty (happy path)\nTitle: shows a \"Discover\" row\n"),
               tests="# Tests\n\n<!-- gate:tests -->\n| criterion | test |\n| --- | --- |\n"
                     "| shows-nothing-when-empty | com.example.WidgetUnitTest#showsNothingWhenEmpty |\n",
               profile="compile: true\ntest: sh quoted-runner.sh\ncovers.test: **\n"
-                      'filterFlag: --select\nfilterFormat: "{class}#{method}"\narchitecture: true\n' + JUNIT_TITLE,
+                      'filterFlag: --select\nfilterFormat: "{class}#{method}"\narchitecture: true\ncontract: 14\n',
               extra_sources=(
                   ("src/test/java/com/example/WidgetUnitTest.java",
                    "class WidgetUnitTest {\n"
@@ -6931,6 +6963,13 @@ def run_groups(args):
          dict(profile=PROFILE + "test.integration: true\ncovers.test.integration: **\nreview.security: review-x\n"
                                 "carrier.discover: product-discovery\nmodel.claude.tidy: haiku\nknowledge.read: a.md\n"
                                 "stageTimeout: 30m\nhttp.stub: none\nadopt.breakProof: all\nchecks.backlog: test\n")),
+
+        # A key an earlier contract read is named with what replaced it, never ignored without a word (contract 50).
+        (Case("profile: a `title:` line from before contract 50 is named as read no more, with what replaced it", "plan",
+              0, must_pass=("contract",),
+              text=("`title:` is a key the pipeline reads no more", "`title.e2eTest:` is a key the pipeline reads no more",
+                    "what the runner's report names it"), absent=("did you mean",)),
+         dict(profile=f"contract: {GATE_CONTRACT}\ntitle: '@DisplayName\\(\"(.*)\"\\)'\ntitle.e2eTest: name\n" + PROFILE)),
 
         # --- the shape the selector depends on ------------------------------
         # The documented limit, as a case: a selector resolves through a source file *named after

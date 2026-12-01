@@ -9,14 +9,9 @@ from support import write
 from dca_factory.delivery.application.status import texts
 from dca_factory.delivery.adapter.outgoing.tools import streams
 from dca_factory.delivery.adapter.outgoing.stack import test_reports
-from dca_factory.delivery.adapter.outgoing.files import test_files
 from dca_factory.delivery.domain.model.story_state import Detail
 from dca_factory.delivery.domain.model.story_words import Selector
-from dca_factory.delivery.domain.model.test_identity import TestIdentity
-
-#: The title extractors the presets carry: JUnit 5's `@DisplayName`, xUnit's and NUnit's `DisplayName =`/`Description =`.
-JUNIT_TITLE = r'@DisplayName\(\s*"((?:[^"\\]|\\.)*)"\s*\)[^;{}]*?\b{method}\s*\('
-DOTNET_TITLE = r'(?:DisplayName|Description)\s*=\s*"((?:[^"\\]|\\.)*)"[^;{}]*?\b{method}\s*\('
+from dca_factory.delivery.domain.model.test_identity import Match, TestIdentity
 
 
 def identity(selector, title=None):
@@ -83,9 +78,10 @@ class ExecutedTests(Reports):
         self.assertEqual(ran[("todo-bootstrap::http", "a_list_is_shown")], "passed")
         self.assertEqual(ran[("todo-bootstrap::http", "a_blank_name_is_refused")], "failed")
         self.assertEqual(ran[("todo-domain", "list::tests::refuses_a_second_title")], "passed")
-        self.assertEqual(test_reports.outcome_for(ran, identity("http#a_list_is_shown")), ("passed", "by name"))
+        self.assertEqual(test_reports.outcome_for(ran, identity("http#a_list_is_shown")),
+                         ("passed", "by name", Match.NAME))
         self.assertEqual(test_reports.outcome_for(ran, identity("list.tests#refuses_a_second_title")),
-                         ("passed", "by name"))
+                         ("passed", "by name", Match.NAME))
         self.assertEqual(test_reports.outcome_for(ran, identity("list#refuses_a_second_title"))[0], None,
                          "a module the case sits beside is no part of its name")
 
@@ -126,63 +122,56 @@ class OutcomeFor(Reports):
 
     def test_a_selector_is_found_by_its_method_name(self):
         self.assertEqual(test_reports.outcome_for(self.ran(), identity("com.example.WidgetTest#hidesIt")),
-                         ("failed", "by name"))
+                         ("failed", "by name", Match.NAME))
 
-    def test_a_display_name_is_the_second_key(self):
-        outcome, how = test_reports.outcome_for(self.ran(), identity("com.example.WidgetTest#showsWidget",
-                                                                     "Widget is shown to a visitor"))
-        self.assertEqual(outcome, "passed")
-        self.assertIn("by the title the profile reads", how)
+    def test_a_display_name_is_found_as_the_scenarios_title(self):
+        outcome, how, match = test_reports.outcome_for(self.ran(), identity("com.example.WidgetTest#showsWidget",
+                                                                            "Widget is shown to a visitor"))
+        self.assertEqual((outcome, match), ("passed", Match.TITLE))
+        self.assertIn("by its scenario's title", how)
 
     def test_a_sibling_of_the_class_never_stands_in_for_the_test(self):
-        outcome, how = test_reports.outcome_for(self.ran(), identity("com.example.WidgetTest#missing"))
-        self.assertIsNone(outcome)
+        outcome, how, match = test_reports.outcome_for(self.ran(), identity("com.example.WidgetTest#missing"))
+        self.assertEqual((outcome, match), (None, None))
         self.assertIn("none is named 'missing'", how)
 
+    def test_a_display_name_that_is_no_scenario_title_names_its_cause_and_the_runners_remedy(self):
+        # the report carries a display name the gate cannot tie to the test: refused with why and what helps, never a
+        # bare "not reported" — and never by reading the test's source
+        _outcome, how, _match = test_reports.outcome_for(self.ran(), identity("com.example.WidgetTest#showsAWidget",
+                                                                              "A widget appears"))
+        self.assertIn("or by its scenario's title 'A widget appears'", how)
+        self.assertIn("display name", how)
+        self.assertIn("a report that carries the test's own name", how)
+
     def test_a_class_of_the_same_name_in_another_package_is_not_this_one(self):
-        self.assertEqual(test_reports.outcome_for(self.ran(), identity("org.other.WidgetTest#showsIt")), (None, ""))
+        self.assertEqual(test_reports.outcome_for(self.ran(), identity("org.other.WidgetTest#showsIt")),
+                         (None, "", None))
 
-    def test_the_title_is_read_from_the_declaration_the_way_the_profile_says(self):
-        path = self.file("WidgetTest.java", 'class WidgetTest {\n  @Test\n  @DisplayName("Say \\"hi\\"")\n'
-                                            '  void greets() {}\n  @Test\n  void plain() {}\n}\n')
-        self.assertEqual(test_files.read_title(path, "greets", JUNIT_TITLE), 'Say "hi"')
-        self.assertIsNone(test_files.read_title(path, "plain", JUNIT_TITLE))
-        self.assertIsNone(test_files.read_title(path, "greets", ""), "no extractor: the runner reports the name")
-        csharp = self.file("WidgetTests.cs", '[Fact(DisplayName = "Shows it")]\npublic void ShowsIt() {}\n')
-        self.assertEqual(test_files.read_title(csharp, "ShowsIt", DOTNET_TITLE), "Shows it")
 
-    def test_a_display_name_a_formatter_wrapped_is_read_across_the_line_break(self):
-        path = self.file("LongTest.java", 'class LongTest {\n  @Test\n  void before() {}\n\n  @Test\n'
-                                          '  @DisplayName(\n      "A title too long for one line")\n'
-                                          '  void wrapped() {}\n}\n')
-        self.assertEqual(test_files.read_title(path, "wrapped", JUNIT_TITLE), "A title too long for one line")
-        self.assertIsNone(test_files.read_title(path, "before", JUNIT_TITLE))
+class Titled(unittest.TestCase):
+    """Whether the report names a test by its scenario's title — read from how the report matched it, never from the
+    test's source; one rule for every language."""
 
-    def test_one_rule_reads_the_title_the_way_the_profile_says_whatever_the_language(self):
-        # the extractor is profile data: the same rule reads a Rust and a Java title, no file suffix decides
-        rust = self.file("show_the_version.rs", "#[test]\nfn shows_version_line() {}\n")
-        java = self.file("ShowTheVersion.java", '@DisplayName("Shows version line")\nvoid showsVersion() {}\n')
-        self.assertTrue(test_files.carries_title(rust, "shows_version_line", "Shows version line", "name"))
-        self.assertTrue(test_files.carries_title(rust, "shows_json_view", "Shows JSON view", "name"))
-        self.assertFalse(test_files.carries_title(rust, "prints_version", "Shows version line", "name"))
-        self.assertFalse(test_files.carries_title(rust, "shows_version_line", "", "name"))
-        self.assertTrue(test_files.carries_title(java, "showsVersion", "Shows version line", JUNIT_TITLE))
-        # without an extractor every file is read alike — the runner reports the name: no language branch
-        self.assertTrue(test_files.carries_title(rust, "shows_version_line", "Shows version line"))
-        self.assertFalse(test_files.carries_title(java, "showsVersion", "Shows version line"))
-        # a Java file the profile says reports function names is read by the name, like Rust
-        self.assertFalse(test_files.carries_title(java, "showsVersion", "Shows version line", "name"))
-        self.assertTrue(test_files.carries_title(java, "shows_version_line", "Shows version line", "name"))
+    def test_a_case_found_by_the_title_carries_it(self):
+        self.assertTrue(identity("a.WidgetTest#appendsTask", "Eine neue Aufgabe erscheint").titled(Match.TITLE))
 
-    def test_a_pattern_extractor_reads_the_title_from_its_first_group(self):
-        path = self.file("version.spec.ts", 'test("Shows version line", async () => {})\n')
-        self.assertTrue(test_files.carries_title(path, "x", "Shows version line", r'test\("([^"]*)"'))
-        self.assertFalse(test_files.carries_title(path, "x", "Shows other", r'test\("([^"]*)"'))
+    def test_a_function_reported_by_its_name_carries_the_title_it_reads_as(self):
+        self.assertTrue(identity("cli::version#shows_version_line", "Shows version line").titled(Match.NAME))
+        self.assertTrue(identity("cli#shows_json_view", "Shows JSON view").titled(Match.NAME))
+        self.assertFalse(identity("cli#prints_version", "Shows version line").titled(Match.NAME))
+        self.assertFalse(identity("a.WidgetTest#showsVersion", "Shows version line").titled(Match.NAME))
 
-    def test_no_language_branch_reads_a_test_title(self):
+    def test_no_title_is_carried_by_a_test_without_one(self):
+        self.assertFalse(identity("cli#shows_version_line").titled(Match.NAME))
+
+    def test_no_title_is_read_from_a_test_source(self):
         import inspect
-        source = inspect.getsource(test_files.carries_title)
-        self.assertNotRegex(source, r"""endswith\(\s*["']\.""")
+        from dca_factory.delivery.adapter.outgoing.files import test_files
+        from dca_factory.delivery.adapter.outgoing.stack import test_runs
+        for gone in ("read_title", "title_extractor", "carries_title"):
+            self.assertFalse(hasattr(test_files, gone), gone)
+        self.assertNotIn("title.", inspect.getsource(test_runs))
 
 
 class Usage(Reports):

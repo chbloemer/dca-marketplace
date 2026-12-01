@@ -13,6 +13,8 @@ from ...domain.model.test_identity import ProofKind
 
 Mapping = typing.Mapping[str, typing.Sequence[str]]
 Located = typing.Mapping[str, str]
+#: {scenario key: its title} — what a test that proves the scenario may be reported under
+Titles = typing.Mapping[str, str]
 #: {command: (key, code, output, ran)} of a command run whole
 WholeRuns = typing.Dict[str, typing.Tuple[str, int, str, typing.Dict[typing.Tuple[str, str], str]]]
 Rows = typing.List[typing.Tuple[str, typing.List[int], str]]
@@ -25,8 +27,9 @@ class StageRuns(OutputPort, typing.Protocol):
         """The same runs over another tree: a scratch copy."""
         ...
 
-    def tests(self, mapping: Mapping, located: Located, whole_for: typing.Iterable[str]
+    def tests(self, mapping: Mapping, located: Located, whole_for: typing.Iterable[str], titles: Titles
               ) -> typing.Tuple[TestRun, WholeRuns]:
+        """The mapped tests run, each identified in the run's reports by its name or its scenario's title."""
         ...
 
     def ledger(self, story: typing.Optional[str], red: bool, located: Located) -> RedLedger:

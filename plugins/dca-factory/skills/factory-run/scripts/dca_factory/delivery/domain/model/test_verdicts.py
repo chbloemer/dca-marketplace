@@ -96,9 +96,10 @@ class TestsJudged(Value):
                     f" ({test.cases.value} case(s) in the report(s) written by this run)"
                 items.append(name.fail(Said(
                     f"{selector}: no test report from this run shows it ran{detail}. Let the runner write one (JUnit "
-                    f"XML is the default on the JVM; .NET needs `--logger trx`), point `testReport:` at it, give the "
-                    f"test a name the report carries, or say how its runner reports a title (`title:`) — a test "
-                    f"is identified in a report, never by an exit code or the run's output:\n"
+                    f"XML is the default on the JVM; .NET needs `--logger trx`), point `testReport:` at it, or give "
+                    f"the test a name the report carries — its own, or its scenario's title where the runner reports "
+                    f"a display name; a test is identified in a report, never by an exit code, the run's output or "
+                    f"its source:\n"
                     f"{test.output.value}")))
                 continue
             if test.state is RunState.SKIPPED:

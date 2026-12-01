@@ -28,7 +28,11 @@
 #              and TRX (`TestResults/**`). Any stack can emit one of those two — pytest with
 #              `--junitxml`, jest with jest-junit, `gotestsum --junitfile`, `cargo nextest`,
 #              PHPUnit, RSpec, the .NET platform with `--logger trx` — so naming the path is all
-#              a new stack needs
+#              a new stack needs. A test is identified only in a report this run wrote, by the name
+#              the report gives it: its qualified name, or — where the runner reports a display
+#              name — its scenario's title; never by an exit code, the run's output, its source or
+#              a file's time. A display name that is no scenario's title needs a report that carries
+#              the test's own name beside it (a TRX names the method; JUnit's XML from Gradle does not)
 # covers.<key> which tests a command runs, where its own text does not say: `**` for every
 #              test in the project (`dotnet test` on a solution), or a comma-separated list
 #              of folders, each a pattern of the layout (`crates/*/tests/`: every module's tests, so a
@@ -36,13 +40,6 @@
 #              or one source set is knowledge about that build tool — the gate refuses to
 #              guess it, and running the wrong task would call a criterion covered that
 #              nothing executes
-# title        how the runners report a test — its title, beside its qualified name, is how the gate identifies it
-#              in a report, and how an end-user test's title is read: a regular expression with `{method}` whose
-#              first group, in the test's file, is the title (the presets carry JUnit's `@DisplayName`, xUnit's
-#              `DisplayName =`); `name` or unset where the runner reports the function by its name (Rust's harness,
-#              nextest, pytest) — the name in words is the title (`shows_version_line`). A test is identified only in
-#              a report this run wrote, never by an exit code, the run's output, a file's time or its class
-# title.<key>  the same for one command, where its runner reports otherwise than `title:` says
 # browser      the browser runner's name (`playwright`, or the one the project uses) when the end-user
 #              tests drive a real browser (e2eTest runs them) — any value but `none` means "has one"; `none`
 #              when the project deliberately has none. With `none` the plan may fall back to a lower
@@ -232,7 +229,7 @@
 # Which gate file contract this profile is written for. The gate refuses a run when the number is
 # higher than the gate it is asked to run against — the project would be relying on keys that copy
 # of the script does not know, and a key ignored in silence is a check that has quietly gone.
-contract: 49
+contract: 50
 
 release: required
 compile: {{COMPILE_COMMAND}}

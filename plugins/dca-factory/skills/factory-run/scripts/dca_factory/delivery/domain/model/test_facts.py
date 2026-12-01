@@ -12,27 +12,15 @@ from .suite_run import CommandKey
 from .verdict import CheckName, Finding, Said
 
 
-class TitleCheck(Value):
-    """An end-user test's scenario title, and whether the test is reported under it."""
-
-    title: Detail
-    _reported: bool
-
-    @property
-    def reported(self) -> bool:
-        """Whether the test is reported under its scenario's title."""
-        return self._reported
-
-
 class MappedTest(Value):
     """One row of the tests table: the criterion, its test, the file it was found in, the command that runs that
-    file, and — for an end-user test of a titled scenario — its title check."""
+    file, and — for an end-user test of a titled scenario — the title its runner reports it under."""
 
     key: ScenarioKey
     selector: Selector
     place: typing.Optional[Place]
     command: typing.Optional[CommandKey]
-    title: typing.Optional[TitleCheck]
+    title: typing.Optional[Detail]
 
 
 class TestTable(Value):

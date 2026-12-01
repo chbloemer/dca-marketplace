@@ -22,7 +22,7 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_
 from .....sharedkernel.adapter.outgoing.platform.files import read_utf8
 from .....sharedkernel.adapter.outgoing.platform.paths import first_folder, posix, relative
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
-    evidence_dir, factory_home, HOME_VARIABLE, in_worktree, places_in, location, METHOD_PROFILE, place, read_flat, shown, unknown_profile_keys)
+    evidence_dir, factory_home, HOME_VARIABLE, in_worktree, places_in, location, METHOD_PROFILE, place, read_flat, retired_profile_key, shown, unknown_profile_keys)
 from ....application.profile.profile_rules import perspectives_of
 from ....domain.model.decision_record import (
     RecordId)
@@ -50,7 +50,7 @@ from ....domain.model.plan_facts import (
 from ....domain.model.profile_facts import (
     ByteSize, ContractNumber, GateRelease, InstructionFile, ModelKey, ProfileKey, ProfileText, UnknownKey)
 from ....domain.model.story_words import (
-    Clause, Count, EventName, Place, RowId, ScenarioClauses, ScenarioKey, Selector)
+    Clause, Count, EventName, Place, RowId, ScenarioClauses, ScenarioKey, ScenarioTitle, Selector)
 from ....domain.model.suite_run import CommandKey
 from ....domain.model.test_facts import (
     AssertionAt, AssertionFact, ChangedTest, ClauseRow, DeduplicatedTest, KeptTests, MappedTest, MovedTest, PlannedTestChange, RedProof,
@@ -86,7 +86,7 @@ from ..claims.remote_claims import claim_config_here
 from ..git.integration import (
     CONFLICT_MARKER, integration_target, lost_text, MAIN_TESTS, main_tests_adapted, main_tests_lost, main_tests_waiver,
     merge_target)
-from .test_files import locate_tests, plan_levels, stage_bytes, unfinished_levels
+from .test_files import locate_tests, plan_levels, scenario_titles, stage_bytes, unfinished_levels
 from .....spec.api import (
     delta_problems, derived, placement_problems, read_delta, rule_problems, story_entries, task_delta_lines,
     task_delta_problems, touches, context_files, cross_move_problems, cross_moves, lint_context, read_context)
@@ -227,7 +227,8 @@ def story_content(front: Front, body: str, criteria: typing.Sequence[typing.Tupl
         Count(sum(1 for line in section_of(body, "changed expectations") or []
                   if line.strip().startswith(("-", "*")) and human_line(line.strip()[1:].strip()))),
         Detail(str(front.get("feature") or "").strip()), source_of(front),
-        Detail(str(front.get("cleans") or "").strip().lower()))
+        Detail(str(front.get("cleans") or "").strip().lower()),
+        tuple(ScenarioTitle(ScenarioKey(key), Detail(title)) for key, title in scenario_titles(body).items()))
 
 
 def source_of(front: Front) -> typing.Optional[StorySource]:
@@ -286,7 +287,8 @@ class StageEvidenceFiles(StageEvidence):
         return ProfileText(str(self._profile.get("contract", "")))
 
     def unknown_keys(self) -> typing.Tuple[UnknownKey, ...]:
-        return tuple(UnknownKey(ProfileKey(key), ProfileKey(near) if near else None)
+        return tuple(UnknownKey(ProfileKey(key), ProfileKey(near) if near else None,
+                                ProfileText(gone) if (gone := retired_profile_key(key)) is not None else None)
                      for key, near in unknown_profile_keys(self._profile))
 
     def model_keys(self) -> typing.Tuple[ModelKey, ...]:

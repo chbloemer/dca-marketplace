@@ -1,6 +1,6 @@
-"""Test evidence is identified, never inferred (WP-243 #23): one identity per test — its qualified name and the title
-the profile reads — matched against a structured report this run wrote, in whatever format; the red ledger is
-append-only, keyed by (test identity, file digest), with one writer."""
+"""Test evidence is identified, never inferred (WP-243 #23): one identity per test — its qualified name and, for a
+scenario's test, the scenario's title — matched against a structured report this run wrote, in whatever format, never
+read from the test's source; the red ledger is append-only, keyed by (test identity, file digest), with one writer."""
 
 import os
 import shutil
@@ -11,18 +11,12 @@ import unittest
 from support import SCRIPTS, write
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import architecture  # noqa: E402
-from dca_factory.delivery.adapter.outgoing.files import red_ledger_files, test_files
+from dca_factory.delivery.adapter.outgoing.files import red_ledger_files
 from dca_factory.delivery.adapter.outgoing.stack import commands, test_reports
 from dca_factory.delivery.domain.model.story_state import Detail
 from dca_factory.delivery.domain.model.story_words import Selector
-from dca_factory.delivery.domain.model.test_identity import ProofKind, TestIdentity
+from dca_factory.delivery.domain.model.test_identity import Match, ProofKind, TestIdentity
 
-#: A JUnit 5 test with a title, as a Java project declares it.
-JAVA = ('package com.example;\nclass WidgetTest {\n  @Test\n  @DisplayName("shows the widget to a visitor")\n'
-        '  void showsWidget() {}\n  @Test\n  void hidesWidget() {}\n}\n')
-#: The same test as a .NET project declares it.
-CSHARP = ('namespace Com.Example;\npublic class WidgetTest {\n  [Fact(DisplayName = "shows the widget to a visitor")]\n'
-          '  public void ShowsWidget() {}\n}\n')
 #: Gradle's JUnit XML: the display name in `name`, the method name nowhere.
 GRADLE_JUNIT = ('<testsuite><testcase classname="com.example.WidgetTest" name="shows the widget to a visitor">'
                 '<failure message="expected visible"/></testcase>'
@@ -33,13 +27,6 @@ TRX = ('<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010"
        '<TestMethod className="Com.Example.WidgetTest" name="ShowsWidget"/></UnitTest></TestDefinitions>'
        '<Results><UnitTestResult testId="u1" testName="shows the widget to a visitor" outcome="Failed"/>'
        '</Results></TestRun>')
-#: Profile data: the presets' title extractors.
-PROFILES = {
-    "junit": {"test": "./gradlew test", "title": r'@DisplayName\(\s*"((?:[^"\\]|\\.)*)"\s*\)[^;{}]*?\b{method}\s*\('},
-    "dotnet": {"test": "dotnet test", "title": r'(?:DisplayName|Description)\s*=\s*"((?:[^"\\]|\\.)*)"[^;{}]*?\b{method}\s*\('},
-}
-
-
 class Scratch(unittest.TestCase):
 
     def setUp(self):
@@ -52,30 +39,27 @@ class Scratch(unittest.TestCase):
 
 class OneIdentityAcrossReportFormats(Scratch):
 
-    def identified(self, source, report, selector, profile):
-        path = self.file(source[0], source[1])
-        method = selector.split("#")[1]
-        title = test_files.read_title(path, method, test_files.title_extractor(profile, "test"))
+    def identified(self, report, selector, title=None):
         identity = TestIdentity(Selector(selector), Detail(title) if title else None)
         return test_reports.outcome_for(test_reports.executed_tests([self.file(report[0], report[1])]), identity)
 
-    def test_the_same_test_is_identified_in_junit_and_trx_by_profile_data_alone(self):
-        junit = self.identified(("src/WidgetTest.java", JAVA), ("TEST-widget.xml", GRADLE_JUNIT),
-                                "com.example.WidgetTest#showsWidget", PROFILES["junit"])
-        trx = self.identified(("src/WidgetTest.cs", CSHARP), ("run.trx", TRX),
-                              "Com.Example.WidgetTest#ShowsWidget", PROFILES["dotnet"])
-        self.assertEqual(junit, ("failed", "by the title the profile reads ('shows the widget to a visitor')"))
-        self.assertEqual(trx, ("failed", "by name"))
+    def test_the_same_test_is_identified_in_junit_and_trx_by_the_report_and_the_story_alone(self):
+        title = "shows the widget to a visitor"
+        junit = self.identified(("TEST-widget.xml", GRADLE_JUNIT), "com.example.WidgetTest#showsWidget", title)
+        trx = self.identified(("run.trx", TRX), "Com.Example.WidgetTest#ShowsWidget", title)
+        self.assertEqual(junit, ("failed", f"by its scenario's title ({title!r})", Match.TITLE))
+        self.assertEqual(trx, ("failed", "by name", Match.NAME))
 
-    def test_without_the_profile_data_no_format_is_guessed(self):
-        found = self.identified(("src/WidgetTest.java", JAVA), ("TEST-widget.xml", GRADLE_JUNIT),
-                                "com.example.WidgetTest#showsWidget", {"test": "./gradlew test"})
-        self.assertIsNone(found[0], "no title read: a display name is no evidence the gate may infer")
+    def test_a_display_name_that_is_no_scenario_title_is_not_guessed(self):
+        found = self.identified(("TEST-widget.xml", GRADLE_JUNIT), "com.example.WidgetTest#showsWidget",
+                                "the widget is visible")
+        self.assertIsNone(found[0], "a display name is no evidence the gate may infer")
+        self.assertIn("a report that carries the test's own name", found[1])
 
     def test_a_sibling_in_the_class_never_stands_in(self):
         ran = test_reports.executed_tests([self.file("TEST-widget.xml", GRADLE_JUNIT)])
         for selector in ("com.example.WidgetTest#somethingElse", "WidgetTest#somethingElse"):
-            outcome, how = test_reports.outcome_for(ran, TestIdentity(Selector(selector), None))
+            outcome, how, _match = test_reports.outcome_for(ran, TestIdentity(Selector(selector), None))
             self.assertIsNone(outcome)
             self.assertIn("case(s) for that class", how)
 

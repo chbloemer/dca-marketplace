@@ -1,8 +1,9 @@
 """Which test a report's case is, and what proves a test was seen failing (WP-243 #23).
 
-One identity per mapped test: its qualified name, as the tests table names it, and the title the profile says its
-runner reports it under. It is matched against the cases of a structured report alone — never an exit code, a
-process's output, a file's time or the membership of a class. The red record is keyed by that identity and the digest
+One identity per mapped test: its qualified name, as the tests table names it, and — for a test that proves a
+scenario — the scenario's title, the one name a runner that reports a display name may report it under. It is matched
+against the cases of a structured report alone — never an exit code, a process's output, a test's source, a file's time
+or the membership of a class. The red record is keyed by that identity and the digest
 of the test's file: append-only, an entry never taken back."""
 
 from __future__ import annotations
@@ -21,6 +22,8 @@ CONTAINER_SEPARATOR = re.compile(r"::|[./\\]")
 NAME_SEPARATOR = re.compile(r"::")
 #: A parametrised case: `shows[1]`, `counts(int)` — the mapped test is the name before it.
 PARAMETERS = re.compile(r"[\[(].*$", re.S)
+#: A word of a name or a title, read in lower case: `shows_version_line` and "Shows version line" read alike.
+WORD = re.compile(r"[a-z0-9]+")
 
 
 class NamePart(Value):
@@ -34,6 +37,11 @@ def parts_of(text: Detail) -> typing.Tuple[NamePart, ...]:
     return tuple(NamePart(part.replace("-", "_")) for part in CONTAINER_SEPARATOR.split(text.value) if part)
 
 
+def in_words(text: Detail) -> typing.Tuple[NamePart, ...]:
+    """A name or a title as its lower-case words."""
+    return tuple(NamePart(word) for word in WORD.findall(text.value.lower()))
+
+
 def name_parts(text: Detail) -> typing.Tuple[NamePart, ...]:
     """The parts of a case's own name — a module path where it carries one —, its parameters left out."""
     return tuple(NamePart(part) for part in NAME_SEPARATOR.split(PARAMETERS.sub("", text.value)) if part)
@@ -43,7 +51,7 @@ class Match(enum.Enum):
     """How a report's case was identified as the test."""
 
     NAME = "by name"
-    TITLE = "by the title the profile reads"
+    TITLE = "by its scenario's title"
 
 
 class ReportedCase(Value):
@@ -62,8 +70,9 @@ class ReportedCase(Value):
 
 
 class TestIdentity(Value):
-    """A mapped test: its qualified name (`<class or module path>#<method>`) and the title its runner reports it under,
-    where the profile says the runner reports one (`title:`, `title.<command>:`)."""
+    """A mapped test: its qualified name (`<class or module path>#<method>`) and, where it proves a scenario, the
+    scenario's title — what a runner that reports a display name reports it under. Neither is read from the test's
+    source: the story says the title, the runner's report says the name."""
 
     name: Selector
     title: typing.Optional[Detail]
@@ -82,8 +91,9 @@ class TestIdentity(Value):
         return bool(owner) and len(container) >= len(owner) and container[len(container) - len(owner):] == owner
 
     def reported_as(self, case: ReportedCase) -> typing.Optional[Match]:
-        """Whether <case> is this test: its qualified name ends with this one's — or, where the runner reports a
-        title, its name is the title and its container ends with this test's owner. Nothing below that."""
+        """Whether <case> is this test: its qualified name ends with this one's — or its name is the scenario's
+        title and its container ends with this test's owner (a runner that reports a display name). Nothing below
+        that."""
         owner, path = self.owner(), case.path()
         own = owner + (self.method(),)
         if len(path) >= len(own) and path[len(path) - len(own):] == own:
@@ -91,6 +101,15 @@ class TestIdentity(Value):
         if self.title is not None and case.name.value == self.title.value and (not owner or self.owns(case)):
             return Match.TITLE
         return None
+
+    def titled(self, match: Match) -> bool:
+        """Whether the report, matched this way, names the test by its scenario's title: under the title itself, or —
+        where the runner reports the function by its name — under a name that reads as the title in words
+        (`shows_version_line` for "Shows version line")."""
+        if self.title is None:
+            return False
+        return match is Match.TITLE or (bool(in_words(self.title)) and
+                                        in_words(Detail(self.method().value)) == in_words(self.title))
 
     def said(self, match: Match) -> Detail:
         """How the match reads in a verdict."""

@@ -19,8 +19,7 @@ from ..files.decision_record_files import reaching, story_records
 from ..files.red_ledger_files import has_ledger, moved_tests, red_record, RED_LEDGER
 from .commands import command_for, joined_filter, recorded_run, tail
 from .test_reports import fill, outcome_for
-from ..files.test_files import read_title, title_extractor
-from ....domain.model.test_identity import ReportedCase, TestIdentity
+from ....domain.model.test_identity import Match, ReportedCase, TestIdentity
 
 Located = typing.Mapping[str, str]
 #: {command: (key, code, output, ran)} of a command run whole
@@ -28,12 +27,14 @@ WholeRuns = typing.Dict[str, typing.Tuple[str, int, str, typing.Dict[typing.Tupl
 
 
 def run_tests(profile: typing.Mapping[str, typing.Any], cwd: str, mapping: typing.Mapping[str, typing.Sequence[str]],
-              located: Located, whole_for: typing.Iterable[str] = ()) -> typing.Tuple[TestRun, WholeRuns]:
+              located: Located, whole_for: typing.Iterable[str] = (),
+              titles: typing.Optional[typing.Mapping[str, str]] = None) -> typing.Tuple[TestRun, WholeRuns]:
     """Every mapped test run, in the order of the commands that cover them.
 
     One process per test command, not per selector: every selector a command covers goes into one invocation, and
-    each test is identified in that run's reports by its identity — its qualified name and the title the profile
-    reads (`TestIdentity`) — and by nothing else. A command in `whole_for` (the policy's `required:` commands at the
+    each test is identified in that run's reports by its identity — its qualified name and, for a scenario's test,
+    the scenario's title from <titles> (`TestIdentity`) — and by nothing else; how the report named it travels with
+    the outcome, for the title check. A command in `whole_for` (the policy's `required:` commands at the
     build and tidy gates) runs whole instead, and the run is returned, so the suite check reads it rather than running
     the same command again."""
     fallback = profile.get("e2eTest") or profile.get("test")
@@ -47,11 +48,12 @@ def run_tests(profile: typing.Mapping[str, typing.Any], cwd: str, mapping: typin
 
     def outcome(key: str, selector: str, test_path: typing.Optional[str], command_key: typing.Optional[str],
                 state: RunState, how: str = "", invocation: str = "", alone: typing.Optional[str] = None,
-                code: int = 0, output: str = "", cases: int = 0, timeout: bool = False) -> TestOutcome:
+                code: int = 0, output: str = "", cases: int = 0, timeout: bool = False,
+                match: typing.Optional[Match] = None) -> TestOutcome:
         return TestOutcome(ScenarioKey(key), Selector(selector), Place(test_path) if test_path else None,
                            CommandKey(command_key) if command_key else None, state, Detail(how),
                            Detail(invocation), Detail(alone) if alone else None, Count(code), Detail(tail(output)),
-                           Count(cases), timeout)
+                           Count(cases), timeout, match)
 
     # 1. Every selector resolves to the command that covers it — or to a configuration fail — before anything runs.
     #    Grouped by command, one process then carries every selector it covers.
@@ -74,8 +76,7 @@ def run_tests(profile: typing.Mapping[str, typing.Any], cwd: str, mapping: typin
                 continue
             if not command:
                 command_key, command = "e2eTest" if profile.get("e2eTest") else "test", fallback
-            title = read_title(os.path.join(cwd, test_path) if test_path else None, method,
-                               title_extractor(profile, command_key))
+            title = (titles or {}).get(key)
             identity = TestIdentity(Selector(selector), Detail(title) if title else None)
             groups.setdefault(command, []).append((key, selector, identity, test_path, command_key or "", pattern))
 
@@ -91,7 +92,7 @@ def run_tests(profile: typing.Mapping[str, typing.Any], cwd: str, mapping: typin
             whole_runs[command] = (command_key, code, output, ran)
         shared = runs_whole or len(patterns) > 1
         for key, selector, identity, test_path, command_key, pattern in group:
-            state, how = outcome_for(ran, identity)
+            state, how, reported = outcome_for(ran, identity)
             item_output, alone, item_timeouts = output, None, timed_out
             if state is None and shared:
                 # Not in the shared run's report. Before that fails the selector it runs alone, once: a runner that
@@ -100,7 +101,7 @@ def run_tests(profile: typing.Mapping[str, typing.Any], cwd: str, mapping: typin
                 alone_invocation = f'{command} {flag} "{pattern}"'.strip()
                 _code_alone, item_output, ran_alone, reused, item_timeouts = recorded_run(
                     alone_invocation, cwd, profile, with_reports=True)
-                state, how = outcome_for(ran_alone, identity)
+                state, how, reported = outcome_for(ran_alone, identity)
                 if state is not None:
                     alone = alone_invocation
             if state is None:
@@ -109,7 +110,7 @@ def run_tests(profile: typing.Mapping[str, typing.Any], cwd: str, mapping: typin
                 continue
             if state == "skipped":
                 items.append(outcome(key, selector, test_path, command_key, RunState.SKIPPED, invocation=invocation,
-                                     alone=alone))
+                                     alone=alone, match=reported))
                 continue
             # The report decides, not the exit code: a build can fail for reasons beside this test, and a runner can
             # exit 0 with a failure recorded. A timeout is the test's own failure in the report, never the run's words.
@@ -118,7 +119,8 @@ def run_tests(profile: typing.Mapping[str, typing.Any], cwd: str, mapping: typin
                                          for c, n in item_timeouts)
             items.append(outcome(key, selector, test_path, command_key,
                                  RunState.PASSED if passed else RunState.FAILED, how=f"report {how}{reused}",
-                                 invocation=invocation, alone=alone, output=item_output, timeout=timeout))
+                                 invocation=invocation, alone=alone, output=item_output, timeout=timeout,
+                                 match=reported))
         items.append(RunEnd(Detail(invocation), shared, Count(len(group)),
                             Count(0 if runs_whole or reused else unnamed_cases(ran, group))))
     return TestRun(True, tuple(items)), whole_runs

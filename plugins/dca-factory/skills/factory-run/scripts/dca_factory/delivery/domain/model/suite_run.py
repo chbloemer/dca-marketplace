@@ -10,6 +10,7 @@ from ....building_blocks import Value
 from .decision_record import RecordId
 from .story_state import Detail
 from .story_words import Count, Place, ScenarioKey, Selector
+from .test_identity import Match
 from .verdict import CheckName, Finding, Findings, Said
 
 
@@ -67,7 +68,8 @@ class RunState(enum.Enum):
 class TestOutcome(Value):
     """One mapped test as its run left it: the command that ran it, the state, how its report identified it, the
     invocation (and, where it ran alone after a shared run missed it, that invocation), the exit code, the end of
-    the output, how many cases the report held, and whether its own failure in the report was a timeout."""
+    the output, how many cases the report held, whether its own failure in the report was a timeout, and how the
+    report named it (None where no report identified it)."""
 
     key: ScenarioKey
     selector: Selector
@@ -81,6 +83,7 @@ class TestOutcome(Value):
     output: Detail
     cases: Count
     _timed_out: bool
+    match: typing.Optional[Match] = None
 
     @property
     def timed_out(self) -> bool:

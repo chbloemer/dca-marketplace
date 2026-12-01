@@ -67,6 +67,14 @@ class Clause(Value):
     text: Detail
 
 
+class ScenarioTitle(Value):
+    """A scenario's title — its `Title:` line, else its key in words —: the name a test that proves it carries where its
+    runner reports a display name, and the name an end-user test is reported under."""
+
+    key: ScenarioKey
+    title: Detail
+
+
 class ScenarioClauses(Value):
     """A scenario's expectations, and its `When` steps — what the person does or enters."""
 

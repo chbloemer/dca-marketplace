@@ -11,7 +11,8 @@ from .epic import EpicId
 from .moment import Moment
 from .person import Person
 from .stage import StoryKind
-from .story_words import Count, ContextName, Detail, EventName, RowId, ScenarioClauses, ScenarioKey, StatusWord
+from .story_words import (Count, ContextName, Detail, EventName, RowId, ScenarioClauses, ScenarioKey, ScenarioTitle,
+                          StatusWord)
 
 
 class StoryId(Id):
@@ -236,6 +237,12 @@ class StoryContent(Value):
     source: typing.Optional[StorySource] = StorySource.PERSON
     #: the class of findings a task cleans, as its `cleans:` names it — "" where it names none
     cleans: Detail = Detail("")
+    #: each scenario's title, in the order the criteria stand
+    titles: typing.Tuple[ScenarioTitle, ...] = ()
+
+    def title_of(self, key: ScenarioKey) -> typing.Optional[Detail]:
+        """The title of the scenario <key> — None for a key that is no scenario of the story (a rule's test)."""
+        return next((t.title for t in self.titles if t.key == key), None)
 
 
 #: The target of a finding class that lies in the tests.

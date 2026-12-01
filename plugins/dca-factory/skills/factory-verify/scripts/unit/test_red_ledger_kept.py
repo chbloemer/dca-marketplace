@@ -26,7 +26,7 @@ class Runs:
     def __init__(self, states, earlier):
         self.states, self.earlier, self.proved = states, earlier, None
 
-    def tests(self, mapping, located, whole_for):
+    def tests(self, mapping, located, whole_for, titles):
         items = tuple(outcome(s, state) for s, state in self.states.items()) + (RunEnd(Detail("run"), True, Count(len(self.states)), Count(0)),)
         return TestRun(True, items), {}
 

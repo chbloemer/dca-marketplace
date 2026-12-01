@@ -13,4 +13,3 @@ filterFormat: "FullyQualifiedName~{class}.{method}"
 filterJoin: "|"
 covers.test: **
 conventions.architecture: dotnet.*arch
-title: '(?:DisplayName|Description)\s*=\s*"((?:[^"\\]|\\.)*)"[^;{}]*?\b{method}\s*\('

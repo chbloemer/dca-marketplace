@@ -304,8 +304,6 @@ PROFILE_KEYS = frozenset((
     # the commands and how the gate selects and reads a single test
     "compile", "test", "e2eTest", "architecture", "lint", "format", "formatFix",
     "filterFlag", "filterFormat", "filterJoin", "testReport",
-    # how every test command's runner reports a test where `title.<command>` says nothing — the test's identity (WP-243)
-    "title",
     # what the project has, and what must hold
     "required", "checks.backlog", "browser", "screenshots", "integration", "http.stub", "adopt.breakProof", "acceptance", "run",
     # who answers the lessons — the loop keeper (WP-185); unnamed, whoever answers the decisions — and, counted in
@@ -338,8 +336,24 @@ PROFILE_KEYS = frozenset((
 #: Key families: `<prefix><name>`, with an open list of names — a test command (`test.integration`), what a
 #: command covers (`covers.test`), a carrier (`carrier.build`), a perspective's reviewer (`review.ddd`), a model
 #: (`model.claude`, `model.claude.tidy`; the model check holds tool and stage).
-PROFILE_FAMILIES = ("test.", "covers.", "title.", "carrier.", "review.", "model.", "tool.", "effort.", "layer.",
-                    "refusedTypes.")
+PROFILE_FAMILIES = ("test.", "covers.", "carrier.", "review.", "model.", "tool.", "effort.", "layer.", "refusedTypes.")
+
+#: Keys an earlier contract read and this one does not, with what took their place — a profile that still declares one
+#: is told so by the contract check, never ignored without a word. A key ending in `.` names a family.
+RETIRED_KEYS = {
+    "title": "since contract 50 a test's title is what the runner's report names it — the gate reads no title from the "
+             "test's source; delete the line",
+    "title.": "since contract 50 a test's title is what the runner's report names it — the gate reads no title from "
+              "the test's source; delete the line",
+}
+
+
+def retired_profile_key(key: str) -> typing.Optional[str]:
+    """What replaced <key>, where an earlier contract read it — None for a key no contract retired."""
+    if key in RETIRED_KEYS and not key.endswith("."):
+        return RETIRED_KEYS[key]
+    return next((why for family, why in RETIRED_KEYS.items()
+                 if family.endswith(".") and key.startswith(family) and len(key) > len(family)), None)
 
 
 def unknown_profile_keys(profile: typing.Mapping[str, typing.Any]) -> typing.List[typing.Tuple[str, typing.Optional[str]]]:

@@ -20,7 +20,7 @@ from xml.etree import ElementTree
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from ....domain.model.story_state import Detail
-from ....domain.model.test_identity import ReportedCase, TestIdentity
+from ....domain.model.test_identity import Match, ReportedCase, TestIdentity
 
 
 #: Where test runners leave a report of what they actually executed. These are file-format
@@ -172,29 +172,27 @@ def failing_cases(paths: typing.Iterable[str]) -> typing.List[str]:
     return [name for name in failed if name]
 
 
-def unescape_literal(text: str) -> str:
-    """A string literal's content as the runtime sees it: `\\"` is `"`, `\\\\` is `\\`. A report carries the
-    name unescaped, so a title with a quote in it would otherwise never match."""
-    return re.sub(r"\\(.)", lambda m: {"n": "\n", "t": "\t"}.get(m.group(1), m.group(1)), text)
-
-
 def outcome_for(ran: typing.Mapping[typing.Tuple[str, str], str], identity: TestIdentity
-                ) -> typing.Tuple[typing.Optional[str], str]:
-    """What a report says about this test: (outcome, how it was identified) or (None, why not). A case is the test
-    only where its identity says so (`TestIdentity.reported_as`); a case of the same class under another name is a
-    sibling, and the answer names the ones it saw rather than letting one stand in."""
+                ) -> typing.Tuple[typing.Optional[str], str, typing.Optional[Match]]:
+    """What a report says about this test: (outcome, how it was identified, the match) or (None, why not, None). A case
+    is the test only where its identity says so (`TestIdentity.reported_as`); a case of the same class under another
+    name is a sibling, and the answer names the ones it saw rather than letting one stand in — and what finds the test
+    where its runner reports a display name."""
     for (container, name), outcome in ran.items():
         match = identity.reported_as(ReportedCase(Detail(container), Detail(name)))
         if match is not None:
-            return outcome, identity.said(match).value
+            return outcome, identity.said(match).value, match
     in_class = sorted(name for (container, name) in ran
                       if identity.owns(ReportedCase(Detail(container), Detail(name))))
     if not in_class:
-        return None, ""
+        return None, "", None
     title = identity.title.value if identity.title else None
     return None, (f"the report holds {len(in_class)} case(s) for that class ({', '.join(in_class[:4])}) and none is "
-                  f"named {identity.method().value!r}" + (f" or {title!r}" if title else "")
-                  + ("" if title else ", and the profile reads no title for it (`title:`)"))
+                  f"named {identity.method().value!r}" + (f" or by its scenario's title {title!r}" if title else "")
+                  + " — where the runner reports a test by a display name, the report alone names it: "
+                  + ("write the scenario's title as its display name, or " if title else "")
+                  + "give the test no display name, or let the runner write a report that carries the test's own "
+                    "name beside it (JUnit's Open Test Reporting, a TRX that names the method)"), None
 
 
 # Several implementations of one behaviour, each proving the same scenarios. The scenario contract is

@@ -47,7 +47,9 @@ class GateRelease(Value):
         *higher* number than this gate knows is a refusal — the project has keys this gate would ignore, and ignoring a
         key silently is how a check disappears without anyone noticing. A key outside the profile's schema is a note,
         named with the nearest known key: nobody reads it, which is worth knowing and no reason to stop a story."""
-        found = [PROFILE.note(Said(f"`{u.key.value}:` is no key the pipeline reads — ignored"
+        found = [PROFILE.note(Said(f"`{u.key.value}:` is a key the pipeline reads no more — {u.gone.value}"
+                                   if u.gone is not None else
+                                   f"`{u.key.value}:` is no key the pipeline reads — ignored"
                                    + (f"; did you mean `{u.near.value}:`?" if u.near else "")))
                  for u in unknown]
         ours, version = self.contract.value, self.version.value
@@ -81,10 +83,12 @@ class ProfileText(Value):
 
 
 class UnknownKey(Value):
-    """A profile key nobody reads, and the nearest key that is read."""
+    """A profile key nobody reads, and the nearest key that is read — or, for a key an earlier contract read, what
+    replaced it."""
 
     key: ProfileKey
     near: typing.Optional[ProfileKey]
+    gone: typing.Optional[ProfileText] = None
 
 
 class ModelKey(Value):

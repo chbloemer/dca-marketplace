@@ -1,5 +1,6 @@
 """What a story's tests must be at a tested stage: one at least per criterion, each there, each at the lowest level
-that observes its outcome, an end-user test under its scenario's title — and the hand-overs within their measure."""
+that observes its outcome, an end-user test reported under its scenario's title — and the hand-overs within their
+measure."""
 
 from __future__ import annotations
 
@@ -11,7 +12,8 @@ from ..model.stage import StoryKind
 from ..model.story import Story
 from ..model.plan_facts import HandOverName
 from ..model.profile_facts import ContractNumber
-from ..model.suite_run import CommandKey
+from ..model.suite_run import CommandKey, TestOutcome, TestRun
+from ..model.test_identity import TestIdentity
 from ..model.test_facts import MappedTest, TestTable
 from ..model.verdict import CheckName, Findings, Said
 
@@ -92,20 +94,27 @@ class TestChecks(DomainService):
 
     @staticmethod
     def titles(story: Story, contract: ContractNumber, tests: typing.Tuple[MappedTest, ...],
-               evidence: StageEvidence) -> Findings:
-        """An end-user test carries its scenario's title verbatim, as its display name."""
-        if story.kind is StoryKind.ADOPT or contract.value < LEVELS_CONTRACT.value or not tests \
+               run: typing.Optional[TestRun], evidence: StageEvidence) -> Findings:
+        """An end-user test is reported under its scenario's title — as the run's report names it, the one place that
+        says how a runner names a test: the title itself (a display name), or the function's name that reads as the
+        title in words. A test no report identified says nothing here: that is the red check's refusal."""
+        if story.kind is StoryKind.ADOPT or contract.value < LEVELS_CONTRACT.value or not tests or run is None \
                 or evidence.command(E2E) is None:
             return ()
-        wrong = [f"{t.selector.value} ({t.key.value}) — \"{t.title.title.value}\""
-                 for t in sorted(tests, key=lambda t: t.key.value)
-                 if t.title is not None and not t.title.reported]
+        reported = {o.selector: o for o in run.items if isinstance(o, TestOutcome) and o.match is not None}
+        judged = [(t, reported[t.selector]) for t in sorted(tests, key=lambda t: t.key.value)
+                  if t.title is not None and t.selector in reported]
+        wrong = [f"{t.selector.value} ({t.key.value}) — the report names it "
+                 f"{TestIdentity(t.selector, t.title).method().value!r}, not \"{t.title.value}\""
+                 for t, outcome in judged if t.title is not None and outcome.match is not None
+                 and not TestIdentity(t.selector, t.title).titled(outcome.match)]
         if wrong:
             return (TEST_TITLES.fail(Said(
-                "end-user tests without their scenario's title as display name — write it verbatim (the scenario's "
-                "`Title:` line, else its key in words): " + "; ".join(wrong))),)
-        if any(t.place is not None and t.command == E2E for t in tests):
-            return (TEST_TITLES.ok(Said("every end-user test carries its scenario's title")),)
+                "end-user tests the report does not name by their scenario's title — give each the title verbatim as "
+                "its display name (the scenario's `Title:` line, else its key in words), or a function name that "
+                "reads as it: " + "; ".join(wrong))),)
+        if judged:
+            return (TEST_TITLES.ok(Said("the report names every end-user test by its scenario's title")),)
         return ()
 
     @staticmethod

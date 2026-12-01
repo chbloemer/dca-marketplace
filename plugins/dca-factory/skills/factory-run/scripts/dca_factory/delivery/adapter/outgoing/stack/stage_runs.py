@@ -33,7 +33,7 @@ from .breaks import apply_break, break_copy, break_limit, stopped_at, break_patc
 from .commands import format_tree, tail, test_command_keys
 from .suite_runs import command_run, suite_commands, suite_run, SuiteOwner
 from .test_runs import red_ledger, run_tests, WholeRuns
-from ....application.shared.stage_runs import StageRuns
+from ....application.shared.stage_runs import StageRuns, Titles
 
 Mapping = typing.Mapping[str, typing.Sequence[str]]
 Located = typing.Mapping[str, str]
@@ -50,9 +50,9 @@ class StageRunFiles(StageRuns):
     def on(self, cwd: str) -> StageRunFiles:
         return StageRunFiles(cwd, self._runs, self._profile)
 
-    def tests(self, mapping: Mapping, located: Located, whole_for: typing.Iterable[str]
+    def tests(self, mapping: Mapping, located: Located, whole_for: typing.Iterable[str], titles: Titles
               ) -> typing.Tuple[TestRun, WholeRuns]:
-        return run_tests(self._profile, self._cwd, mapping, located, whole_for)
+        return run_tests(self._profile, self._cwd, mapping, located, whole_for, titles)
 
     def ledger(self, story: typing.Optional[str], red: bool, located: Located) -> RedLedger:
         return red_ledger(self._cwd, self._runs, story, red, located)

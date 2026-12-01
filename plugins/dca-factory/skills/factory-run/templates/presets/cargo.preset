@@ -10,5 +10,4 @@ test: cargo test --workspace
 e2eTest: cargo test --workspace
 filterFormat: "{method}"
 covers.test: **
-title.e2eTest: name
 integration: none

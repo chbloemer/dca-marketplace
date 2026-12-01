@@ -133,7 +133,7 @@ def retry_outside(cwd: str, profile: Profile, command: str, code: int, ran: Ran,
         if not alone:
             return code, ran, [], []
         _code, _output, ran_alone, _reused, _timed_out = recorded_run(alone, cwd, profile, with_reports=True)
-        outcome, _how = outcome_for(ran_alone, TestIdentity(Selector(f"{cls}#{method}"), None))
+        outcome, _how, _match = outcome_for(ran_alone, TestIdentity(Selector(f"{cls}#{method}"), None))
         (flaky if outcome == "passed" else still).append((cls, method, alone))
     if still:
         return code, ran, [], [Retried(Detail(f"{c}#{m}"), Detail(a)) for c, m, a in still]

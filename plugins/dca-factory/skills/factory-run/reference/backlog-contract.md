@@ -173,8 +173,9 @@ Body sections:
   mark or two; the test gate refuses an end-user test for any other scenario.
   **The title** (contract 9): a scenario may carry `Title: <text>` on the line under its heading; without
   it the title is the key in words (`shows-empty-state` → "Shows empty state"). An end-user test carries
-  the title verbatim as the name its runner reports — read the way the profile's `title:` says; the test
-  gate checks it — so two implementations of one story
+  the title verbatim as the name its runner's report gives it — a display name, or a function name that
+  reads as the title in words; the test gate reads it from the report after the red run — so two
+  implementations of one story
   name the test alike, and a report names the scenario it proves. Where a project keeps a shared list of
   scenario titles its end-user tests are bound to, the `Title:` is that list's title.
   Each criterion is behaviour the system does not show yet — its test is red until the build

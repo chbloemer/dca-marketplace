@@ -20,6 +20,7 @@ import typing
 
 from .....sharedkernel.adapter.outgoing.platform.files import read_utf8, write_utf8
 from .....sharedkernel.adapter.outgoing.platform.paths import posix
+from .....sharedkernel.adapter.outgoing.profile.profile_files import retired_profile_key
 
 Values = typing.Dict[str, str]
 
@@ -52,7 +53,6 @@ DEPTH = 4
 LOCATIONS = {"product": "product/overview.md", "tech": "product/tech.md", "domain": "product/domain.md"}
 #: Which check or stage a profile key switches on — what `--check` says beside a proposed line.
 SWITCHES = {
-    "title": "the gate identifies a test in a report by its qualified name and the title read this way",
     "required": "the gates refuse a change that breaks one of these — an empty test level counts as green until its first test",
     "knowledge": "every stage cites that catalog instead of recalling",
     "knowledge.read": "a stage reads these catalog nodes once before it writes code",
@@ -322,8 +322,6 @@ def switch(key: str) -> str:
         key = "test"
     if key.startswith("covers."):
         return f"says which tests `{key[len('covers.'):]}:` runs"
-    if key.startswith("title."):
-        return f"the test gate reads an end-user test's title the way `{key[len('title.'):]}:` reports it"
     if key.startswith("refusedTypes."):
         return f"the plan skeleton names the bare type `{key[len('refusedTypes.'):]}` refuses, and the plan gate holds it"
     if key.startswith("carrier."):
@@ -423,7 +421,11 @@ def check_profile(values: Values, applied: typing.List[str], rest: typing.List[s
     browser = str(profile.get("e2eTest", "")).strip()
     required = profile.get("required", "").split()
     browser_out = bool(browser) and browser != "none" and bool(required) and "e2eTest" not in required
+    # A key an earlier contract read is named until the line goes: the gate would read past it without a word.
+    retired = [(key, why) for key in sorted(profile) if (why := retired_profile_key(key)) is not None]
     if rest[1:] == ["brief"]:
+        for key, why in retired:
+            print(f"factory: profile — `{key}:` is read no more: {why}")
         if missing:
             print(f"factory: profile — detection finds {', '.join(k for k, _ in missing)} the profile does not declare "
                   "(factory.sh setup --check)")
@@ -469,6 +471,8 @@ def check_profile(values: Values, applied: typing.List[str], rest: typing.List[s
         print(f"        {label('to add it')}   `required: {' '.join(required + ['e2eTest'])}` — where the suite starts "
               "the application itself;")
         print(f"        {label('')}   one that needs a system started by hand stays out and runs in CI\n")
+    for key, why in retired:
+        print("    " + paint(f"× {key}", "33") + f"   read no more — {why}\n")
     if not missing and not differing:
         print("    The profile declares everything detection finds.\n")
     print("─" * 72)

@@ -80,7 +80,8 @@ def red(stage: Stage) -> bool:
 
 
 def mapped(run: Run) -> typing.Tuple[MappedTest, ...]:
-    """The run's tests table, read once with each test's file, command and title check."""
+    """The run's tests table, read once with each test's file, command and the title an end-user test is reported
+    under."""
     cached = getattr(run, "mapped_tests", None)
     if cached is None or cached[0] is not run.mapping or cached[1] is not run.located:
         cached = (run.mapping, run.located, run.tests.mapped(run.body, run.mapping or {}, run.located or {}))
@@ -269,14 +270,12 @@ def _invariants(run: Run) -> None:
     "GATE-PLAN-LEVELS",
     "GATE-LEVELS",
     "GATE-CLAUSES",
-    "GATE-TEST-TITLES",
 ))
 def _test_design(run: Run) -> None:
     run.result.take(TestChecks.plan_levels(run.story, run.evidence))
     tests = mapped(run)
     run.result.take(TestChecks.levels(run.story, run.contract, tests, run.evidence))
     run.result.take(DesignChecks.clauses(run.story, run.contract, tests, run.evidence))
-    run.result.take(TestChecks.titles(run.story, run.contract, tests, run.evidence))
 
 
 @check("tests-real", stages=("test", "adopt"), rule="GATE-TESTS-REAL")
