@@ -214,7 +214,11 @@ class PipelineInstaller(PipelineInstall):
         try:
             step()
         except InstallFailed as failed:
-            warn(f"factory: could not {failed.what} — install aborted, the project is unchanged from here on.")
+            if failed.changed:
+                warn(f"factory: could not {failed.what} — install aborted after replacing {', '.join(failed.changed)}; "
+                     "nothing else changes.")
+            else:
+                warn(f"factory: could not {failed.what} — install aborted, the project is unchanged from here on.")
             raise InstallStopped(Stop.FAILED)
 
     def fill(self, folder: str, source: str, mode: SkillMode, reason: str, adopt: typing.Sequence[str]) -> None:
@@ -237,7 +241,7 @@ class PipelineInstaller(PipelineInstall):
 
     def refresh_carriers(self, folder: str, source: str, mode: SkillMode) -> None:
         if os.path.isdir(folder) and not os.path.islink(folder):
-            self.skill_folder(folder, source).refresh_carriers(mode is SkillMode.COPY)
+            self.must_do(lambda: self.skill_folder(folder, source).refresh_carriers(mode is SkillMode.COPY))
 
     def write_ignores(self, folder: str, mode: SkillMode) -> None:
         write_skill_ignores(folder, mode.value)
@@ -444,7 +448,7 @@ class PipelineInstaller(PipelineInstall):
                     continue
                 mode = skills_mode(target)
                 if entry.plugins or mode == "copy":
-                    self.skill_folder(target, source).refresh_carriers(mode == "copy")
+                    self.must_do(lambda: self.skill_folder(target, source).refresh_carriers(mode == "copy"))
         if os.path.isdir(".claude"):
             self.allow_commands()
         return ProfileOutcome.HOLDS

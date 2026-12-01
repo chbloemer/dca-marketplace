@@ -17,7 +17,7 @@ from ..files.pipeline_digest import PIPELINE_FILES, pipeline_digest
 from .....sharedkernel.adapter.outgoing.platform.files import (KeptText, LITTER, append_utf8, open_raw, open_utf8,
                                                                read_utf8, read_utf8_kept, write_utf8)
 from .....sharedkernel.adapter.outgoing.platform.processes import run
-from .skill_folders import copy_tree, must, remove, say, warn
+from .skill_folders import must, remove, replace_folders, say, warn
 from .sources import gate_field
 
 GATE = ".agents/factory/story-gate.py"
@@ -59,16 +59,7 @@ def executable(*paths: str) -> bool:
 def swapped(source: str, name: str, what: str) -> None:
     """A folder of the pipeline swapped in whole: nothing the new release no longer has stays behind, and no
     __pycache__ travels with it."""
-    fresh = os.path.join(FOLDER, f".{name}.new")
-    remove(fresh)
-    must(f"copy the {what} to {FOLDER}/{name}", copy_tree(source, fresh))
-    remove(os.path.join(FOLDER, name))
-    try:
-        os.rename(fresh, os.path.join(FOLDER, name))
-        moved = True
-    except OSError:
-        moved = False
-    must(f"put the {what} in place", moved)
+    replace_folders([(source, os.path.join(FOLDER, name))], f"copy the {what} to {FOLDER}/{name}")
 
 
 def copy_pipeline(source: str) -> None:

@@ -22,8 +22,9 @@ import typing
 
 from ....application.shared.pipeline_install import Placement, SkillMode
 from ..files.install_manifest import folder_key, read_manifest, write_manifest
-from .....sharedkernel.adapter.outgoing.platform.files import (LITTER, is_litter, link, links_in, read_utf8,
-                                                               read_utf8_kept, write_utf8)
+from .....sharedkernel.adapter.outgoing.platform.files import (LITTER, FolderNotReplaced, discard_staged, link,
+                                                               links_in, read_utf8, read_utf8_kept, stage_folder,
+                                                               swap_folder, write_utf8)
 from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from .....sharedkernel.adapter.outgoing.platform.processes import home_folder, run
 from .sources import PIPELINE_SKILLS, RENAMED_SKILLS, is_cache, later, method_skill_dirs
@@ -32,11 +33,12 @@ MANIFEST_NAME = ".dca-factory-skills"
 
 
 class InstallFailed(Exception):
-    """An install step that had to work and did not: the project is unchanged from here on, exit 1."""
+    """An install step that had to work and did not: nothing changes from here on, exit 1. <changed> names what the
+    step itself had already changed before it stopped (empty: the step changed nothing)."""
 
-    def __init__(self, what: str) -> None:
+    def __init__(self, what: str, changed: typing.Sequence[str] = ()) -> None:
         super().__init__(what)
-        self.what = what
+        self.what, self.changed = what, list(changed)
 
 
 def say(text: str) -> None:
@@ -66,21 +68,30 @@ def remove(path: str) -> None:
         shutil.rmtree(path, ignore_errors=True)
 
 
-def copy_tree(source: str, target: str) -> bool:
-    """A skill's folder, without the litter a run or the platform left in it — bytecode, `.DS_Store` — (`cp -R`,
-    links kept as links)."""
+def replace_folders(pairs: typing.Sequence[typing.Tuple[str, str]], what: str) -> None:
+    """Each (source, target): the folder <target> replaced by a copy of <source>, without litter, links kept as links.
+    Every copy is staged beside its target first and only then swapped in by renames, so a copy that fails leaves
+    every target as it was; a swap that fails puts its old folder back and names those already replaced. Raises
+    InstallFailed with the platform's reason."""
+    staged: typing.List[typing.Tuple[str, str]] = []
     try:
-        # bytecode left out while copying, not only after: a process importing the source beside the copy may write
-        # or replace a .pyc under it at that moment, and the copy would fail on a file that changed under it
-        shutil.copytree(source, target, symlinks=True, copy_function=shutil.copy,
-                        ignore=lambda _folder, names: [n for n in names if is_litter(n)])
-    except (OSError, shutil.Error):
-        return False
-    for top, dirs, _files in os.walk(target):
-        for name in [d for d in dirs if is_litter(d)]:
-            shutil.rmtree(os.path.join(top, name), ignore_errors=True)
-            dirs.remove(name)
-    return True
+        for source, target in pairs:
+            staged.append((stage_folder(source, target), target))
+    except FolderNotReplaced as failed:
+        for copy, _target in staged:
+            discard_staged(copy)
+        raise InstallFailed(f"{what} — {failed}")
+    replaced: typing.List[str] = []
+    for index, (copy, target) in enumerate(staged):
+        try:
+            left = swap_folder(copy, target)
+        except FolderNotReplaced as failed:
+            for rest, _target in staged[index + 1:]:
+                discard_staged(rest)
+            raise InstallFailed(f"{what} — {failed}", replaced)
+        replaced.append(target)
+        if left is not None:
+            warn(f"factory: the old copy of {target} could not be removed entirely — {left} is left over, delete it")
 
 
 def same_tree(first: str, second: str, left_out: typing.Sequence[str] = ()) -> bool:
@@ -297,6 +308,7 @@ class SkillFolder:
                         and not os.path.islink(os.path.join(target, os.path.basename(skill)))
                         and same_tree(skill, os.path.join(target, os.path.basename(skill)))]
         names: typing.List[str] = []
+        replacements: typing.List[typing.Tuple[str, str]] = []
         copied = kept = removed = 0
         for skill in [skill for folder in copy_dirs for skill in entries(folder)]:
             if not os.path.isdir(skill):
@@ -309,8 +321,7 @@ class SkillFolder:
                      f"('factory.sh update --adopt {name}' takes it over)")
                 kept += 1
                 continue
-            remove(os.path.join(target, name))
-            must(f"copy {name} into {target}", copy_tree(skill, os.path.join(target, name)))
+            replacements.append((skill, os.path.join(target, name)))
             names.append(name)
             copied += 1
         # Claude's folder gets the method plugins' skills only as carriers — but a project may hold copies of them
@@ -327,14 +338,14 @@ class SkillFolder:
                         continue
                     if name in previous or self.adopts(name) \
                             or same_tree(skill, os.path.join(target, name), tuple(LITTER)):
-                        remove(os.path.join(target, name))
-                        must(f"copy {name} into {target}", copy_tree(skill, os.path.join(target, name)))
+                        replacements.append((skill, os.path.join(target, name)))
                         names.append(name)
                         copied += 1
                     else:
                         warn(f"factory: kept the project's own {target}/{name} — the method plugin beside the pipeline "
                              f"has another version; 'factory.sh update --adopt {name}' takes it over and keeps it current")
                         kept += 1
+        replace_folders(replacements, f"copy the skills into {target}")
         for name in previous:
             if name in names:                                  # copied again just now
                 continue
@@ -464,10 +475,10 @@ class SkillFolder:
                     warn(f"factory: the profile names carrier '{name}', which no plugin beside the pipeline provides — "
                          f"add it to {target}")
                 continue
-            remove(entry)
             if copies:
-                copy_tree(found, entry)
+                replace_folders([(found, entry)], f"copy carrier {name} into {target}")
             else:
+                remove(entry)
                 link(found, entry)
             manifest_add(target, name)
             say(f"factory: carrier {name} → {target}")

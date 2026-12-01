@@ -8,7 +8,10 @@ The one place in the package that opens a file; every other module asks here."""
 from __future__ import annotations
 
 import contextlib
+import itertools
 import os
+import shutil
+import tempfile
 import typing
 
 #: What an operating system or an interpreter drops into a folder by itself — never a project's file, never part of
@@ -158,3 +161,68 @@ def links_in(folder: str) -> bool:
             os.rmdir(probe)
         except OSError:
             pass
+
+
+class FolderNotReplaced(Exception):
+    """A folder that could not be staged or swapped in, with the platform's own words for why."""
+
+    def __init__(self, path: str, reason: str) -> None:
+        super().__init__(f"{path}: {reason}")
+        self.path, self.reason = path, reason
+
+
+def stage_folder(source: str, target: str) -> str:
+    """A copy of the folder <source> made to replace <target>, in a fresh hidden folder beside it (the same file system,
+    so `swap_folder` is a rename), without litter and with links kept as links. <target> itself is not touched: what
+    the platform writes into it meanwhile cannot meet the copy. Raises FolderNotReplaced with the reason."""
+    parent, name = os.path.split(os.path.abspath(target))
+    staged = tempfile.mkdtemp(prefix=f".{name}.", suffix=".new", dir=parent)
+    try:
+        # bytecode left out while copying, not only after: a process importing the source beside the copy may write
+        # or replace a .pyc under it at that moment, and the copy would fail on a file that changed under it
+        shutil.copytree(source, staged, symlinks=True, copy_function=shutil.copy, dirs_exist_ok=True,
+                        ignore=lambda _folder, names: [n for n in names if is_litter(n)])
+        for top, dirs, _files in os.walk(staged):
+            for litter in [d for d in dirs if is_litter(d)]:
+                shutil.rmtree(os.path.join(top, litter))
+                dirs.remove(litter)
+    except (OSError, shutil.Error) as failed:
+        shutil.rmtree(staged, ignore_errors=True)
+        raise FolderNotReplaced(target, str(failed)) from failed
+    return staged
+
+
+def discard_staged(staged: str) -> None:
+    """A staged copy not swapped in, removed."""
+    shutil.rmtree(staged, ignore_errors=True)
+
+
+def swap_folder(staged: str, target: str) -> typing.Optional[str]:
+    """The staged copy put in place of <target> by renames alone: the old one moved aside, the new one in, the old one
+    deleted. Where the new one cannot go in, the old one is put back — <target> never stands without either. Returns
+    the path of an old copy the platform did not let go of (left beside it, hidden), else None. Raises
+    FolderNotReplaced with the reason, the staged copy removed."""
+    parent, name = os.path.split(os.path.abspath(target))
+    aside = None
+    if os.path.lexists(target):
+        aside = next(path for path in (os.path.join(parent, f".{name}.{os.getpid()}.{n}.old")
+                                       for n in itertools.count()) if not os.path.lexists(path))
+        try:
+            os.rename(target, aside)
+        except OSError as failed:
+            discard_staged(staged)
+            raise FolderNotReplaced(target, str(failed)) from failed
+    try:
+        os.rename(staged, target)
+    except OSError as failed:
+        if aside is not None:
+            os.rename(aside, target)
+        discard_staged(staged)
+        raise FolderNotReplaced(target, str(failed)) from failed
+    if aside is None:
+        return None
+    if os.path.islink(aside) or os.path.isfile(aside):
+        os.unlink(aside)
+    else:
+        shutil.rmtree(aside, ignore_errors=True)
+    return aside if os.path.lexists(aside) else None
