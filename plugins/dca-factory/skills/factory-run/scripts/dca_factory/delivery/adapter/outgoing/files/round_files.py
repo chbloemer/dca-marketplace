@@ -17,7 +17,7 @@ from ....domain.model.stage import StageName
 from ....domain.model.story_words import Selector
 from ....domain.model.verdict import CheckName
 from .journal_files import journal_events
-from .run_marks import last_ended
+from .change_sets import answering_window, read_view
 
 #: The round record, beside the round counter in the story's evidence.
 ROUNDS_RECORD = "rounds.md"
@@ -62,13 +62,11 @@ def account(hand_over: str) -> str:
 
 
 def changed_by(runs: str, story_id: str, stage: str) -> typing.List[str]:
-    """The files the stage's window changed, from its changed-files record — the shared builder's where it ran last."""
-    folder = evidence_dir(runs, story_id)
-    name = "builder" if last_ended(runs, story_id, (stage, "builder")) == "builder" else stage
-    record = os.path.join(folder, f"changed-{name}.txt")
-    if not os.path.isfile(record):
-        return []
-    return [line.split("\t", 1)[1].strip() for line in read_text(record).splitlines() if "\t" in line]
+    """The files the stage changed, as the record of the window that answers for it holds them — the view
+    `change_sets` wrote at that window's end."""
+    window = answering_window(runs, story_id, stage)
+    change = read_view(os.path.join(evidence_dir(runs, story_id), f"changed-{window}.txt"))
+    return [p.value for p in change.places()] if change is not None else []
 
 
 def record_round(runs: str, story_id: str, stage: str, hand_over: str) -> None:

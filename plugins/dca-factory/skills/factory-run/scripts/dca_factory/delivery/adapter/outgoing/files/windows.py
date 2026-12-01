@@ -17,7 +17,8 @@ from ..tools.streams import (current_session, log_kind, READER_MARK, session_usa
                              usage_fields, WINDOWS)
 from ....application.status.texts import parse_time
 from ....domain.model.usage import USAGE_FIELDS
-from .snapshots import Edge, observe_edge, record_changes
+from .snapshots import Edge, observe_edge
+from .change_sets import record_changes
 from .usage_files import resolve_window, usage_reader, USAGE_READER, window_logs
 from ..claims.checkout_claim import claim, session_owner
 from ....application.profile.profile_rules import model_for

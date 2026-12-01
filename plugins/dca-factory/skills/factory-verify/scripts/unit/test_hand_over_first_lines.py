@@ -5,6 +5,7 @@ The document gate refused the factory's own skeleton for want of a `brief:` line
 whose domain type had no `## Invariants` line that its own gate had passed, and a table row the plan had dropped."""
 
 import os
+import subprocess
 import unittest
 
 import support
@@ -15,6 +16,7 @@ from dca_factory.delivery.adapter.outgoing.files.brief_files import named_digest
 from dca_factory.delivery.adapter.outgoing.files.skeletons import (document_skeleton, files_skeleton,
                                                                    invariants_skeleton, plan_skeleton)
 from dca_factory.delivery.adapter.outgoing.files.design_files import read_invariant_rows
+from dca_factory.delivery.adapter.outgoing.files import snapshots
 from dca_factory.delivery.application.delivery.check_stage import CHECKS
 from dca_factory.delivery.domain.model.brief_facts import BriefFacts
 from dca_factory.delivery.domain.model.profile_facts import ContractNumber
@@ -61,7 +63,11 @@ class SkeletonsNameTheBriefTest(unittest.TestCase):
             digests = {stage: write_brief(p.runs, "S-1", stage, f"# the {stage} brief")[1]
                        for stage in ("plan", "test", "document")}
             self.assertEqual(0, plan_skeleton(p.runs, "S-1", p.root))
-            support.write(os.path.join(evidence_dir(p.runs, "S-1"), "changed-test.txt"), "added\tsrc/a.rs\n")
+            # the test window's change, as the factory observes it: two trees, one file added between them
+            subprocess.run(["git", "init", "-q"], cwd=p.root, capture_output=True, check=True)
+            snapshots.observe_edge(p.root, evidence_dir(p.runs, "S-1"), snapshots.Edge.START, "test")
+            support.write(os.path.join(p.root, "src", "a.rs"), "fn a() {}\n")
+            snapshots.observe_edge(p.root, evidence_dir(p.runs, "S-1"), snapshots.Edge.END, "test")
             self.assertEqual(0, files_skeleton(p.runs, "S-1", "test", p.root))
             self.assertEqual(0, document_skeleton(p.runs, "S-1", p.root))
             for stage, name in (("plan", "plan.md"), ("test", "tests.md"), ("document", "document.md")):

@@ -9,7 +9,7 @@ import unittest
 from support import write
 from dca_factory.sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
 from dca_factory.infrastructure import gate  # noqa: F401 — registers the stage checks
-from dca_factory.delivery.adapter.outgoing.files import snapshots
+from dca_factory.delivery.adapter.outgoing.files import change_sets, snapshots
 from dca_factory.delivery.adapter.outgoing.files import kept_files as gate_kept
 from dca_factory.delivery.adapter.outgoing.git import integration
 from dca_factory.delivery.adapter.outgoing.files import delivery_writes
@@ -47,10 +47,11 @@ class BaseAfterMerge(unittest.TestCase):
 
     def test_a_tracked_file_the_ignore_rules_name_is_no_change_against_a_commits_tree(self):
         base = git(self.root, "rev-parse", "HEAD^{tree}")
-        self.assertEqual(snapshots.tree_changes(self.root, base, snapshots.git_tree(self.root), self.runs), [])
+        rows = lambda: [(r.change.value, r.place.value) for r in
+                        change_sets.change_set(self.root, base, snapshots.git_tree(self.root), self.runs).rows]
+        self.assertEqual(rows(), [])
         write(os.path.join(self.root, ".vscode", "settings.json"), '{ "a": 1 }\n')
-        self.assertEqual(snapshots.tree_changes(self.root, base, snapshots.git_tree(self.root), self.runs),
-                         [("modified", ".vscode/settings.json")])
+        self.assertEqual(rows(), [("modified", ".vscode/settings.json")])
 
     def test_the_tests_baseline_moves_onto_the_main_line_and_keeps_the_storys_own_change(self):
         story = "S-1"

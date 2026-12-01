@@ -1,5 +1,6 @@
 """One observation per window edge (WP-202): the working tree at a window's start and end, kept in one file per edge,
-read back as written; a stage's changes and the story's record taken from the two edges alone."""
+read back as written; a stage's changes and the story's record are the one difference of the two edges' trees
+(WP-243 #24)."""
 
 import os
 import subprocess
@@ -8,7 +9,7 @@ import unittest
 
 from support import write
 from dca_factory.sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
-from dca_factory.delivery.adapter.outgoing.files import snapshots
+from dca_factory.delivery.adapter.outgoing.files import change_sets, snapshots
 from dca_factory.delivery.domain.model.tree_observation import Hashing
 
 STORY = "S-1"
@@ -42,7 +43,7 @@ class TreeObservationTest(unittest.TestCase):
         return snapshots.read_observation(snapshots.observation_path(self.folder, edge, window))
 
     def record(self, window="build"):
-        snapshots.record_changes(self.root, self.runs, STORY, window)
+        change_sets.record_changes(self.root, self.runs, STORY, window)
         with open(os.path.join(self.folder, f"changed-{window}.txt"), encoding="utf-8") as handle:
             return handle.read().splitlines()
 
@@ -64,13 +65,16 @@ class TreeObservationTest(unittest.TestCase):
         git(self.root, "add", "-A")
         self.assertEqual(taken.tree.value, git(self.root, "write-tree"))
 
-    def test_a_start_takes_the_base_once_and_no_tree_after_it(self):
+    def test_a_start_takes_the_base_once_and_every_edge_its_tree(self):
         start = self.edge(snapshots.Edge.START, "plan")
         with open(os.path.join(self.folder, snapshots.BASE_TREE), encoding="utf-8") as handle:
             self.assertEqual(handle.read().strip(), git(self.root, "rev-parse", "HEAD^{tree}"))
         self.assertEqual(start.tree.value, git(self.root, "rev-parse", "HEAD^{tree}"))
-        self.assertIsNone(self.edge(snapshots.Edge.START, "test").tree)
+        write(os.path.join(self.root, "src", "A.txt"), "a, changed\n")
+        self.assertIsNotNone(self.edge(snapshots.Edge.START, "test").tree)
         self.assertIsNotNone(self.edge(snapshots.Edge.END, "test").tree)
+        with open(os.path.join(self.folder, snapshots.BASE_TREE), encoding="utf-8") as handle:
+            self.assertEqual(handle.read().strip(), start.tree.value, "the base is written once")
 
     def test_a_window_that_changed_nothing_records_nothing(self):
         write(os.path.join(self.root, "src", "A.txt"), "changed before the window\n")
@@ -114,23 +118,36 @@ class TreeObservationTest(unittest.TestCase):
         self.edge(snapshots.Edge.END)
         self.assertEqual(self.record(), ["modified\tsrc/A.txt"])
 
-    def test_an_observation_without_digests_says_so_and_the_record_does_not_read_it(self):
+    def test_an_observation_without_digests_says_so_and_the_change_is_the_trees_all_the_same(self):
         snapshots.observe_edge(self.root, self.folder, snapshots.Edge.START, "build", Hashing.NAMES_ONLY)
+        write(os.path.join(self.root, "src", "A.txt"), "a, changed\n")
         snapshots.observe_edge(self.root, self.folder, snapshots.Edge.END, "build", Hashing.NAMES_ONLY)
         path = snapshots.observation_path(self.folder, snapshots.Edge.START, "build")
         with open(path, encoding="utf-8") as handle:
             self.assertTrue(handle.readline().startswith("# no-sha256-command"))
         self.assertIsNone(snapshots.load_snapshot(path))
-        self.assertTrue(self.record()[0].startswith(snapshots.NOT_OBSERVED))
+        self.assertEqual(self.record(), ["modified\tsrc/A.txt"])
 
-    def test_an_older_releases_snapshot_is_read_with_the_index_for_tracking(self):
+    def test_an_older_releases_start_without_its_tree_is_not_observed_and_says_why(self):
         self.edge(snapshots.Edge.START)
         with open(snapshots.observation_path(self.folder, snapshots.Edge.START, "build"), "w", encoding="utf-8") as h:
-            h.write("")                                       # an older release: nothing changed, no header
-        write(os.path.join(self.root, "src", "New.txt"), "new\n")
+            h.write("")                                       # an older release: no header, no tree
         write(os.path.join(self.root, "src", "A.txt"), "a, changed\n")
         self.edge(snapshots.Edge.END)
-        self.assertEqual(self.record(), ["modified\tsrc/A.txt", "added\tsrc/New.txt"])
+        recorded = self.record()
+        self.assertTrue(recorded[0].startswith(snapshots.NOT_OBSERVED), recorded)
+        self.assertIn("carries no tree", recorded[0])
+
+    def test_a_move_is_one_change_where_it_went_never_a_removal_beside_an_addition(self):
+        self.edge(snapshots.Edge.START)
+        os.makedirs(os.path.join(self.root, "lib"))
+        os.replace(os.path.join(self.root, "src", "B.txt"), os.path.join(self.root, "lib", "B.txt"))
+        self.edge(snapshots.Edge.END)
+        self.assertEqual(self.record(), ["renamed\tlib/B.txt\tsrc/B.txt"])
+        with open(os.path.join(self.folder, "changed.txt"), encoding="utf-8") as handle:
+            self.assertEqual(handle.read().splitlines(), ["renamed\tlib/B.txt\tsrc/B.txt"])
+        with open(os.path.join(self.folder, snapshots.STAGES_MADE), encoding="utf-8") as handle:
+            self.assertEqual(handle.read().splitlines(), ["lib/B.txt", "src/B.txt"], "the commit takes both ends")
 
     def test_outside_a_repository_nothing_is_observed_and_the_record_says_why(self):
         with tempfile.TemporaryDirectory() as plain:
@@ -139,7 +156,7 @@ class TreeObservationTest(unittest.TestCase):
             for edge in (snapshots.Edge.START, snapshots.Edge.END):
                 snapshots.observe_edge(plain, folder, edge, "build")
             self.assertIsNone(snapshots.read_observation(snapshots.observation_path(folder, snapshots.Edge.END, "build")))
-            snapshots.record_changes(plain, runs, STORY, "build")
+            change_sets.record_changes(plain, runs, STORY, "build")
             with open(os.path.join(folder, "changed-build.txt"), encoding="utf-8") as handle:
                 self.assertTrue(handle.read().startswith(snapshots.NOT_OBSERVED))
 

@@ -30,7 +30,8 @@ from .decision_record_files import NOTHING
 from .brief_files import brief_line
 from .kept_files import read_red_digests
 from .story_layout import file_digest
-from .snapshots import git_tree, listed_files, snapshot_reason, tree_changes
+from .snapshots import listed_files
+from .change_sets import stage_change, story_change
 from .stage_evidence_files import contract_of
 from .plan_fact_files import rendered_facts
 from .story_layout import journeys_hold, find_story, story_kind
@@ -223,33 +224,23 @@ FILES_SKELETONS = {
 
 
 def changed_for_skeleton(cwd: str, runs: str, story_id: str, stage: str) -> typing.Optional[typing.List[str]]:
-    """The files the stage has to list, from the same sources `files-listed` reads and no other: the stage's
-    changed-files record where the stage has ended; a shared builder's record, or its open window's tree against
-    the story's base, minus what the story's other hand-overs list (the gate checks their union).
-    `None` when nothing was observed — the list is then the stage's, as the gate's skip says."""
-    folder = evidence_dir(runs, story_id)
-    record = os.path.join(folder, f"changed-{stage}.txt")
-    if os.path.isfile(record) and not snapshot_reason(record):
-        return [line.split("\t", 1)[1] for line in read_text(record).splitlines() if "\t" in line]
-    # the gate checks the union of the three hand-overs against the builder's record: a file another
-    # hand-over lists is not this stage's to list (inside the open window only the earlier ones exist)
-    listed = set()
+    """The files the stage has to list — what `files-listed` reads and no other: the change of the window that answers
+    for the stage (`change_sets.stage_change`); a shared window's minus what the story's other hand-overs list (the
+    gate checks their union). `None` when nothing was observed — the list is then the stage's, as the gate's skip
+    says."""
+    found = stage_change(cwd, runs, story_id, stage)
+    if found.change is None:
+        return None
+    changed = [p.value for p in found.change.places()]
+    if found.window == stage:
+        return changed
+    # the gate checks the union of the hand-overs against the shared window's change: a file another hand-over lists
+    # is not this stage's to list (inside the open window only the earlier ones exist)
+    listed: typing.Set[str] = set()
     for name in FILES_SECTIONS:
         if name != stage:
             listed |= listed_files(os.path.join(runs, story_id, stage_files()[name])) or set()
-    not_listed = lambda path: path not in listed and not any(path.endswith("/" + n) for n in listed)
-    builder = os.path.join(folder, "changed-builder.txt")
-    if os.path.isfile(builder) and not snapshot_reason(builder):
-        return [path for path in (line.split("\t", 1)[1] for line in read_text(builder).splitlines() if "\t" in line)
-                if not_listed(path)]
-    base_file = os.path.join(folder, "base-tree")
-    if os.path.isfile(base_file):
-        base = read_text(base_file).strip()
-        now = git_tree(cwd) if base and base != "none" else None
-        rows = tree_changes(cwd, base, now, runs) if now else None
-        if rows is not None:
-            return [path for _kind, path in rows if not_listed(path)]
-    return None
+    return [path for path in changed if path not in listed and not any(path.endswith("/" + n) for n in listed)]
 
 
 def files_list(runs: str, story_id: str, stage: str, cwd: str = ".") -> int:
@@ -263,7 +254,7 @@ def files_list(runs: str, story_id: str, stage: str, cwd: str = ".") -> int:
         return 2
     changed = changed_for_skeleton(cwd, runs, story_id, stage)
     if changed is None:
-        print(f"factory: nothing observed — no changed-files record and no base tree for {story_id}; the {stage} "
+        print(f"factory: nothing observed — no observation of the {stage} window of {story_id}; the {stage} "
               f"stage lists its files itself", file=sys.stderr)
         return 1
     if stage != stage_of(Role.TESTS):
@@ -483,13 +474,9 @@ def document_skeleton(runs: str, story_id: str, cwd: str = ".") -> int:
     target = os.path.join(folder, "document.md")
     if os.path.isfile(target):
         return 0
-    paths = []
-    record = os.path.join(evidence_dir(runs, story_id), "changed.txt")
-    if os.path.isfile(record):
-        for line in read_text(record).splitlines():
-            parts = line.split("\t", 1)
-            if len(parts) == 2 and parts[0] in ("added", "modified") and os.path.isfile(os.path.join(cwd, parts[1])):
-                paths.append(parts[1])
+    found = story_change(cwd, runs, story_id)
+    paths = [p.value for p in found.change.present() if os.path.isfile(os.path.join(cwd, p.value))] \
+        if found.change is not None else []
     for name in stage_order():
         run_file = os.path.join(folder, stage_files()[name])
         if os.path.isfile(run_file):

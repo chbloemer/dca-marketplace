@@ -21,6 +21,8 @@ from .....sharedkernel.adapter.outgoing.platform.files import append_utf8, read_
 from .....sharedkernel.adapter.outgoing.platform.paths import at_or_below, posix, relative
 from .....sharedkernel.adapter.outgoing.platform.processes import (PIPE, TimeoutExpired, run as run_process,
                                                                    shell_argv, start, stop_tree)
+from ..files.change_sets import change_set
+from ..files.snapshots import take_tree
 
 #: The tools' own folders in a project: never part of what a recorded run is keyed by.
 TOOL_FOLDERS = ("/.claude/", "/.codex/", "/.opencode/")
@@ -88,39 +90,14 @@ def run(command: str, cwd: str) -> typing.Tuple[int, str]:
 
 
 def format_tree(command: str, cwd: str) -> typing.Tuple[int, str, typing.List[str]]:
-    """The profile's formatter run over the tree <cwd>: (exit code, output, the files it changed). The files are what
-    git sees differ after the run from before it — a file the formatter left as it was is none; outside a repository
-    none can be named."""
-    def state() -> typing.Dict[str, typing.Optional[str]]:
-        try:                                     # read whole: `git()` strips the first entry's leading blank
-            listed = run_process(["git", "status", "--porcelain", "-z", "--untracked-files=all"], cwd,
-                                 errors="surrogateescape")
-        except OSError:
-            return {}
-        if listed.code != 0:
-            return {}
-        out = listed.out
-        found: typing.Dict[str, typing.Optional[str]] = {}
-        entries = out.split("\0")
-        at = 0
-        while at < len(entries):
-            entry = entries[at]
-            at += 1
-            if len(entry) < 4:
-                continue
-            if entry[0] in "RC":                  # a rename's source follows it
-                at += 1
-            path = entry[3:]
-            full = os.path.join(cwd, path)
-            if os.path.isfile(full):
-                found[path] = hashlib.sha256(read_raw(full)).hexdigest()
-            else:
-                found[path] = None
-        return found
-    before = state()
+    """The profile's formatter run over the tree <cwd>: (exit code, output, the files it changed). The files are the
+    one change of the tree before the run to the tree after it (`change_sets.change_set`) — a file the formatter left
+    as it was is none; outside a repository none can be named."""
+    before = take_tree(cwd)
     code, output = run(command, cwd)
-    after = state()
-    return code, output, sorted(path for path, digest in after.items() if before.get(path, "") != digest)
+    after = take_tree(cwd)
+    change = change_set(cwd, before, after) if before and after else None
+    return code, output, [p.value for p in change.places()] if change is not None else []
 
 
 #: The runner's own record of the suite runs its gates made on one tree (WP-79 A3). Set by `main()` when

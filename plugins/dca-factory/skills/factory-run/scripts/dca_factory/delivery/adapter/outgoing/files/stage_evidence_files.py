@@ -16,11 +16,11 @@ import typing
 from .....contract import CONTRACT, VERSION
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from .hand_over_patterns import HAPPY_MARK, SELECTOR
-from ..pipeline.stage_rows import order_for, stage_windows, stage_files, all_stages
+from ..pipeline.stage_rows import order_for, stage_files, all_stages
 from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
 from .....sharedkernel.adapter.outgoing.platform.files import read_utf8
-from .....sharedkernel.adapter.outgoing.platform.paths import first_folder, relative
+from .....sharedkernel.adapter.outgoing.platform.paths import first_folder, posix, relative
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     evidence_dir, factory_home, HOME_VARIABLE, in_worktree, places_in, location, METHOD_PROFILE, place, read_flat, shown, unknown_profile_keys)
 from ....application.profile.profile_rules import perspectives_of
@@ -68,7 +68,6 @@ from .decision_record_files import (
 from .epic_files import epic_dependency_problem
 from .findings_files import confirmed_defects, findings_path, FindingsRow, findings_rows, project_findings_path
 from .owned_files import owned_changes, regard_gate_line
-import glob
 from .delivery_files import (
     glossary_files, IMPORT_LINE, PATHLIKE, PIPELINE_DIR, plan_proposals, production_files,
     proposal_words, REVIEW_RANKS)
@@ -81,7 +80,6 @@ from .judge_rows_files import judge_rows
 from .round_questions import cited_places, judge_sent_back, judged_defects
 from .domain_types import changed_domain_types
 from .run_marks import current_stage_files, STORY_DIGEST, judged_of, verdict_in
-from .snapshots import NOT_OBSERVED
 from .story_layout import depends_on, journeys_hold, story_digest
 from ..claims.remote_claims import claim_config_here
 from ..git.integration import (
@@ -95,10 +93,10 @@ from ..spec.story_spec_files import adopt_rows, moved_tests, spec_backing, story
 from ....domain.model.verdict import FindingState
 from ..git.repository import git, git_blob, head_blobs
 from .kept_files import (
-    assertions_kept, marker_form, glossary_names, moved_to, renames_in, story_test_files, changed_tests_in_plan, committed_by_a_stage, human_line, meaningful_lines, read_red_digests,
+    assertions_kept, marker_form, glossary_names, moved_to, renames_in, story_test_files, changed_tests_in_plan, changed_by_a_window, human_line, meaningful_lines, read_red_digests,
     red_tree, still_made, switched_off, TESTS_BASELINE, tidy_moves, tree_test_files, unproven_tests)
-from .run_marks import last_ended, stage_open, window_open
-from .snapshots import git_tree, listed_files, snapshot_reason, tree_changes
+from .snapshots import listed_files
+from .change_sets import stage_change, story_change, windows_change
 from ..git.checkout import Checkouts
 from .story_layout import file_digest
 from .guarded_files import announced_changes, guarded_set, story_changed
@@ -521,39 +519,16 @@ class StageEvidenceFiles(StageEvidence):
     def stage_changes(self, story: StoryId, stage: StageName,
                       tests: typing.Tuple[MappedTest, ...]) -> StageChanges:
         runs, story_id, name = self._runs, story.value, stage.value
-        record: typing.Optional[str] = os.path.join(evidence_dir(runs, story_id), f"changed-{name}.txt")
+        found_change = stage_change(self._cwd, runs, story_id, name, self._checkouts)
         handovers = [stage_files()[name]]
-        listing = [s.file for s in all_stages() if s.lists if os.path.isfile(os.path.join(runs, story_id, s.file))]
-        if last_ended(runs, story_id, (name, "builder")) == "builder":
-            # A shared builder ran plan to tidy in one window: its record is the one that holds, and a file it
-            # changed is listed by whichever of its hand-overs belongs to the stage that changed it.
-            record, handovers = os.path.join(evidence_dir(runs, story_id), "changed-builder.txt"), listing
-        changed_now: typing.List[str] = []
-        base_file = os.path.join(evidence_dir(runs, story_id), "base-tree")
-        if window_open(runs, story_id, "builder") and name in stage_windows()["builder"] and os.path.isfile(base_file):
-            # A shared builder runs its own gates inside its window, before any changed-files record exists. What the
-            # story changed so far is the tree against its base: checked now, the builder can still list a file it
-            # forgot — found only by the runner afterwards, it costs a round.
-            base = read_text(base_file).strip()
-            now = git_tree(self._cwd, self._checkouts) if base and base != "none" else None
-            rows = tree_changes(self._cwd, base, now, runs) if now else None
-            if rows is not None:
-                record, handovers, changed_now = None, listing, [path for _kind, path in rows]
-
-        def unobserved(why: Unobserved, reason: str = "") -> StageChanges:
-            return StageChanges(why, Detail(reason), (), (), None, frozenset())
-
-        if record is not None and (not os.path.isfile(record) or stage_open(runs, story_id, name)):
-            # A stage that runs its own gate does so inside its window: its record is written at the stage's end,
-            # and the gate after `--stage-end` checks it.
-            return unobserved(Unobserved.STAGE_OPEN if stage_open(runs, story_id, name) else Unobserved.NO_RECORD)
-        if record is None:
-            changed = changed_now
-        else:
-            reason = snapshot_reason(record)
-            if reason:
-                return unobserved(Unobserved.NOT_OBSERVED, reason)
-            changed = [line.split("\t", 1)[1] for line in read_text(record).splitlines() if "\t" in line]
+        if found_change.window != name:
+            # A shared window ran the stage with others: a file it changed is listed by whichever of their hand-overs
+            # belongs to the stage that changed it.
+            handovers = [s.file for s in all_stages() if s.lists if os.path.isfile(os.path.join(runs, story_id, s.file))]
+        if found_change.change is None:
+            return StageChanges(found_change.unobserved or Unobserved.NO_RECORD, Detail(found_change.reason), (), (),
+                                None, frozenset())
+        changed = [p.value for p in found_change.change.places()]
         found = [listed_files(os.path.join(runs, story_id, h)) for h in handovers]
         listed = set().union(*[names for names in found if names is not None]) if any(n is not None for n in found) \
             else None
@@ -598,7 +573,7 @@ class StageEvidenceFiles(StageEvidence):
             # Read once, and only where a test lost an assertion: the test files the story changed or added.
             nonlocal destinations
             if destinations is None:
-                destinations = story_test_files(cwd, base)
+                destinations = story_test_files(cwd, runs, base)
             return moved_to(rel, "\n".join(was), "\n".join(now) if now is not None else None, destinations, renames)
 
         deduplicated: typing.List[DeduplicatedTest] = []
@@ -632,7 +607,7 @@ class StageEvidenceFiles(StageEvidence):
             # main line brought in is in the baseline already (`rebase_tests_baseline`).
             head_blob = at_head.get(rel, "")
             if head_blob and not in_worktree(cwd) and head_blob != blob \
-                    and not git(cwd, "cat-file", "-e", blob)[0] and not committed_by_a_stage(cwd, runs, story_id, rel):
+                    and not git(cwd, "cat-file", "-e", blob)[0] and not changed_by_a_window(cwd, runs, story_id, rel):
                 blob = head_blob
             code, before = git_blob(cwd, blob)
             if code:
@@ -755,9 +730,10 @@ class StageEvidenceFiles(StageEvidence):
             with places_in(os.path.join(folder, prefix)):
                 before = spec_shapes()
         # A main line broken in a context the story does not touch is no concern of this story's.
-        code, names = git(self._cwd, "diff", "--name-only", base, "--", rel)
-        touched = {first_folder(relative(os.path.join(self._cwd, name[len(prefix):]), spec))
-                   for name in names.splitlines() if name.strip()} if code == 0 else set()
+        found = story_change(self._cwd, self._runs, story.id.value, self._checkouts).change
+        under = posix(rel).rstrip("/") + "/"
+        touched = {first_folder(relative(os.path.join(self._cwd, p.value), spec))
+                   for p in (found.touched() if found is not None else ()) if p.value.startswith(under)}
         return SpecShape(tuple(Detail(p) for p in before if p.split("/", 1)[0] in touched),
                          tuple(Detail(p) for p in brought if p not in set(before)))
 
@@ -858,11 +834,9 @@ class StageEvidenceFiles(StageEvidence):
     def outcome(self, story: Story) -> OutcomeFacts:
         cwd = self._cwd
         texts = {rel: read_text(os.path.join(cwd, rel)) for rel in production_files(cwd)}
-        record = os.path.join(evidence_dir(self._runs, story.id.value), "changed.txt")
-        changed: typing.Optional[typing.FrozenSet[Place]] = None
-        if os.path.isfile(record) and not read_text(record).startswith(NOT_OBSERVED):
-            changed = frozenset(Place(parts[1]) for parts in (line.split("\t", 1) for line in read_text(record).splitlines())
-                                if len(parts) == 2 and parts[0] in ("added", "modified"))
+        found = story_change(cwd, self._runs, story.id.value, self._checkouts).change
+        changed: typing.Optional[typing.FrozenSet[Place]] = frozenset(Place(p.value) for p in found.present()) \
+            if found is not None else None
         events = []
         for name in story.content.publishes:
             event = name.value
@@ -989,11 +963,10 @@ class StageEvidenceFiles(StageEvidence):
                      for row in confirmed_defects(text))
 
     def pipeline(self, story: StoryId) -> PipelineFacts:
-        records = sorted(glob.glob(os.path.join(evidence_dir(self._runs, story.value), "changed-*.txt")))
-        if not records:
+        made = windows_change(self._cwd, self._runs, story.value, self._checkouts)
+        if made is None:
             return PipelineFacts(Place(PIPELINE_DIR), None)
-        touched = sorted({line.split("\t", 1)[1] for record in records for line in read_text(record).splitlines()
-                          if "\t" in line and line.split("\t", 1)[1].startswith(PIPELINE_DIR)})
+        touched = sorted(p.value for p in made.touched() if p.value.startswith(PIPELINE_DIR))
         return PipelineFacts(Place(PIPELINE_DIR), tuple(Place(t) for t in touched))
 
     def guarded(self, story: StoryId) -> GuardedFacts:

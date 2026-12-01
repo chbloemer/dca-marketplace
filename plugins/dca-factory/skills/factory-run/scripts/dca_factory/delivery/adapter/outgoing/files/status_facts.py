@@ -12,6 +12,7 @@ import re
 import typing
 
 from ..pipeline.stage_rows import all_stages, stage_course, stage_windows, stage_order
+from .change_sets import read_view
 from .findings_files import classed_rows, finding_records, findings_path, FINDINGS_FILE
 from .story_layout import delivered_on, find_story, story_kind
 from .....sharedkernel.adapter.outgoing.profile.profile_files import journal_in, evidence_dir, place, read_profile, resolve_profile, shown
@@ -547,12 +548,9 @@ def acceptance_figures(records: typing.Sequence[typing.Any]) -> typing.Optional[
 def changed_production(runs: str, story_id: str) -> typing.List[str]:
     """The production files the story changed — its story-level record, tests and the pipeline's own files left out:
     what another story's change of the same files within a while counts as rework."""
-    path = os.path.join(evidence_dir(runs, story_id), "changed.txt")
-    if not os.path.isfile(path):
-        return []
+    change = read_view(os.path.join(evidence_dir(runs, story_id), "changed.txt"))
     found = []
-    for line in read_text(path).splitlines():
-        rel = line.split("\t", 1)[-1].strip() if "\t" in line else ""
+    for rel in (p.value for p in (change.places() if change is not None else ())):
         segments = rel.split("/")
         if rel and CODE_FILE.search(segments[-1]) and not TEST_FILE.search(segments[-1]) \
                 and not any(TEST_DIR.search(segment) for segment in segments[:-1]):

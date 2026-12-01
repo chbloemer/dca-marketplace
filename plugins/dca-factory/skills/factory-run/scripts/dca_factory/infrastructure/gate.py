@@ -11,7 +11,8 @@ import os
 import typing
 
 from ..delivery.adapter.outgoing.files.owned_files import owned_end, record_owned
-from ..delivery.adapter.outgoing.files.snapshots import record_base, record_changes
+from ..delivery.adapter.outgoing.files.snapshots import record_base
+from ..delivery.adapter.outgoing.files.change_sets import record_changes
 from ..delivery.adapter.outgoing.git.checkout import Checkouts
 from ..sharedkernel.adapter.outgoing.platform.files import open_utf8
 from .workflow import load_workflow

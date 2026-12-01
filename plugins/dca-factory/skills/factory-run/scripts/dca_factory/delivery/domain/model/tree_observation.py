@@ -1,9 +1,9 @@
-"""What the working tree looked like at one edge of a stage window (WP-202) — the one observation both the snapshot's
-readers (the observer, a stage's own changes) and the record's (the story's change against its base) read.
+"""What the working tree looked like at one edge of a stage window (WP-202), and what a window changed (WP-243 #24).
 
 Taken once when a window starts and once when it ends: the files that differ from HEAD with the digest of their
-bytes, which of them git tracks, HEAD itself, and — where a reader needs it — the tree object of everything as it is.
-A stage's changes are the difference of its two edges."""
+bytes, which of them git tracks, HEAD itself, and the tree object of everything as it is. What a window changed is one
+answer — its tree after minus its tree before, a move resolved as one rename (`ChangeSet`); a stage's record, the
+story's record and every check that asks read that answer."""
 
 from __future__ import annotations
 
@@ -47,6 +47,8 @@ class TreeChange(enum.Enum):
     ADDED = "added"
     MODIFIED = "modified"
     REMOVED = "removed"
+    #: moved from `origin`, its content kept or changed — one change, never a removal beside an addition
+    RENAMED = "renamed"
 
 
 class ObservedFile(Value):
@@ -63,10 +65,44 @@ class ObservedFile(Value):
 
 
 class ChangedFile(Value):
-    """One row of a window's changes."""
+    """One row of a window's changes: what happened, the path as it is after it — and where a rename came from."""
 
     change: TreeChange
     place: ProjectPath
+    origin: typing.Optional[ProjectPath] = None
+
+    def __post_init__(self) -> None:
+        if (self.change is TreeChange.RENAMED) != (self.origin is not None):
+            raise ValueError("a rename names where it came from, and nothing else does")
+
+    def present(self) -> bool:
+        """Whether the path is there after the change — added, modified or the rename's destination."""
+        return self.change is not TreeChange.REMOVED
+
+
+class ChangeSet(Value):
+    """What a window changed: its tree after minus its tree before, one row per path the change leaves, a rename one
+    row with its origin. The one answer to "what changed" — every record of it is a view."""
+
+    rows: typing.Tuple[ChangedFile, ...]
+
+    def places(self) -> typing.Tuple[ProjectPath, ...]:
+        """Every path the change leaves changed: added, modified, removed, a rename's destination — never its origin,
+        a move is one change at the place it went to."""
+        return tuple(row.place for row in self.rows)
+
+    def present(self) -> typing.Tuple[ProjectPath, ...]:
+        """The paths there after the change."""
+        return tuple(row.place for row in self.rows if row.present())
+
+    def touched(self) -> typing.Tuple[ProjectPath, ...]:
+        """Every path the change touched — a rename's origin too: what a commit has to take."""
+        return tuple(sorted({p for row in self.rows for p in (row.place, row.origin) if p is not None},
+                            key=lambda place: place.value))
+
+    def within(self, places: typing.AbstractSet[ProjectPath]) -> ChangeSet:
+        """The rows at <places> — the part of this change another one also made."""
+        return ChangeSet(tuple(row for row in self.rows if row.place in places))
 
 
 class TreeObservation(Value):
@@ -83,28 +119,3 @@ class TreeObservation(Value):
 
     def head_moved_from(self, earlier: TreeObservation) -> bool:
         return self.head != earlier.head
-
-    def changes_since(self, earlier: TreeObservation,
-                      between_heads: typing.Mapping[ProjectPath, TreeChange] = {}) -> typing.Tuple[ChangedFile, ...]:
-        """The paths whose content differs between `earlier` and this observation. A path one of them does not list is
-        as its HEAD has it: there when git tracks it, absent otherwise. `between_heads` names the paths HEAD itself
-        changed between the two edges (a window that committed), each as a change of its own."""
-        tracked = {f.place for f in earlier.files + self.files if f.tracked}
-        was_map, now_map = earlier.digests(), self.digests()
-
-        def state(digests: typing.Mapping[ProjectPath, Digest], path: ProjectPath) -> typing.Optional[Digest]:
-            return digests.get(path, AS_HEAD if path in tracked else None)
-
-        def exists(value: typing.Optional[Digest]) -> bool:
-            return value not in (None, DELETED)
-        rows = []
-        for path in sorted(set(was_map) | set(now_map) | set(between_heads), key=lambda place: place.value):
-            was, now = state(was_map, path), state(now_map, path)
-            if path in between_heads and path not in was_map and path not in now_map:
-                rows.append(ChangedFile(between_heads[path], path))
-                continue
-            if was == now or not (exists(was) or exists(now)):
-                continue
-            change = TreeChange.REMOVED if not exists(now) else TreeChange.ADDED if not exists(was) else TreeChange.MODIFIED
-            rows.append(ChangedFile(change, path))
-        return tuple(rows)

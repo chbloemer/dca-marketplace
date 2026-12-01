@@ -14,10 +14,9 @@ from .story_words import Count, Place
 
 
 class Unobserved(enum.Enum):
-    """Why a stage's changes cannot be held to its list: the stage is still open, no record was taken, or the
-    record says why it saw nothing."""
+    """Why a stage's changes cannot be held to its list: no observation of its window was taken, or the observation
+    says why it saw nothing. An open window is no reason: it is read against the tree as it is."""
 
-    STAGE_OPEN = "stage open"
     NO_RECORD = "no record"
     NOT_OBSERVED = "not observed"
 

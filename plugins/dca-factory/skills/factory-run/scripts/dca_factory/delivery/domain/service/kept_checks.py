@@ -59,11 +59,9 @@ class KeptChecks(DomainService):
         name = stage.value
         own = self._workflow.hand_over(stage)
         hand_over = own.value if own else "?"
-        if facts.unobserved is Unobserved.STAGE_OPEN:
-            return (FILES_LISTED.skip(Said(f"the {name} stage is still open — its changed-files record is written at "
-                                           f"its end, and the gate after the stage checks it")),)
         if facts.unobserved is Unobserved.NO_RECORD:
-            return (FILES_LISTED.skip(Said(f"no changed-files record for {name} — the stage was not snapshotted")),)
+            return (FILES_LISTED.skip(Said(f"no observation of the {name} stage's window — the stage was not "
+                                           f"snapshotted")),)
         if facts.unobserved is Unobserved.NOT_OBSERVED:
             return (FILES_LISTED.skip(Said(f"the {name} stage's changes were not observed — {facts.reason.value}")),)
         changed = [p.value for p in facts.changed]

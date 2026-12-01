@@ -16,7 +16,7 @@ stage and stopping on a refusal it cannot fix in three attempts; its window is m
 reads that window as plan to tidy. After the end mark do what the runner does: check that
 `.dca-factory/evidence/<story>/.tests-red` exists (a builder that never ran its test gate left no red proof; a
 journey's or an adoption's test gate runs again instead), then run the build and tidy gates yourself —
-they now check the hand-overs against `changed-builder.txt`. In both, the judge keeps a fresh context
+they now check the hand-overs against what the builder's window changed. In both, the judge keeps a fresh context
 of its own, and every stage still writes its own file, so the story can be resumed stage by stage. It
 costs less — the stages build on what the one before read — and it gives up one thing: build knows how
 the tests were written. With separate stages each of the four runs in a context of its own, as below.

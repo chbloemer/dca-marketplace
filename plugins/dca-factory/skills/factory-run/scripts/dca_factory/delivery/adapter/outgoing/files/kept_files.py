@@ -9,14 +9,14 @@ from .....sharedkernel.adapter.outgoing.platform.processes import child_environm
 from ....domain.model.stage import Role
 from ..pipeline.stage_rows import stage_of
 
-import calendar
 import contextlib
 import os
 import re
-import time
 import typing
 from .story_layout import file_digest
-from .....sharedkernel.adapter.outgoing.profile.profile_files import journal_in, evidence_dir
+from .change_sets import change_set, windows_change
+from .snapshots import take_tree
+from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
 from ..git.repository import git
 from .decision_record_files import NOTHING
 from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
@@ -317,15 +317,17 @@ def held_assertions(text: str) -> typing.List[Held]:
     return [Held(k, m, tokens) for k, m, chunk in chunks for tokens in asserting("\n".join(chunk))]
 
 
-def story_test_files(cwd: str, base: typing.Optional[str]) -> typing.Dict[str, str]:
-    """The test files — tests and their support — the story changed or added since its base tree (since HEAD
-    without one), with their meaningful text: where an assertion a test no longer makes may have gone."""
-    _code, diffed = git(cwd, "diff", "--name-only", base or "HEAD")
-    _code, added = git(cwd, "ls-files", "--others", "--exclude-standard")
+def story_test_files(cwd: str, runs: str, base: typing.Optional[str]) -> typing.Dict[str, str]:
+    """The test files — tests and their support — the story changed or added since its base tree (since HEAD's tree
+    without one), as `change_sets.change_set` reads the tree as it is, with their meaningful text: where an assertion
+    a test no longer makes may have gone."""
+    before = base or (git(cwd, "rev-parse", "HEAD^{tree}")[1].strip() or None)
+    now = take_tree(cwd)
+    change = change_set(cwd, before, now, runs) if before and now else None
     found: typing.Dict[str, str] = {}
-    for rel in sorted(set(diffed.splitlines()) | set(added.splitlines())):
-        full = os.path.join(cwd, rel)
-        if rel and is_test_path(rel) and os.path.isfile(full):
+    for place in (change.present() if change is not None else ()):
+        rel, full = place.value, os.path.join(cwd, place.value)
+        if is_test_path(rel) and os.path.isfile(full):
             found[rel] = "\n".join(meaningful_lines(read_utf8(full, errors="replace"), rel))
     return found
 
@@ -511,38 +513,12 @@ def switched_off(before: typing.List[str], now: typing.List[str]) -> bool:
     return count(now) > count(before)
 
 
-def stage_windows(runs: str, story_id: str) -> typing.List[typing.Tuple[int, float]]:
-    """(start, end) of every stage window in the story's journal, as epoch seconds; an open one ends now."""
-    journal = journal_in(evidence_dir(runs, story_id))
-    windows: typing.List[typing.Tuple[int, float]] = []
-    open_: typing.Dict[str, int] = {}
-    if not os.path.isfile(journal):
-        return windows
-    def stamp(text: str) -> int:
-        return calendar.timegm(time.strptime(text[:19], "%Y-%m-%dT%H:%M:%S"))
-    for line in read_text(journal).splitlines():
-        parts = line.split("\t")
-        if len(parts) < 3 or parts[1] not in ("stage-start", "stage-end"):
-            continue
-        with contextlib.suppress(ValueError):
-            if parts[1] == "stage-start":
-                open_[parts[2]] = stamp(parts[0])
-            elif parts[2] in open_:
-                windows.append((open_.pop(parts[2]), stamp(parts[0])))
-    windows += [(start, time.time()) for start in open_.values()]
-    return windows
-
-
-def committed_by_a_stage(cwd: str, runs: str, story_id: str, rel: str) -> bool:
-    """Whether a commit that changed `rel` was made inside one of the story's stage windows. A stage commits
-    nothing; a commit in its window is the stage's change, and the story is held to it like any other."""
-    windows = stage_windows(runs, story_id)
-    if not windows:
-        return False
-    code, out = git(cwd, "log", "--format=%ct", "-n", "50", "--", rel)
-    if code:
-        return False
-    return any(start - 1 <= int(t) <= end + 1 for t in out.split() if t.isdigit() for start, end in windows)
+def changed_by_a_window(cwd: str, runs: str, story_id: str, rel: str) -> bool:
+    """Whether a window of the story changed `rel` — committed or not, the window's trees say it (`windows_change`).
+    A stage commits nothing; a commit in its window is the stage's change, and the story is held to it like any
+    other."""
+    made = windows_change(cwd, runs, story_id)
+    return made is not None and any(place.value == rel for place in made.touched())
 
 
 # A story may add tests and add cases to a test file; it may not change what a test that existed

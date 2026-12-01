@@ -922,6 +922,75 @@ def write_file(root, path, content):
     # newline="\n": the bytes as given on every platform — a digest a case computes from the text must match the file
     with open(os.path.join(root, path), "w", encoding="utf-8", newline="\n") as handle:
         handle.write(content)
+    plant_change(root, path, content)
+
+
+#: A change record a case plants: a window's `changed-<window>.txt`, or the story's `changed.txt`.
+PLANTED_CHANGE = re.compile(r"^\.dca-factory/evidence/([^/]+)/changed(?:-([^/]+))?\.txt$")
+
+
+def planted_tree(root, entries):
+    """A tree object holding exactly <entries> ({path: text}), written through a throwaway index."""
+    with tempfile.TemporaryDirectory() as scratch:
+        env = dict(os.environ, GIT_INDEX_FILE=os.path.join(scratch, "index"))
+        for path, text in sorted(entries.items()):
+            blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=root, input=text, capture_output=True,
+                                  text=True, check=True).stdout.strip()
+            subprocess.run(["git", "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}"], cwd=root, env=env,
+                           capture_output=True, check=True)
+        return subprocess.run(["git", "write-tree"], cwd=root, env=env, capture_output=True, text=True,
+                              check=True).stdout.strip()
+
+
+def plant_change(root, path, content):
+    """A planted change record made true: a check never reads the record — it asks the change, the one difference of
+    two trees (WP-243 #24) — so the case's rows become the trees whose difference they are. A window's record becomes
+    its two observations; the story's becomes its base tree against the tree as it is. The record stays beside them as
+    the view it is. In a project that is no repository yet, one is made: a change is a fact of git trees."""
+    match = PLANTED_CHANGE.match(path.replace(os.sep, "/"))
+    if not match:
+        return
+    story, window = match.group(1), match.group(2)
+    if not os.path.isdir(os.path.join(root, ".git")):
+        subprocess.run(["git", "init", "-q"], cwd=root, capture_output=True, check=True)
+    folder = os.path.join(root, ".dca-factory", "evidence", story)
+    rows = [line.split("\t") for line in content.splitlines() if "\t" in line]
+    if window is None:
+        # the story's base: the tree now, with every planted row taken back
+        listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=root,
+                                capture_output=True, text=True).stdout.split("\0")
+        base = {name: open(os.path.join(root, name), encoding="utf-8", errors="replace", newline="").read()
+                for name in listed if name and os.path.isfile(os.path.join(root, name))}
+        for row in rows:
+            kind, place = row[0], row[1]
+            if kind == "added":
+                base.pop(place, None)
+            elif kind == "removed":
+                base[place] = f"{place}, before the story\n"
+            elif kind == "modified":
+                base[place] = f"{place}, before the story\n"
+            elif kind == "renamed" and len(row) > 2:
+                base[row[2]] = base.pop(place, f"{place}\n")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "base-tree"), "w", encoding="utf-8") as handle:
+            handle.write(planted_tree(root, base) + "\n")
+        return
+    before, after = {}, {}
+    for row in rows:
+        kind, place = row[0], row[1]
+        if kind in ("modified", "removed"):
+            before[place] = f"{place}, before the {window} window\n"
+        if kind in ("modified", "added"):
+            after[place] = f"{place}, after the {window} window\n"
+        if kind == "renamed" and len(row) > 2:
+            before[row[2]] = after[place] = f"{place}, moved by the {window} window\n"
+    os.makedirs(folder, exist_ok=True)
+    for edge, entries in (("before", before), ("after", after)):
+        with open(os.path.join(folder, f"tree-{edge}-{window}.txt"), "w", encoding="utf-8") as handle:
+            if content.startswith("# not observed: "):
+                handle.write(content.splitlines()[0] + "\n")
+            else:
+                handle.write(f"# head none\n# tree {planted_tree(root, entries)}\n")
 
 
 #: A scenario contract: two mandatory scenarios, one bound to a configuration. A title may hold a dot.
@@ -1146,6 +1215,7 @@ def build_project(root, *, epic=EPIC, story=STORY, tests=TESTS, profile=PROFILE,
         with open(full, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(content)
 
+    planted = []
     write("product/epics/sample/epic.md", epic)
     write("product/epics/sample/STORY-1/story.md", story)
     write("dca-factory.profile.yaml", profile)
@@ -1159,6 +1229,8 @@ def build_project(root, *, epic=EPIC, story=STORY, tests=TESTS, profile=PROFILE,
           "class WidgetPageTest { @DisplayName(\"Shows the thing\") void showsTheThing() {} }\n")
     for path, content in extra_sources:
         write(path, content)
+        if PLANTED_CHANGE.match(path):
+            planted.append((path, content))
     if tests is not None:
         write(".dca-factory/runs/STORY-1/tests.md", tests)
     if document is not None:
@@ -1182,6 +1254,9 @@ def build_project(root, *, epic=EPIC, story=STORY, tests=TESTS, profile=PROFILE,
         write("green/" + re.sub(r"[./#]", "", selector), "")
     for selector in timeouts:
         write("timeout/" + re.sub(r"[./#]", "", selector), "")
+    # the windows first, then the story: its base is taken against the tree the project now has
+    for path, content in sorted(planted, key=lambda item: item[0].endswith("/changed.txt")):
+        plant_change(root, path, content)
     return root
 
 
@@ -5216,6 +5291,12 @@ def verify_setup(runner, verbose=False):
 OLD_PROFILE = ".agents/factory/factory.profile.yaml"
 
 
+def observe_start(gate, root, window, story="STORY-1"):
+    """A window's start observed as the runner observes it — its tree, and the story's base where it has none yet."""
+    package_probe(gate, "import os\nfrom dca_factory.delivery.adapter.outgoing.files.snapshots import Edge, observe_edge\n"
+                        f"observe_edge(os.getcwd(), '.dca-factory/evidence/{story}', Edge.START, {window!r})", cwd=root)
+
+
 def package_probe(beside, code, cwd=None, env=None):
     """<code> run in a fresh interpreter over the package beside <beside>, its names in `pkg`; what it printed."""
     return subprocess.run([sys.executable, "-c", PACKAGE_PROBE + code, beside], cwd=cwd, capture_output=True, text=True,
@@ -7496,13 +7577,6 @@ def run_groups(args):
         (Case("build: without a changed-files record the files check is skipped and named", "build", 0,
               must_skip=("files-listed",)),
          dict(green=both_green, ledger=both_green)),
-        (Case("build: a stage running its own gate inside its window is told the gate after its end checks the "
-              "files, even with an earlier round's record there", "build", 0,
-              must_skip=("files-listed",), text=("still open",)),
-         dict(green=both_green, ledger=both_green, extra_sources=(
-             (".dca-factory/evidence/STORY-1/changed-build.txt", "added\tsrc/main/Other.java\n"),
-             (".dca-factory/evidence/STORY-1/journal.tsv",
-              "2026-09-26T13:55:20.100Z\tstage-start\tbuild\ttool=claude-session\n")))),
         (Case("build: after a shared builder its record is the one checked — a file it changed that no hand-over "
               "lists is written into build.md by the gate", "build", 0, must_pass=("files-listed",),
               text=("list(s) the 2 file(s)",)),
@@ -8816,15 +8890,17 @@ def run_groups(args):
         expectations.append(("files skeleton: a second run adds nothing",
                              code == 0 and "nothing added" in out and open(build_md, encoding="utf-8").read() == text,
                              f"exit {code}; {out.strip()[:160]}"))
-    # Inside a shared builder's window there is no record yet: the tree against the story's base, minus
-    # what the earlier hand-overs list — the union the gate checks.
+    # Inside a shared builder's window: the window's start against the tree as it is, minus what the earlier
+    # hand-overs list — the union the gate checks.
     for root in throwaway():
         build_project(root, green=both_green, ledger=both_green)
         env = dict(os.environ, GIT_AUTHOR_NAME="f", GIT_AUTHOR_EMAIL="f@x", GIT_COMMITTER_NAME="f",
                    GIT_COMMITTER_EMAIL="f@x")
         for command in (["git", "init", "-q"], ["git", "add", "-A"], ["git", "commit", "-q", "-m", "base"]):
             subprocess.run(command, cwd=root, capture_output=True, env=env)
-        subprocess.run([sys.executable, args.gate, "--record-base", "--story", "STORY-1"], cwd=root, capture_output=True)
+        observe_start(args.gate, root, "builder")
+        write_file(root, ".dca-factory/evidence/STORY-1/journal.tsv",
+                   "2026-09-29T14:05:22.000Z\tstage-start\tbuilder\ttool=claude\n")
         os.makedirs(os.path.join(root, "src", "main"), exist_ok=True)
         for name in ("Thing.java", "Other.java"):
             with open(os.path.join(root, "src", "main", name), "w", encoding="utf-8") as handle:
@@ -8835,7 +8911,7 @@ def run_groups(args):
                               capture_output=True, text=True, encoding="utf-8", errors="replace")
         build_md = os.path.join(root, ".dca-factory", "runs", "STORY-1", "build.md")
         text = open(build_md, encoding="utf-8").read() if os.path.isfile(build_md) else ""
-        expectations.append(("files skeleton: inside the builder's window the list is the tree against the base, "
+        expectations.append(("files skeleton: inside the builder's window the list is the window's change so far, "
                              "minus what tests.md lists",
                              done.returncode == 0 and "| `src/main/Other.java` | |" in text and "Thing.java" not in text
                              and ".dca-factory" not in text,
@@ -8900,10 +8976,8 @@ def run_groups(args):
             with open(os.path.join(root, "green", re.sub(r"[./#]", "", selector)), "w") as handle:
                 handle.write("")
         page_test = "src/test-pages/java/com/example/WidgetPageTest.java"
-        verify = os.path.join(root, ".dca-factory", "evidence", "STORY-1")
-        os.makedirs(verify, exist_ok=True)
-        with open(os.path.join(verify, "changed-build.txt"), "w", encoding="utf-8") as handle:
-            handle.write(f"added\tsrc/main/Thing.java\nmodified\t{page_test}\n")
+        write_file(root, ".dca-factory/evidence/STORY-1/changed-build.txt",
+                   f"added\tsrc/main/Thing.java\nmodified\t{page_test}\n")
         with open(os.path.join(root, ".dca-factory", "runs", "STORY-1", "build.md"), "w", encoding="utf-8") as handle:
             handle.write("## Changed\n| File | Why |\n|---|---|\n| `src/main/Thing.java` | new |\n")
         code, output = run_gate(args.gate, root, "build")
@@ -8990,9 +9064,9 @@ def run_groups(args):
                    back_to("## Verdict\nverdict: changes-requested\nback: `build`\n"))
         expectations.append(("back-to: the judge's `back: test` sends the story to the test stage; without it, the build",
                              answers == ("test", "build", "build"), answers))
-    # A shared builder runs its own gates inside its open window, before any changed-files record exists. The
-    # gate reads the story's changes against its base tree instead, so the builder sees an unlisted file while
-    # it can still list it — not only the runner, afterwards.
+    # A shared builder runs its own gates inside its open window, before its end is observed. The gate reads the
+    # window's start against the tree as it is, so the builder sees an unlisted file while it can still list it —
+    # not only the runner, afterwards.
     for _ in one_shard():
         def builder_window(listed):
             with tmpdir() as root:
@@ -9002,7 +9076,7 @@ def run_groups(args):
                 subprocess.run(["git", "add", "-A"], cwd=root, capture_output=True)
                 subprocess.run(["git", "-c", "user.name=v", "-c", "user.email=v@v", "commit", "-qm", "base"], cwd=root,
                                capture_output=True)
-                subprocess.run([sys.executable, args.gate, "--record-base", "--story", "STORY-1"], cwd=root, capture_output=True)
+                observe_start(args.gate, root, "builder")
                 write_file(root, "src/main/Thing.java", "class Thing {}\n")
                 write_file(root, "src/main/State.java", "enum State { OPEN }\n")
                 write_file(root, ".dca-factory/evidence/STORY-1/journal.tsv",
@@ -9019,6 +9093,29 @@ def run_groups(args):
         expectations.append(("builder window: with every changed file listed, the check passes inside the window",
                              "files-listed" in checks_by_verdict(output)["pass"],
                              [l for l in output.splitlines() if "files-listed" in l]))
+        # A stage running its own gate inside its own window is held to the window's change so far, the same answer
+        # the gate after its end gets — an earlier round's record of the window is a view, never read.
+        with tmpdir() as root:
+            build_project(root, green=both_green, ledger=both_green)
+            write_file(root, ".gitignore", "build/\n")
+            in_git(root)
+            subprocess.run(["git", "add", "-A"], cwd=root, capture_output=True)
+            subprocess.run(["git", "-c", "user.name=v", "-c", "user.email=v@v", "commit", "-qm", "base"], cwd=root,
+                           capture_output=True)
+            observe_start(args.gate, root, "build")
+            with open(os.path.join(root, ".dca-factory/evidence/STORY-1/changed-build.txt"), "w") as handle:
+                handle.write("added\tsrc/main/Other.java\n")          # an earlier round's view
+            write_file(root, "src/main/Thing.java", "class Thing {}\n")
+            write_file(root, ".dca-factory/evidence/STORY-1/journal.tsv",
+                       "2026-09-26T13:55:20.100Z\tstage-start\tbuild\ttool=claude-session\n")
+            write_file(root, ".dca-factory/runs/STORY-1/build.md", "## Changed\n| File | Why |\n|---|---|\n")
+            code, output = run_gate(args.gate, root, "build")
+            listed = open(os.path.join(root, ".dca-factory/runs/STORY-1/build.md"), encoding="utf-8").read()
+        expectations.append(("build: a stage running its own gate inside its window is held to the window's change so "
+                             "far — the gate lists Thing.java, an earlier round's record is not read",
+                             "files-listed" in checks_by_verdict(output)["pass"] and "list(s) the 1 file(s)" in output
+                             and "Thing.java" in listed and "Other.java" not in listed,
+                             [l for l in output.splitlines() if "files-listed" in l] + [listed]))
     # The gate's brief report: what passed is one line, what did not stays verbatim — for a stage that runs its
     # own gate and reads the report into its context.
     for root in throwaway():
