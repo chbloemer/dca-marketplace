@@ -21,6 +21,9 @@ commands:
 - format
 sizes:
 - tidy.md
+shell:
+- git rm
+- git mv
 ---
 
 # tidy

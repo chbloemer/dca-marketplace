@@ -3,12 +3,13 @@
 What `factory-run` does around each stage it runs — in the runner and in a session alike. The skill names this
 file; read it before a stage runs in a session.
 
-**A defect in a test goes back to the test stage.** Two stages can send a round there, with a line
-`back: test`: the judge, when a test asserts less than its criterion, and the build, when a test cannot
-pass because of its own code (a helper, a locator) while what it asserts stays the same. The build may
-change no test, so without this way back it would have to ask a human about a repair that changes no
-expectation. The repaired test is green — the code already meets it — so the test gate asks for its
-break instead of a red run. A change to what a test asserts stays a human's question. A merge of the main line
+**A finding goes where the stage table routes its class.** A stage names a finding it may not settle by its
+refusal class on a line of its hand-over, `back: <class>` — `test-defect` (a test fails for its own code while what
+it asserts is right), `weak-test` (it asserts less than its criterion), `code-defect` — and the stage table sends the
+story to the stage that takes the class for the story's kind (`takes:` in the stage files: a story's test stage, a
+task's build); a `decision` alone goes to a person. No stage names the stage it goes to, so no repair that changes no
+expectation becomes a human's question. A strengthened or repaired test is green — the code already meets it — so
+the test gate asks for its break instead of a red run. A merge of the main line
 that changed one of the story's tests after it was seen failing sends the story to the test stage the same way,
 by the runner's own step: build and tidy never start on a stale red proof. Tidy's own moves in the story's tests —
 a copy lifted into the support, a page object instead of a raw locator, what each test asserts kept — are the one

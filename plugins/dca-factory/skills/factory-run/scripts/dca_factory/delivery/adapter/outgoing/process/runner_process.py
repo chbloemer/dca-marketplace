@@ -47,7 +47,7 @@ from ..claims.checkout_claim import claim
 from ..git.checkout import Checkouts
 from ..files.story_record import keep_streams
 from ..files.usage_files import journal_usage
-from ..files.run_marks import back_in, run_stories, step_open
+from ..files.run_marks import run_stories, step_open
 from ..files.journal_files import journal_events, journal_writer
 from ..files.kept_files import stale_red_proof
 from ..stack.commands import run as run_command
@@ -67,7 +67,8 @@ from .....sharedkernel.adapter.outgoing.platform.paths import at_or_below, posix
 from .....sharedkernel.adapter.outgoing.platform.processes import (
     DEVNULL, PIPE, STDOUT, Process, child_environment, run as run_process, start as start_process, which)
 from ....application.shared.run_stop import DOWN_EXIT, Stopped
-from ....domain.model.stage import StageName, StageText, Window
+from ....domain.model.stage import RefusalClass, StageName, StageText, StoryKind, Window
+from ....domain.model.story_state import HandOverText
 from ....domain.model.story_words import Place
 from ....domain.model.reach import Reach
 from ....domain.model.story import StorySource
@@ -108,9 +109,6 @@ from .....sharedkernel.application.profile_source import ProfileSource
 #: of them — and a shell that prints two files at once cuts the output short, which is what made the second read
 READ_ONCE = ("Read each of these files once, whole, with a read of its own — never two in one shell command, whose "
              "output is cut short — and do not read one again: it stays in front of you.")
-
-STAGE_SHELL = ("cd, ls, cat, head, tail, wc, sort, grep, diff, pwd, and git status, git diff, git log, git ls-files, "
-               "git apply --check, git rm (a file the plan removes) and git mv (a file the plan moves)")
 
 
 
@@ -208,7 +206,7 @@ class Run(ProfileSource):
         self.lock_held = False
         self.sleeping = False
         self.pending: typing.Optional[int] = None
-        self.tools = ToolChoice(self.profile, self.py, self.gate_rel)
+        self.tools = ToolChoice(self.profile, self.py, self.gate_rel, self.cli_rel)
         self.timeout = self.tools.stage_timeout(self.gate_installed())
         self.processes = ToolProcesses(self, self.tools)
         self.gates = GateProcess(self)
@@ -560,14 +558,31 @@ class Run(ProfileSource):
         self.profile()
         return needs_human_lines(path) is not None
 
-    def back_to(self, story: str, stage: typing.Optional[str] = None) -> str:
-        """The stage a refusal sends the story back to: from the judge's file (`build` without one); with a stage,
-        `test` where that stage found the defect in a test's own code, else nothing."""
+    def refusal_of(self, story: str, stage: str) -> typing.Optional[RefusalClass]:
+        """The refusal class <stage>'s hand-over names on its `back:` line — the file the stage table names for it;
+        None where it names none or the stage wrote nothing."""
         self.profile()
-        path = os.path.join(place("runs"), story, stage_files()[stage] if stage else "judge.md")
-        if stage:
-            return stage_of(Role.TESTS) if os.path.isfile(path) and back_in(read_text(path)) == stage_of(Role.TESTS) else ""
-        return back_in(read_text(path)) if os.path.isfile(path) else "build"
+        hand_over = stage_files().get(stage, "")
+        path = os.path.join(place("runs"), story, hand_over)
+        if not hand_over or not os.path.isfile(path):
+            return None
+        return workflow().refusal_named(StageName(stage), HandOverText(read_text(path)))
+
+    def sent_here(self, story: str, stage: str, verdict: bool = True) -> str:
+        """The hand-overs that named a refusal class the stage table routes to <stage> for <story>'s kind — a round
+        sent here, said in its prompt with the file to read; the judge's among them unless its verdict is said apart
+        (<verdict> False)."""
+        kind = StoryKind(self.kind_of(story))
+        judges = stage_of(Role.JUDGES)
+        said = ""
+        for sender in stage_order(kind.value):
+            if sender == stage or (sender == judges and not verdict):
+                continue
+            named = self.refusal_of(story, sender)
+            if named is not None and workflow().taker(kind, named) == StageName(stage):
+                said += (f" The {sender} stage sent the story here (`back: {named.value}`): "
+                         f"{self.runs}/{story}/{stage_files()[sender]}.")
+        return said
 
     def start_stage(self, story: str) -> str:
         self.profile()
@@ -684,9 +699,10 @@ class Run(ProfileSource):
         first = TOOL[tool].skills if tool in TOOL else ""
         return [d for d in (first, *TOOL_SKILL_DIRS, ".agents/skills") if d]
 
-    def where_things_are(self, tool: str, story: typing.Optional[str], rules: bool = False) -> str:
+    def where_things_are(self, tool: str, story: typing.Optional[str], rules: bool = False, unit: str = "") -> str:
         """What a stage otherwise searches for — the profile, the run folder, the gate's expectations, the
-        catalog — named in its prompt; with <rules>, what every stage is told, for a session without a brief."""
+        catalog — named in its prompt, and the shell <unit> has, written from the list its allow-list is written from;
+        with <rules>, what every stage is told, for a session without a brief."""
         common = f" What every stage is told: {self.told_everywhere()}." if rules else ""
         catalog = ""
         profile = self.profile()
@@ -704,17 +720,15 @@ class Run(ProfileSource):
         folders = (f"; the story's run folder {self.runs}/{story}/; its evidence folder {self.evidence_rel()}/{story}/"
                    if story else "")
         return (f"Where things are: the stack profile is {PROFILE_FILE}{folders}; what the gate checks in a stage's file: "
-                f"`{self.py} {cli_path} --contract <stage>`.{common}{catalog} The shell you have without asking: "
-                f"the gate, the cli, the profile's commands, and {STAGE_SHELL}.")
+                f"`{self.py} {cli_path} --contract <stage>`.{common}{catalog} {self.tools.offered(unit)}")
 
     def told_everywhere(self) -> str:
         """What every stage is told, written for a session that works no stage — the file, as its prompt names it."""
         return write_told_everywhere(self.runs, self.cases.every_stage(self).value)
 
     def cli_rel(self) -> str:
-        """The cli as a stage's prompt names it: the project's copy by the path its allow-list grants
-        (`.agents/factory/factory-cli.py`, linked into a story's worktree), else relative to where the stage works.
-        An absolute path is a command the allow-list does not cover, and the stage is refused it."""
+        """The cli as a stage's prompt names it and its allow-list grants it (`ToolChoice.heads`): the project's copy
+        (`.agents/factory/factory-cli.py`, linked into a story's worktree), else relative to where the stage works."""
         if os.path.isfile(".agents/factory/factory-cli.py"):
             return ".agents/factory/factory-cli.py"
         return self.cli_path[len(self.pwd) + 1:] if self.cli_path.startswith(self.pwd + "/") else self.cli_path
@@ -804,22 +818,22 @@ class Run(ProfileSource):
         if fresh is not None:
             guard = self.guard_sentence() if stage in stage_named() and stage_named()[stage].guarded else ""
             return (f"{self.opening(stage, story, dry)}{self.worktree_sentence()} "
-                    f"{self.where_things_are(self.tool_in_flight, story)}{guard}{fresh}")
+                    f"{self.where_things_are(self.tool_in_flight, story, unit=stage)}{guard}{fresh}")
         repeat = ""
         if os.path.isfile(f"{self.runs}/{story}/.gate-{stage}.txt"):
             repeat = f" The gate refused this stage before: {self.runs}/{story}/.gate-{stage}.txt."
         later = self.later_refusals(story, stage, "this stage")
         if later and stage == self.start_stage(story):
             repeat += later
-        if stage == stage_of(Role.TESTS) and self.back_to(story, stage_of(Role.BUILDS)) == stage_of(Role.TESTS):
-            repeat += f" The build stage sent the story back: {self.runs}/{story}/build.md."
+        if stage != stage_of(Role.JUDGES):
+            repeat += self.sent_here(story, stage)
         if stage == stage_of(Role.TESTS):
             repeat += self.red_stale_sentence(story)
         if stage == stage_of(Role.JUDGES) and os.path.isfile(f"{self.runs}/{story}/.judge-previous.md"):
             repeat = f" This is a repeat round; the previous verdict: {self.runs}/{story}/.judge-previous.md."
         guard = self.guard_sentence() if stage in stage_named() and stage_named()[stage].guarded else ""
         return (f"{self.opening(stage, story, dry)}{self.worktree_sentence()} "
-                f"{self.where_things_are(self.tool_in_flight, story)}{guard}{repeat}")
+                f"{self.where_things_are(self.tool_in_flight, story, unit=stage)}{guard}{repeat}")
 
     def integrate_prompt(self, story: str, conflicts: str, lost: typing.Optional[Lost] = None) -> str:
         if lost:
@@ -828,10 +842,11 @@ class Run(ProfileSource):
                     f"test the main line holds — {lost_text(lost)}. Put the main line's side back beside the story's "
                     f"(`git show {target}:<file>` shows it) and edit nothing else; the merge is committed, add a row "
                     f"for each file to integrate.md.{self.worktree_sentence()} "
-                    f"{self.where_things_are(self.tool_in_flight, story)}")
+                    f"{self.where_things_are(self.tool_in_flight, story, unit=stage_of(Role.INTEGRATES))}")
         return (f"{self.opening('integrate', story)} Merging the main line into this story's "
                 f"branch stopped on conflicts in: {conflicts}. Their list: {self.evidence(story)}/conflicts."
-                f"{self.worktree_sentence()} {self.where_things_are(self.tool_in_flight, story)}")
+                f"{self.worktree_sentence()} "
+                f"{self.where_things_are(self.tool_in_flight, story, unit=stage_of(Role.INTEGRATES))}")
 
     # --- the gate --------------------------------------------------------------------------------------------
     def owned_invoke(self, story: str, window: str, call: typing.Callable[[], int]) -> int:
@@ -958,22 +973,23 @@ class Run(ProfileSource):
                   f"this one session: {', '.join(stages)}. {self.window_briefs(story, stages, dry)} The gate: "
                   f"`{self.py} {self.gate_rel} --story {story} --stage <stage> --brief`; the skeletons: "
                   f"`{self.py} {self.cli_rel()} --files-skeleton {story} <stage>`, "
-                  f"`{self.py} {self.cli_rel()} --plan-skeleton {story}`. {self.where_things_are(tool, story)}")
+                  f"`{self.py} {self.cli_rel()} --plan-skeleton {story}`. "
+                  f"{self.where_things_are(tool, story, unit='builder')}")
         prompt += self.guard_sentence()
         fresh = self.fresh_sentence(story, stages, dry)
         if fresh is not None:
             prompt += fresh
-        elif self.back_to(story, stage_of(Role.BUILDS)) == stage_of(Role.TESTS):
-            prompt += f" The build stage sent the story back: {self.runs}/{story}/build.md."
+        else:
+            prompt += "".join(self.sent_here(story, stage, verdict=False) for stage in stages)
         if stage_of(Role.TESTS) in stages:
             prompt += self.red_stale_sentence(story)
         for earlier in stages if fresh is None else ():
             if os.path.isfile(f"{self.runs}/{story}/.gate-{earlier}.txt"):
                 prompt += f" The gate refused stage {earlier} before: {self.runs}/{story}/.gate-{earlier}.txt."
         prompt += self.later_refusals(story, stages[-1], f"stage {start}") if fresh is None else ""
-        if fresh is None and os.path.isfile(f"{self.runs}/{story}/judge.md") \
-                and self.verdict_of(story) == "changes-requested":
-            prompt += f" The judge asked for changes: {self.runs}/{story}/judge.md."
+        judged = f"{self.runs}/{story}/{stage_files()[stage_of(Role.JUDGES)]}"
+        if fresh is None and os.path.isfile(judged) and self.verdict_of(story) == "changes-requested":
+            prompt += f" The judge asked for changes: {judged}."
         print(f"── stage {'+'.join(stages)}  (tool: {tool}, one shared context)")
         if dry:
             self.processes.dry_lines(tool, prompt, "builder")
@@ -1016,7 +1032,7 @@ class Run(ProfileSource):
                     f"{every} says. Its input beside the diff: the story and its epic (epic.md "
                     f"beside it), {self.runs}/{story}/plan.md with its amendments.md, tests.md and build.md, and the "
                     f"product and technical description. Your report: {folder}/{name}.md. "
-                    f"{self.where_things_are(self.tools.tool_for(f'review:{name}', tool), story)}")
+                    f"{self.where_things_are(self.tools.tool_for(f'review:{name}', tool), story, unit=f'review:{name}')}")
                    for name, carrier in zip(names, carriers)]
         if dry:
             for name, prompt in zip(names, prompts):
@@ -1067,7 +1083,7 @@ class Run(ProfileSource):
                     f"`{self.py} {self.gate_rel} --story {story} --stage document --brief`.") if stage_of(Role.DELIVERS) in stages else ""
         prompt = (f"Carry out these stages of the delivery pipeline for backlog story {story}, one after another, in "
                   f"this one session: {', '.join(stages)}. {self.window_briefs(story, stages, dry)}{document} "
-                  f"{self.where_things_are(tool, story)}")
+                  f"{self.where_things_are(tool, story, unit='verifier')}")
         print(f"── stage {'+'.join(stages)}  (tool: {tool}, one shared context)")
         if dry:
             self.processes.dry_lines(tool, prompt, "verifier")

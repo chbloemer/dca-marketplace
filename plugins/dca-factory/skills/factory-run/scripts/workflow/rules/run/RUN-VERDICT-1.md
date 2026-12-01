@@ -6,10 +6,11 @@ stages:
 - judge
 pass: the judge writes `verdict: pass` — on to document
 goes.pass: document
-fail: changes requested — the verdict is `changes-requested`, a round, back to `back:` (test) or build; or it is `story-conflict`, missing or another one, and the story stops (exit 1)
+fail: changes requested — the verdict is `changes-requested`, a round, where the stage table routes the refusal class `back:` names (a code defect where it names none); or it is `story-conflict`, missing or another one, and the story stops (exit 1)
 goes.fail:
-- build
-- test
+- code-defect
+- weak-test
+- test-defect
 - stop
 ---
 

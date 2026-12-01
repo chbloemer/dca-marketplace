@@ -16,6 +16,8 @@ commands:
 - architecture
 - lint
 - format
+shell:
+- git show
 ---
 
 # integrate

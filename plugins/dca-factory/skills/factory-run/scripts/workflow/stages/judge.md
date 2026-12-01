@@ -11,6 +11,10 @@ kinds:
 - task
 traits:
 - in_order
+raises:
+- code-defect
+- weak-test
+- test-defect
 ---
 
 # judge
@@ -110,7 +114,7 @@ Then converge:
 | Verdict | Means | The run goes back to |
 |---|---|---|
 | `pass` | no blocking defect left | nowhere — the story is deliverable |
-| `changes-requested` | the code deviates from the plan or is wrong — or a test asserts less than its criterion | the build stage, or the test stage with `back: test` |
+| `changes-requested` | the code deviates from the plan or is wrong — or a test asserts less than its criterion | where the stage table sends the class `back:` names — a `code-defect` where it names none |
 | `story-conflict` | the **plan or the story itself** was wrong: a criterion contradicts another, the design cannot meet it, or meeting it would need a decision nobody took | the story — a human, never the build stage |
 
 - Only `blocker` and `major` prevent `pass`. Rank: a review that finds something everywhere is ignored; `minor` is
@@ -137,7 +141,7 @@ Then converge:
 
 ## Verdict
 verdict: <pass | changes-requested | story-conflict>
-back: test                        (only when a confirmed defect is in a test — see below)
+back: <class>                     (only when a confirmed defect is no code defect — see below)
 
 ## Perspectives covered
 - <perspective>: reviews/<perspective>.md (<carrier>) | in-session — <why there was no file> | not covered — <why>
@@ -158,10 +162,10 @@ back: test                        (only when a confirmed defect is in a test —
 
 - The DDD perspective's domain-model defects start their Defect cell with `domain-concept:`, `domain-boundary:`,
   `domain-invariant:` or `domain-term:`.
-- **Where the round goes.** `changes-requested` goes to build, which may not change a test (its red proof holds each
-  test's version). A confirmed defect in a test itself (asserts less than its criterion, proves it only nominally) →
-  `back: test` under the verdict: the test stage strengthens it and proves the new assertion bites with a break;
-  build follows for any code defect beside it. No test defect → no `back:` line.
+- **Where the round goes.** Each confirmed defect has a class (`## Where a finding goes`); `changes-requested` names
+  under the verdict, as `back: <class>`, the class of the one whose stage comes first in the run order — a test that
+  asserts less than its criterion or proves it only nominally is a `weak-test`, a test failing for its own code a
+  `test-defect`. The stages after it follow for the defects beside it. Code defects alone → no `back:` line.
 - `## Changed tests` in the plan: each changed test's new assertion follows from its backing line and nothing else in
   it changed; expecting more or other is `major`.
 - Repeat round: account for **every** defect the previous verdict confirmed before judging anew — fixed (with the

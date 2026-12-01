@@ -1,6 +1,7 @@
 """A process beside the stages — the reviewers — is told what reaches it by name (`processes:`), and nothing else of
 what every stage is told (WP-220 lever 1)."""
 
+import re
 import unittest
 
 import support  # noqa: F401 — puts the package on the path
@@ -21,11 +22,14 @@ class ProcessBriefTest(unittest.TestCase):
             self.assertIn(f"<!-- rule: {rule_id} -->", told)
         self.assertEqual(len(named), told.count("<!-- rule: "))
 
-    def test_it_is_a_fraction_of_what_every_stage_is_told(self):
+    def test_it_carries_none_of_what_every_stage_is_told_unless_named(self):
         brief = StageBrief(workflow())
         review = brief.told_to(ProcessName("review"), list(RULES.values())).value
         every = brief.every_stage(list(RULES.values())).value
-        self.assertLess(len(review) * 10, len(every))
+        marked = lambda text: set(re.findall(r"<!-- rule: (\S+) -->", text))
+        named = {rule.id.value for rule in RULES.values() if ProcessName("review") in rule.processes}
+        self.assertEqual(set(), (marked(review) & marked(every)) - named)
+        self.assertLess(len(review), len(every))
 
     def test_a_process_no_rule_names_is_told_nothing(self):
         self.assertEqual("", StageBrief(workflow()).told_to(ProcessName("nobody"), list(RULES.values())).value)

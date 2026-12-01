@@ -97,6 +97,18 @@ class DecisionChecks(DomainService):
                     + (f"`tag: {written}` is none of the factory's list" if written else "names no `tag:`")
                     + f" — one word for the kind of question: {QuestionTag.listed().value}. It is counted across "
                       f"stories, never used to answer.")))
+        # 1c. a stage's question names, as the stage to apply its answer, one the story's kind runs: the kind's route
+        # in the stage table is the one answer — no such name is mapped onto another stage
+        for hand_over in facts.hand_overs:
+            for wanted in hand_over.asks or ():
+                asked = by_id.get(wanted)
+                if asked is None or asked.asker is not Asker.STAGE or not asked.waits() \
+                        or asked.content.stage is None or workflow.runs(story.kind, asked.content.stage):
+                    continue
+                items.append(DECISIONS.fail(Said(
+                    f"{evidence.record_place(story, wanted).value}: `stage: {asked.content.stage.value}` — a "
+                    f"{story.kind.value} runs no such stage; name the one that applies the answer: "
+                    f"{' '.join(s.value for s in workflow.route(story.kind))}.")))
         failed_asking = bool(items)
         # 2. every record: open blocks, a draft is still open, answered must be applied by its stage. An acceptance
         # record is the document gate's own question; that gate reads it.

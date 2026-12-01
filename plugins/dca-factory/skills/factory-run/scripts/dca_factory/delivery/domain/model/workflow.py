@@ -7,11 +7,13 @@ from __future__ import annotations
 import re
 import typing
 
-from ....building_blocks import AggregateRoot, DomainException, Id
+from ....building_blocks import AggregateRoot, DomainException, Id, Value
 from .journal_marks import GateVerdict, HandOverNow, JournalMarks, MarkKind, MarkName, Seq
 from .jump import AGAIN, Jump, Next, RuleId, STOP, Target
+from .reach import ShellHead
 from .route import Around, Move, REVIEWED_KINDS, RouteStep, SKIP_REASONS
-from .stage import HandOver, Role, Stage, StageName, StageText, StoryKind, Trait, Window
+from .stage import (Elsewhere, HandOver, RefusalClass, Role, Stage, StageName, StageText, StoryKind, Trait,
+                    Window)
 from .story_state import Detail, HandOverText
 from .workflow_rule import Written
 
@@ -37,6 +39,42 @@ class InconsistentWorkflow(DomainException):
     weighed but never written, a role given twice."""
 
 
+class NotInRoute(DomainException):
+    """A stage named for a story whose kind does not run it — an answer's `applies:`, a record's `stage:`, a `--from`,
+    a rule's way: the kind's route in the stage table is the one answer to whether a stage exists for it, and nothing
+    maps such a name onto another stage."""
+
+    def __init__(self, kind: StoryKind, stage: StageName, route: typing.Sequence[StageName]) -> None:
+        super().__init__(f"a {kind.value} runs no {stage.value or '(unnamed)'} stage — its stages: "
+                         f"{' '.join(s.value for s in route)}")
+        self.kind = kind
+        self.stage = stage
+
+
+class Routed(Value):
+    """A refusal class sent to no stage: to a person, or once more to the stage that found it."""
+
+    refusal: RefusalClass
+    to: Elsewhere
+
+
+class Meaning(Value):
+    """What a refusal class means, in the words a stage reads in its brief."""
+
+    refusal: RefusalClass
+    words: StageText
+
+
+class Routing(Value):
+    """What the stage table says for every stage at once: the shell every stage has, the refusal classes it routes to
+    no stage, and what each class means. Every class has its meaning and, for every kind a stage runs for, exactly one
+    route — a stage that takes it, a person or a round."""
+
+    shell: typing.Tuple[ShellHead, ...] = ()
+    elsewhere: typing.Tuple[Routed, ...] = ()
+    meanings: typing.Tuple[Meaning, ...] = ()
+
+
 class MissingRole(DomainException):
     """The factory asked for a stage by its role, and no stage of the workflow plays it."""
 
@@ -57,7 +95,7 @@ class Workflow(AggregateRoot[WorkflowName]):
 
     def __init__(self, name: WorkflowName, stages: typing.Sequence[Stage],
                  written: typing.Optional[typing.Mapping[StageName, Written]] = None,
-                 every_stage: typing.Optional[StageText] = None) -> None:
+                 every_stage: typing.Optional[StageText] = None, routing: typing.Optional[Routing] = None) -> None:
         super().__init__()
         names = [s.name.value for s in stages]
         if not names:
@@ -85,13 +123,52 @@ class Workflow(AggregateRoot[WorkflowName]):
         self._stages = tuple(stages)
         self._written = dict(written or {})
         self._every_stage = every_stage
+        self._routing = routing
+        broken = self._weighed_before_written() + (self._unrouted(routing) if routing is not None else [])
+        if broken:
+            raise InconsistentWorkflow(f"workflow {name.value}: {'; '.join(b.value for b in broken)}")
+
+    def _weighed_before_written(self) -> typing.List[Detail]:
+        """A gate that weighs a hand-over no stage up to its own has written yet, for a kind that runs it: the gate
+        would read an input written after it."""
+        found = []
+        for kind in StoryKind:
+            route = [s for s in self._stages if kind in s.kinds]
+            for at, stage in enumerate(route):
+                written = {s.hand_over for s in route[:at + 1] if s.hand_over is not None}
+                for weighed in stage.sizes:
+                    if weighed not in written and any(weighed == s.hand_over for s in route):
+                        found.append(Detail(f"the {stage.name.value} gate weighs {weighed.value} before the stage "
+                                            f"writing it, for a {kind.value}"))
+        return found
+
+    def _unrouted(self, routing: Routing) -> typing.List[Detail]:
+        """Every refusal class without its meaning, and every class and kind without exactly one route."""
+        found = [Detail(f"the refusal class {r.value} says nothing of what it means")
+                 for r in RefusalClass if not any(m.refusal is r for m in routing.meanings)]
+        for stage in self._stages:
+            for taken in stage.takes:
+                stray = sorted(k.value for k in taken.kinds - stage.kinds)
+                if stray:
+                    found.append(Detail(f"the {stage.name.value} stage takes {taken.refusal.value} for a "
+                                        f"{', '.join(stray)} it does not run for"))
+        kinds = [k for k in StoryKind if any(k in s.kinds for s in self._stages)]
+        for refusal in RefusalClass:
+            for kind in kinds:
+                ways = [s.name.value for s in self._stages if s.taking(refusal, kind)]
+                ways += [r.to.value for r in routing.elsewhere if r.refusal is refusal]
+                if len(ways) != 1:
+                    found.append(Detail(f"the refusal class {refusal.value} has "
+                                        + (f"{len(ways)} routes ({', '.join(ways)})" if ways else "no route")
+                                        + f" for a {kind.value} — one: a stage that takes it, a person or a round"))
+        return found
 
     @classmethod
     def restore(cls, name: WorkflowName, stages: typing.Sequence[Stage],
                 written: typing.Optional[typing.Mapping[StageName, Written]] = None,
-                every_stage: typing.Optional[StageText] = None) -> Workflow:
+                every_stage: typing.Optional[StageText] = None, routing: typing.Optional[Routing] = None) -> Workflow:
         """The workflow as it was kept — the one way a repository builds it."""
-        return cls(name, stages, written, every_stage)
+        return cls(name, stages, written, every_stage, routing)
 
     @property
     def id(self) -> WorkflowName:
@@ -117,6 +194,74 @@ class Workflow(AggregateRoot[WorkflowName]):
     def every_stage(self) -> typing.Optional[StageText]:
         """What every stage is told before its own — a frame like a stage's, its rules by marker."""
         return self._every_stage
+
+    @property
+    def routing(self) -> typing.Optional[Routing]:
+        """What the table says for every stage at once — None for a workflow that routes no refusal class."""
+        return self._routing
+
+    # --- the route per kind: the one answer to whether a stage exists for a story, and where a refusal sends it
+
+    def route(self, kind: StoryKind) -> typing.Tuple[StageName, ...]:
+        """Every stage a story of <kind> runs, in the workflow's order — its run order, then the steps after it."""
+        return tuple(s.name for s in self._stages if kind in s.kinds)
+
+    def runs(self, kind: StoryKind, stage: StageName) -> bool:
+        return stage in self.route(kind)
+
+    def target(self, kind: StoryKind, stage: StageName) -> StageName:
+        """<stage> as a place a story of <kind> may be sent to or started at; NotInRoute where the kind does not run
+        it."""
+        if not self.runs(kind, stage):
+            raise NotInRoute(kind, stage, self.route(kind))
+        return stage
+
+    def shell(self, stages: typing.Iterable[StageName] = ()) -> typing.Tuple[ShellHead, ...]:
+        """The commands the shell of a process carrying <stages> has: what every stage's has, then each stage's own —
+        what its prompt and its brief offer and its tool is allowed, nothing else."""
+        heads = list(self._routing.shell) if self._routing is not None else []
+        for name in stages:
+            found = self.stage(name)
+            heads += [h for h in (found.shell if found is not None else ()) if h not in heads]
+        return tuple(heads)
+
+    def meaning(self, refusal: RefusalClass) -> typing.Optional[StageText]:
+        found = next((m for m in (self._routing.meanings if self._routing else ()) if m.refusal is refusal), None)
+        return found.words if found is not None else None
+
+    def taker(self, kind: StoryKind, refusal: RefusalClass) -> typing.Optional[StageName]:
+        """The stage that takes <refusal> for a story of <kind> — None where the table routes it to no stage."""
+        return next((s.name for s in self._stages if s.taking(refusal, kind)), None)
+
+    def elsewhere(self, refusal: RefusalClass) -> typing.Optional[Elsewhere]:
+        """Where the table routes <refusal> when no stage takes it: a person, or a round."""
+        return next((r.to for r in (self._routing.elsewhere if self._routing else ()) if r.refusal is refusal), None)
+
+    def refused_to(self, kind: StoryKind, here: StageName, refusal: RefusalClass, rule: RuleId) -> Next:
+        """Where the stage table sends a story of <kind> whose stage at <here> named <refusal>: the stage that takes
+        it, the stage once more for a round, nobody's — a person — for what only a person decides."""
+        taker = self.taker(kind, refusal)
+        if taker is not None:
+            return Next(taker, rule)
+        return Next(here if self.elsewhere(refusal) is Elsewhere.ROUND else None, rule)
+
+    def refusal_named(self, writer: StageName, text: HandOverText) -> typing.Optional[RefusalClass]:
+        """The refusal class <writer>'s hand-over names on its `back:` line — None where it names none. A hand-over
+        written before the classes named the stage instead (`back: test`): read as the first class the writer may
+        name that the table routes to that stage for a story."""
+        named = ""
+        for line in text.value.splitlines():
+            if line.strip().lower().startswith("back:"):
+                named = line.split(":", 1)[1].strip().strip("`\"' ").lower()
+                break
+        if not named:
+            return None
+        known = next((r for r in RefusalClass if r.value == named), None)
+        if known is not None:
+            return known
+        found = self.stage(writer)
+        return next((r for r in (found.raises if found is not None else ())
+                     if self.taker(StoryKind.STORY, r) == StageName(named)), None)
 
     def written(self, name: StageName) -> typing.Optional[Written]:
         """Where the stage is written — `workflow/stages/plan.md` —, None where the repository says nothing."""
@@ -259,31 +404,18 @@ class Workflow(AggregateRoot[WorkflowName]):
 
     def applying(self, asked: StageName, applies: StageName, kind: StoryKind = StoryKind.STORY) -> StageName:
         """The stage that applies an answer: the one the answer names (`applies: test` — an answer that changes a
-        test goes back to the test stage, whoever asked), else the stage that asked. A kind that runs no such stage —
-        a task has no test stage — applies it at its first own stage after it: a task's build may change a test."""
-        own_asked = self.own_stage(asked, kind)
-        if applies not in self.order(StoryKind.STORY):
-            return own_asked
-        return self.own_stage(applies, kind)
-
-    def own_stage(self, stage: StageName, kind: StoryKind) -> StageName:
-        """<stage> as a story of <kind> runs it: itself where the kind runs it, else the kind's first own stage after
-        it — a task has no test stage, so whatever names test means its build. A stage no order knows stays as it is."""
-        everything, own = self.order(StoryKind.STORY), self.order(kind)
-        if stage in own or stage not in everything:
-            return stage
-        later = [s for s in everything[everything.index(stage) + 1:] if s in own]
-        return later[0] if later else stage
+        test goes back to the test stage, whoever asked), else the stage that asked. Either must be a stage the kind
+        runs — NotInRoute otherwise: the answer verb refuses such an `applies:` and the gate such a `stage:`, so no
+        name is mapped onto another stage."""
+        return self.target(kind, applies if applies.value else asked)
 
     def resumes_at(self, asked: StageName, applies: StageName, kind: StoryKind = StoryKind.STORY) -> StageName:
         """Where the story resumes for an answer: the earlier of the stage that asked and the one the answer names.
         A plan's question answered `applies: test` still re-plans — the plan lists the tests that change — and the
         test stage after it takes the changed expectation."""
-        order = self.order(kind)
+        route = self.route(kind)
         named = self.applying(asked, applies, kind)
-        if asked not in order:
-            return named
-        return min((asked, named), key=lambda stage: order.index(stage) if stage in order else len(order))
+        return min((self.target(kind, asked), named), key=route.index)
 
     def reviewed_before(self, kind: StoryKind) -> typing.Optional[StageName]:
         """The stage the review perspectives run before, in processes of their own: the tidy stage, which takes the
@@ -333,14 +465,18 @@ class Workflow(AggregateRoot[WorkflowName]):
 
     def after_refusal(self, kind: StoryKind, refused: StageName, resumes: typing.Optional[StageName],
                       jumps: typing.Sequence[Jump], fallback: RuleId) -> Next:
-        """Where a refused gate sends the story — by the rules that failed: a rule whose one way is `stop` ends the
-        run; else the earliest stage any of them names, or the refused stage (or the earlier one the story's state
-        resumes at, the <fallback> rule's way) — an earlier stage covers the later ones."""
+        """Where a refused gate sends the story — by the rules that failed: a rule whose one way is `stop`, or a
+        refusal class the stage table routes to a person, ends the run; else the earliest stage any of them names or
+        the table routes a class to, or the refused stage (or the earlier one the story's state resumes at, the
+        <fallback> rule's way) — an earlier stage covers the later ones."""
         stopping = next((j for j in jumps if j.targets == (Target(STOP),)), None)
         if stopping is not None:
             return Next(None, stopping.rule)
         ways = [self._to(kind, refused, target, j.rule)
                 for j in jumps for target in (j.targets or (Target(AGAIN),)) if target != Target(STOP)]
+        nobody = next((way for way in ways if way.stage is None), None)
+        if nobody is not None:
+            return nobody                       # a class the table routes to a person: the person decides first
         ways.append(Next(self.again_from(refused, resumes), fallback))
         order = self.order(kind)
         return min(ways, key=lambda way: order.index(way.stage) if way.stage in order else len(order))
@@ -350,7 +486,17 @@ class Workflow(AggregateRoot[WorkflowName]):
             return Next(None, rule)
         if target == Target(AGAIN):
             return Next(here, rule)
-        return Next(self.back_for(kind, StageName(target.value)), rule)
+        refusal = next((r for r in RefusalClass if r.value == target.value), None)
+        if refusal is not None:
+            return self.refused_to(kind, here, refusal, rule)
+        return Next(self.target(kind, StageName(target.value)), rule)
+
+    def unroutable(self, kind: StoryKind, targets: typing.Iterable[Target]) -> typing.Tuple[Target, ...]:
+        """The stages among <targets> a story of <kind> does not run — a rule's refusal may send a kind only along
+        its own route, or name a refusal class the table routes per kind."""
+        classes = {r.value for r in RefusalClass}
+        return tuple(t for t in targets if t.value not in (AGAIN, STOP) and t.value not in classes
+                     and not self.runs(kind, StageName(t.value)))
 
     def again_from(self, refused: StageName, resumes: typing.Optional[StageName]) -> StageName:
         """The stage a refused gate's round starts at: the refused stage, or an earlier one the story's state resumes
@@ -363,29 +509,13 @@ class Workflow(AggregateRoot[WorkflowName]):
         return refused
 
     def judged_back(self, kind: StoryKind, judge: HandOverText) -> StageName:
-        """Where the judge's `changes-requested` sends the story: `back: test` — a confirmed defect is in a test, which
-        only the test stage may change — to the test stage, anything else to the build; for a kind without that
-        stage, the builder stage before it (`back_for`)."""
-        for line in judge.value.splitlines():
-            if line.strip().lower().startswith("back:"):
-                named = line.split(":", 1)[1].strip().strip("`\"' ").lower()
-                tests = self.role(Role.TESTS)
-                return self.back_for(kind, tests if named == tests.value else self.role(Role.BUILDS))
-        return self.back_for(kind, self.role(Role.BUILDS))
-
-    def back_for(self, kind: StoryKind, stage: StageName) -> StageName:
-        """Where a round goes back to: <stage>, or the last builder stage before it the kind runs."""
-        found = self.stage(stage)
-        if found is not None and kind in found.kinds:
-            return stage
-        back = stage
-        for builder in self.in_window(Window.BUILDER):
-            if kind in builder.kinds:
-                back = builder.name
-            if builder.name == stage:
-                break
-        return back
+        """Where the judge's `changes-requested` sends the story: where the table routes the refusal class its `back:`
+        names (a code defect where it names none) — the judge never names a stage."""
+        judges = self.role(Role.JUDGES)
+        return self.taker(kind, self.refusal_named(judges, judge) or RefusalClass.CODE_DEFECT) or judges
 
     def targets(self) -> typing.FrozenSet[Target]:
-        """Every target a rule's outcome may send a story to: a stage of the workflow, `again`, `stop`."""
-        return frozenset(Target(name) for name in [s.name.value for s in self._stages] + [AGAIN, STOP])
+        """Every target a rule's outcome may send a story to: a stage of the workflow, a refusal class the table
+        routes, `again`, `stop`."""
+        return frozenset(Target(name) for name in [s.name.value for s in self._stages] + [AGAIN, STOP]
+                         + [r.value for r in RefusalClass])

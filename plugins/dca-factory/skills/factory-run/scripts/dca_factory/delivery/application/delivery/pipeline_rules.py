@@ -94,9 +94,31 @@ def load(repository: WorkflowRuleRepository) -> None:
                if r.unknown_targets(targets)]
     if unknown:
         raise ValueError(f"rule {'; '.join(unknown)} goes to no stage of the workflow, again or stop")
+    astray = [f"{rule_id} ({way})" for rule_id, r in found.items() for way in off_route(r)]
+    if astray:
+        raise ValueError(f"rule {'; '.join(astray)}: a refusal sends a kind to a stage it does not run — name the "
+                         f"refusal class the stage table routes per kind")
     RULES.clear()
     RULES.update(found)
     held(BOUND)
+
+
+#: The outcomes that send a story back or away — where a refusal goes.
+REFUSING = frozenset((OutcomeState.FAIL, OutcomeState.ASK, OutcomeState.WAIT))
+
+
+def off_route(rule: WorkflowRule) -> typing.List[str]:
+    """Each way a refusal of <rule> takes to a stage a kind it holds for does not run — the kinds and stages as its
+    file names them, every kind and stage where it names none: the route per kind of the stage table is the one answer
+    to whether a stage exists for a story, and a rule narrower than that says so in its file."""
+    kinds, stages = set(rule.kinds or StoryKind), set(rule.stages)
+    targets = [t for o in rule.outcomes if o.state in REFUSING for t in o.goes]
+    found = []
+    for kind in sorted(kinds, key=lambda k: k.value):
+        if stages and not any(workflow().runs(kind, stage) for stage in stages):
+            continue
+        found += [f"a {kind.value} to {t.value}" for t in workflow().unroutable(kind, targets)]
+    return found
 
 
 def rule_of(rule_id: str) -> WorkflowRule:

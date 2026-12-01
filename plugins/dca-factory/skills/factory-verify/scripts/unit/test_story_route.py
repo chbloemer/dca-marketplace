@@ -10,7 +10,8 @@ from dca_factory.delivery.application.delivery.pipeline_rules import jump, load 
 from dca_factory.delivery.application.delivery.run_story import RunStoryCommand, RunStoryUseCase
 from dca_factory.delivery.domain.model.jump import Jump, Next, RuleId, Target
 from dca_factory.delivery.domain.model.workflow_rule import Outcome, OutcomeState, RulePart, RuleText, WorkflowRule
-from dca_factory.delivery.domain.model.stage import StageName, StoryKind, Window
+from dca_factory.delivery.domain.model.stage import RefusalClass, StageName, StoryKind, Window
+from dca_factory.delivery.domain.model.workflow import NotInRoute
 from dca_factory.delivery.domain.model.story_state import GateReport, HandOverText, Rounds
 from dca_factory.delivery.adapter.outgoing.files.run_marks import judged_of
 from dca_factory.delivery.application.shared.run_outcome import GateOutcome, MergeOutcome, RunOutcome
@@ -100,21 +101,31 @@ class Route(unittest.TestCase):
     def test_an_answer_applies_where_it_names_and_resumes_at_the_earlier_stage(self):
         plan, test, build = names("plan", "test", "build")
         self.assertEqual(workflow().applying(build, test), test)
-        self.assertEqual(workflow().applying(build, StageName("nowhere")), build)
+        self.assertEqual(workflow().applying(build, StageName("")), build)
+        with self.assertRaises(NotInRoute):
+            workflow().applying(build, StageName("nowhere"))
         self.assertEqual(workflow().resumes_at(plan, test), plan)
         self.assertEqual(workflow().resumes_at(build, test), test)
         self.assertEqual(workflow().resumes_at(StageName("integrate"), test), test)
 
-    def test_a_task_applies_an_answer_for_the_test_stage_at_its_build(self):
-        from dca_factory.delivery.domain.model.stage import StoryKind
+    def test_a_stage_the_kind_does_not_run_cannot_be_targeted_by_an_answer(self):
+        # the route per kind is the one answer: no `applies:`, `stage:` or `--from` is mapped onto another stage
         plan, test, build = StageName("plan"), StageName("test"), StageName("build")
-        self.assertEqual(workflow().applying(build, test, StoryKind.TASK), build)
-        self.assertEqual(workflow().resumes_at(build, test, StoryKind.TASK), build)
-        self.assertEqual(workflow().resumes_at(plan, test, StoryKind.TASK), plan)
+        for kind in StoryKind:
+            for stage in workflow().stages:
+                runs = kind in stage.kinds
+                self.assertEqual(runs, workflow().runs(kind, stage.name))
+                if runs:
+                    self.assertEqual(workflow().applying(plan, stage.name, kind), stage.name)
+                    continue
+                with self.assertRaises(NotInRoute):
+                    workflow().applying(plan, stage.name, kind)
+                with self.assertRaises(NotInRoute):
+                    workflow().applying(stage.name, StageName(""), kind)
+                with self.assertRaises(NotInRoute):
+                    workflow().target(kind, stage.name)
         self.assertEqual(workflow().applying(build, test, StoryKind.STORY), test)
-        # a record a task's stage wrote as the test stage's is its build's question
-        self.assertEqual(workflow().applying(test, StageName(""), StoryKind.TASK), build)
-        self.assertEqual(workflow().resumes_at(test, StageName(""), StoryKind.TASK), build)
+        self.assertEqual(workflow().resumes_at(plan, StageName(""), StoryKind.TASK), plan)
 
     def test_an_adoption_changes_nothing_so_its_judge_gets_no_reviews(self):
         for shared in (frozenset(), frozenset((Window.VERIFIER,))):
@@ -147,9 +158,19 @@ class Route(unittest.TestCase):
         self.assertEqual("test", back(StoryKind.JOURNEY, "verdict: changes-requested\n"))
         self.assertEqual("test", back(StoryKind.ADOPT, "verdict: changes-requested\n"))
 
-    def test_a_round_goes_back_to_the_last_builder_stage_the_kind_runs(self):
-        self.assertEqual(workflow().back_for(StoryKind.STORY, StageName("build")), StageName("build"))
-        self.assertEqual(workflow().back_for(StoryKind.JOURNEY, StageName("build")), StageName("test"))
+    def test_every_refusal_class_has_exactly_one_route_per_kind_in_the_stage_table(self):
+        for kind in StoryKind:
+            for refusal in RefusalClass:
+                takers = [s.name for s in workflow().stages if s.taking(refusal, kind)]
+                elsewhere = workflow().elsewhere(refusal)
+                self.assertEqual(1, len(takers) + (elsewhere is not None), (kind, refusal))
+                went = workflow().refused_to(kind, StageName("judge"), refusal, RuleId("RUN-VERDICT-1"))
+                self.assertEqual(takers[0] if takers else None, went.stage)
+                if takers:
+                    self.assertTrue(workflow().runs(kind, takers[0]))
+        # needs-human only for a decision
+        self.assertEqual([RefusalClass.DECISION],
+                         [r for r in RefusalClass if workflow().taker(StoryKind.STORY, r) is None])
         self.assertEqual(workflow().again_from(StageName("tidy"), StageName("build")), StageName("build"))
         self.assertEqual(workflow().again_from(StageName("tidy"), StageName("judge")), StageName("tidy"))
 
@@ -202,14 +223,20 @@ class Jumps(unittest.TestCase):
         self.assertEqual(self.refused(way("GATE-ACCEPTANCE", "plan"), way("GATE-OWNED", "stop"), stage="document"),
                          Next(None, RuleId("GATE-OWNED")))
 
-    def test_a_way_the_kind_does_not_run_goes_to_its_builder_stage_before(self):
-        self.assertEqual(self.refused(way("GATE-X", "test"), stage="tidy", kind=StoryKind.TASK),
-                         Next(StageName("plan"), RuleId("GATE-X")))
+    def test_a_way_the_kind_does_not_run_is_refused_and_a_class_goes_where_the_table_routes_it(self):
+        with self.assertRaises(NotInRoute):
+            self.refused(way("GATE-X", "test"), stage="tidy", kind=StoryKind.TASK)
+        self.assertEqual(self.refused(way("GATE-X", "test-defect"), stage="tidy", kind=StoryKind.TASK),
+                         Next(StageName("build"), RuleId("GATE-X")))
+        self.assertEqual(self.refused(way("GATE-X", "test-defect"), stage="tidy", kind=StoryKind.STORY),
+                         Next(StageName("test"), RuleId("GATE-X")))
 
     def test_a_choice_outside_the_rule_stops_the_run(self):
         verdict = jump("RUN-VERDICT-1")
-        self.assertEqual(workflow().chosen(StoryKind.STORY, StageName("judge"), verdict, Target("test")),
+        self.assertEqual(workflow().chosen(StoryKind.STORY, StageName("judge"), verdict, Target("weak-test")),
                          Next(StageName("test"), RuleId("RUN-VERDICT-1")))
+        self.assertEqual(workflow().chosen(StoryKind.STORY, StageName("judge"), verdict, Target("test")),
+                         Next(None, RuleId("RUN-VERDICT-1")))
         self.assertEqual(workflow().chosen(StoryKind.STORY, StageName("judge"), verdict, Target("plan")),
                          Next(None, RuleId("RUN-VERDICT-1")))
 
@@ -357,7 +384,10 @@ class Stages:
         self.ran.append("reviews")
         return 0
 
-    def sent_back(self, story):
+    def refusal(self, story, stage):
+        return None
+
+    def repaired(self, story, sender, receiver):
         return False
 
     def bump(self, story):
@@ -381,9 +411,6 @@ class Stages:
 
     def record_judge_round(self, story):
         pass
-
-    def back(self, story):
-        return None
 
     def in_worktree(self):
         return False

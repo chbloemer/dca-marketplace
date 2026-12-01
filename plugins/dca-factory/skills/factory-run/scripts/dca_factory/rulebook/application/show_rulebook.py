@@ -115,7 +115,7 @@ class ShowRulebookUseCase(ShowRulebookInputPort):
 
     def execute(self, query: ShowRulebookQuery) -> Model:
         book = Rulebook(self._decided.rules(), self._decided.rows(),
-                        self._decided.orders())
+                        self._decided.orders(), self._decided.routes())
         stage = StageName(query.stage) if query.stage else None
         kind = KindName(query.kind) if query.kind else None
         kinds = (kind,) if kind else book.kinds()

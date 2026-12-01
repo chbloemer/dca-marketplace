@@ -438,9 +438,9 @@ def verb_changes(cwd: str, runs: str) -> BacklogChangeFiles:
                               MainLineLockFolder(lock_path(cwd, runs), "a verb of factory.sh", bounded_wait()).held)
 
 
-def answer_record(cwd: str, runs: str) -> AnswerRecordUseCase:
+def answer_record(cwd: str, epics: str, runs: str) -> AnswerRecordUseCase:
     return AnswerRecordUseCase(DecisionRecordFiles(cwd), verb_changes(cwd, runs), JournalEventPublisher(runs),
-                               FileTransactions())
+                               FileTransactions(), StoryFiles(cwd, epics))
 
 
 def accept_or_correct(cwd: str, epics: str, runs: str) -> AcceptOrCorrectUseCase:

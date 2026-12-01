@@ -138,12 +138,30 @@ class Problem(Value):
     said: Words
 
 
+class RefusalRoute(Value):
+    """Where the stage table sends a refusal class a rule names, for one kind: a stage, `again` (a round), `stop` (a
+    person)."""
+
+    kind: KindName
+    refusal: Words
+    to: StageName
+
+
 class Rulebook(Value):
-    """All rules and the table they are placed in."""
+    """All rules, the table they are placed in, and where the table routes each refusal class per kind."""
 
     rules: typing.Tuple[Rule, ...]
     rows: typing.Tuple[StageRow, ...]
     orders: typing.Tuple[KindOrder, ...]
+    routes: typing.Tuple[RefusalRoute, ...] = ()
+
+    def resolved(self, kind: KindName, target: StageName, here: StageName) -> StageName:
+        """<target> as a place of the kind's flow: a refusal class where the table routes it for <kind>, anything
+        else as it is."""
+        route = next((r for r in self.routes if r.kind == kind and r.refusal.value == target.value), None)
+        if route is None:
+            return target
+        return here if route.to.value == AGAIN else route.to
 
     def active(self) -> typing.Tuple[Rule, ...]:
         return tuple(r for r in self.rules if r.state is RuleState.ACTIVE)
@@ -195,7 +213,7 @@ class Rulebook(Value):
             for rule in self.chosen(stage, kind):
                 for outcome in rule.outcomes:
                     for target in outcome.goes:
-                        to = stage if target.value == AGAIN else target
+                        to = stage if target.value == AGAIN else self.resolved(kind, target, stage)
                         if to in steps or to.value == STOP:
                             found.append(Edge(stage, to, rule.id, outcome.state))
         return tuple(found)
@@ -364,7 +382,9 @@ class Rulebook(Value):
             if rule.part is not Part.INSTRUCTION and not rule.bound.value:
                 found.append(Problem(Words(f"{rule.id.value} is written but no code binds it — it decides nothing; "
                                            f"bind it or retire it — {rule.source.value}")))
-            nowhere = [t.value for o in rule.outcomes for t in o.goes if t not in places and t.value not in (AGAIN, STOP)]
+            classes = {r.refusal.value for r in self.routes}
+            nowhere = [t.value for o in rule.outcomes for t in o.goes
+                       if t not in places and t.value not in (AGAIN, STOP) and t.value not in classes]
             if rule.restart is not None and rule.restart.stage not in places:
                 nowhere.append(rule.restart.stage.value)
             if nowhere:

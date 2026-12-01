@@ -496,9 +496,9 @@ correction with a reason code.
 deterministic check that lets the next stage start; a round is one more pass after a refusal. The route — which
 stage runs in its own process and which a shared window carries, which a kind skips, the gates around each, the
 reviews before the judge for every kind that changes the code (an adoption changes nothing and gets none), where a
-refusal, the build stage or the judge sends the story back (the judge's `back:` holds for a resumed story too), when
-the rounds did not converge — is the workflow's
-(`Workflow.steps`, `jump`, `after_refusal`, `judged_back`; the readers of a gate's report and a verdict are those values'); the use case `run_story` — the executive of the story's process — walks it, reading where the story stands from its journal (the store `StoryRunJournal`) and taking each step through the port `StageSteps`, a round one more pass of its loop,
+refusal, the build stage or the judge sends the story back (the refusal class its `back:` names, routed by the stage
+table; the judge's holds for a resumed story too), when the rounds did not converge — is the workflow's
+(`Workflow.steps`, `jump`, `after_refusal`, `refused_to`, `judged_back`; the readers of a gate's report and a verdict are those values'); the use case `run_story` — the executive of the story's process — walks it, reading where the story stands from its journal (the store `StoryRunJournal`) and taking each step through the port `StageSteps`, a round one more pass of its loop,
 and `integrate_story` brings the delivered story onto the main line through `StoryIntegration`.
 
 The run is a **process manager** in the shape the guide names (no marker): `run_story` is its executive — it decides
@@ -521,7 +521,7 @@ How the project's policy ranks a check is a `Requirement` — undeclared (every 
 
 **Definition:** Where an element of the workflow — a gate's rule, a runner's decision — sends a story: the rule
 (`RuleId`, `GATE-RED-PROOF`) and its targets for the outcome it came to, each a stage, `again` or `stop`, as its
-`goes=` says. The workflow turns jumps into the next step (`Next`: a stage, or none — the run ends): a refused gate
+`goes=` says, or a refusal class the stage table routes per kind. The workflow turns jumps into the next step (`Next`: a stage, or none — the run ends): a refused gate
 by the rules of its failed checks (`after_refusal` — `stop` beats every way, else the earliest stage any of them or the
 story's state names), a runner's decision by its own rule (`jump`), a choice the run's facts make (the judge's
 `back:`) only within the rule (`chosen`). The runner names no stage it goes to; it asks the rule.
@@ -560,7 +560,26 @@ the stages — the gate's checks, its pass actions — is placed once it is load
 what the stage is told, around its told rules, each rule a `<!-- rule: <id> -->` line where its words go — and
 `workflow/every-stage.md` the frame every stage reads first.
 
+The stage files are the one **stage table**: besides the above, each stage's `takes:` (the refusal classes it takes,
+per kind), `raises:` (the classes its hand-over may name) and `shell:` (its commands beyond every stage's), and
+`every-stage.md`'s front matter the `Routing` — the shell every stage has, the classes routed to no stage and what
+each class means. The route per kind (`route`, `runs`, `target` — `NotInRoute` for a stage the kind does not run) is
+the one answer to whether a stage exists for a story: an answer's `applies:`, a record's `stage:`, `--from` and every
+rule's way ask it, and nothing maps a name onto another stage. The prompt, the brief and the tool's allow-list are
+written from the same shell rows (`Workflow.shell`).
+
 **Type:** Aggregate
+
+### Refusal class (RefusalClass) · Routing (Routing) · Routed (Routed) · Meaning (Meaning) · Taken (Taken)
+
+**Definition:** Why a stage cannot let the story on by its own work — `test-defect` (a test fails for its own code
+while what it asserts is right), `weak-test` (it asserts less than its criterion), `code-defect`, `decision` (a choice
+only a person makes) — named by the stage that found it on its hand-over's `back:` line or as a decision record, and
+sent where the stage table routes it for the story's kind: a stage that takes it (`Taken`), a person or a round
+(`Routed`, `Elsewhere`). Every class has its words (`Meaning`) and exactly one route per kind; a decision alone goes to
+a person. A stage never names the stage a finding goes to.
+
+**Type:** Value
 
 ### Stage brief (StageBrief) · Brief (Brief) · Told (Told) · Measure (Measure) · Carrier (Carrier)
 

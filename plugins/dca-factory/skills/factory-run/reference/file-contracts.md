@@ -92,8 +92,8 @@ digest — are kept in `.dca-factory/evidence/<story>/invariant-breaks.tsv`; the
 test that file holds `red` for the version of its test file there now keeps that proof when the gate runs again after
 the build has made its rule.
 
-A test changed after its build met it — a round the judge sent back with `back: test` because the
-test asserted too little — is green and cannot be seen red again. The test gate asks for its break
+A test changed after its build met it — a round the judge sent back with `back: weak-test` because
+the test asserted too little — is green and cannot be seen red again. The test gate asks for its break
 instead: `.dca-factory/runs/<story>/breaks/<Class>--<method>.patch`, applied to a scratch copy of the
 project, must turn it red (`break-proof`, the same proof an adoption gives for a test it wrote); the red
 record then holds the test's new version, so the build gate's `red-proof` accepts it.

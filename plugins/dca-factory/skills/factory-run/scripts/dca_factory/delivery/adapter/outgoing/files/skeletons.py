@@ -111,7 +111,7 @@ test — {folder}/tests.md (gate after the stage: tests-mapped, tests-exist, com
 - one process per test command; each selector is read from its report by name
 - red: every selector in the table fails before any production code — the gate appends to `{evidence}/{RED_LEDGER}`
   (`<selector>\t<sha256 of the test file>`); the build gate refuses a test changed after it was seen red (`red-proof`)
-- a round the judge sent back (`back: test`): a test you strengthen is already green and cannot be seen red — write its
+- a round sent here for a `weak-test`: a test you strengthen is already green and cannot be seen red — write its
   break, `{folder}/breaks/<fully.qualified.Class>--<method>.patch`, a `git apply` patch against the production code that
   turns it red; the gate applies it on a scratch copy (`break-proof`) and records the test's new version
 - `## Files`: every file this stage wrote or changed, one per line, as a path from the project root — the pipeline's:
@@ -137,7 +137,7 @@ test — {folder}/tests.md (gate after the stage: tests-mapped, tests-exist, com
 - tests: every selector of the `gate:tests` table green, and its file's digest as `{RED_LEDGER}` holds it (`red-proof`)
 - {'`## Deviations from the plan`: `- <element>: <what differed and why>`, or nothing when the plan held. No `## Criteria` (the judge re-checks each one) and no `## Checks`: the gate\'s report is the evidence, and a stage edits no hand-over after the gate ran — the gate is the stage\'s test run' if stage == 'build' else '`## Left alone`: what you saw and did not change, and why. No `## Checks`: the gate\'s report is the evidence, and a stage edits no hand-over after the gate ran — the gate is the stage\'s test run'}
 - `## needs-human` only to stop, with `decision: <story>-<nn>` and the record beside the story (`stage: {name}`)
-- {'a test that cannot pass for a reason in its own code — a helper, a locator, a fixture — while what it asserts stays as it is: write `back: test` on a line of its own and say what is wrong; the round goes to the test stage, which repairs it and proves it with a break. A change to what a test asserts is still a question (`## needs-human`)' if stage == 'build' else 'the story\'s tests take moves that keep what each asserts — a copy lifted into the shared support, a page object instead of a raw locator, a name after its display name, a dead helper deleted —, each a row under `## Moves`; `red-reproof` runs every moved mapped test on the tree the test stage left and refuses one green there or not compiling. Never an assertion, an expected value, a selector or a scope: a defect in what a test asserts is a finding for the judge'}
+- {'a finding whose class the stage table sends to another stage (the brief\'s `## Where a finding goes`): `back: <class>` on a line of its own, and what is wrong; a change to what a test asserts is a decision (`## needs-human`)' if stage == 'build' else 'the story\'s tests take moves that keep what each asserts — a copy lifted into the shared support, a page object instead of a raw locator, a name after its display name, a dead helper deleted —, each a row under `## Moves`; `red-reproof` runs every moved mapped test on the tree the test stage left and refuses one green there or not compiling. Never an assertion, an expected value, a selector or a scope: a defect in what a test asserts is a finding for the judge'}
 - no criterion key in code, a comment or a test name; no `TODO` for the criterion delivered"""
     if stage == stage_of(Role.JUDGES):
         return f"""{CONTRACT_HEAD}
@@ -145,8 +145,8 @@ test — {folder}/tests.md (gate after the stage: tests-mapped, tests-exist, com
 judge — {folder}/judge.md (the runner reads the verdict; the document gate reads `story-pass`)
 - `## Verdict`: `verdict: pass | changes-requested | story-conflict` — one line, exactly one of the three
   (pass: deliverable; changes-requested: back one round; story-conflict: a human, never build)
-- `back: test` under the verdict when a confirmed defect is in a test (it asserts less than its criterion): the round
-  goes to the test stage, then build; without it the round goes to build, which may not change a test
+- `back: <class>` under the verdict — the class of the confirmed defect whose stage comes first in the run order, where
+  it is no code defect (`weak-test`, `test-defect`); the stage table routes it, without the line a `code-defect`
 - `## Perspectives covered`: `- <perspective>: reviews/<perspective>.md (<carrier>) | in-session — <why no file> | not covered — <why>`
 - `## Confirmed defects`: `| Perspective | File:line | Severity | In plain words | Defect | Fix |` — file as a path from
   the project root with its line; severity blocker | major | minor; only blocker and major prevent `pass`; `In plain

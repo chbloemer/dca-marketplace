@@ -18,6 +18,14 @@ traits:
 sizes:
 - plan.md
 - tests.md
+takes:
+  test-defect: story journey adopt
+  weak-test: story journey adopt
+  code-defect: journey adopt
+shell:
+- git apply --check
+- git rm
+- git mv
 ---
 
 # test

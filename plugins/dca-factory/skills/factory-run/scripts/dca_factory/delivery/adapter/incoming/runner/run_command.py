@@ -16,7 +16,8 @@ import sys
 import typing
 
 from ....application.shared.run_stop import SIGNAL_EXITS, Stopped
-from ....domain.model.stage import StoryKind, Trait
+from ....domain.model.stage import StageName, StoryKind, Trait
+from ....domain.model.workflow import NotInRoute
 from ....application.shared.pipeline_workflow import workflow
 from ....application.requests.work_request import RequestWorked
 from ....application.shared.requests import RequestFacts
@@ -174,11 +175,10 @@ def run_start(run: typing.Any, options: argparse.Namespace) -> int:
                 err(f"factory: --from {start} names no stage ({' '.join(names)}) — nothing ran, the rounds are as "
                     "they were")
                 return 2
-            kind = StoryKind(run.kind_of(story))
-            own = [s.value for s in workflow().order(kind)]
-            if start in [s.value for s in workflow().order(StoryKind.STORY)] and start not in own:
-                err(f"factory: a {kind.value} runs no {start} stage ({' '.join(own)}) — nothing ran, the rounds are as "
-                    f"they were")
+            try:
+                workflow().target(StoryKind(run.kind_of(story)), StageName(start))
+            except NotInRoute as refused:
+                err(f"factory: {refused} — nothing ran, the rounds are as they were")
                 return 2
             if not options.dry_run:
                 run.reset_rounds(story, start)

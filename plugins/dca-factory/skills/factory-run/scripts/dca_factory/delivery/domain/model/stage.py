@@ -8,6 +8,7 @@ import re
 import typing
 
 from ....building_blocks import Value
+from .reach import ShellHead
 
 
 #: A hand-over's file name — one word or a hyphenated phrase, `.md`, no folder.
@@ -117,6 +118,31 @@ class Role(enum.Enum):
     INTEGRATES = "integrates"
 
 
+class RefusalClass(enum.Enum):
+    """Why a stage cannot let the story on by its own work: named by the stage that found it — `back: <class>` in its
+    hand-over, a decision record for a decision —, sent where the stage table routes it for the story's kind, never
+    where the finding stage says. What each one means, in the words a stage reads, is the table's too."""
+
+    TEST_DEFECT = "test-defect"     # a test cannot pass for a reason in its own code; what it asserts is right
+    WEAK_TEST = "weak-test"         # a test asserts less than its criterion says
+    CODE_DEFECT = "code-defect"     # the production code does not meet a criterion or a rule
+    DECISION = "decision"           # a choice only a person may make
+
+
+class Elsewhere(enum.Enum):
+    """A route that is no stage: a person decides, or the round stays at the stage that found it."""
+
+    PERSON = "person"
+    ROUND = "round"
+
+
+class Taken(Value):
+    """A refusal class a stage takes — the stage a story of one of <kinds> goes to when a stage names it."""
+
+    refusal: RefusalClass
+    kinds: typing.FrozenSet[StoryKind]
+
+
 ALL_KINDS = frozenset(StoryKind)
 
 #: The kinds whose criteria are proven by tests: a task has none — the existing suite, run whole, is its evidence.
@@ -142,3 +168,13 @@ class Stage(Value):
     frame: typing.Optional[StageText] = None
     #: what it is for in the run
     role: typing.Optional[Role] = None
+    #: the refusal classes it takes, per kind — where the run sends a story whose stage named one of them
+    takes: typing.Tuple[Taken, ...] = ()
+    #: the refusal classes it may name in its hand-over (`back: <class>`) — a decision every stage may ask
+    raises: typing.Tuple[RefusalClass, ...] = ()
+    #: the commands its shell has beyond what every stage's has — offered in its prompt and brief, allowed to its tool
+    shell: typing.Tuple[ShellHead, ...] = ()
+
+    def taking(self, refusal: RefusalClass, kind: StoryKind) -> bool:
+        """Whether a story of <kind> goes to this stage when a stage names <refusal>."""
+        return any(taken.refusal is refusal and kind in taken.kinds for taken in self.takes)

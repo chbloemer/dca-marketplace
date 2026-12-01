@@ -53,7 +53,7 @@ class ARequestsShellIsNarrow(unittest.TestCase):
         tools.reach = KIND["wish"].reach
         self.heads = tools.allowed_commands().split(",")
         tools.reach = Reach.stage()
-        self.stage = tools.allowed_commands().split(",")
+        self.stage = tools.allowed_commands("build").split(",")
 
     def test_the_gate_and_the_dialogs_readings_are_allowed(self):
         self.assertIn("Bash(python3 .agents/factory/story-gate.py:*)", self.heads)

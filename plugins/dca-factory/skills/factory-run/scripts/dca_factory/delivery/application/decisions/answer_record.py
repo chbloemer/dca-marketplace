@@ -16,6 +16,9 @@ from ...domain.model.story_words import Detail
 from ..shared.backlog_changes import BacklogChanges
 from ..shared.commit_written import commit_written
 from ..shared.decision_record_repository import DecisionRecordRepository, RecordNotFound
+from ..shared.pipeline_workflow import workflow
+from ..shared.story_repository import StoryNotFound, StoryRepository
+from ...domain.model.workflow import NotInRoute
 
 
 @dataclasses.dataclass(frozen=True)
@@ -55,15 +58,16 @@ class AnswerRecordInputPort(UseCase[AnswerRecordCommand, AnswerRecordResult], ty
 
 class AnswerRecordUseCase(AnswerRecordInputPort):
     """The record's `## Answer` takes the option, who, when, and — where given — why and the stage it applies at; the
-    record is committed alone and its event lands in the journal. An answered record, an option it does not offer and
-    a record nobody keeps are refused, and nothing is written."""
+    record is committed alone and its event lands in the journal. An answered record, an option it does not offer, a
+    stage to apply at the story's kind does not run and a record nobody keeps are refused, and nothing is written."""
 
     def __init__(self, records: DecisionRecordRepository, changes: BacklogChanges, events: DomainEventPublisher,
-                 transactions: TransactionBoundary) -> None:
+                 transactions: TransactionBoundary, stories: StoryRepository) -> None:
         self._records = records
         self._changes = changes
         self._events = events
         self._transactions = transactions
+        self._stories = stories
 
     def execute(self, command: AnswerRecordCommand) -> AnswerRecordResult:
         rid = command.record.value
@@ -71,6 +75,14 @@ class AnswerRecordUseCase(AnswerRecordInputPort):
             record = self._records.get(command.record)
         except RecordNotFound:
             return AnswerRefused(f"{rid} — no such record")
+        if command.applies is not None and record.story is not None:
+            # the story's route in the stage table says whether the stage exists for it — never mapped onto another
+            try:
+                workflow().target(self._stories.get(record.story).kind, command.applies)
+            except NotInRoute as refused:
+                return AnswerRefused(f"{rid}: --applies {command.applies.value} — {refused}")
+            except StoryNotFound:
+                return AnswerRefused(f"{rid}: its story {record.story.value} is no story of the backlog")
         try:
             if command.option is None:
                 record.answer_in_own_words(command.own or Detail(""), command.by, command.at, command.applies)

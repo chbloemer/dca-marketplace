@@ -71,8 +71,8 @@ stderr, exit 1, and nothing written — show it as it is. `bash .agents/factory/
    story then resumes at the test stage, whose red check accepts an expectation changed on a decision;
    resumed at the stage that asked, the changed test no longer matches its red proof and the build gate
    refuses it round after round — `--applies test` on the verb. An answer that changes only production code needs
-   no `--applies`. A task has no test stage: never `--applies test` for one — its build is where a test may change
-   (`--applies build`), and nothing sends a task to test.
+   no `--applies`. `--applies` names a stage of the story's own route — the verb refuses one its kind does not run
+   (a task has no test stage: its build is where a test may change, `--applies build`).
 
 5d. **A run's question: did its sources show it?** Write `seen_at_writing: yes|no` into the record on the same
    confirmation, naming the source for a `yes` — lessons count a `yes` as a miss of the story's review.

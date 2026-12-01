@@ -9,7 +9,7 @@ import typing
 
 from ....building_blocks import UseCase
 from ...domain.model.jump import Jumped, Next, RestartReason, Restarted, RuleId, Target
-from ...domain.model.stage import Role, StageName, StoryKind, Trait, Window
+from ...domain.model.stage import RefusalClass, Role, StageName, StoryKind, Trait, Window
 from ...domain.model.refusal_history import Repetition
 from ...domain.model.route import Around, Move
 from ...domain.model.judge_rows import weighed
@@ -207,10 +207,11 @@ class RunStoryUseCase(RunStoryInputPort):
 
     @decides("RUN-BACK-1")
     def _after_stage(self, story: str, kind: StoryKind, stage: StageName) -> typing.Optional[Ended]:
-        """After a stage's own process: the build stage found a defect in a test's own code — the round goes to the
-        test stage, no person is asked —, or the stage ends with a needs-human section and has stopped."""
-        if stage == role_of(Role.BUILDS) and self._journal.sent_back(story):
-            return self._sent_back(story, kind)
+        """After a stage's own process: the build stage named a refusal class — the round goes where the stage table
+        routes it, no person is asked —, or the stage ends with a needs-human section and has stopped."""
+        named = self._journal.refusal(story, stage) if stage == role_of(Role.BUILDS) else None
+        if named is not None:
+            return self._sent_back(story, kind, named)
         if self._journal.asks_human(story, stage.value):
             return self._steps.stopped_for_human(story, stage.value)
         return None
@@ -247,15 +248,17 @@ class RunStoryUseCase(RunStoryInputPort):
             adopted = self._adopted(command, kind, resume)
             if adopted is not None:
                 return adopted
-        # A `back: test` the session already acted on is no round: its test gate ran after its build gate, so it
-        # repaired the test and built again — the re-checked gates below decide.
-        sent_back = role_of(Role.BUILDS).value in stages and self._journal.sent_back(story)
-        repaired = sent_back and self._journal.repaired(story)
-        if sent_back and repaired:
-            self._lines.out("factory: build.md names a defect in a test's own code that the shared session repaired "
-                            "itself — the gates re-check it.")
-        if sent_back and not repaired:
-            return self._sent_back(story, kind)
+        # A refusal the session already acted on is no round: the gate of the stage the table routes it to ran after
+        # the build stage's hand-over, so it repaired there and built again — the re-checked gates below decide.
+        builds = role_of(Role.BUILDS)
+        named = self._journal.refusal(story, builds) if builds.value in stages else None
+        if named is not None:
+            to = workflow().chosen(kind, builds, jump("RUN-BACK-1"), Target(named.value)).stage
+            if to is not None and to != builds and self._journal.repaired(story, builds, to):
+                self._lines.out(f"factory: {self._journal.artefact(story, builds.value)} names a {named.value} the "
+                                f"shared session repaired itself at the {to.value} stage — the gates re-check it.")
+            else:
+                return self._sent_back(story, kind, named)
         for stage in stages:
             if not self._journal.holds(story, stage):
                 unfinished = self._finish_alone(story, stage)
@@ -288,14 +291,14 @@ class RunStoryUseCase(RunStoryInputPort):
                                      resume)
         return None
 
-    def _sent_back(self, story: str, kind: StoryKind) -> Ended:
-        """The build stage found a defect in a test's own code: a round, where RUN-BACK-1 sends it."""
+    def _sent_back(self, story: str, kind: StoryKind, named: RefusalClass) -> Ended:
+        """The build stage named a refusal class: a round, where RUN-BACK-1 and the stage table send it."""
         rounds = self._round(story, "the build stage sent the story back")
         if rounds is None:
             return RunOutcome.FAILED
-        went = workflow().jump(kind, role_of(Role.BUILDS), jump("RUN-BACK-1"))
-        return self._went(story, role_of(Role.BUILDS), went, f"factory: the build stage found a defect in a test's own code ({went.rule.value}) — "
-                                f"round {rounds.value} goes back to the {{stage}} stage.")
+        went = workflow().chosen(kind, role_of(Role.BUILDS), jump("RUN-BACK-1"), Target(named.value))
+        return self._went(story, role_of(Role.BUILDS), went, f"factory: the build stage named a {named.value} "
+                                f"({went.rule.value}) — round {rounds.value} goes back to the {{stage}} stage.")
 
     @decides("RUN-WINDOW-2")
     def _verifier(self, command: RunStoryCommand, kind: StoryKind, resume: Resume) -> Ended:
@@ -368,7 +371,7 @@ class RunStoryUseCase(RunStoryInputPort):
             rounds = self._round(story, "judge verdict 'changes-requested'")
             if rounds is None:
                 return RunOutcome.FAILED
-            named = Target((self._journal.back(story) or role_of(Role.BUILDS)).value)
+            named = Target((self._journal.refusal(story, role_of(Role.JUDGES)) or RefusalClass.CODE_DEFECT).value)
             back = workflow().chosen(kind, role_of(Role.JUDGES), jump("RUN-VERDICT-1"), named)
             return self._went(story, role_of(Role.JUDGES), back, f"factory: judge verdict 'changes-requested' ({back.rule.value}) — round "
                                     f"{rounds.value} goes back to the {{stage}} stage.")
@@ -409,9 +412,9 @@ class RunStoryUseCase(RunStoryInputPort):
         integrated = self._steps.integrate(command.story, command.dry)
         if integrated is not None:
             return integrated
-        # a refusal on the main line, not a merge that moved: the way of RUN-INTEGRATE-1 that builds again
+        # a refusal on the main line, not a merge that moved: the way of RUN-INTEGRATE-1 a code defect takes
         went = workflow().chosen(self._journal.kind(command.story), role_of(Role.INTEGRATES), jump("RUN-INTEGRATE-1"),
-                                 Target(role_of(Role.BUILDS).value))
+                                 Target(RefusalClass.CODE_DEFECT.value))
         return self._went(command.story, role_of(Role.INTEGRATES), went, "")
 
     @decides(

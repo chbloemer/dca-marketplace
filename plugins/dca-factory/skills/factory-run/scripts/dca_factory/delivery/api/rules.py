@@ -36,7 +36,7 @@ from ..application.shared.pipeline_workflow import load as load_stages, loaded, 
 from ..application.profile import profile_rules  # noqa: F401
 from ..application.requests import request_queue, work_request  # noqa: F401
 from ..application.schedule import schedule_backlog, stand_story  # noqa: F401
-from ..domain.model.stage import StoryKind, Trait
+from ..domain.model.stage import Elsewhere, RefusalClass, StoryKind, Trait
 from ..domain.model.workflow_rule import RulePart, WorkflowRule
 from ...sharedkernel.adapter.outgoing.profile.profile_files import place, read_profile, resolve_profile, set_places
 
@@ -120,6 +120,22 @@ def kind_orders() -> typing.Dict[str, typing.List[str]]:
     """Each kind's run order — the stages after it (adopt, integrate) are the table's rows outside the order."""
     held()
     return {kind.value: [name.value for name in workflow().order(kind)] for kind in StoryKind}
+
+
+def refusal_routes() -> typing.Dict[str, typing.Dict[str, str]]:
+    """Where the stage table sends each refusal class, per kind a stage runs for: the stage that takes it, `stop` for a
+    person, `again` for a round."""
+    held()
+    found: typing.Dict[str, typing.Dict[str, str]] = {}
+    for kind in StoryKind:
+        if not workflow().route(kind):
+            continue
+        for refusal in RefusalClass:
+            taker = workflow().taker(kind, refusal)
+            elsewhere = workflow().elsewhere(refusal)
+            to = taker.value if taker else "again" if elsewhere is Elsewhere.ROUND else "stop"
+            found.setdefault(kind.value, {})[refusal.value] = to
+    return found
 
 
 def story_gate_findings(cwd: str, story_id: str) -> Published:

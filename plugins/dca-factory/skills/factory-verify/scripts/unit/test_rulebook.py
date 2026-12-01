@@ -386,7 +386,7 @@ class TrackTest(unittest.TestCase):
 
     def setUp(self):
         rules = DeliveryRules()
-        self.book = Rulebook(rules.rules(), rules.rows(), rules.orders())
+        self.book = Rulebook(rules.rules(), rules.rows(), rules.orders(), rules.routes())
 
     def ways(self, kind):
         return {(w.source.value, w.target.value): (w.cost.value, [r.value for r in w.rules], w.reason.value)
@@ -396,7 +396,8 @@ class TrackTest(unittest.TestCase):
         # a red proof refused after build or tidy is the stage's own change — a round, not a restart (RUN-ROUTE-5 is)
         # the runner's decision first — its reason labels the line
         self.assertEqual({("build", "test"): ("round", ["RUN-BACK-1", "GATE-RED-PROOF"],
-                                              "a test cannot pass · a test changed since its red proof"),
+                                              "a test cannot pass for its own code · a test changed since its red "
+                                              "proof"),
                           ("tidy", "test"): ("round", ["GATE-RED-PROOF"], "a test changed since its red proof"),
                           ("judge", "build"): ("round", ["RUN-VERDICT-1"], "changes requested"),
                           ("judge", "test"): ("round", ["RUN-VERDICT-1"], "changes requested"),

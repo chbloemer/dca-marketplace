@@ -8,7 +8,7 @@ import typing
 from ....building_blocks import Store
 from ...domain.model.jump import Jumped, Restarted
 from ...domain.model.refusal_history import RefusalHistory
-from ...domain.model.stage import StageName, StoryKind
+from ...domain.model.stage import RefusalClass, StageName, StoryKind
 from ...domain.model.judge_rows import JudgeRow
 from ...domain.model.story_state import GateReport, Judged, Rounds
 
@@ -52,13 +52,13 @@ class StoryRunJournal(Store, typing.Protocol):
         """The stage's hand-over ends with a needs-human section."""
         ...
 
-    def sent_back(self, story: str) -> bool:
-        """The build stage found a defect in a test's own code (`back: test` in its file)."""
+    def refusal(self, story: str, stage: StageName) -> typing.Optional[RefusalClass]:
+        """The refusal class <stage>'s hand-over names (`back: <class>`); None where it names none."""
         ...
 
-    def repaired(self, story: str) -> bool:
-        """The shared builder repaired what the build stage sent back in its own window: its test gate ran after its
-        build gate."""
+    def repaired(self, story: str, sender: StageName, receiver: StageName) -> bool:
+        """The round <sender>'s refusal asks for already ran in a shared window: <receiver>'s gate passed after
+        <sender>'s hand-over was written."""
         ...
 
     def red_proof(self, story: str) -> bool:
@@ -94,10 +94,6 @@ class StoryRunJournal(Store, typing.Protocol):
 
     def record_judge_round(self, story: str) -> None:
         """A line in the round record for a verdict that sent the story back."""
-        ...
-
-    def back(self, story: str) -> typing.Optional[StageName]:
-        """The stage the judge sends the story back to; None where it names none."""
         ...
 
     def in_worktree(self) -> bool:

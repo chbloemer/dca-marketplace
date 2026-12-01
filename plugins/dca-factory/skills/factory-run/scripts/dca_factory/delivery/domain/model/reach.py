@@ -1,7 +1,8 @@
 """What a run may reach (WP-184): the shell it may use beside its file tools, the network, the web, and the folders of
 the home it never reads. A stage builds and tests, so its shell runs the project's commands and reads with the common
 verbs; a request's skill only reads and records — its shell takes no path and no build, and it stays offline unless
-its skill researches the web. A person's words widen none of it. How a tool is told is the adapters'."""
+its skill researches the web. A person's words widen none of it. How a tool is told is the adapters'; what a stage's shell has beyond the gate, the
+cli and the profile's commands is the stage table's (`shell:` in `every-stage.md` and in each stage's file)."""
 
 from __future__ import annotations
 
@@ -22,20 +23,6 @@ class HomeFolder(Value):
 
     value: str
 
-
-#: The shell a stage may use without asking, beside the gate, the cli and the profile's commands: the ordinary
-#: reading and text tools, the git verbs that look without changing anything (`git apply --check` is how a stage
-#: tries a break patch), `git rm` — how a stage removes a file its plan says `removed` — and `git mv` — how it moves a
-#: file the plan removes at one path and adds at another, its bytes and its history kept, where retyping it would
-#: change a test that existed before the story; both take tracked files only, which git still holds, and the
-#: pipeline's own files are watched by the run (WP-102). A destination folder comes into being with the first new file
-#: the stage writes there, so `mkdir` stays out. What writes or runs
-#: anything else stays out — `rm`, `sed -i`, `xargs`, `find -exec`, a redirect of `echo`/`printf`, `mkdir`: each
-#: allowed head is allowed with every argument (WP-94). Measured on the bench: without the reading tools a stage hit
-#: the allow-list about three times per story, each a wasted turn; without a delete the build left a planned removal.
-STAGE_SHELL_HEADS = tuple(ShellHead(word) for word in (
-    "cd", "ls", "cat", "head", "tail", "wc", "sort", "grep", "diff", "pwd",
-    "git status", "git diff", "git log", "git ls-files", "git apply --check", "git rm", "git mv"))
 
 #: What else a request's shell may run: the date the backlog skill writes, and git's reading of the project itself —
 #: no verb that takes any path (`cat`, `cd`, `ls`, `grep`, `diff`): a skill reads with its reading tools, which stay
@@ -112,7 +99,9 @@ class Reach(Value):
 
     @property
     def shell_heads(self) -> typing.Tuple[ShellHead, ...]:
-        return STAGE_SHELL_HEADS if self.builds else REQUEST_SHELL_HEADS
+        """The shell heads a request's run has; a stage's are the stage table's (`Workflow.shell`), offered in its
+        prompt and brief from the same rows."""
+        return () if self.builds else REQUEST_SHELL_HEADS
 
     @property
     def cli_flags(self) -> typing.Optional[typing.Tuple[ShellHead, ...]]:

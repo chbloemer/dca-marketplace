@@ -90,7 +90,7 @@ class ToolProcesses:
         isolation = os.environ.get("FACTORY_ISOLATION")
         print(f"   tool flags: {self._choice.isolation_flags(tool)}"
               + (f"(FACTORY_ISOLATION={isolation})" if isolation else ""))
-        print(f"   shell allowed: {self._choice.allowed_commands()}")
+        print(f"   shell allowed: {self._choice.allowed_commands(model_stage)}")
         flags, note = self._choice.model_choice(tool, model_stage)
         print(f"   model: {flags}{note}")
 
@@ -173,7 +173,7 @@ class ToolProcesses:
         reach = host.skill_reach() if hasattr(host, "skill_reach") else []   # read, never edited (WP-184)
         variables, argv = tool_command(TOOL[tool], model=flags.split(" ", 1)[1] if flags else "",
                                        writable=host.add_dirs, readable=[*host.read_dirs, *reach],
-                                       protected=[*host.protected_dirs(), *reach], allowed=choice.allowed_commands(),
+                                       protected=[*host.protected_dirs(), *reach], allowed=choice.allowed_commands(stage),
                                        effort=level,
                                        offline=allowed.offline, web=allowed.researches,
                                        guarded=host.guarded_walls(story) if hasattr(host, "guarded_walls") else [],

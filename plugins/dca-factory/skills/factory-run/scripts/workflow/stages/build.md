@@ -21,6 +21,15 @@ commands:
 - format
 sizes:
 - build.md
+takes:
+  code-defect: story task
+  test-defect: task
+  weak-test: task
+raises:
+- test-defect
+shell:
+- git rm
+- git mv
 ---
 
 # build
@@ -45,7 +54,6 @@ Output: the production code and `.dca-factory/runs/<story>/build.md`.
 <!-- rule: STAGE-BUILD-4 -->
 <!-- rule: STAGE-BUILD-4A -->
 <!-- rule: STAGE-BUILD-5 -->
-<!-- rule: STAGE-BUILD-6 -->
 <!-- rule: STAGE-BUILD-8 -->
 <!-- rule: STAGE-BUILD-9 -->
 
@@ -83,7 +91,6 @@ That is the whole file: no criteria restated, no gate outcome; no hand-over edit
 
 ## Do not
 
-<!-- rule: STAGE-BUILD-NOT1 -->
 <!-- rule: STAGE-BUILD-NOT2 -->
 <!-- rule: STAGE-BUILD-NOT3 -->
 <!-- rule: STAGE-BUILD-NOT4 -->

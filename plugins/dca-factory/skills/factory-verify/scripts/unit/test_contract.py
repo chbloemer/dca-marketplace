@@ -11,6 +11,7 @@ from dca_factory.delivery.adapter.outgoing.files import story_layout as layout
 from dca_factory.delivery.adapter.outgoing.files import epic_files as epics_files
 from dca_factory.sharedkernel.adapter.outgoing.markdown import front_matter as markdown
 from dca_factory.delivery.domain.model import stage
+from dca_factory.delivery.domain.model.workflow import NotInRoute
 from dca_factory.delivery.adapter.outgoing.files import hand_over_patterns as patterns
 from dca_factory.delivery.adapter.outgoing.pipeline import stage_rows as rows
 
@@ -204,7 +205,10 @@ class Decisions(unittest.TestCase):
 
     def test_an_answer_resumes_at_the_earlier_of_the_asking_and_the_named_stage(self):
         self.assertEqual(records.applying_stage({"stage": "plan"}, {"applies": "test"}), "test")
-        self.assertEqual(records.applying_stage({"stage": "plan"}, {"applies": "nowhere"}), "plan")
+        # a name the story's route has no stage of is mapped onto none: the record resumes nowhere, the gate names it
+        with self.assertRaises(NotInRoute):
+            records.applying_stage({"stage": "plan"}, {"applies": "nowhere"})
+        self.assertIsNone(records.resume_stage({"stage": "plan"}, {"applies": "nowhere"}))
         self.assertEqual(records.resume_stage({"stage": "plan"}, {"applies": "test"}), "plan")
         self.assertEqual(records.resume_stage({"stage": "build"}, {"applies": "test"}), "test")
         self.assertEqual(records.resume_stage({"stage": "build"}, {}), "build")

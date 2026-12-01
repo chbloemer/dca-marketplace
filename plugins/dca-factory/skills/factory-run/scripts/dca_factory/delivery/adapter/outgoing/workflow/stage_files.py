@@ -17,6 +17,12 @@ with it as `.agents/factory/workflow/`. The front matter holds what the factory 
     - architecture
     sizes:
     - build.md
+    takes:
+      code-defect: story task
+    raises:
+    - test-defect
+    shell:
+    - git rm
     ---
 
     # build
@@ -24,6 +30,10 @@ with it as `.agents/factory/workflow/`. The front matter holds what the factory 
     Writes the production code that turns the story's red tests green, with the smallest change that works.
 
 `order` places the stage in the workflow; the run order's steps come first, the steps after it (adopt, integrate) last.
+`takes` routes a refusal class to the stage for the kinds named, `raises` the classes its hand-over may name
+(`back: <class>`), `shell` the commands its shell has beyond every stage's. What holds for every stage — the shell all
+of them have, the classes routed to no stage (`routes:`, `person` or `round`) and what each class means
+(`classes:`) — is the front matter of `every-stage.md` beside the folder.
 The repository's adapter for now — another one (a project's folder, a database) can take its place."""
 
 from __future__ import annotations
@@ -31,11 +41,13 @@ from __future__ import annotations
 import os
 import typing
 
-from ....domain.model.stage import HandOver, StageCommandKey, Role, Stage, StageName, StageText, StoryKind, Trait, Window
-from ....domain.model.workflow import DELIVERY, Workflow, WorkflowName
+from ....domain.model.reach import ShellHead
+from ....domain.model.stage import (Elsewhere, HandOver, RefusalClass, StageCommandKey, Role, Stage, StageName,
+                                    StageText, StoryKind, Taken, Trait, Window)
+from ....domain.model.workflow import DELIVERY, Meaning, Routed, Routing, Workflow, WorkflowName
 from ....domain.model.workflow_rule import Written
 from ....application.shared.workflow_repository import WorkflowRepository
-from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
+from .....sharedkernel.adapter.outgoing.markdown.front_matter import parse_front, read_front_matter, read_text
 from .rule_files import listed
 from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
 from .....sharedkernel.adapter.outgoing.platform.paths import relative
@@ -70,9 +82,11 @@ class StageFiles(WorkflowRepository):
             raise ValueError(f"{self._folder}: several stages at order {', '.join(map(str, twice))}")
         stages = [stage for _, stage in sorted(read, key=lambda r: r[0])]
         every = os.path.join(os.path.dirname(self._folder), EVERY_STAGE)
-        frame = read_text(every).split(FRAME, 1)[-1].strip("\n") if os.path.isfile(every) else ""
+        text = read_text(every) if os.path.isfile(every) else ""
+        front, body = parse_front(text, every) if text.startswith("---") else ({}, text)
+        frame = body.split(FRAME, 1)[-1].strip("\n") if body else ""
         return Workflow.restore(aggregate_id, stages, {s.name: self._written(s.name) for s in stages},
-                        StageText(frame) if frame else None)
+                                StageText(frame) if frame else None, routing_of(front))
 
     def save(self, aggregate: Workflow) -> Workflow:
         if aggregate.id != DELIVERY:
@@ -85,8 +99,10 @@ class StageFiles(WorkflowRepository):
         for place, stage in enumerate(aggregate.stages, 1):
             write_utf8(self._path_of(stage.name), self.text(stage, place))
         every = os.path.join(os.path.dirname(self._folder), EVERY_STAGE)
-        if aggregate.every_stage is not None:
-            write_utf8(every, f"# What every stage is told\n\n{FRAME}\n\n{aggregate.every_stage.value}\n")
+        head = routing_text(aggregate.routing) if aggregate.routing is not None else ""
+        if aggregate.every_stage is not None or head:
+            told = f"\n\n{FRAME}\n\n{aggregate.every_stage.value}" if aggregate.every_stage is not None else ""
+            write_utf8(every, f"{head}# What every stage is told{told}\n")
         elif os.path.isfile(every):
             os.remove(every)
         found = self.find_by_id(aggregate.id)
@@ -122,7 +138,11 @@ class StageFiles(WorkflowRepository):
             frozenset(Trait(t) for t in listed(front.get("traits"))),
             tuple(StageCommandKey(c) for c in listed(front.get("commands"))),
             tuple(HandOver(h) for h in listed(front.get("sizes"))), about_of(body.split(FRAME, 1)[0], name),
-            frame_of(body), Role(str(front["role"])) if front.get("role") else None)
+            frame_of(body), Role(str(front["role"])) if front.get("role") else None,
+            tuple(Taken(RefusalClass(refusal), frozenset(StoryKind(k) for k in str(kinds).replace(",", " ").split()))
+                  for refusal, kinds in mapped(front.get("takes"), path, "takes").items()),
+            tuple(RefusalClass(r) for r in listed(front.get("raises"))),
+            tuple(ShellHead(h) for h in listed(front.get("shell"))))
 
     @staticmethod
     def text(stage: Stage, place: int) -> str:
@@ -139,12 +159,51 @@ class StageFiles(WorkflowRepository):
                             ("sizes", [h.value for h in stage.sizes])):
             if values:
                 lines += [f"{key}:"] + [f"- {v}" for v in values]
+        if stage.takes:
+            lines += ["takes:"] + [f"  {t.refusal.value}: {' '.join(k.value for k in StoryKind if k in t.kinds)}"
+                                   for t in stage.takes]
+        for key, values in (("raises", [r.value for r in stage.raises]), ("shell", [h.value for h in stage.shell])):
+            if values:
+                lines += [f"{key}:"] + [f"- {v}" for v in values]
         lines += ["---", "", f"# {stage.name.value}", ""]
         if stage.about is not None:
             lines += [stage.about.value, ""]
         if stage.frame is not None:
             lines += [FRAME, "", stage.frame.value, ""]
         return "\n".join(lines)
+
+
+def mapped(value: typing.Any, path: str, key: str) -> typing.Dict[str, str]:
+    """A front-matter map (`key:` and indented `name: value` lines) — {} where the key is absent."""
+    if not value:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError(f"{path}: `{key}:` is a map — indented `name: value` lines under it")
+    return {str(k): str(v) for k, v in value.items()}
+
+
+def routing_of(front: typing.Mapping[str, typing.Any]) -> typing.Optional[Routing]:
+    """What `every-stage.md` says for every stage at once: its shell, the classes routed to no stage, what each class
+    means — None where its front matter says none of it: such a workflow routes no refusal class."""
+    if not any(front.get(key) for key in ("shell", "routes", "classes")):
+        return None
+    return Routing(tuple(ShellHead(h) for h in listed(front.get("shell"))),
+                   tuple(Routed(RefusalClass(r), Elsewhere(to))
+                         for r, to in mapped(front.get("routes"), EVERY_STAGE, "routes").items()),
+                   tuple(Meaning(RefusalClass(r), StageText(words))
+                         for r, words in mapped(front.get("classes"), EVERY_STAGE, "classes").items()))
+
+
+def routing_text(routing: Routing) -> str:
+    """The front matter of `every-stage.md` for <routing> — "" for one that says nothing."""
+    lines = []
+    if routing.shell:
+        lines += ["shell:"] + [f"- {h.value}" for h in routing.shell]
+    if routing.elsewhere:
+        lines += ["routes:"] + [f"  {r.refusal.value}: {r.to.value}" for r in routing.elsewhere]
+    if routing.meanings:
+        lines += ["classes:"] + [f"  {m.refusal.value}: {m.words.value}" for m in routing.meanings]
+    return "---\n" + "\n".join(lines) + "\n---\n\n" if lines else ""
 
 
 def about_of(body: str, name: str) -> typing.Optional[StageText]:

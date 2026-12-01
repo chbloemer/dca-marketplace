@@ -27,6 +27,7 @@ from ....domain.model.story_state import AcceptanceVerdict
 from ....domain.model.story import StoryId
 from ....domain.model.acceptance import AcceptanceMode, acceptance_verdict, changed_story_verdict
 from ....application.shared.pipeline_workflow import workflow
+from ....domain.model.workflow import NotInRoute
 from ....application.shared.decision_inbox import DecisionInbox
 from ....application.shared.decision_record_repository import DecisionRecordRepository
 from ....application.shared.request_records import RequestRecords
@@ -273,8 +274,8 @@ def kind_of_story(front: Front) -> StoryKind:
 
 def applying_stage(front: Front, answer: typing.Mapping[str, str]) -> str:
     """The stage that applies an answer: the one the answer names (`applies: test` — an answer that changes a
-    test goes back to the test stage, whoever asked), else the record's `stage:`, the stage that asked; a kind
-    without the named stage takes its first own stage after it (a task's build for `applies: test`)."""
+    test goes back to the test stage, whoever asked), else the record's `stage:`, the stage that asked —
+    `Workflow.applying`, NotInRoute where the story's kind does not run it."""
     return workflow().applying(StageName(str(front.get("stage", "")).strip()),
                                StageName(str((answer or {}).get("applies", "")).strip().lower()),
                                kind_of_story(front)).value
@@ -283,10 +284,14 @@ def applying_stage(front: Front, answer: typing.Mapping[str, str]) -> str:
 def resume_stage(front: Front, answer: typing.Mapping[str, str]) -> typing.Optional[str]:
     """Where the story resumes for an answer: the earlier of the stage that asked and the one the answer
     names. A plan's question answered `applies: test` still re-plans — the plan lists the tests that change —
-    and the test stage after it takes the changed expectation."""
-    return workflow().resumes_at(StageName(str(front.get("stage", "")).strip()),
-                                 StageName(str((answer or {}).get("applies", "")).strip().lower()),
-                                 kind_of_story(front)).value
+    and the test stage after it takes the changed expectation. None where the record names a stage the story's
+    kind does not run: it resumes nowhere, and the gate names the record (`GATE-DECISIONS`)."""
+    try:
+        return workflow().resumes_at(StageName(str(front.get("stage", "")).strip()),
+                                     StageName(str((answer or {}).get("applies", "")).strip().lower()),
+                                     kind_of_story(front)).value
+    except NotInRoute:
+        return None
 
 
 def nothing_line(line: str) -> bool:
@@ -514,7 +519,7 @@ def applies_at(read: DecisionFile) -> typing.Optional[StageName]:
         return None
     try:
         return StageName(applying_stage(read.front, read.answer))
-    except ValueError:
+    except (ValueError, NotInRoute):
         return None
 
 

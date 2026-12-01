@@ -5,12 +5,13 @@ from __future__ import annotations
 import typing
 
 from .....delivery.api.rules import (
-    delete_after, judged_classes, kind_orders, pipeline_rules, project_runs, round_limit, stage_rows, story_gate_findings)
+    delete_after, judged_classes, kind_orders, pipeline_rules, project_runs, refusal_routes, round_limit, stage_rows,
+    story_gate_findings)
 from ....domain.model.rule import (
     Count, Fired, Judged, KindName, Outcome, OutcomeState, Part, Refused, Restart, Rule, RuleId, RuleState, Source, StageName,
     Words)
 from ....domain.model.rule import Moment
-from ....domain.model.rulebook import GateTime, KindOrder, OrderPlace, StageRow
+from ....domain.model.rulebook import GateTime, KindOrder, OrderPlace, RefusalRoute, StageRow
 from ....domain.model.runs import GateHand, JournalLine, JournalLineKind, StoryJournal
 from ..skills.skill_files import plain
 from ....application.shared.decided_rules import DecidedRules
@@ -76,6 +77,10 @@ class DeliveryRules(DecidedRules):
 
     def round_limit(self) -> Count:
         return Count(round_limit())
+
+    def routes(self) -> typing.Tuple[RefusalRoute, ...]:
+        return tuple(RefusalRoute(KindName(kind), Words(refusal), StageName(to))
+                     for kind, routed in refusal_routes().items() for refusal, to in routed.items())
 
     def orders(self) -> typing.Tuple[KindOrder, ...]:
         return tuple(KindOrder(KindName(kind), tuple(StageName(s) for s in stages))

@@ -16,7 +16,9 @@ import typing
 from ....application.profile.profile_rules import command_heads, effort_for, first_word, model_for, tool_for
 from .agents import isolation_args, TOOL
 from ....application.delivery.pipeline_rules import decides
+from ....application.shared.pipeline_workflow import workflow
 from ....domain.model.reach import Reach
+from ....domain.model.stage import StageName
 
 Profile = typing.Mapping[str, typing.Any]
 
@@ -32,12 +34,15 @@ def seconds_of(text: typing.Any) -> typing.Optional[int]:
 
 class ToolChoice:
     """The choices of one run: <profile> reads the profile as it stands, <py> and <gate> are how a stage calls the
-    gate. `reach` is what the run it starts may reach — a stage's, or a request's while its skill runs."""
+    gate, <cli> the cli's path as a stage's prompt names it. `reach` is what the run it starts may reach — a stage's,
+    or a request's while its skill runs."""
 
-    def __init__(self, profile: typing.Callable[[], Profile], py: str, gate: str) -> None:
+    def __init__(self, profile: typing.Callable[[], Profile], py: str, gate: str,
+                 cli: typing.Callable[[], str] = lambda: ".agents/factory/factory-cli.py") -> None:
         self._profile = profile
         self._py = py
         self._gate = gate
+        self._cli = cli
         self.reach = Reach.stage()
 
     @decides(
@@ -64,21 +69,34 @@ class ToolChoice:
             return ""
         return (" ".join(shlex.quote(w) for w in isolation_args(TOOL[tool])) if tool in TOOL else "") + " "
 
-    def gate_command(self) -> str:
-        """The gate as a stage's shell allows it — a request's too: it checks and writes nothing."""
-        return f"Bash({self._py} {self._gate}:*)"
+    def heads(self, unit: str = "") -> typing.List[str]:
+        """The commands the shell of <unit> may start, each with any arguments after it — one list the tool's allow-list
+        and the prompt's words are both written from, so a command is allowed exactly where it is offered: the gate;
+        the cli whole, or the flags the reach names; the factory's verbs it names; the profile's commands where it
+        builds; the stage table's shell for the stages the unit carries (a stage, a window), a request's own heads."""
+        reach, cli = self.reach, f"{self._py} {self._cli()}"
+        heads = [f"{self._py} {self._gate}"]
+        heads += [cli] if reach.cli_flags is None else [f"{cli} {f.value}" for f in reach.cli_flags]
+        heads += [f"bash .agents/factory/factory.sh {verb.value}" for verb in reach.verbs]
+        shell = workflow().shell(carried(unit)) if reach.builds else reach.shell_heads
+        for head in (command_heads(self._profile()) if reach.builds else []) + [h.value for h in shell]:
+            if head not in heads:
+                heads.append(head)
+        return heads
 
-    def allowed_commands(self) -> str:
-        """The shell the run's reach allows, as the tools' allow-lists name it: the gate; the cli whole, or the flags
-        the reach names; the factory's verbs it names; the profile's commands where it builds; its shell heads."""
-        reach, cli = self.reach, f"{self._py} .agents/factory/factory-cli.py"
-        heads = [self.gate_command()]
-        heads += [f"Bash({cli}:*)"] if reach.cli_flags is None else [f"Bash({cli} {f.value}:*)" for f in reach.cli_flags]
-        heads += [f"Bash(bash .agents/factory/factory.sh {verb.value}:*)" for verb in reach.verbs]
-        for head in (command_heads(self._profile()) if reach.builds else []) + [h.value for h in reach.shell_heads]:
-            if f"Bash({head}:*)" not in heads:
-                heads.append(f"Bash({head}:*)")
-        return ",".join(heads)
+    def allowed_commands(self, unit: str = "") -> str:
+        """The shell <unit> may use, as the tools' allow-lists name it (`heads`)."""
+        return ",".join(f"Bash({head}:*)" for head in self.heads(unit))
+
+    def offered(self, unit: str = "") -> str:
+        """The shell <unit> may use, as its prompt offers it — the same heads as its allow-list, and how the tool
+        checks a command against them."""
+        return ("The shell you have without asking, each command with any arguments after it: "
+                + ", ".join(f"`{head}`" for head in self.heads(unit))
+                + ". One plain command per call, from where you work, with paths inside the project: the tool checks "
+                  "every part of a command — a pipe into another command, `&&`, a loop, a variable or `$(…)`, a "
+                  "redirect, a script on stdin, an absolute path — and refuses what is not listed before it runs, a "
+                  "turn spent. Change files with the editor tools; read with Read, list with Glob, search with Grep.")
 
     def model_key(self, tool: str, stage: typing.Optional[str]) -> str:
         """The profile's model for the tool and stage, else the tool's default model; a custom command gets the
@@ -156,3 +174,12 @@ class ToolChoice:
         if os.environ.get("FACTORY_TOOL_CMD"):
             return os.environ.get("FACTORY_USAGE_FORMAT") or "none"
         return (TOOL[tool].usage if tool in TOOL else "") or "none"
+
+
+def carried(unit: str) -> typing.Tuple[StageName, ...]:
+    """The stages a process unit carries: a stage, or every stage of a shared window (`builder`, `verifier`); none for
+    a review or a request, which the shell every stage has serves."""
+    names = {s.name.value for s in workflow().stages}
+    if unit in names:
+        return (StageName(unit),)
+    return tuple(s.name for s in workflow().stages if s.window is not None and s.window.value == unit)

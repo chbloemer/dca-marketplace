@@ -154,8 +154,8 @@ report which tier ran, and which variant (shared or separate stages).
 carries, the shared builder and verifier (the default; `reference/shared-stages.md`), the reviews
 that run beside each other before the judge, and the stage marks: `factory-cli.py --stage-start
 <stage> --story <id>` right before a stage and `--stage-end` right after its file is written, with
-the gate called **after** the end mark. Then `reference/running-stages.md` — a defect in a test goes
-back to the test stage (`back: test`), what every stage prompt names, and the model per stage.
+the gate called **after** the end mark. Then `reference/running-stages.md` — a finding goes where the
+stage table routes its class (`back: <class>`), what every stage prompt names, and the model per stage.
 
 Rules that hold in every tier:
 

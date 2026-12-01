@@ -14,8 +14,7 @@ from .....sharedkernel.adapter.outgoing.platform.files import read_raw, write_ut
 from .....sharedkernel.adapter.outgoing.platform.processes import alive
 from ..pipeline.stage_rows import stage_windows, stage_files
 from .story_layout import EPIC_FILE, epic_folder
-from ....domain.model.stage import StoryKind
-from ....domain.model.story_state import Judged, AcceptanceVerdict, HandOverText
+from ....domain.model.story_state import Judged, AcceptanceVerdict
 from .....sharedkernel.adapter.outgoing.profile.profile_files import journal_in, evidence_dir
 from .decision_record_files import acceptance_records, latest_verdict
 from .journal_files import journal_events
@@ -88,11 +87,6 @@ def judged_of(word: str) -> Judged:
         return Judged.MISSING
     return next((judged for judged in Judged if judged.value == word and judged not in (Judged.MISSING, Judged.UNKNOWN)),
                 Judged.UNKNOWN)
-
-
-def back_in(text: str) -> str:
-    """Where a `changes-requested` verdict in <text> sends a story: the domain's rule (`Workflow.judged_back`)."""
-    return workflow().judged_back(StoryKind.STORY, HandOverText(text)).value
 
 
 #: What the plan gate leaves for the schedule: the digest of the story it let through, so a story edited

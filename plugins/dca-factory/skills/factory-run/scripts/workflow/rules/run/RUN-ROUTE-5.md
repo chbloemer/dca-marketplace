@@ -5,6 +5,8 @@ part: decision
 stages:
 - build
 - tidy
+kinds:
+- story
 fail: the test changed since its red proof — the run starts at the test stage instead, no round is spent
 goes.fail: test
 restarts: test

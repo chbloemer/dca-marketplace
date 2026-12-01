@@ -6,7 +6,7 @@ import typing
 
 from ....building_blocks import OutputPort
 from ...domain.model.rule import Count, Rule
-from ...domain.model.rulebook import KindOrder, StageRow
+from ...domain.model.rulebook import KindOrder, RefusalRoute, StageRow
 
 
 class DecidedRules(OutputPort, typing.Protocol):
@@ -22,6 +22,10 @@ class DecidedRules(OutputPort, typing.Protocol):
 
     def orders(self) -> typing.Tuple[KindOrder, ...]:
         """Each kind's run order."""
+        ...
+
+    def routes(self) -> typing.Tuple[RefusalRoute, ...]:
+        """Where the stage table sends each refusal class, per kind."""
         ...
 
     def round_limit(self) -> Count:

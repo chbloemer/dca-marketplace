@@ -2,6 +2,10 @@
 id: GATE-RED-PROOF
 title: A green test is the version that was seen red
 part: check
+kinds:
+- story
+- journey
+- adopt
 reports:
 - red-proof
 pass: no test changed since it was recorded red, or changed on an answer

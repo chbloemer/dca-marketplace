@@ -32,7 +32,7 @@ from ..files.decision_record_files import project_record_path
 from ....application.shared.request_skill import HandedFileRead, SkillRun
 from ....application.shared.backlog_schedule import ScheduleRead
 from ....domain.model.jump import Jumped, Restarted
-from ....domain.model.stage import StageName, StoryKind
+from ....domain.model.stage import RefusalClass, StageName, StoryKind
 from ....domain.model.story_state import GateReport, Judged, Rounds
 from ..files.run_marks import backlog_digest, judged_of, round_ran
 from ..files.story_layout import find_story
@@ -194,9 +194,7 @@ class RunnerRequestSkill(RequestSkill):
                          f"{', '.join(records)}). Read the answer and go on from there — write nothing the answer and "
                          f"the request do not settle.")
         story = (request.get("story") or "").split()
-        lines.append(self._run.where_things_are(tool, story[0] if len(story) == 1 else None, rules=True)
-                     + " For a request, also `bash .agents/factory/factory.sh` backlog, status, decisions, discover, "
-                     "spec-delta and help.")
+        lines.append(self._run.where_things_are(tool, story[0] if len(story) == 1 else None, rules=True))
         return "\n\n".join(lines)
 
 
@@ -285,14 +283,14 @@ class RunnerStages(StoryRunJournal, StageSteps):
     def verifier(self, story: str, stages: typing.Sequence[str], dry: bool) -> RunOutcome:
         return outcome_of(self._run.verifier_window(story, self._tool, stages, dry))
 
-    def sent_back(self, story: str) -> bool:
-        return self._run.back_to(story, stage_of(Role.BUILDS)) == stage_of(Role.TESTS)
+    def refusal(self, story: str, stage: StageName) -> typing.Optional[RefusalClass]:
+        return self._run.refusal_of(story, stage.value)
 
-    def repaired(self, story: str) -> bool:
-        """The round `back: test` asks for already ran: the test gate passed after the build stage's file, as it says
-        so now, was written — read from the journal's entries, never from where a window began (WP-243 #25)."""
+    def repaired(self, story: str, sender: StageName, receiver: StageName) -> bool:
+        """The round <sender>'s refusal asks for already ran: <receiver>'s gate passed after <sender>'s file, as it
+        says so now, was written — read from the journal's entries, never from where a window began (WP-243 #25)."""
         self._run.profile()
-        return round_ran(place("runs"), story, stage_of(Role.BUILDS), stage_of(Role.TESTS))
+        return round_ran(place("runs"), story, sender.value, receiver.value)
 
     def red_proof(self, story: str) -> bool:
         ledger = self.red_ledger(story)
@@ -322,10 +320,6 @@ class RunnerStages(StoryRunJournal, StageSteps):
 
     def record_judge_round(self, story: str) -> None:
         record_judge_round(self._run.runs, story)
-
-    def back(self, story: str) -> typing.Optional[StageName]:
-        back = self._run.back_to(story)
-        return StageName(back) if back else None
 
     def in_worktree(self) -> bool:
         return bool(os.environ.get("FACTORY_HOME"))

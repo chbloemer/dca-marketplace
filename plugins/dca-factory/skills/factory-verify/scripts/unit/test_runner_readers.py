@@ -11,6 +11,7 @@ from dca_factory.infrastructure.runner import RunnerCases
 from dca_factory.delivery.adapter.outgoing.tools import agents
 from dca_factory.delivery.adapter.outgoing.files import journal_files as journal
 from dca_factory.sharedkernel.adapter.outgoing.profile import profile_files as profiles
+from dca_factory.delivery.domain.model.stage import RefusalClass
 
 
 def a_run(p):
@@ -62,8 +63,8 @@ class Readers(unittest.TestCase):
             self.assertEqual(run.kind_of("S-9"), "story")
             self.assertFalse(run.delivered("S-2"))
             self.assertFalse(run.delivered("S-9"))
-            self.assertEqual(run.back_to("S-2"), "build")
-            self.assertEqual(run.back_to("S-2", "build"), "")
+            self.assertIsNone(run.refusal_of("S-2", "judge"))
+            self.assertIsNone(run.refusal_of("S-2", "build"))
             asks = p.handover("S-2", "build", "# build\n\n## needs-human\n- decision: S-2-01. Which one?\n")
             calm = p.handover("S-2", "tidy", "# tidy\n\n## needs-human\n(none)\n")
             self.assertTrue(run.asks_human(asks))
@@ -71,11 +72,18 @@ class Readers(unittest.TestCase):
             self.assertEqual(run.verdict_of("S-2"), "")
             self.assertEqual(run.open_decisions("S-2"), "")
             self.assertEqual(run.used_tokens("S-2"), 0)
+            # a hand-over names a refusal class; one written before the classes named the stage, read by the writer's
+            p.handover("S-2", "build", "# build\n\nback: test-defect\n")
+            self.assertIs(run.refusal_of("S-2", "build"), RefusalClass.TEST_DEFECT)
+            p.handover("S-2", "build", "# build\n\nback: test\n")
+            self.assertIs(run.refusal_of("S-2", "build"), RefusalClass.TEST_DEFECT)
+            p.handover("S-2", "judge", "# judge\n\nverdict: changes-requested\nback: `test`\n")
+            self.assertIs(run.refusal_of("S-2", "judge"), RefusalClass.WEAK_TEST)
 
 
 class RoundTool(unittest.TestCase):
-    """A round the build stage sends back (`back: test`) keeps the run's tool: every later stage resolves its own from
-    the profile, none inherits the build stage's `tool.build`."""
+    """A round the build stage sends back (`back: test-defect`) keeps the run's tool: every later stage resolves its own
+    from the profile, none inherits the build stage's `tool.build`."""
 
     def setUp(self):
         for name in ("FACTORY_TOOL_EXPLICIT", "FACTORY_TOOL_CMD"):
@@ -94,12 +102,12 @@ class RoundTool(unittest.TestCase):
                 used.append((stage, tool, run.tool_in_flight))
                 return 0
 
-            def back_to(story, stage=None):
+            def refusal_of(story, stage):
                 if stage == "build" and not sent:
                     sent.append(stage)
-                    return "test"
-                return "" if stage else "build"
-            run.run_one, run.back_to = run_one, back_to
+                    return RefusalClass.TEST_DEFECT
+                return None
+            run.run_one, run.refusal_of = run_one, refusal_of
             run.gate = lambda stage, story, gate_path=None, before=False: 0
             run.between_stages = lambda story, tool: None
             run.verdict_of = lambda story: "pass"

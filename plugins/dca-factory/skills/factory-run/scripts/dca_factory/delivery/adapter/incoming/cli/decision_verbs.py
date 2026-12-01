@@ -25,7 +25,7 @@ def answer(args: typing.Sequence[str]) -> int:
         raise VerbUsage("answer")                 # an option and `--own` exclude each other; own words need no why
     record, option = words[0], ("" if own else words[1])
     why, applies = named.get("--why", "").strip(), named.get("--applies", "").strip()
-    result = root.wiring.answer_record(os.getcwd(), place("runs")).execute(AnswerRecordCommand(
+    result = root.wiring.answer_record(os.getcwd(), place("epics"), place("runs")).execute(AnswerRecordCommand(
         RecordId(record), None if own else OptionKey(option), person(named.get("--by", "")), now(),
         Detail(why) if why else None, StageName(applies) if applies else None,
         Detail(named.get("--own", "")) if own else None))

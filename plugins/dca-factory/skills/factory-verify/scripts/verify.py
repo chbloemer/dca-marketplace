@@ -1707,11 +1707,12 @@ def verify_runner(runner, verbose=False):
               "`git rm` for a planned removal — no script on stdin, and no head that writes or runs (rm, sed, xargs, "
               "find, echo, printf, mkdir)",
               bool(shell) and all(s in shell[0] for s in ("story-gate.py:*)", "factory-cli.py:*)", "Bash(grep:*)",
-                                                             "Bash(cat:*)", "Bash(git apply --check:*)",
-                                                             "Bash(git rm:*)"))
-              and not any(f"Bash({head}:*)" in shell[0]
+                                                             "Bash(cat:*)"))
+              # each stage's own heads from the stage table: the test stage tries a break, build and tidy remove
+              and any("Bash(git apply --check:*)" in s for s in shell) and any("Bash(git rm:*)" in s for s in shell)
+              and not any(f"Bash({head}:*)" in s for s in shell
                           for head in ("rm", "sed", "xargs", "find", "echo", "printf", "mkdir"))
-              and "python3 -" not in shell[0] and "Bash(python3:*)" not in shell[0], shell[:1])
+              and not any("python3 -" in s or "Bash(python3:*)" in s for s in shell), shell)
         code, output = run_runner(runner, root, "run", "--story", "STORY-1", "--tool", "claude", "--dry-run",
                                   env=dict(os.environ, FACTORY_ISOLATION="off"))
         flags = [line.split("tool flags:", 1)[1].strip() for line in output.splitlines() if "tool flags:" in line]
@@ -2274,7 +2275,8 @@ def verify_runner(runner, verbose=False):
         test_skill = told_text(runner, "test")
         check("judge sent back: the test stage runs again on its brief, which says to fix the judge's confirmed defects",
               len(prompts.strip().splitlines()) >= 2 and "Carry out the test stage" in second
-              and "`judge.md` says `verdict: changes-requested`: fix exactly this stage's confirmed defects" in test_skill, second[-240:] or "no test prompt recorded")
+              and "The judge stage sent the story here (`back: weak-test`)" in second
+              and "weak-test: story journey adopt" in test_skill, second[-240:] or "no test prompt recorded")
         code, output, starts, delivered, prompts = back_run(verifier=True)
         check("judge sent back: the shared verifier's `back: test` goes to the test stage as well",
               code == 0 and delivered and starts == ["plan", "test", "build", "tidy", "verifier", "test", "build", "tidy", "verifier"],
@@ -2463,7 +2465,7 @@ def verify_runner(runner, verbose=False):
         check("prompt: a stage is asked for independent calls in one turn and for plain commands the allow-list covers "
               "— by what every stage is told, which its prompt names",
               bool(prompts) and "brief/every-stage.md" in prompts[0]
-              and "into one turn" in common and "One plain command per call" in common,
+              and "into one turn" in common and "One plain command per call" in prompts[0],
               [p[-400:] for p in prompts[:1]])
 
     # 1b-api. the catalog nodes the profile names (`knowledge.read`) are in the prompt as paths; without the key the
@@ -2535,10 +2537,10 @@ def verify_runner(runner, verbose=False):
         common = told_text(runner)
         check("build sent back: the second test prompt names build.md, and what every stage is told says not to change "
               "what the test asserts",
-              len(prompts) == 2 and "The build stage sent the story back: " in prompts[1] and "build.md" in prompts[1]
-              and "brief/every-stage.md" in prompts[1]
-              and "*The build stage sent the story back*: `build.md` names a defect in a test's own code — the test "
-                  "stage repairs exactly that, without changing what it asserts" in common,
+              len(prompts) == 2 and "The build stage sent the story here (`back: test-defect`): " in prompts[1]
+              and "build.md" in prompts[1] and "brief/every-stage.md" in prompts[1]
+              and "test-defect: a test cannot pass for a reason in its own code" in common
+              and "while what it asserts is right" in common and "test-defect: story journey adopt" in told_text(runner, "test"),
               prompts[-1][-260:] if prompts else "no test prompt recorded")
         code, output, starts, delivered, prompts, asked = buildback_run(shared=True)
         check("build sent back: a shared builder's `back: test` is a round from the test stage as well",
@@ -9061,9 +9063,9 @@ def run_groups(args):
                              [l for l in output.splitlines() if "break-proof" in l][:3]))
     for root in throwaway():
         build_project(root)
-        back_of = lambda *stage: package_probe(args.gate, "import os\nrun = pkg.Run(pkg.run_options([]), os.getcwd(), "
-                                                          f"'.dca-factory/runs')\nprint(run.back_to('STORY-1', *{stage!r}))",
-                                               cwd=root)
+        back_of = lambda stage="judge": package_probe(
+            args.gate, "import os\nrun = pkg.Run(pkg.run_options([]), os.getcwd(), '.dca-factory/runs')\n"
+                       f"named = run.refusal_of('STORY-1', {stage!r})\nprint(named.value if named else '')", cwd=root)
         def back_to(text):
             write_file(root, ".dca-factory/runs/STORY-1/judge.md", text)
             return back_of()
@@ -9071,13 +9073,16 @@ def run_groups(args):
         from_build = back_of("build")
         write_file(root, ".dca-factory/runs/STORY-1/build.md", "## Criteria\n")
         none_from_build = back_of("build")
-        expectations.append(("back-to: `--stage build` reads build.md — `test` when it says so, else nothing to go back to",
-                             from_build == "test" and none_from_build == "", (from_build, none_from_build)))
+        expectations.append(("back-to: build.md names its refusal class — a `back: test` written before the classes is "
+                             "the build's test-defect —, else nothing to go back to",
+                             from_build == "test-defect" and none_from_build == "", (from_build, none_from_build)))
         answers = (back_to("## Verdict\nverdict: changes-requested\nback: test\n"),
                    back_to("## Verdict\nverdict: changes-requested\n"),
-                   back_to("## Verdict\nverdict: changes-requested\nback: `build`\n"))
-        expectations.append(("back-to: the judge's `back: test` sends the story to the test stage; without it, the build",
-                             answers == ("test", "build", "build"), answers))
+                   back_to("## Verdict\nverdict: changes-requested\nback: `build`\n"),
+                   back_to("## Verdict\nverdict: changes-requested\nback: test-defect\n"))
+        expectations.append(("back-to: the judge names a refusal class — a stage named before the classes is read as the "
+                             "judge's class the table routes there; none named is none",
+                             answers == ("weak-test", "", "code-defect", "test-defect"), answers))
     # A shared builder runs its own gates inside its open window, before its end is observed. The gate reads the
     # window's start against the tree as it is, so the builder sees an unlisted file while it can still list it —
     # not only the runner, afterwards.
@@ -10900,6 +10905,20 @@ def run_groups(args):
                              and again.returncode == 1 and "refused: STORY-1-01 is answered already" in again.stderr,
                              f"{done.returncode}/{offered.returncode}/{unknown.returncode}/{again.returncode}; "
                              f"{done.stdout}{done.stderr}{offered.stderr}{again.stderr}; {shown}"))
+
+    # WP-243 #16: the route per kind is the one answer to whether a stage exists for a story — an answer applying at a
+    # stage the story's kind does not run is refused, nothing written; none is mapped onto another stage
+    for root in throwaway():
+        verb_project(root)
+        set_story(root, "status: approved", "kind: task\nstatus: approved")
+        off = verb(root, "answer", "STORY-1-01", "a", "--applies", "test")
+        untouched = open(os.path.join(root, record_file("STORY-1-01")), encoding="utf-8").read()
+        own = verb(root, "answer", "STORY-1-01", "a", "--applies", "build")
+        expectations.append(("answer: --applies at a stage the story's kind does not run is refused, nothing written — a "
+                             "task runs no test stage; one of its own stages is taken",
+                             off.returncode == 1 and "a task runs no test stage" in off.stderr
+                             and "## Answer" not in untouched and own.returncode == 0,
+                             f"{off.returncode}/{own.returncode}; {off.stderr}{own.stderr}"))
 
     for root in throwaway():
         verb_project(root)
