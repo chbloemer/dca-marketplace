@@ -64,21 +64,21 @@ class DeliveredStory(unittest.TestCase):
         with project() as p:
             checkout(p)
             journal.journal_append(p.runs, "A-1", "stage-start", "plan")
-            journal.journal_append(p.runs, "A-1", "event", journal.DELIVERED_EVENT)
+            journal.journal_append(p.runs, "A-1", "event", journal.DELIVERED_EVENTS[0])
             taken = story_journals(p.root)
             self.assertEqual(taken, [f"{profiles.evidence_rel()}/A-1/{profiles.JOURNAL}"])
             git(p.root, "add", "--", *taken)
             git(p.root, "commit", "-qm", "deliver A-1")
             committed = git(p.root, "show", f"HEAD:{taken[0]}")
             self.assertIn("\tstage-start\tplan", committed)
-            self.assertIn(f"\tevent\t{journal.DELIVERED_EVENT}", committed)
+            self.assertIn(f"\tevent\t{journal.DELIVERED_EVENTS[0]}", committed)
             self.assertFalse(os.path.isfile(os.path.join(profiles.evidence_dir(p.runs, "A-1"),
                                                          profiles.RUNNING_JOURNAL)))
 
     def test_a_reopened_story_runs_on_a_running_journal_again(self):
         with project() as p:
             checkout(p)
-            journal.journal_append(p.runs, "A-1", "event", journal.DELIVERED_EVENT)
+            journal.journal_append(p.runs, "A-1", "event", journal.DELIVERED_EVENTS[0])
             journal.fold_journal(profiles.evidence_dir(p.runs, "A-1"))
             journal.journal_append(p.runs, "A-1", "event", journal.REOPENED_EVENT)
             journal.journal_append(p.runs, "A-1", "stage-start", "build")

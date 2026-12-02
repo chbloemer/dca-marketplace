@@ -13,6 +13,7 @@ import os
 import shutil
 import time
 import typing
+from ....domain.model.story import StoryDeliveredByGate, StoryDeliveredByHand
 
 from .....sharedkernel.adapter.outgoing.platform.files import append_utf8
 from .story_layout import find_story, story_digest, story_id_of
@@ -35,7 +36,9 @@ def journal_path(runs: str, story_id: str) -> str:
 
 
 #: The events that decide whether a story stands delivered by its journal: the last of them.
-DELIVERED_EVENT, REOPENED_EVENT = "StoryDelivered", "StoryReopened"
+#: The events that deliver a story — named after the domain's own types, so no second spelling can drift.
+DELIVERED_EVENTS = (StoryDeliveredByGate.__name__, StoryDeliveredByHand.__name__)
+REOPENED_EVENT = "StoryReopened"
 
 
 def committed_journal(path: str) -> str:
@@ -45,8 +48,8 @@ def committed_journal(path: str) -> str:
 
 def delivered_by_journal(events: typing.Sequence[Event]) -> bool:
     """Whether the journal's last delivery or reopening event is a delivery."""
-    last = [e["name"] for e in events if e["kind"] == "event" and e["name"] in (DELIVERED_EVENT, REOPENED_EVENT)]
-    return bool(last) and last[-1] == DELIVERED_EVENT
+    last = [e["name"] for e in events if e["kind"] == "event" and e["name"] in DELIVERED_EVENTS + (REOPENED_EVENT,)]
+    return bool(last) and last[-1] in DELIVERED_EVENTS
 
 
 def writing_journal(path: str) -> str:
