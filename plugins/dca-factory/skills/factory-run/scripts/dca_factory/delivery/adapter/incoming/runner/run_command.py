@@ -2,8 +2,9 @@
 signals, the exit codes —, the run itself built by the composition root (`infrastructure/runner.py`).
 
 Exit codes: 0 the story ran through, 1 a failure, 2 a usage error, 3 it stopped for a decision, 4 at --max-stages or
---story-budget, 5 another worker holds the checkout, 7 the pipeline or a person's file changed under it, 124 a stage
-ran past its time limit is reported as a failure (1), 129/130/143 a hang-up, an interrupt, a TERM.
+--story-budget, 5 another worker holds the checkout, 7 the pipeline or a person's file changed under it, 8 the fresh
+readers read its stale review again (a `reread` request the factory works before it runs again), 124 a stage ran past
+its time limit is reported as a failure (1), 129/130/143 a hang-up, an interrupt, a TERM.
 """
 
 from __future__ import annotations

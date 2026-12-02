@@ -6,6 +6,7 @@ from __future__ import annotations
 import typing
 
 from ....building_blocks import OutputPort
+from .reread_journal import RereadAsked
 from .run_outcome import GateOutcome, RunOutcome
 
 
@@ -27,6 +28,11 @@ class StageSteps(OutputPort, typing.Protocol):
 
     def quiet_gate(self, stage: str, story: str) -> GateOutcome:
         """The gate asked only whether a file already holds — its lines unread."""
+        ...
+
+    def reread(self, story: str, digest: str) -> RereadAsked:
+        """The fresh readers asked to read the released story again, its review to name <digest> — a request the
+        factory works before the story runs again; where one was asked on that text already, how it stands."""
         ...
 
     def stopped_for_human(self, story: str, stage: str) -> RunOutcome:

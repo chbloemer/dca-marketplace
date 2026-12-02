@@ -13196,6 +13196,17 @@ case "$FACTORY_STAGE" in
     if [ -n "${FIXTURE_REQ_WRITE_FAIL:-}" ]; then mkdir -p product; printf 'half\\n' > product/half.md; exit 3; fi
     [ -n "${FIXTURE_REQ_WRITE_FAIL+x}" ] && { mkdir -p product; printf 'whole\\n' > product/half.md; }
     rid=$(printf '%s' "$FACTORY_PROMPT" | sed -n 's/.*This is request \\([^ ]*\\) of the factory.*/\\1/p' | head -1)
+    # the fresh readers of a `reread` (WP-243 #50): they write the review anew; with FIXTURE_REREAD_ASK they leave a row
+    # open, and its question becomes a record beside the story
+    if [ "$FACTORY_STAGE" = request:reread ] && [ -n "${FIXTURE_REREAD:-}" ]; then
+      cp "$FIXTURE_REREAD" product/epics/sample/STORY-1/review.md
+      if [ -n "${FIXTURE_REREAD_ASK:-}" ]; then
+        mkdir -p product/epics/sample/STORY-1/decisions
+        awk -v rid="$rid" '{ if ($0 == "stage: plan") { print "stage: backlog"; print "request: " rid } else print }' \\
+          "$FIXTURE_DIR/decision.md" > product/epics/sample/STORY-1/decisions/01.md
+      fi
+      exit 0
+    fi
     if [ -n "${FIXTURE_REQ_ASK:-}" ] && ! printf '%s' "$FACTORY_PROMPT" | grep -q 'ran before and asked'; then
       mkdir -p product/decisions
       printf -- '---\\nid: %s-q\\nrequest: %s\\nstage: request\\nasked: 2026-10-24T10:00:00Z\\n---\\n\\n# Which epic?\\n\\n## Question\\nq\\n\\n## Options\\n- a: sample\\n- b: a new one\\n\\n## Recommendation\\na\\n' "$rid" "$rid" > "product/decisions/$rid-q.md"
@@ -13885,6 +13896,102 @@ def verify_requests(runner, verbose=False):
             down = run_runner(runner, root, "down", env=env)
             check("requests: the worker `up` took over outlives the page; `down` ends it after its stage, page or not",
                   kept == worker and down[0] == 0 and not owner(), f"{kept} {down} {owner()}")
+    # WP-243 #50: a released story whose review is stale — the story changed after it, or a source it cites by a line
+    # grew around the cited word — is read again by the fresh readers the factory runs, never by hand: the plan gate's
+    # refusal for that alone asks a `reread` request, the factory works it before the story runs again, and the story,
+    # still released, passes the plan gate. A question the readers leave puts it back to draft beside its record; any
+    # other refusal is not read again
+    gloss = ("product/spec/widgets/glossary.md", "# Glossary — Widgets\n\n| Thing | Thing | term | A thing. |\n")
+    header = "| # | line | source | cites | kind | proposed | became |\n|---|---|---|---|---|---|---|\n"
+
+    def reviewed(on, rows=""):
+        return (f"---\nstory: STORY-1\ndigest: {on}\nreaders:\n  comprehension: ran\n  critic: ran\n  scout: ran\n"
+                f"---\n\n# Review\n\n## Findings\n\n{header}{rows}")
+
+    def released(root, contract, review, grown=False, fresh=None, **more):
+        log, env = fixture(root, **more)
+        story_file = os.path.join(root, "product/epics/sample/STORY-1/story.md")
+        write_file(root, "product/epics/sample/STORY-1/story.md",
+                   STORY.replace("status: approved", f"status: approved\napproved_contract: {contract}"))
+        write_file(root, *gloss)
+        digest = subprocess.run(
+            [sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); from dca_factory.delivery.adapter."
+             "outgoing.files.story_layout import review_digest; print(review_digest(sys.argv[2]))",
+             os.path.dirname(os.path.abspath(runner)), story_file], capture_output=True, text=True).stdout.strip()
+        write_file(root, "product/epics/sample/STORY-1/review.md", review(digest))
+        if grown:                                   # the glossary grew above the cited line after the review
+            write_file(root, gloss[0], gloss[1].replace("\n\n|", "\n\nThe widgets' words.\n\n|"))
+        for command in (["add", "-A"], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "released"]):
+            subprocess.run(["git", *command], cwd=root, capture_output=True)
+        if fresh is not None:
+            kept = os.path.join(root, ".git", "fresh-review.md")
+            with open(kept, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(fresh(digest))
+            env = dict(env, FIXTURE_REREAD=shell_path(kept))
+        return log, env
+
+    def story_journal(root):
+        """The story's journal — the running one while it exists, else the committed one, as the factory reads it."""
+        for name in ("journal.running.tsv", "journal.tsv"):
+            path = os.path.join(root, ".dca-factory", "evidence", "STORY-1", name)
+            if os.path.isfile(path):
+                return open(path, encoding="utf-8").read()
+        return ""
+
+    def status_of(root):
+        return re.search(r"^status: (\S+)", open(os.path.join(root, "product/epics/sample/STORY-1/story.md"),
+                                                 encoding="utf-8").read(), re.M).group(1)
+
+    def plan_passed(journal):
+        return any(l.split("\t")[1:3] == ["gate", "plan"] and "exit=0" in l for l in journal.splitlines()
+                   if l.count("\t") > 2)
+
+    corrected = "| 1 | 12 | product/spec/widgets/glossary.md:3 | Thing | source-decides | thing | corrected |\n"
+    for cause, contract, review, grown in (
+            ("its story changed after the review", 40, lambda d: reviewed("0" * 64), False),
+            ("a source it cites by a line grew around the cited word", 42, lambda d: reviewed(d, corrected), True)):
+        for root in throwaway():
+            log, env = released(root, contract, review, grown, fresh=lambda d: reviewed(d))
+            code, out = run_runner(runner, root, "run", "--tool", "stand-in", env=env)
+            order = [l.split()[0] + " " + l.split()[1] if l.startswith("REQ") else l.split()[1] for l in lines(log)]
+            journal = story_journal(root)
+            check(f"requests: a released story whose review is stale because {cause} is read again by the fresh "
+                  "readers — a `reread` request the factory works before the story runs again — and, still released, "
+                  "passes the plan gate and is delivered",
+                  code == 0 and order[:2] == ["REQ request:reread", "plan"] and "\treread\tplan\t" in journal
+                  and "request=" in journal and plan_passed(journal) and status_of(root) == "delivered"
+                  and "chore(backlog): reread STORY-1" in git_log(root)
+                  and "the fresh readers read it again: request" in out and not requests_of(root),
+                  f"exit {code}; order {order[:4]}; {status_of(root)}; {plan_passed(journal)}; "
+                  f"{[l for l in journal.splitlines() if 'reread' in l]}; {git_log(root)[:300]}; {out.strip()[-600:]}")
+
+    for root in throwaway():
+        log, env = released(root, 40, lambda d: reviewed("0" * 64),
+                            fresh=lambda d: reviewed(d, "| 1 | 12 | — | — | open | Does an archived thing count? | asked |\n"))
+        env = dict(env, FIXTURE_REREAD_ASK="1")
+        code, out = run_runner(runner, root, "run", "--tool", "stand-in", env=env)
+        listed = requests_json(root, env)["requests"]
+        record = os.path.join(root, "product/epics/sample/STORY-1/decisions/01.md")
+        record_text = open(record, encoding="utf-8").read() if os.path.isfile(record) else ""
+        check("requests: a question the readers of a re-read leave waits for the person beside its record, and the "
+              "story goes back to draft — the answer and the release after it are the person's",
+              [r["state"] for r in listed] == ["waiting"] and listed[0]["kind"] == "reread"
+              and "request: " in record_text and "stage: backlog" in record_text and status_of(root) == "draft"
+              and "StoryBackToDraft" in story_journal(root) and "plan" not in [l.split()[1] for l in lines(log)
+                                                                               if not l.startswith("REQ")],
+              f"exit {code}; {listed}; {status_of(root)}; {record_text[:200]}; {story_journal(root)[-400:]}; "
+              f"{out.strip()[-500:]}")
+
+    for root in throwaway():
+        log, env = released(root, 40, lambda d: reviewed(d, "| 1 | 12 | — | — | open | Does an archived thing count? | "
+                                                            "asked |\n"))
+        code, out = run_runner(runner, root, "run", "--tool", "stand-in", env=env)
+        check("requests: a plan refusal that is no stale review — a row left open on the story as it stands — is not "
+              "read again: the run stops for the backlog's fix, nothing is asked",
+              code == 1 and not requests_of(root) and not [l for l in lines(log) if l.startswith("REQ")]
+              and "Fix it before the stage runs" in out and "\treread\t" not in story_journal(root),
+              f"exit {code}; {requests_of(root)}; {out.strip()[-400:]}")
+
     failures = [name for name, ok, _ in results if not ok]
     print(f"\nverify: {len(results) - len(failures)}/{len(results)} request cases behaved as specified")
     return failures

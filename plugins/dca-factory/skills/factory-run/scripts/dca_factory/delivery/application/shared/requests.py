@@ -55,6 +55,9 @@ KINDS = (
          about="the person's words become a backlog item — a story, a task, a finding settled — kept as a draft"),
     Kind("release", keys=("story|epic",), skill="factory-backlog",
          about="release drafts — stories by id, or every draft of an epic — where the question pass leaves nothing open"),
+    Kind("reread", keys=("story",), skill="factory-backlog",
+         about="the fresh readers read a released story again whose review is stale — on an earlier text of the story "
+               "or of a source it cites —; it stays released where they leave nothing open"),
     Kind("stories", keys=("epic",), skill="factory-backlog", creates=True, about="cut the next stories of an epic, as drafts"),
     Kind("journey", keys=("epic",), skill="factory-backlog", creates=True, about="propose the journey of a delivered epic"),
     Kind("describe", words="required", skill="description", creates=True,
@@ -88,6 +91,13 @@ def named_files(requests: typing.Iterable["RequestFacts"]) -> typing.List[Handed
             except FileRefused:
                 continue
     return found
+
+
+#: Who asks a `reread` the runner writes: the factory itself — the person's release stands, nobody asked again.
+FACTORY_ASKS = "factory"
+
+#: The kinds whose question leaves the stories they name drafts: a release, and a re-read of a released story.
+RELEASING_KINDS = ("release", "reread")
 
 
 #: A story, an epic, a record, a topic or a proposal as a request names it: one word, no path.

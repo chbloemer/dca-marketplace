@@ -26,6 +26,7 @@ from dca_factory.delivery.domain.model.story_state import Judged, Refusal
 from dca_factory.delivery.domain.model.refusal_history import FreshRestart, GateRefusal, RefusalHistory
 from dca_factory.delivery.domain.model.story_words import Selector
 from dca_factory.delivery.application.shared.pipeline_workflow import workflow
+from dca_factory.delivery.application.shared.reread_journal import Reread, RereadAsked
 
 
 def names(*words):
@@ -424,6 +425,16 @@ class Stages:
     def in_worktree(self):
         return False
 
+    stale = None                                # the digest a stale review must name; None: the review is not stale
+    reread_as = Reread.ASKED                    # how the re-read the run asks stands
+
+    def stale_review(self, story):
+        return self.stale
+
+    def reread(self, story, digest):
+        self.ran.append(f"reread {digest}")
+        return RereadAsked(self.reread_as, "20261202T010000000Z-reread")
+
 
 def run(stages, start=None):
     lines = Lines()
@@ -488,6 +499,45 @@ class Run(unittest.TestCase):
         code, said = run(stages, "build")
         self.assertEqual((code, stages.rounds), (1, 0))
         self.assertIn("factory: gate 'build' refused (GATE-OWNED) — the rule stops the run. needs-human.", said)
+
+    def test_a_released_story_refused_for_its_stale_review_alone_is_read_again_not_stopped(self):
+        # WP-243 #50: a review made on an earlier text — of the story, or of a source whose cited line moved — is the
+        # readers' to read again; the run waits for their request, the story stays released
+        stale = "gate:fail story-review — `review.md` was made on an earlier text of the story — the readers read it again"
+        stages = Stages(refusals=("plan",), reports={"plan": f"gate:pass story — S-1\n{stale}\ngate:fail story S-1 stage plan"})
+        stages.stale = "d1"
+        code, said = run(stages)
+        self.assertEqual(code, 8)
+        self.assertEqual(stages.ran, ["gate plan", "reread d1"])
+        self.assertTrue(any("the fresh readers read it again: request 20261202T010000000Z-reread (`reread S-1`), "
+                            "queued now" in line for line in said), said)
+        self.assertIn(f"factory:   {stale}", said)
+        self.assertFalse([line for line in said if "Fix it before the stage runs" in line])
+        stages = Stages(refusals=("plan",), reports={"plan": stale})
+        stages.stale, stages.reread_as = "d1", Reread.QUEUED
+        code, said = run(stages)
+        self.assertEqual(code, 8)
+        self.assertTrue(any("queued already" in line for line in said), said)
+
+    def test_a_stale_review_the_readers_read_on_this_text_already_stops_for_a_person(self):
+        stages = Stages(refusals=("plan",), reports={"plan": "gate:fail story-review — was made on an earlier text"})
+        stages.stale, stages.reread_as = "d1", Reread.READ
+        code, said = run(stages)
+        self.assertEqual(code, 1)
+        self.assertTrue(any("the readers read this text already (request 20261202T010000000Z-reread)" in line
+                            and "needs-human" in line for line in said), said)
+
+    def test_any_other_refusal_before_the_plan_is_not_read_again(self):
+        # open rows on the story as it stands, a review missing, or a second failing check: the backlog's to fix
+        for report, stale in (("gate:fail story-review — `review.md` leaves rows open — 1: asked", None),
+                              ("gate:fail story-review — was made on an earlier text\ngate:fail epic — no metric", "d1"),
+                              ("gate:fail epic — no metric", "d1")):
+            stages = Stages(refusals=("plan",), reports={"plan": report})
+            stages.stale = stale
+            code, said = run(stages)
+            self.assertEqual(code, 1, report)
+            self.assertEqual(stages.ran, ["gate plan"], report)
+            self.assertIn("factory: gate 'plan' refused the story. Fix it before the stage runs.", said)
 
     def test_a_stop_on_a_refused_gate_names_the_lines_that_refused(self):
         # what stops a story is said where it stops, not only in the gate's whole report above it
@@ -622,7 +672,7 @@ class Outcomes(unittest.TestCase):
     def test_every_outcome_has_its_exit_and_reads_back_as_itself_and_an_exit_the_table_does_not_name_fails(self):
         for outcome in RunOutcome:
             self.assertIs(outcome_of(exit_of(outcome)), outcome)
-        self.assertEqual(sorted(exit_of(o) for o in RunOutcome), [0, 1, 2, 3, 4, 5, 7])
+        self.assertEqual(sorted(exit_of(o) for o in RunOutcome), [0, 1, 2, 3, 4, 5, 7, 8])
         self.assertIs(outcome_of(124), RunOutcome.FAILED)
 
     def test_a_gate_passes_waits_or_refuses_and_a_merge_merges_stops_or_fails(self):

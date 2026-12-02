@@ -36,6 +36,9 @@ from ....domain.model.stage import RefusalClass, StageName, StoryKind
 from ....domain.model.story_state import GateReport, Judged, Rounds
 from ..files.run_marks import backlog_digest, judged_of, round_ran
 from ..files.story_layout import find_story
+from ..files.review_files import review_facts
+from ....domain.model.story_review import ReviewStanding
+from ....application.shared.reread_journal import RereadAsked
 from ..files.judge_rows_files import judge_rows, keep_judged_diff
 from ..files.judge_record import answered_places, record_judge_round, record_verdict
 from ....domain.model.judge_rows import JudgeRow
@@ -126,6 +129,8 @@ class RunnerRequestSkill(RequestSkill):
             return words
         if kind == "release":
             return f"release {request.get('story') or request.get('epic')}"
+        if kind == "reread":
+            return f"reread {story}"
         if kind in ("stories", "journey"):
             return f"{kind} {request['epic']}"
         if kind == "epic-from":
@@ -250,6 +255,25 @@ class RunnerStages(StoryRunJournal, StageSteps):
 
     def asks_human(self, story: str, stage: str) -> bool:
         return self._run.asks_human(self._run.artefact(story, stage))
+
+    def stale_review(self, story: str) -> typing.Optional[str]:
+        try:
+            path = find_story(os.path.join(self._run.pwd, place("epics")), story)
+            facts = review_facts(self._run.pwd, path, self._run.profile())
+        except (MarkdownError, OSError):
+            return None
+        stale = facts.needs_review() and facts.review is not None and facts.review.standing is ReviewStanding.STALE
+        return facts.digest.value if stale else None
+
+    def reread(self, story: str, digest: str) -> RereadAsked:
+        """Asked in the main checkout, as a request is written there: a story's worktree holds no queue."""
+        asked: typing.List[RereadAsked] = []
+
+        def ask(home: str, story: str) -> int:
+            asked.append(self._run.cases.ask_reread(self._run, story, digest))
+            return 0
+        self._run.as_home(ask, story, capture="none")
+        return asked[0]
 
     def stopped_for_human(self, story: str, stage: str) -> RunOutcome:
         return outcome_of(self._run.stopped_for_human(self._run.artefact(story, stage), stage, story))

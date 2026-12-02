@@ -196,6 +196,15 @@ class NotReleased(DomainException):
         self.story = story
 
 
+class NotApproved(DomainException):
+    """Only a released story goes back to draft: a draft is one, a delivered story is taken back by a correction."""
+
+    def __init__(self, story: StoryId, status: StoryStatus) -> None:
+        super().__init__(f"{story.value} is {status.value or 'without a status'} — only a released story goes back to "
+                         f"draft")
+        self.story = story
+
+
 class NothingToProve(DomainException):
     """A story the gate delivered, its pass on record, is proven already."""
 
@@ -269,6 +278,15 @@ class StoryReopened(DomainEvent):
 
     story: StoryId
     correction: Detail
+    at: Moment
+
+
+class StoryBackToDraft(DomainEvent):
+    """A released story whose review its readers read again left a question for a person: a draft again, until a
+    person releases it anew — the release was given on a text its questions no longer settle."""
+
+    story: StoryId
+    why: Detail
     at: Moment
 
 
@@ -484,6 +502,15 @@ class Story(AggregateRoot[StoryId]):
         self._marked = True
         self._delivery = None
         self.register_event(StoryReopened(self._id, correction.record, at))
+
+    def back_to_draft(self, why: Detail, at: Moment) -> None:
+        """A released story whose readers, reading it again, left a question open: a draft again — the question is a
+        person's, and so is the release after it. Only an approved story goes back; any other raises."""
+        if self._status is not StoryStatus.APPROVED:
+            raise NotApproved(self._id, self._status)
+        self._status = StoryStatus.DRAFT
+        self._marked = True
+        self.register_event(StoryBackToDraft(self._id, why, at))
 
     def adopt_for_proof(self, gate_pass: GatePass, at: Moment) -> Delivery:
         """A claimed delivery handed to the adopt path: adopted, without its delivered lines — the claim they made is

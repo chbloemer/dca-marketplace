@@ -102,7 +102,8 @@ class Mark(enum.Enum):
     - PUBLISHED        this factory published the story as its branch;
     - CHANGED_SINCE_PLAN  the story is not what its plan was made of;
     - PLAN_REFUSED     the plan gate refused the story;
-    - REPAIRED         the story or its epic changed since that refusal;
+    - REPAIRED         the story, its epic or its review changed since that refusal;
+    - REREAD_ASKED     the refusal was a stale review alone, and the runner asked the readers to read it again;
     - INTEGRATE_REFUSED  the integrate gate refused the story, and no build wrote since;
     - CHECKOUT_CHANGED the story or the main checkout changed since the main checkout refused the story's commit;
     - WORKTREE         the story has its worktree;
@@ -114,6 +115,7 @@ class Mark(enum.Enum):
     CHANGED_SINCE_PLAN = "changed-since-plan"
     PLAN_REFUSED = "plan-refused"
     REPAIRED = "repaired"
+    REREAD_ASKED = "reread-asked"
     INTEGRATE_REFUSED = "integrate-refused"
     CHECKOUT_CHANGED = "checkout-changed"
     WORKTREE = "worktree"

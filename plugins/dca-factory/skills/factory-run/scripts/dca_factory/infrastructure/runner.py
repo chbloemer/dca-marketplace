@@ -23,6 +23,9 @@ from ..delivery.application.delivery.integrate_story import IntegrateStoryComman
 from ..delivery.application.delivery.resolve_conflicts import ResolveConflictsCommand, ResolveConflictsUseCase
 from ..delivery.application.delivery.run_story import RunStoryCommand, RunStoryUseCase
 from ..delivery.application.requests.request_queue import RequestQueue
+from ..delivery.application.backlog.ask_reread import AskRereadCommand
+from ..delivery.application.shared.reread_journal import RereadAsked
+from ..delivery.domain.model.story_words import Detail
 from ..delivery.application.requests.work_request import WorkRequestCommand, WorkRequestUseCase
 from ..delivery.application.delivery.show_brief import ShowBriefQuery, ShowEveryStageUseCase, ShowProcessBriefUseCase
 from ..delivery.domain.model.workflow_rule import ProcessName
@@ -75,6 +78,10 @@ class RunnerCases:
 
     def queue(self, run: Run) -> RequestQueue:
         return requests.request_queue(run.home, run.worker, run.profile)
+
+    def ask_reread(self, run: Run, story: str, digest: str) -> RereadAsked:
+        # in the main checkout (`Run.as_home`): its request queue, its story journals
+        return requests.ask_reread(os.getcwd(), place("runs")).execute(AskRereadCommand(StoryId(story), Detail(digest)))
 
     def work_request(self, run: Run, request_id: str, tool: str) -> RequestWorked:
         return self._work_request(run).execute(WorkRequestCommand(request_id, tool, run.worker))

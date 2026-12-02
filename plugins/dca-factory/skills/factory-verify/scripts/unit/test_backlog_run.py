@@ -166,7 +166,7 @@ class Worker:
     def run(self, story, start):
         self.ran.append((story, start))
         code = self.exits.get(story, 0)
-        if code in (0, 3) and story in self.schedule.stories:
+        if code in (0, 3, 8) and story in self.schedule.stories:
             self.schedule.stories.remove(story)
         return code
 
@@ -205,6 +205,15 @@ class OneAtATime(unittest.TestCase):
         self.assertEqual(use_case.execute(RunBacklogCommand(1)), 1)
         self.assertEqual(worker.ran, [("A-1", "plan")])
         self.assertIn("story A-1 stopped (exit 1) — the backlog run ends here", lines.text())
+
+    def test_a_story_whose_readers_read_its_review_again_is_a_wait_and_the_run_goes_on(self):
+        # exit 8: its stale review is a request the factory works before the story runs again (WP-243 #50)
+        schedule = Schedule("A-1", "B-1")
+        worker = Worker(schedule, exits={"A-1": 8})
+        use_case, lines = backlog(schedule, worker)
+        self.assertEqual(use_case.execute(RunBacklogCommand(1)), 0)
+        self.assertEqual(worker.ran, [("A-1", "plan"), ("B-1", "plan")])
+        self.assertNotIn("stopped", lines.text())
 
     def test_keep_going_skips_a_stopped_story_and_answers_with_its_exit_at_the_end(self):
         schedule = Schedule("A-1", "B-1")

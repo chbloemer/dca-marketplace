@@ -21,6 +21,11 @@ from ..shared.run_stop import DOWN_EXIT
 from ..delivery.pipeline_rules import decides
 
 
+#: A story's exits that are a wait, not a stop: for a person's decision (3), or for its readers, a request the factory
+#: works before the story runs again (8) — the run goes on, the schedule skips the story until what it waits for changed.
+WAITS = (3, 8)
+
+
 @dataclasses.dataclass(frozen=True)
 class RunBacklogCommand:
     slots: int                  #: how many stories run at once
@@ -90,7 +95,7 @@ class RunBacklogUseCase(RunBacklogInputPort):
                     self._lines.out(f"══ story {story} from {asked.start}  (request {asked.request['id']})")
                     code = self._worker.run(story, asked.start)
                     self._queue.run_ended(asked.request, code)
-                    if code in (0, 3) or self._skip(command, story, code):
+                    if code == 0 or code in WAITS or self._skip(command, story, code):
                         last = None
                         continue
                     self._lines.err(f"factory: story {story} stopped (exit {code}) — the backlog run ends here.")
@@ -123,7 +128,7 @@ class RunBacklogUseCase(RunBacklogInputPort):
                     self._skipped.pop(story, None)          # it ran again on its change and went on
                     last = following
                     continue
-                if code == 3 or self._skip(command, story, code):     # 3: waits for a decision; the schedule skips it
+                if code in WAITS or self._skip(command, story, code):     # waits: the schedule skips it
                     last = None
                     continue
                 self._lines.err(f"factory: story {story} stopped (exit {code}) — the backlog run ends here.")
@@ -181,7 +186,7 @@ class RunBacklogUseCase(RunBacklogInputPort):
                     self._skipped.pop(story, None)          # it ran again on its change and went on
                 elif code == DOWN_EXIT and stopping == "stop":
                     self._lines.out(f"factory: story {story} ended after its stage, as asked — it resumes there.")
-                elif code != 3 and not self._skip(command, story, code):
+                elif code not in WAITS and not self._skip(command, story, code):
                     self._lines.err(f"factory: story {story} stopped (exit {code}) — no further story starts; the "
                                     "running ones finish.")
                     stopping = stopping if stopping is not None else code

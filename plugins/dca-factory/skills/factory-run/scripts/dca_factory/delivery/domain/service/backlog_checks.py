@@ -127,8 +127,9 @@ class BacklogChecks(DomainService):
             return (REVIEW.fail(Said("released without a review — `/factory-backlog release` runs the fresh readers "
                                      f"first and writes `review.md` beside the story, `digest: {facts.digest.value}`")),)
         if review.standing is ReviewStanding.STALE:
-            return (REVIEW.fail(Said(f"`review.md` {review.why_stale().value} before it is released — the story's digest "
-                                     f"now is {facts.digest.value}")),)
+            return (REVIEW.fail(Said(f"`review.md` {review.why_stale().value} (`reread {story.id.value}`, which the "
+                                     f"runner asks itself before the plan) — the story's digest now is "
+                                     f"{facts.digest.value}")),)
         if review.open_rows:
             return (REVIEW.fail(Said("`review.md` leaves rows open — "
                                      + "; ".join(row.value for row in review.open_rows)

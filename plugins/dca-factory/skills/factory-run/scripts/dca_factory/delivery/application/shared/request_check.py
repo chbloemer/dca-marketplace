@@ -84,6 +84,12 @@ class RequestCheck:
             self.proposal(fields)
         if kind.name == "classify-findings" and self._unclassed is not None and not self._unclassed.count().value:
             raise RequestRefused("every findings row has its class already — nothing to classify")
+        if kind.name == "reread":
+            released = self.story(fields["story"])
+            if released.status is not StoryStatus.APPROVED:
+                raise RequestRefused(f"{fields['story']} is {released.status.value or 'without a status'} — only a "
+                                     "released story's review is read again; a draft's readers run on its release")
+            fields["story"] = released.id.value
         if kind.name == "run":
             fields["story"] = self.story(fields["story"]).id.value
             names = self._stages.names()

@@ -89,6 +89,7 @@ from ..files.run_readers import contradiction_in, needs_human_lines, open_decisi
 from ....application.requests.request_queue import RequestQueue
 from ....application.requests.work_request import RequestWorked
 from ....application.shared.requests import RequestFacts
+from ....application.shared.reread_journal import RereadAsked
 from ....application.shared.story_integration import Lost
 from ....application.delivery.pipeline_rules import decides
 from ....application.shared.pipeline_workflow import workflow
@@ -133,6 +134,9 @@ class RunCases(typing.Protocol):
 
     def queue(self, run: Run) -> RequestQueue:
         """The requests as the run works them (`RequestQueue`)."""
+
+    def ask_reread(self, run: Run, story: str, digest: str) -> RereadAsked:
+        """The fresh readers asked to read a released story again (`AskRereadUseCase`): how its re-read stands."""
 
     def work_request(self, run: Run, request_id: str, tool: str) -> RequestWorked:
         """One request worked (`WorkRequestUseCase`): what it said and its exit."""

@@ -8,6 +8,8 @@ person is there. Every question it raises is asked now; a run asks no one.
 - After a story is drafted, before step 6 (the question pass).
 - On `release <story>` where no `review.md` stands on the story's current digest, or `backlog --check` calls it
   stale because it cites a `<file>:<line>` whose word has moved to another line — run it first, anchors only.
+- On `reread <story>` — a released story whose review is stale, which the runner asks for itself when the plan gate
+  refuses the story for that alone — and on `release` of such a released story: *Read again* below.
 - Again after the question pass or a correction changed the story: a new digest is read again, an unchanged one never.
   At most two rounds; what the second round still finds open is asked in that pass.
 
@@ -138,6 +140,16 @@ not `corrected` or `answered`. Releasing: commit story and record together, then
 `factory.sh backlog release <story>` — it stamps `approved_contract:` with `status: approved` and refuses a story whose
 review is missing, stale or leaves a row open. A review whose readers did not run passes; say so to the person
 before they release.
+
+## Read again
+
+A released story's review goes stale when the story changes after it (an answered decision moved a scenario out) or
+when a source it cites by a line has grown around the cited word. The person's release stands; only the review is
+redone, never by hand: the three readers read the story as it stands, the record is written again on its digest, every
+row cited by anchor. No question pass and no release verb — the story is `approved` and stays so where the readers
+leave nothing open, and the plan gate then lets it on. What they leave open is a question: in a session ask it now and
+write the answer in; run for a request, each open row becomes a decision record beside the story (`stage: backlog`,
+`request: <id>`), and the factory puts the story back to draft — the person answers, and releases it again.
 
 ## Headless
 

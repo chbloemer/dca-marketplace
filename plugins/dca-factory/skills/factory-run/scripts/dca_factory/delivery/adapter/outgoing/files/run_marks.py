@@ -14,6 +14,7 @@ from .....sharedkernel.adapter.outgoing.platform.files import read_raw, write_ut
 from .....sharedkernel.adapter.outgoing.platform.processes import alive
 from ..pipeline.stage_rows import stage_windows, stage_files
 from .story_layout import EPIC_FILE, epic_folder
+from .review_files import REVIEW_FILE
 from ....domain.model.story_state import Judged, AcceptanceVerdict
 from .....sharedkernel.adapter.outgoing.profile.profile_files import journal_in, evidence_dir
 from .decision_record_files import acceptance_records, latest_verdict
@@ -243,9 +244,11 @@ def hand_overs_now(folder: str, present: typing.AbstractSet[StageName],
 
 
 def backlog_digest(story_path: typing.Optional[str]) -> str:
-    """The story and its epic as the plan gate read them: a refusal holds until one of the two changes."""
+    """The story, its epic and its review record as the plan gate read them: a refusal holds until one of the three
+    changes — a review the readers read again is a new input as much as a corrected story."""
     digest = hashlib.sha256()
-    for path in (story_path, story_path and os.path.join(epic_folder(story_path), EPIC_FILE)):
+    for path in (story_path, story_path and os.path.join(epic_folder(story_path), EPIC_FILE),
+                 story_path and os.path.join(os.path.dirname(story_path), REVIEW_FILE)):
         if path and os.path.isfile(path):
             digest.update(read_raw(path))
     return digest.hexdigest()

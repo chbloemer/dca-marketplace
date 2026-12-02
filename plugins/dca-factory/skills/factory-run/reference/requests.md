@@ -87,6 +87,7 @@ archived is history, not inventory
   |---|---|---|
   | `wish` | the words | `factory-backlog <words>` — kept as a draft |
   | `release` | stories, or an epic | `factory-backlog release …` |
+  | `reread` | a released story | `factory-backlog reread <story>` — the fresh readers read it again; the runner asks it itself where the plan gate refused the story for a stale review alone (`by: factory`) |
   | `stories`, `journey` | an epic | `factory-backlog stories|journey <epic>` |
   | `describe` | the words | the description skill (`dca-describe <change>`) |
   | `discover` | the words | `factory-discover <words>` |
@@ -162,6 +163,9 @@ The prompt says so: *request `<id>` of the factory, written by `<person>` … yo
 
 - A story written or released here is read by the fresh readers all the same (`factory-backlog/reference/review.md`):
   what a source decides is corrected, every open row becomes a decision record beside the story before any release.
+  A `reread` — or a `release` of a story released already — runs the readers alone: the story stays released where
+  they leave nothing open; a question they leave is a record beside it, and the factory puts the story back to draft
+  when the request waits on it (`StoryBackToDraft`): the answer and the release after it are a person's.
   For a wish the records carry `request: <id>` and the review's rows their `round`, `reader` and `record`: the wish's
   own view (`factory.sh requests --wish <id> --format json`, `/api/view/wish?id=<id>`) reads them into one thread, and
   its records stand there (`place: wish`), not under Decide.

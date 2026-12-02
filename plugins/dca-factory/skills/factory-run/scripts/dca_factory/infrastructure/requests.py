@@ -11,10 +11,13 @@ from ..delivery.adapter.outgoing.files.journal_events import FileTransactions, J
 from ..delivery.adapter.outgoing.files.handed_files import HandedFileFolder
 from ..delivery.adapter.outgoing.files.request_files import PlacedRequests, RequestFiles, stamp_utc
 from ..delivery.adapter.outgoing.files.scheduled_starts import ScheduledStarts
+from ..delivery.adapter.outgoing.files.story_files import StoryFiles
 from ..delivery.adapter.outgoing.git.backlog_changes import BacklogChangeFiles
 from ..delivery.adapter.outgoing.files.finding_class_files import FindingClassFiles
 from ..delivery.adapter.outgoing.process.console_lines import ConsoleLines
 from ..delivery.application.requests.check_request import CheckRequestCommand
+from ..delivery.application.backlog.ask_reread import AskRereadUseCase
+from ..delivery.adapter.outgoing.files.reread_journal_files import RereadJournalFiles
 from ..delivery.application.requests.request_queue import RequestQueue
 from ..delivery.application.requests.settle_request import SettleRequestUseCase
 from ..delivery.application.requests.work_request import WorkRequestUseCase
@@ -53,12 +56,18 @@ def request_queue(home: str, worker: str, placed: typing.Callable[[], typing.Any
                         now=stamp_utc)
 
 
+def ask_reread(home: str, runs: str) -> AskRereadUseCase:
+    return AskRereadUseCase(RequestFiles(home), RereadJournalFiles(runs), wiring.request_events(), FileTransactions(),
+                            stamp_utc)
+
+
 def work_request(home: str, runs: str, profile: typing.Callable[[], typing.Any],
                  lock: typing.Callable[[], typing.ContextManager[None]], skill: RequestSkill) -> WorkRequestUseCase:
     store, changes, settlement = RequestFiles(home), BacklogChangeFiles(home, runs, profile, lock), HeldRequests(home, runs)
     return WorkRequestUseCase(store, RequestRecordFiles(home), changes, skill, settlement, stamp_utc, HandedFileFolder(),
                               answers=DecisionRecordFiles(home), events=JournalEventPublisher(runs),
-                              transactions=FileTransactions(), requests=store, fill=FindingClassFiles(home))
+                              transactions=FileTransactions(), requests=store, fill=FindingClassFiles(home),
+                              stories=StoryFiles(home))
 
 
 def settle_request(home: str, runs: str, profile: typing.Callable[[], typing.Any],

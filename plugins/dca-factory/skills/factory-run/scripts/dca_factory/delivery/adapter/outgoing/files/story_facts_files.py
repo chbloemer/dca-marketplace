@@ -24,6 +24,7 @@ from .story_files import story_of
 from ..git.worktrees import has_worktree
 from .decision_record_files import acceptance_state, record_of, records_of
 from .journal_files import journal_events
+from .reread_journal_files import REREAD_KIND
 from .run_marks import (
     backlog_digest, checkout_digest, current_stage_files, gate_passed_since, OWNED_CHANGED, pass_marks, STORY_DIGEST, judged_of)
 from .story_layout import story_digest
@@ -99,10 +100,14 @@ class StoryFactsFiles(StoryFacts):
             marks.add(Mark.CHANGED_SINCE_PLAN)
         if self.present(".gate-plan.txt"):
             marks.add(Mark.PLAN_REFUSED)
-            refused = next((e["fields"].get("backlog") for e in reversed(journal_events(self.runs, self.story_id))
-                            if e["kind"] == "gate" and e["name"] == stage_of(Role.PLANS) and e["fields"].get("exit") != "0"), None)
+            events = journal_events(self.runs, self.story_id)
+            last = next((n for n in range(len(events) - 1, -1, -1) if events[n]["kind"] == "gate"
+                         and events[n]["name"] == stage_of(Role.PLANS) and events[n]["fields"].get("exit") != "0"), None)
+            refused = events[last]["fields"].get("backlog") if last is not None else None
             if refused and refused != backlog_digest(self.story_path):
                 marks.add(Mark.REPAIRED)
+            if last is not None and any(e["kind"] == REREAD_KIND for e in events[last + 1:]):
+                marks.add(Mark.REREAD_ASKED)
         if self.present(".gate-integrate.txt") \
                 and not passes.get(f"wrote:{stage_files()['build']}", 0) > passes.get("fail:integrate", 0):
             marks.add(Mark.INTEGRATE_REFUSED)

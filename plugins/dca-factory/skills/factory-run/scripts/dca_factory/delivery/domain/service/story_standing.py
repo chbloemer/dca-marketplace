@@ -95,7 +95,9 @@ class StoryStanding(DomainService):
             # Repaired since: the story or its epic is not what the plan gate refused, so the plan gate asks again.
             if Mark.REPAIRED not in run.marks:
                 return Standing(StateName.STOPPED, None, Detail(
-                    "the plan gate refused the story — the backlog needs a fix"))
+                    "the plan gate refused the story's review as stale — the fresh readers read it again (a `reread` "
+                    "request the factory works), then it is planned" if Mark.REREAD_ASKED in run.marks
+                    else "the plan gate refused the story — the backlog needs a fix"))
             return Standing(StateName.IN_PROGRESS, self._workflow.role(Role.PLANS), Detail(
                 "the story changed after the plan gate refused it — planned again"))
         judge = texts.get(self._workflow.role(Role.JUDGES))

@@ -13,6 +13,7 @@ EXITS: typing.Dict[RunOutcome, int] = {
     RunOutcome.FAILED: 1,
     RunOutcome.NOT_SET_UP: 2,
     RunOutcome.WAITS_FOR_PERSON: 3,
+    RunOutcome.WAITS_FOR_READERS: 8,
     RunOutcome.AT_LIMIT: 4,
     RunOutcome.CHECKOUT_TAKEN: 5,
     RunOutcome.CHANGED_UNDER_IT: 7,

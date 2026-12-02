@@ -15,6 +15,8 @@ class RunOutcome(enum.Enum):
     NOT_SET_UP = "not set up"
     #: it stopped for a decision or an acceptance a person gives
     WAITS_FOR_PERSON = "waits for a person"
+    #: it stopped for the fresh readers: its review is read again, a request the factory works before it runs again
+    WAITS_FOR_READERS = "waits for its readers"
     #: a limit of the run was reached — a number of stages, a story's budget
     AT_LIMIT = "at a limit"
     #: another worker holds the checkout

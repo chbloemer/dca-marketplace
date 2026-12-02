@@ -14,6 +14,8 @@ from ...domain.model.refusal_history import Repetition
 from ...domain.model.route import Around, Move
 from ...domain.model.judge_rows import weighed
 from ...domain.model.story_state import Judged, Rounds
+from ...domain.service.backlog_checks import REVIEW
+from ..shared.reread_journal import Reread
 from ..shared.run_lines import RunLines
 from ..shared.run_outcome import GateOutcome, RunOutcome
 from ..shared.stage_steps import StageSteps
@@ -112,6 +114,9 @@ class RunStoryUseCase(RunStoryInputPort):
             if Around.GATE_BEFORE in step.around:
                 self._lines.out(f"── gate {stage}")
                 if self._steps.gate_before(stage, story) is not GateOutcome.PASSED:
+                    reread = self._reread(story, step.stage)
+                    if reread is not None:
+                        return reread
                     self._lines.err(f"factory: gate '{stage}' refused the story. Fix it before the stage runs.")
                     self._name_refusal(story, step.stage)
                     return RunOutcome.FAILED
@@ -465,6 +470,33 @@ class RunStoryUseCase(RunStoryInputPort):
                                                   f"the gate's report and the round record, not the earlier attempt.")
         return self._went(story, stage, went, f"factory: {what} ({went.rule.value}) — round {rounds.value} runs stage '{{stage}}' "
                                 "again with the gate's report.")
+
+    @decides("RUN-REREAD-1")
+    def _reread(self, story: str, stage: StageName) -> typing.Optional[RunOutcome]:
+        """A released story refused before its stage for one reason alone — its review was made on an earlier text, of
+        the story or of a source it cites — is read again by the fresh readers, never mended by hand: a request the
+        factory works before the story runs again. Once per text: where the readers read this text already and the
+        review is still stale, the run stops for a person. None for any other refusal — it is the backlog's to fix."""
+        failed = self._journal.report(story, stage.value).refused_checks()
+        if set(failed) != {REVIEW}:
+            return None
+        digest = self._journal.stale_review(story)
+        if digest is None:
+            return None
+        asked = self._steps.reread(story, digest)
+        if asked.state is Reread.READ:
+            self._lines.err(f"factory: gate '{stage.value}' refused the story's review as stale again — the readers "
+                            f"read this text already (request {asked.request}) and their review still is not on it. "
+                            f"needs-human: `factory.sh requests` says how that request ended.")
+            self._name_refusal(story, stage)
+            return RunOutcome.FAILED
+        self._lines.out(f"factory: gate '{stage.value}' refused the story's review as stale — the fresh readers read "
+                        f"it again: request {asked.request} (`reread {story}`), "
+                        + ("queued now" if asked.state is Reread.ASKED else "queued already")
+                        + "; the factory works it before the story runs again. The story stays released unless they "
+                          "leave a question for a person.")
+        self._name_refusal(story, stage)
+        return RunOutcome.WAITS_FOR_READERS
 
     def _name_refusal(self, story: str, stage: StageName) -> None:
         """A run that stops on a gate's refusal names why where it stops: each line of the checks that failed, as the

@@ -17,8 +17,11 @@ from ..shared.request_records import RequestRecords
 from ..shared.request_settlement import RequestSettlement
 from ..shared.handed_file_store import HandedFileStore
 from ..shared.request_skill import HandedFileRead, RequestSkill
-from ..shared.requests import (Kind, KIND, paths, RequestFacts, RequestKeeping, RequestRefused, RequestRepository,
-                               RequestStore, named_files, written_keys)
+from ..shared.requests import (Kind, KIND, paths, RELEASING_KINDS, RequestFacts, RequestKeeping, RequestRefused,
+                               RequestRepository, RequestStore, named_files, written_keys)
+from ..shared.story_repository import StoryNotFound, StoryRepository
+from ...domain.model.story import Story, StoryStatus
+from ...domain.model.story_words import Detail
 from ...domain.model.claim import Worker
 from ...domain.model.project_path import ProjectPath
 from ...domain.model.request import Request, RequestId, Why
@@ -60,8 +63,9 @@ class WorkRequestUseCase(WorkRequestInputPort):
                  settlement: RequestSettlement, now: typing.Callable[[], str], files: HandedFileStore, *,
                  answers: DecisionRecordRepository, events: DomainEventPublisher,
                  transactions: TransactionBoundary, requests: RequestRepository,
-                 fill: typing.Optional[ClassFill] = None) -> None:
+                 fill: typing.Optional[ClassFill] = None, stories: typing.Optional[StoryRepository] = None) -> None:
         self._fill = fill
+        self._stories = stories
         self._answers = answers
         self._events = events
         self._transactions = transactions
@@ -156,6 +160,8 @@ class WorkRequestUseCase(WorkRequestInputPort):
                                              f"(`factory.sh requests`).")])
         asked = [(where, rid) for where, rid, state in self._records.asked(request["id"]) if DecisionState(state).waits]
         if asked:
+            if kind.name in RELEASING_KINDS:
+                self._back_to_draft(request, [rid for _where, rid in asked])
             commit, refusal = self._writes.commit(request, before, said)
             life.wait(ProjectPath(asked[0][0]), paths(self._writes.wrote(request, before)) if refusal else (),
                       self._at())
@@ -197,6 +203,29 @@ class WorkRequestUseCase(WorkRequestInputPort):
                             + (f" — committed {commit}" if commit else " — nothing to commit")))
         return RequestWorked(0, said, commit)
 
+
+    def _back_to_draft(self, request: RequestFacts, asked: typing.Sequence[str]) -> None:
+        """A release or a re-read whose skill left a question for a person: each released story a question stands
+        beside is a draft again — the question is the person's, and the release after it. A draft stays one."""
+        if self._stories is None:
+            return
+        held = {record.story for record in (self._answers.get(RecordId(rid)) for rid in asked)
+                if record.story is not None}
+        for story_id in sorted(held, key=lambda s: s.value):
+            try:
+                story = self._stories.get(story_id)
+            except StoryNotFound:
+                continue
+            if story.status is not StoryStatus.APPROVED:
+                continue
+            story.back_to_draft(Detail(f"request {request['id']} left a question for a person"), self._at())
+
+            def save(story: Story = story) -> None:
+                assert self._stories is not None
+                self._stories.save(story)
+                self._events.publish_and_clear_events(story)
+
+            self._transactions.in_transaction(save)
 
     def _commit_worked(self, request: RequestFacts, life: Request, kind: Kind) -> RequestWorked:
         """A request whose skill did its part and whose commit was refused, queued again: what it wrote is committed —

@@ -29,6 +29,12 @@ class StoryRunJournal(Store, typing.Protocol):
         an earlier version."""
         ...
 
+    def stale_review(self, story: str) -> typing.Optional[str]:
+        """The digest the story's review must name where the story was released under the review's contract and its
+        `review.md` was made on an earlier text — of the story, or of a source it cites by a line its word has moved
+        from; None otherwise."""
+        ...
+
     def report(self, story: str, stage: str) -> GateReport:
         """The gate's last refusal of the stage."""
         ...

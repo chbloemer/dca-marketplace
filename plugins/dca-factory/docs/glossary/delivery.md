@@ -104,6 +104,9 @@ a status past them.
 - split off (`split_off`) — the plan found some scenarios holding: they move into an adopted story `<id>-holds`,
   which it returns (`ScenariosSplitOff`, and `StoryAdoptedOnPlan` for the new one);
 - take an answer (`take_answer`) — an answer a stage applied becomes an answered line, once per record (`AnswerTaken`);
+- back to draft (`back_to_draft`) — a released story whose readers, reading it again (a `reread`), left a question for
+  a person: a draft until a person answers and releases it anew; any other status is refused (`NotApproved`)
+  (`StoryBackToDraft`);
 - reopen (`reopen`) — a delivered story taken back for the correction it cites (`CitedCorrection`) (`StoryReopened`);
 - take back a publication (`take_back_publication`) — a delivery published on its branch, taken back: what it was
   published over again (`PublicationTakenBack`);
