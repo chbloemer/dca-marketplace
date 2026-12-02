@@ -52,7 +52,8 @@ class Tool(typing.NamedTuple):
                               #: secret (a story whose text came from outside), or the tool could not start
     session_key: str = ""     #: the field of its stream that names the session (`stream_session`)
     reports_session: bool = False  #: a process that continued a session reports usage for the whole session — read
-                              #: in a journal of a runner that resumed tidy (`stage_usage_lines`); none does now
+                              #: by `update` where it corrects the journal of a runner that resumed tidy
+                              #: (`resumed_usage`); no runner resumes a session now
 
 
 def codex_profile() -> typing.Tuple[str, ...]:

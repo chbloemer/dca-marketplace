@@ -23,7 +23,7 @@ from ....domain.model.story import StoryId
 from ....domain.model.story_state import Detail, Standing, StateName
 from .story_files import story_of
 from ..git.repository import git
-from ..git.worktrees import has_worktree, uncommitted_story
+from ..git.worktrees import has_worktree, uncommitted_stories
 from .epic_files import epic_graph, graph_of
 from .owned_files import run_owned
 from .run_marks import backlog_digest, holder_alive, running_stages, stale_after, story_title
@@ -105,9 +105,13 @@ class MainLineGit(MainLine):
         self.cwd, self.home, self.runs = cwd, home, runs
         self.paths = {StoryId(s.key): s.path for s in stories}
         self.fronts = [s.front for s in stories]
+        self._uncommitted: typing.Optional[typing.Dict[str, str]] = None
 
     def uncommitted(self, story: StoryId) -> typing.Optional[Detail]:
-        why = uncommitted_story(self.home, self.paths[story])
+        # git is asked once for every story of the backlog, on the first question — never once per story
+        if self._uncommitted is None:
+            self._uncommitted = uncommitted_stories(self.home, list(self.paths.values()))
+        why = self._uncommitted[self.paths[story]]
         return Detail(why) if why else None
 
     def stray(self) -> typing.Tuple[Detail, ...]:

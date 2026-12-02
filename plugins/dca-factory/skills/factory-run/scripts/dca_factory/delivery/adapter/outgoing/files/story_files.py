@@ -8,9 +8,9 @@ import re
 import typing
 
 from .plan_adoption_files import split_off
-from .story_layout import STORY_FILE
+from .story_layout import STORY_FILE, StoryIndex
 from .story_layout import (
-    deliverer_of, named_kind, delivered_by, delivered_on, epic_folder, find_story, story_files, story_folder, story_id_of, story_ids)
+    deliverer_of, named_kind, delivered_by, delivered_on, epic_folder, find_story, story_files, story_id_of, story_ids)
 from .....sharedkernel.adapter.outgoing.profile.profile_files import place, release_required, shown
 from ....domain.model.story_words import Place
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError, MarkdownError, read_front_matter, read_text
@@ -61,14 +61,13 @@ def cut_scenarios(path: str, keys: typing.Collection[str]) -> None:
     write_utf8(path, "\n".join(rest), newline=kept.newline)
 
 
-def names_story(word: str) -> bool:
-    """Whether one word is the id of a story under the epics, as the profile places them."""
+def names_story(word: str, index: typing.Optional[StoryIndex] = None) -> bool:
+    """Whether one word is the id of a story under the epics, as the profile places them — through <index> where the
+    caller asks of many words."""
     if not ID_WORD.match(word):
         return False
-    wanted = word.lower()
     with contextlib.suppress(MarkdownError, OSError):
-        return any(os.path.basename(story_folder(path)).lower() == wanted or story_id_of(path).lower() == wanted
-                   for path in story_files(place("epics")))
+        return bool((index or StoryIndex(place("epics"))).matches(word))
     return False
 
 

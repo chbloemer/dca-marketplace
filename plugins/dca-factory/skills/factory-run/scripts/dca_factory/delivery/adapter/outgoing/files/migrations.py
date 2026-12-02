@@ -1,7 +1,8 @@
 """The layout migrations an update runs, one idempotent move each: a file or folder moved through the repository, the
 evidence out of the run folders, the delivered state of a story, the journals read into records, the delivered
 stories merged into the living spec once, the glossaries out of the code and out of the designed domain, the method's
-configuration into one file, and `migrate_layout` that runs them all in order and prints every move."""
+configuration into one file, the usage of a resumed stage corrected in its journal, and `migrate_layout` that runs them
+all in order and prints every move."""
 
 from __future__ import annotations
 
@@ -40,6 +41,7 @@ from .run_marks import gate_passed_on_record, STORY_DIGEST, write_mark
 from .story_layout import (
     journeys_hold, DECISIONS_DIR, delivered_by, delivered_on, find_story, flat_stories, is_delivered, legacy_story_digest, story_digest, STORY_FILE, story_files, story_id_of)
 from .story_record import record_story
+from .resumed_usage import migrate_resumed_usage
 from .story_runs import PASS_MARKS
 from .test_files import read_mapping
 
@@ -732,6 +734,7 @@ def migrate_layout(cwd: str) -> int:
     migrate_designed_glossaries(cwd, say)
     migrate_spec(cwd, epics, runs, say)
     migrate_record(runs, say)
+    migrate_resumed_usage(runs, say)
     attributes = ".gitattributes"
     if os.path.isfile(attributes):
         text = read_text(attributes)

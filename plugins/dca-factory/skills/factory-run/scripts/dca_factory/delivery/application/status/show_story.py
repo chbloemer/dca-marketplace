@@ -131,7 +131,7 @@ class ShowStoryUseCase(ShowStoryInputPort):
                     **story_situation(row, data, overview, text["sections"], now),
                     context=str(front.get("context", "")).strip(), criteria=text["criteria"],
                     accepted_by=accepted_by, passes=passes, stages=stages, decisions=decisions, models=models,
-                    not_applied=not_applied, signals=with_story_rework(facts.story_signals(story_id, records, body), row),
+                    not_applied=not_applied, signals=with_story_rework(facts.story_signals(story_id, data.get("path"), records, body), row),
                     priced=told["priced"] > 0, waiting=[w for w in overview["waiting"] if w["story"] == story_id],
                     next=overview["next"], actions=actions)
 

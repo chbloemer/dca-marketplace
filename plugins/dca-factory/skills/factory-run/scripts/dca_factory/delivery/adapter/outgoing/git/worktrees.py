@@ -31,13 +31,33 @@ def uncommitted_story(home: str, path: str, ref: str = "HEAD", changed: bool = T
     tree: a story only the checkout holds is missing there, and the tests that read the backlog go red on the main
     line (#162). Outside a repository, before its first commit, or for a file outside the checkout, nothing is
     compared."""
-    if git(home, "rev-parse", "--verify", "--quiet", ref)[0] != 0:
-        return ""
-    rel = relative(os.path.abspath(path), os.path.abspath(home))
-    if rel.startswith("../"):
-        return ""
-    if git(home, "cat-file", "-e", f"{ref}:{rel}")[0] != 0:
-        return f"{rel} is not committed"
-    if changed and git(home, "diff", "--quiet", ref, "--", rel)[0] != 0:
-        return f"{rel} changed since its last commit"
-    return ""
+    return uncommitted_stories(home, [path], ref, changed)[path]
+
+
+def uncommitted_stories(home: str, paths: typing.Sequence[str], ref: str = "HEAD",
+                        changed: bool = True) -> typing.Dict[str, str]:
+    """{path: why} — `uncommitted_story` for every one of <paths>, git asked once for all of them: which of them
+    `ref`'s tree holds, and which changed since."""
+    found = {path: "" for path in paths}
+    if not paths or git(home, "rev-parse", "--verify", "--quiet", ref)[0] != 0:
+        return found
+    rels = {path: relative(os.path.abspath(path), os.path.abspath(home)) for path in paths}
+    inside = sorted({rel for rel in rels.values() if not rel.startswith("../")})
+    if not inside:
+        return found
+    held = _names(git(home, "--literal-pathspecs", "ls-tree", "-r", "-z", "--full-name", "--name-only", ref, "--", *inside))
+    moved = _names(git(home, "--literal-pathspecs", "diff", "--name-only", "-z", ref, "--", *inside)) if changed else set()
+    for path, rel in rels.items():
+        if rel.startswith("../"):
+            continue
+        if rel not in held:
+            found[path] = f"{rel} is not committed"
+        elif rel in moved:
+            found[path] = f"{rel} changed since its last commit"
+    return found
+
+
+def _names(answer: typing.Tuple[int, str]) -> typing.Set[str]:
+    """The paths of a `-z` listing git gave, none where it failed."""
+    code, out = answer
+    return {name for name in out.split("\0") if name} if code == 0 else set()

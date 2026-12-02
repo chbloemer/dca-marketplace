@@ -15,8 +15,8 @@ from ..pipeline.stage_rows import all_stages, stage_course, stage_windows, stage
 from .change_sets import read_view
 from .findings_files import classed_rows, finding_records, findings_path, FINDINGS_FILE
 from .skill_rules import skill_rules
-from .story_layout import delivered_on, find_story, story_kind
-from .....sharedkernel.adapter.outgoing.profile.profile_files import journal_in, evidence_dir, place, read_profile, resolve_profile, shown
+from .story_layout import delivered_on, find_story, story_kind, StoryIndex
+from .....sharedkernel.adapter.outgoing.profile.profile_files import journal_in, evidence_dir, read_profile, resolve_profile, shown
 from .decision_record_files import decision_files, records_of
 from ....application.shared.decision_record_repository import DecisionFile
 from ....application.profile.profile_rules import perspectives_of
@@ -27,7 +27,7 @@ from .....sharedkernel.adapter.outgoing.platform.files import open_raw, read_utf
 from ..claims.remote_claims import cached_claims
 from ..claims.checkout_claim import claim_path, listener_line, read_claim
 from ..git.checkout import Checkouts
-from .usage_files import resolve_window, stage_usage_lines
+from .usage_files import current_usage_lines, resolve_window
 from .run_marks import running_stages, story_title
 from .journal_files import flaky_tests
 from ....application.status.texts import parse_time
@@ -142,7 +142,7 @@ def journal_timeline(runs: str, story_id: str) -> typing.List[typing.Tuple[datet
     events: typing.List[typing.Tuple[datetime.datetime, str, str, Facts]] = []
     # A union merge can hold one window twice — read on one branch, still pending on the other: the read
     # one first, so the pending one is the duplicate that is skipped.
-    for line in sorted(stage_usage_lines(evidence_dir(runs, story_id), read_text(journal).splitlines()),
+    for line in sorted(current_usage_lines(read_text(journal).splitlines()),
                        key=lambda l: ("log=" in l or "session=" in l)):
         parts = line.split("\t")
         moment = parse_time(parts[0]) if len(parts) >= 3 else None
@@ -302,6 +302,13 @@ class StatusFactFiles(StatusFacts):
                  checkouts: Checkouts) -> None:
         self._cwd, self._epics, self._runs, self._schedule = cwd, epics, runs, schedule
         self._checkouts = checkouts
+        self._index: typing.Optional[StoryIndex] = None
+
+    def index(self) -> StoryIndex:
+        """The stories by id, listed once for this status — every lookup it makes goes through it."""
+        if self._index is None:
+            self._index = StoryIndex(self._epics)
+        return self._index
 
     def now(self) -> datetime.datetime:
         return datetime.datetime.now(datetime.timezone.utc)
@@ -330,8 +337,8 @@ class StatusFactFiles(StatusFacts):
     def flaky_tests(self, story_id: str) -> typing.List[str]:
         return list(flaky_tests(self._runs, story_id))
 
-    def story_signals(self, story_id: str, records: Records, body: str) -> Facts:
-        return story_signals(self._runs, story_id, records, body)
+    def story_signals(self, story_id: str, path: typing.Optional[str], records: Records, body: str) -> Facts:
+        return story_signals(self._runs, story_id, path, records, body)
 
     def running_stages(self) -> typing.List[typing.Tuple[str, str, str]]:
         return [(mark.story, mark.stage, mark.since) for mark in running_stages(self._runs)]
@@ -393,16 +400,16 @@ class StatusFactFiles(StatusFacts):
         return perspectives_of(profile, set(skill_rules(self._cwd)))
 
     def foreign_claims(self) -> typing.List[Facts]:
-        return foreign_claim_facts(self._epics, self._runs)
+        return foreign_claim_facts(self._epics, self._runs, self.index())
 
     def shown(self, path: str) -> str:
         return shown(path)
 
     def names_story(self, word: str) -> bool:
-        return names_story(word)
+        return names_story(word, self.index())
 
 
-def foreign_claim_facts(epics: str, runs: str) -> typing.List[Facts]:
+def foreign_claim_facts(epics: str, runs: str, index: typing.Optional[StoryIndex] = None) -> typing.List[Facts]:
     """The claims other factories hold, as the last fetch saw them (no fetch here — a session's start and the cockpit
     stay quick and offline), each with this checkout's story under its id: `here`, its `own_epic` and `own_title`."""
     found = []
@@ -411,7 +418,7 @@ def foreign_claim_facts(epics: str, runs: str) -> typing.List[Facts]:
             continue
         entry = dict(c, story=story, here=False, own_epic="", own_title="")
         try:
-            path = find_story(epics, story)
+            path = find_story(epics, story, index)
         except GateError:
             found.append(entry)
             continue
@@ -435,7 +442,8 @@ def correction_code(answer: typing.Any) -> typing.Optional[str]:
     return match.group(1).lower() if match and match.group(1).lower() in REASON_CODES else "uncoded"
 
 
-def story_signals(runs: str, story_id: str, records: typing.Sequence[typing.Any], body: str) -> Facts:
+def story_signals(runs: str, story_id: str, story_path: typing.Optional[str], records: typing.Sequence[typing.Any],
+                  body: str) -> Facts:
     """WP-148 B/C: the raw facts of one story the bench aggregates — questions the stages asked and how many a person
     answered, the story's assumptions open and answered, what the plan left open, each named rule's verdict at the
     test gate, the judge's confirmed findings by perspective and domain code, the acceptance corrections by reason
@@ -460,7 +468,7 @@ def story_signals(runs: str, story_id: str, records: typing.Sequence[typing.Any]
             domain[fields["code"]] = domain.get(fields["code"], 0) + 1
     # the classes as the story's findings.md keeps them — the judge's from delivery, a request's once (WP-223):
     # the one place every reader takes them from
-    classes = story_classes(story_id)
+    classes = story_classes(story_path) if story_path else {}
     verdicts = [e for e in events if e["kind"] == "signal" and e["name"] == "judge" and e["fields"].get("weighed")]
     outcomes: typing.Dict[str, int] = {}
     outcome_by: typing.Dict[str, typing.Dict[str, int]] = {}
@@ -497,17 +505,10 @@ def story_signals(runs: str, story_id: str, records: typing.Sequence[typing.Any]
                 outcomes=outcomes, outcome_by=outcome_by, classes=classes or None)
 
 
-def story_classes(story_id: str) -> typing.Dict[str, int]:
-    """{target/type: rows} of the story's findings.md rows with a class — none where the story has none."""
-    epics = place("epics")
-    try:
-        path = find_story(epics, story_id)
-    except (GateError, OSError):
-        return {}
-    if not path:
-        return {}
+def story_classes(story_path: str) -> typing.Dict[str, int]:
+    """{target/type: rows} of the findings.md rows with a class of the story at <story_path> — none where it has none."""
     found: typing.Dict[str, int] = {}
-    for _row, kind in classed_rows(findings_path(path)):
+    for _row, kind in classed_rows(findings_path(story_path)):
         name = f"{kind.target.value}/{kind.type.value}"
         found[name] = found.get(name, 0) + 1
     return found

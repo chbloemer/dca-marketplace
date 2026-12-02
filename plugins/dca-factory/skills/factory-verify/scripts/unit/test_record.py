@@ -106,7 +106,7 @@ class Record(unittest.TestCase):
             self.assertIsNone(story_record.record_story(p.runs, "S-1"))
             events = journals.journal_events(p.runs, "S-1")
             self.assertEqual([e["kind"] for e in events].count("record"), 1)
-            signals = status_facts.story_signals(p.runs, "S-1", [], "")
+            signals = status_facts.story_signals(p.runs, "S-1", None, [], "")
             self.assertEqual((signals["plan_open"], signals["rules"], signals["domain"]),
                              (1, {"killed": 1}, {"domain-concept": 1}))
             self.assertTrue(any(e["kind"] == "part" for e in events))
@@ -124,7 +124,7 @@ class Record(unittest.TestCase):
             journals.journal_append(p.runs, "S-1", "usage", "builder", "tool=claude", "seconds=40")
             journals.journal_append(p.runs, "S-1", "gate", "plan", "exit=0", "by=runner")
             self.assertEqual(story_record.record_story(p.runs, "S-1"), {"unknown": "plan,streams"})
-            self.assertIsNone(status_facts.story_signals(p.runs, "S-1", [], "")["plan_open"])
+            self.assertIsNone(status_facts.story_signals(p.runs, "S-1", None, [], "")["plan_open"])
 
 
 class Prune(unittest.TestCase):

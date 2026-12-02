@@ -84,7 +84,7 @@ class StatusOverview:
                                          story.get("start") or "")
             # the tests a gate of this story ran again alone and saw green: red in the whole suite, not the story's
             flaky = sorted(facts.flaky_tests(story_id))
-            signals = facts.story_signals(story_id, facts.story_records(story_id, story.get("path")),
+            signals = facts.story_signals(story_id, story.get("path"), facts.story_records(story_id, story.get("path")),
                                           story.get("body") or "")
             rows.append(dict(journal=facts.has_journal(story_id), done=done, epic=story.get("epic", ""), story=story_id,
                              flaky=flaky, signals=signals,

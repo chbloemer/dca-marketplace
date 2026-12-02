@@ -1,10 +1,12 @@
 """A usage window is the stage's, not the session's (WP-243 #43): a stage that resumed a session began where the earlier
 stages of that session ended. Its usage equals the session's usage minus the earlier stage's — read from the session
-log after the stage's start where the log is here, else as the difference; the cost always as the difference. An old
-journal line, written with the session's figures, is corrected on reading; a line the runner wrote as the stage's
-share is counted once. Such lines stand only in journals a runner wrote while it resumed the builder's session for
-tidy; every stage starts a session of its own now (WP-243 #48), and those journals are still read."""
+log after the stage's start where the log is here, else as the difference; the cost always as the difference. Such
+lines stand only in journals a runner wrote while it resumed the builder's session for tidy (0.222–0.246); every stage
+starts a session of its own now (WP-243 #48). `factory.sh update` corrects those journals once, with a line that
+corrects the one written then (`corrects=<seq>`); the readers count the journal's lines and never open a stream
+(WP-243 #52)."""
 
+import builtins
 import json
 import os
 import tempfile
@@ -12,7 +14,7 @@ import unittest
 from unittest import mock
 
 import support  # noqa: F401 — puts the package on the path
-from dca_factory.delivery.adapter.outgoing.files import status_facts, usage_files
+from dca_factory.delivery.adapter.outgoing.files import resumed_usage, status_facts, usage_files
 
 SESSION = "s-1"
 BUILDER = ("2026-11-30T20:52:08Z\tstage-start\tbuilder\ttool=claude\tseq=1\n"
@@ -42,19 +44,25 @@ class ResumedUsageWindow(unittest.TestCase):
         self.addCleanup(self.env.stop)
 
     def journal(self, text):
-        path = os.path.join(self.evidence, "journal.tsv")
+        path = os.path.join(self.evidence, "journal.running.tsv")      # a story not yet delivered
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(text)
         return path
 
-    def usage(self, text):
+    def migrated(self, text):
+        """The journal <text> after `update`'s correction: what every reader reads."""
         path = self.journal(text)
+        resumed_usage.correct_resumed_usage(path)
+        return path
+
+    def usage(self, text, migrate=True):
+        path = self.migrated(text) if migrate else self.journal(text)
         with mock.patch.object(usage_files, "journal_in", lambda folder: path), \
                 mock.patch.object(usage_files, "evidence_dir", lambda runs, story: self.evidence):
             return usage_files.journal_usage("runs", "S-1")
 
     def facts(self, text):
-        path = self.journal(text)
+        path = self.migrated(text)
         with mock.patch.object(status_facts, "journal_in", lambda folder: path), \
                 mock.patch.object(status_facts, "evidence_dir", lambda runs, story: self.evidence):
             return status_facts.story_facts(self.root, "runs", "S-1", front={})["stages"]
@@ -84,15 +92,66 @@ class ResumedUsageWindow(unittest.TestCase):
         self.assertEqual(1900, used["tidy"]["cache_read"])
         self.assertAlmostEqual(0.8, used["tidy"]["cost"])
 
+    def test_the_correction_is_appended_once_and_the_line_written_then_stays(self):
+        path = self.journal(BUILDER + TIDY_START + TIDY_SESSION)
+        self.assertEqual(1, resumed_usage.correct_resumed_usage(path))
+        self.assertEqual(0, resumed_usage.correct_resumed_usage(path))
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertTrue(text.startswith(BUILDER + TIDY_START + TIDY_SESSION))      # appended, nothing rewritten
+        added = text[len(BUILDER + TIDY_START + TIDY_SESSION):].splitlines()
+        self.assertEqual(1, len(added))
+        self.assertTrue(added[0].startswith("2026-11-30T21:06:34Z\tusage\ttidy\t"), added[0])   # at the corrected time
+        self.assertIn("\tcorrects=6\t", added[0])
+        self.assertIn(resumed_usage.STAGE_SHARE, added[0])
+
+    def test_update_corrects_every_journal_once(self):
+        from support import project
+        from dca_factory.delivery.adapter.outgoing.files import migrations
+        from dca_factory.sharedkernel.adapter.outgoing.profile import profile_files as profiles
+        with project() as p:
+            p.story("S-1", status="delivered")
+            path = os.path.join(profiles.evidence_dir(p.runs, "S-1"), "journal.running.tsv")
+            os.makedirs(os.path.dirname(path))
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(BUILDER + TIDY_START + TIDY_SESSION)
+            with mock.patch("builtins.print"):
+                migrations.migrate_layout(p.root)
+                with open(path, encoding="utf-8") as handle:
+                    once = handle.read()
+                migrations.migrate_layout(p.root)
+            with open(path, encoding="utf-8") as handle:
+                twice = handle.read()
+        self.assertEqual(1, once.count("\tcorrects=6\t"))
+        self.assertEqual(once, twice)
+
     def test_a_line_written_as_the_stage_share_is_counted_once(self):
-        written = usage_files.stage_usage_lines(self.evidence, (BUILDER + TIDY_START + TIDY_SESSION).splitlines())
-        self.assertIn(usage_files.STAGE_SHARE, written[-1])
-        again = usage_files.stage_usage_lines(self.evidence, written)
+        written = resumed_usage.stage_usage_lines(self.evidence, (BUILDER + TIDY_START + TIDY_SESSION).splitlines())
+        self.assertIn(resumed_usage.STAGE_SHARE, written[-1])
+        again = resumed_usage.stage_usage_lines(self.evidence, written)
         self.assertEqual(written, again)
 
     def test_a_tool_that_reports_the_process_alone_is_left_as_it_reported(self):
         text = (BUILDER + TIDY_START + TIDY_SESSION).replace("tool=claude", "tool=opencode")
         self.assertEqual(11000, self.usage(text)["tidy"]["cache_read"])
+
+    def test_the_readers_count_the_journal_and_open_no_stream(self):
+        """The cost of a stage is the journal's usage line: a reader never re-derives it from a raw output (a status
+        over a backlog read gigabytes of streams for it)."""
+        self.migrated(BUILDER + TIDY_START + TIDY_SESSION)
+        opened = []
+        real = builtins.open
+
+        def watched(file, *args, **kwargs):
+            opened.append(str(file))
+            return real(file, *args, **kwargs)
+        with mock.patch("builtins.open", watched):
+            self.usage(BUILDER + TIDY_START + TIDY_SESSION, migrate=False)
+        self.assertFalse([p for p in opened if p.endswith(".out")], opened)
+        import inspect
+        for reader in (usage_files.journal_usage, status_facts.journal_timeline, usage_files.current_usage_lines):
+            self.assertNotIn("stream_session", inspect.getsource(reader))
+            self.assertNotIn("stage_usage_lines", inspect.getsource(reader))
 
 
 if __name__ == "__main__":

@@ -48,7 +48,9 @@ class StatusFacts(OutputPort, typing.Protocol):
     def flaky_tests(self, story_id: str) -> typing.List[str]:
         ...
 
-    def story_signals(self, story_id: str, records: typing.List[DecisionFile], body: str) -> Facts:
+    def story_signals(self, story_id: str, path: typing.Optional[str], records: typing.List[DecisionFile],
+                      body: str) -> Facts:
+        """The raw facts of one story the bench aggregates, the story's file at <path> among them."""
         ...
 
     def running_stages(self) -> typing.List[typing.Tuple[str, str, str]]:

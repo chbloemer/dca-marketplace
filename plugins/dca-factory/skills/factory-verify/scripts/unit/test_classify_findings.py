@@ -89,8 +89,8 @@ class ClassFillTest(unittest.TestCase):
             cwd = os.getcwd()
             os.chdir(root)
             try:
-                self.assertEqual({"test/duplication": 1}, story_classes("S-1"))   # the `—` row counts nowhere
-                self.assertEqual({}, story_classes("S-9"))
+                self.assertEqual({"test/duplication": 1}, story_classes(os.path.join(folder, "story.md")))  # `—` counts nowhere
+                self.assertEqual({}, story_classes(os.path.join(root, "product", "epics", "e-1", "S-9", "story.md")))
             finally:
                 os.chdir(cwd)
 

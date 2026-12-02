@@ -136,7 +136,8 @@ class NamesFromTheRecords(unittest.TestCase):
 
 class Sessions(unittest.TestCase):
     """Every stage starts a session of its own, for every tool (WP-243 #48); the session a stream names is read only
-    for a journal a runner wrote while it resumed the builder's session for tidy (`stage_usage_lines`)."""
+    by `update`, where it corrects a journal a runner wrote while it resumed the builder's session for tidy
+    (`resumed_usage`)."""
 
     def test_each_recorded_stream_names_its_session_by_the_records_key(self):
         keys = [tool.session_key for tool in agents.TOOLS]
