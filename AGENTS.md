@@ -57,8 +57,9 @@ dca-marketplace/
 │   ├── skills/{review-ddd,review-hexagonal}/   # the DDD and the hexagonal rule set (every craft skill with rule ids is one)
 │   └── agents/{e2e-tester,reviewer}.md
 ├── scripts/render-rule-catalog.py         # renders the rule catalog reference from the sibling rules.json files
+├── scripts/render-rule-index.py           # writes `rules.md`, the rule index, beside every skill that declares rule ids
 ├── .github/workflows/check.yml            # syntax, manifests, skill front matter, factory-verify (Linux, macOS, Windows/Git Bash)
-├── scripts/check-skills.py                # every skill folder has a SKILL.md with name and description, under 500 lines and ~5,000 tokens (warns past 300 / ~3,000) and 32 KiB; dca-craft names no DCA artifact; every rule id `{#<skill>/<slug>}` is well-formed, named after its skill and declared once (--self-test)
+├── scripts/check-skills.py                # every skill folder has a SKILL.md with name and description, under 500 lines and ~5,000 tokens (warns past 300 / ~3,000) and 32 KiB; dca-craft names no DCA artifact; every rule id `{#<skill>/<slug>}` is well-formed, named after its skill and declared once; every skill with ids carries its rule index as generated (--self-test)
 └── MULTI-HARNESS-PORTABILITY-2026-09-03.md  # superseded plan, kept as history — see its header
 ```
 
@@ -115,6 +116,7 @@ dca-marketplace/
 |---|---|---|
 | `plugins/dca-core/skills/dca-knowledge/catalog/` | `../dca-knowledge-catalog/bundle/` | `cd ../dca-knowledge-catalog && PYTHONPATH=src python3 -m dca_catalog.generate` (mirrors here by default; the mirror drops the `resource:` frontmatter) |
 | `plugins/dca-core/skills/{dca-init,dca-audit}/reference/archunit-rule-catalog.md` (one text, two copies — either skill may be installed alone) | `../dca-java/rules.json`, `../dca-dotnet/rules.json` | `python3 scripts/render-rule-catalog.py` |
+| `plugins/*/skills/*/rules.md` — a rule set's index, one line per rule id, `applies_to:` at its top; what a review loads instead of the skill | the `{#<skill>/<slug>}` declarations in that skill's `SKILL.md` and `reference/*.md` | `python3 scripts/render-rule-index.py` (the function is the factory's `dca_factory/delivery/adapter/outgoing/files/rule_index.py`, which also writes a project's rule sets' indexes into a story's brief folder before the review); `check-skills.py` refuses a stale or missing one |
 
 The rendered files carry no link into a sibling repository — content travels, links do not. Check
 the sources, not the copies, when a rule text looks wrong.

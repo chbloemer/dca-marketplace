@@ -21,6 +21,10 @@ A rule a skill names for citation carries `{#<skill>/<slug>}` beside it (skill-w
 is well-formed, names the skill folder it stands in, and is declared once across every plugin's skills — findings,
 plans and briefs cite it, and a delivery pipeline resolves a citation against the skills a project installed.
 
+A skill that declares rule ids carries its rule index `rules.md` beside SKILL.md, exactly as generated from it
+(`scripts/render-rule-index.py`, with the function the delivery pipeline renders a project's rule sets with): a review
+loads the index instead of the skill, so a stale or missing one checks a change against rules the skill no longer says.
+
 No factory skill tells a model to write a decision record's `## Answer` or to set a story's state: the verbs
 (`factory.sh answer`, `accept`, `reopen`, `confirm-owned`, `backlog release|supersede|prove`) write, commit and land
 the event.
@@ -449,6 +453,98 @@ def check_applies_to(root):
     return problems
 
 
+#: Where the one function that writes a rule index lives: the delivery pipeline renders a project's rule sets with it, so
+#: a shipped index and one the pipeline writes are the same bytes (`scripts/render-rule-index.py` writes them here).
+FACTORY_SCRIPTS = os.path.join(ROOT, "plugins", "dca-factory", "skills", "factory-run", "scripts")
+
+
+def rule_index_module():
+    """The pipeline's rule-index module (`INDEX_FILE`, `skill_index`)."""
+    if FACTORY_SCRIPTS not in sys.path:
+        sys.path.insert(0, FACTORY_SCRIPTS)
+    from dca_factory.delivery.adapter.outgoing.files import rule_index
+    return rule_index
+
+
+def unfenced(text):
+    """The lines of <text> outside fenced blocks — a declaration in a fence is an example of the form."""
+    fenced = False
+    for line in text.splitlines():
+        if FENCE.match(line):
+            fenced = not fenced
+        elif not fenced:
+            yield line
+
+
+def check_rule_indexes(root):
+    """Every skill of every plugin that declares rule ids carries its index beside SKILL.md, as generated from it now —
+    a review loads the index, never the skill, so a stale one checks a change against rules that no longer read so —,
+    every declared id stands in it (first on a rule's line), and no skill without ids carries one."""
+    module = rule_index_module()
+    problems = []
+    plugins = os.path.join(root, "plugins")
+    for plugin in sorted(os.listdir(plugins)):
+        skills = os.path.join(plugins, plugin, "skills")
+        if not os.path.isdir(skills):
+            continue
+        for skill in sorted(os.listdir(skills)):
+            folder = os.path.join(skills, skill)
+            if not os.path.isfile(os.path.join(folder, "SKILL.md")):
+                continue
+            where = f"{plugin}/skills/{skill}/{module.INDEX_FILE}"
+            path = os.path.join(folder, module.INDEX_FILE)
+            expected = module.skill_index(folder, skill)
+            shipped = None
+            if os.path.isfile(path):
+                with open(path, encoding="utf-8", newline="") as handle:
+                    shipped = handle.read()
+            if expected is None:
+                if shipped is not None:
+                    problems.append(f"{where}: the skill declares no rule id — no index; run "
+                                    f"`python3 scripts/render-rule-index.py`")
+                continue
+            if shipped is None:
+                problems.append(f"{where}: missing — the skill declares rule ids; run "
+                                f"`python3 scripts/render-rule-index.py`")
+            elif shipped != expected:
+                problems.append(f"{where}: stale — not as generated from the skill now; run "
+                                f"`python3 scripts/render-rule-index.py`, never edit it")
+            declared = {f"{m.group(1)}/{m.group(2)}" for _path, text in module.skill_sources(folder)
+                        for line in unfenced(text) for m in RULE_ID_DECLARED.finditer(line) if m.group(1) == skill}
+            indexed = {line.split(" | ", 1)[0] for line in expected.splitlines() if line.startswith(f"{skill}/")}
+            for rule in sorted(declared - indexed):
+                problems.append(f"{plugin}/skills/{skill}: `{{#{rule}}}` stands where no rule starts — first on its "
+                                f"line, after the list marker or in a table's first cell, or the index misses it")
+    return problems
+
+
+def rule_index_self_test():
+    """A stale index and a missing one are refused, a fresh one is not, and one beside a skill without ids is refused."""
+    failures = []
+    skill = "---\nname: team-rules\napplies_to: [domain]\ndescription: x\n---\n\n- {#team-rules/one-rule} One rule.\n"
+    module = rule_index_module()
+    with tempfile.TemporaryDirectory() as root:
+        folder = os.path.join(root, "plugins", "team", "skills", "team-rules")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "SKILL.md"), "w", encoding="utf-8") as handle:
+            handle.write(skill)
+        if not any("missing" in p for p in check_rule_indexes(root)):
+            failures.append("rule index: a missing index is not refused")
+        with open(os.path.join(folder, module.INDEX_FILE), "w", encoding="utf-8", newline="") as handle:
+            handle.write(module.skill_index(folder))
+        if check_rule_indexes(root):
+            failures.append(f"rule index: a fresh index is refused: {check_rule_indexes(root)}")
+        with open(os.path.join(folder, "SKILL.md"), "a", encoding="utf-8") as handle:
+            handle.write("- {#team-rules/second-rule} A second rule.\n")
+        if not any("stale" in p for p in check_rule_indexes(root)):
+            failures.append("rule index: a stale index is not refused")
+        with open(os.path.join(folder, "SKILL.md"), "w", encoding="utf-8") as handle:
+            handle.write("---\nname: team-rules\ndescription: x\n---\n\nNo rule.\n")
+        if not any("no index" in p for p in check_rule_indexes(root)):
+            failures.append("rule index: an index beside a skill without ids is not refused")
+    return failures
+
+
 def check_rule_ids(root):
     """Every rule id the skills of every plugin declare: (problems, how many ids)."""
     problems, declared = [], []
@@ -548,14 +644,14 @@ def main():
     read = dca_java_types(ROOT)
     patterns = boundary_patterns(read)
     failures = self_test(patterns) + self_test(boundary_patterns()) + budget_self_test() + hand_self_test() \
-        + rule_id_self_test()
+        + rule_id_self_test() + rule_index_self_test()
     for failure in failures:
         print(f"check-skills: self-test: {failure}", file=sys.stderr)
     if "--self-test" in sys.argv[1:]:
         print(f"check-skills: self-test {'failed' if failures else 'passed'} "
               f"({len(SELF_TEST_RED)} red and {len(SELF_TEST_GREEN)} green lines, "
               f"with and without the dca-java type list; {len(SELF_TEST_BUDGET)} budget cases, "
-              f"{len(SELF_TEST_HAND)} hand-write cases, {len(SELF_TEST_RULE_IDS) + 6} rule-id cases)")
+              f"{len(SELF_TEST_HAND)} hand-write cases, {len(SELF_TEST_RULE_IDS) + 6} rule-id cases, 4 rule-index cases)")
         return 1 if failures else 0
     problems, counted = [], 0
     for plugin in sorted(os.listdir(os.path.join(ROOT, "plugins"))):
@@ -615,6 +711,12 @@ def main():
           f"citation `rule:` and declared"
           if not rule_ids else f"check-skills: {len(rule_ids)} rule-id problem(s)")
     problems += rule_ids
+    indexes = check_rule_indexes(ROOT)
+    for problem in indexes:
+        print(f"check-skills: {problem}", file=sys.stderr)
+    print("check-skills: every skill with rule ids carries its rule index as generated from it, and no other skill one"
+          if not indexes else f"check-skills: {len(indexes)} rule-index problem(s)")
+    problems += indexes
     sizes, (size, where) = check_skill_sizes(ROOT)
     for problem in sizes:
         print(f"check-skills: {problem}", file=sys.stderr)

@@ -11,7 +11,12 @@ Static review of a change — a diff, a branch, a file list. Report; never fix, 
 
 1. **The rule sets**: the skills the caller names; else those the project's agent instructions name; else the installed
    skills whose rules carry ids (`{#<skill>/<slug>}`) and whose subject the change touches — `clean-code` for code,
-   `testing` for tests, `frontend` for markup and styles. Load each whole: its rules are what you check, by their ids.
+   `testing` for tests, `frontend` for markup and styles. Load each one's **rule index** — the file the caller names,
+   else `rules.md` beside its `SKILL.md`: one line per rule, `<id> | <the rule>`, generated from the skill; its rules
+   are what you check, by their ids. Its `applies_to:` names the parts of a change the rule set is about (domain,
+   application, adapter, frontend, tests): check a changed file only against the rule sets that apply to its part.
+   Open the skill itself only to understand one rule — the file the index's section names. A rule set without an
+   index: load its skill whole.
 2. **The project's written rules**: the agent instructions (`AGENTS.md`, `CLAUDE.md`) and what they name — the
    configuration file (``- configuration: `<file>` ``), conventions, decision records, the checks the project runs
    (an architecture suite, a linter) with their rule ids —, and the glossary of each context the change touches.

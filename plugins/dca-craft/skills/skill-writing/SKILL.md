@@ -58,6 +58,9 @@ class, two of two runs; 2 KB saved, a judge round lost.
 - A rule set names the parts of a change its rules are about in its front matter, so a review per part loads it only
   there: `applies_to: [domain, application, adapter, frontend, tests]` — any of those words; `[]` for rules about
   documents alone. Without the line it applies to every part.
+- Beside a rule set's `SKILL.md` stands its rule index `rules.md` — one line per id, `<id> | <the rule>`, `applies_to:`
+  at its top —, generated from the declarations and never edited: a review loads the index, not the skill. So a rule's
+  line and the lines under it say the rule; an example goes in a parenthesis that quotes code, or below the rule.
 
 ## Size
 
