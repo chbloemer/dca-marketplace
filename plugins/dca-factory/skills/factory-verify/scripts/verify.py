@@ -962,8 +962,8 @@ def planted_tree(root, entries):
     with tempfile.TemporaryDirectory() as scratch:
         env = dict(os.environ, GIT_INDEX_FILE=os.path.join(scratch, "index"))
         for path, text in sorted(entries.items()):
-            blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=root, input=text, capture_output=True,
-                                  text=True, check=True).stdout.strip()
+            blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=root, input=text.encode("utf-8"),
+                                  capture_output=True, check=True).stdout.decode("ascii").strip()
             subprocess.run(["git", "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}"], cwd=root, env=env,
                            capture_output=True, check=True)
         return subprocess.run(["git", "write-tree"], cwd=root, env=env, capture_output=True, text=True,

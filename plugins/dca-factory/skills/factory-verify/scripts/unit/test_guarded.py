@@ -93,7 +93,7 @@ class MainCheckoutWallTest(unittest.TestCase):
         walls = checkout_walls(self.home, self.cwd, self.linked)
         _env, argv = tool_command(TOOL["claude"], walled=walls)
         denied = argv[argv.index("--disallowedTools") + 1]
-        self.assertIn(f"Edit(//{self.home.lstrip('/')}/src/**)", denied)
+        self.assertIn(f"Edit(//{self.home.replace(os.sep, '/').lstrip('/')}/src/**)", denied)
         env, _argv = tool_command(TOOL["opencode"], walled=walls)
         external = json.loads(next(v for v in env.values() if v.startswith("{")))["permission"]["external_directory"]
         self.assertEqual("deny", external[f"{self.home}/src/**".replace(os.sep, "/")])

@@ -49,7 +49,9 @@ class PlanFacts(unittest.TestCase):
             with open(os.path.join(root, name), "w", encoding="utf-8") as handle:
                 handle.write(text)
         self.addCleanup(shutil.rmtree, root)
-        profile_files.PLACES["tech"] = os.path.join(root, "product/tech.md")
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(root)                          # a factory process works in the project it reads
+        profile_files.PLACES["tech"] = "product/tech.md"
         self.addCleanup(profile_files.PLACES.pop, "tech", None)
         return root
 
