@@ -4568,7 +4568,9 @@ def verify_setup(runner, verbose=False):
                                                                    if not l.startswith("carrier.guard:"))
               and "dca-audit" not in checked,
               f"exit {code}; {checked.strip()[-900:]}")
-        _code, brief = run_runner(project_runner(root), root, "status", "--brief")
+        # installed with `--tool none`, the project links no skill folder that leads to the pipeline: the person
+        # names it with FACTORY_PLUGIN_DIR, as a project without a plugin cache must
+        _code, brief = run_runner(project_runner(root), root, "status", "--brief", env={"FACTORY_PLUGIN_DIR": lone})
         check("setup: the status line names the uncarried rule skills in one question, with the lines to paste",
               sum("no stage carries them — add" in l for l in brief.splitlines()) == 1
               and f"`team-conventions`{optional}" in brief and "`carrier.build: clean-code, " in brief,
@@ -6163,6 +6165,10 @@ def main(argv=None):
     # A person's hook file (`~/.claude/factory-hooks.json`) would change the settings every Claude stage is started
     # with; the suite holds to the pipeline's own, on every machine.
     os.environ["FACTORY_CLAUDE_HOOKS"] = os.path.join(os.sep, "nonexistent", "factory-hooks.json")
+    # Nor may the person's plugin cache (`~/.claude/plugins/cache`) be a pipeline source a case finds without naming
+    # it: a case that passed only beside an installed plugin would fail on a machine without one. Every case starts
+    # from an empty home; one that needs a cache builds it and passes its own HOME.
+    os.environ["HOME"] = tempfile.mkdtemp(prefix="verify-home-")
     # Every case runs in a throwaway directory, so a path given relative to the caller's directory
     # would resolve to nothing there — and the whole suite would fail with the gate merely missing.
     args.gate = os.path.abspath(args.gate)
