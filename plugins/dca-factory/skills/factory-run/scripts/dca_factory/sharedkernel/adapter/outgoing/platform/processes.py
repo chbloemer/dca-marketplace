@@ -26,6 +26,7 @@ import subprocess
 import sys
 import threading
 import typing
+import weakref
 
 from .files import unix_lines
 
@@ -118,6 +119,68 @@ def _group_flags(group: bool, detached: bool) -> typing.Dict[str, typing.Any]:
     return {"start_new_session": group or detached}
 
 
+class _WindowsJobs:
+    """On Windows a process tree is held in a job object: everything a grouped process starts — a test runner a shell
+    started, the processes Git's bash forks — belongs to its job, and ending the job ends them all. A tree walk by
+    parent ids (`taskkill /T`) misses a process whose parent has already ended, and Git's bash ends its forked parents
+    as it goes; one left alive holds the pipes, and reading the output waits for it. The process starts suspended,
+    is put into its job and only then runs, so nothing it starts is outside it."""
+
+    CREATE_SUSPENDED = 0x00000004
+    ACCESS = 0x1F001F                                     # JOB_OBJECT_ALL_ACCESS
+
+    def __init__(self) -> None:
+        import ctypes
+        from ctypes import wintypes
+        self.kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        self.ntdll = ctypes.WinDLL("ntdll")
+        self.kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+        self.kernel32.CreateJobObjectW.argtypes = (wintypes.LPVOID, wintypes.LPCWSTR)
+        self.kernel32.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+        self.kernel32.TerminateJobObject.argtypes = (wintypes.HANDLE, wintypes.UINT)
+        self.kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        self.ntdll.NtResumeProcess.argtypes = (wintypes.HANDLE,)
+        self.jobs: typing.Dict[int, int] = {}
+
+    def started(self, process: "subprocess.Popen[typing.Any]") -> None:
+        """<process>, started suspended, put into a job of its own and resumed."""
+        handle = int(process._handle)  # type: ignore[attr-defined]
+        try:
+            job = self.kernel32.CreateJobObjectW(None, None)
+            if job and self.kernel32.AssignProcessToJobObject(job, handle):
+                self.jobs[process.pid] = job
+                weakref.finalize(process, self.release, process.pid)
+            elif job:
+                self.kernel32.CloseHandle(job)
+        finally:
+            self.ntdll.NtResumeProcess(handle)
+
+    def release(self, pid: int) -> None:
+        """The job of a process that ended on its own, closed — what it held has ended with it or runs on."""
+        job = self.jobs.pop(pid, None)
+        if job is not None:
+            self.kernel32.CloseHandle(job)
+
+    def stop(self, process: "subprocess.Popen[typing.Any]") -> bool:
+        """The job of <process> ended with all it holds; False where it has none."""
+        job = self.jobs.pop(process.pid, None)
+        if job is None:
+            return False
+        self.kernel32.TerminateJobObject(job, 1)
+        self.kernel32.CloseHandle(job)
+        return True
+
+
+_JOBS: typing.Optional[_WindowsJobs] = None
+
+
+def _jobs() -> _WindowsJobs:
+    global _JOBS
+    if _JOBS is None:
+        _JOBS = _WindowsJobs()
+    return _JOBS
+
+
 def start(argv: typing.Union[typing.Sequence[str], str], cwd: typing.Optional[str] = None, *,
           env: typing.Optional[typing.Mapping[str, str]] = None, stdin: Stream = None, stdout: Stream = None,
           stderr: Stream = None, group: bool = False, detached: bool = False, shell: bool = False,
@@ -128,9 +191,17 @@ def start(argv: typing.Union[typing.Sequence[str], str], cwd: typing.Optional[st
     process. <text>: its pipes read and written as UTF-8 text. Raises OSError where it cannot be started."""
     interrupt_heard()
     extra: typing.Dict[str, typing.Any] = dict(encoding="utf-8", errors="replace") if text else {}
-    return subprocess.Popen(argv if shell or isinstance(argv, str) else list(argv), cwd=cwd,
-                            env=dict(env) if env is not None else child_environment(), stdin=stdin, stdout=stdout,
-                            stderr=stderr, shell=shell, restore_signals=True, **_group_flags(group, detached), **extra)
+    flags = _group_flags(group, detached)
+    held = WINDOWS and group and not detached
+    jobs = _jobs() if held else None
+    if jobs is not None:
+        flags["creationflags"] = flags.get("creationflags", 0) | _WindowsJobs.CREATE_SUSPENDED
+    process = subprocess.Popen(argv if shell or isinstance(argv, str) else list(argv), cwd=cwd,
+                               env=dict(env) if env is not None else child_environment(), stdin=stdin, stdout=stdout,
+                               stderr=stderr, shell=shell, restore_signals=True, **flags, **extra)
+    if jobs is not None:
+        jobs.started(process)
+    return process
 
 
 class Completed(typing.NamedTuple):
@@ -190,8 +261,11 @@ def stop_tree(process: "subprocess.Popen[typing.Any]", interrupt: bool = False, 
               grace: float = 5.0) -> None:
     """<process> and everything it started, stopped — a test binary under a test runner under a shell. On POSIX its
     process group gets SIGINT (<interrupt>) or SIGTERM, then SIGKILL after <grace> seconds (SIGKILL at once where
-    <at_once>); on Windows the tree is ended outright. A process outside a group of its own is stopped alone."""
+    <at_once>); on Windows its job is ended, and with it all it started (`_WindowsJobs`). A process outside a group of its own is stopped alone."""
     if WINDOWS:
+        if _jobs().stop(process):
+            process.wait()
+            return
         with contextlib.suppress(OSError):
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True)
         with contextlib.suppress(OSError):
