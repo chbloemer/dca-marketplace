@@ -20,4 +20,4 @@ does not carry the question. Write the report in the skill's report format — t
 - **None is a good result.** No number of findings is asked for.
 - **No duplicates.** A finding `findings.md` beside the story already holds open is not written again.
 - **Only what no check holds.** A rule a check this project runs holds is not in its index — the index counts it at
-  the top — and is the check's to judge; a rule marked `(checkable: …)` is reviewed like any other.
+  the top — and is the check's to judge.

@@ -1,6 +1,6 @@
 """The review checks only rules no machine checks (WP-235). A rule a check this project runs holds in full is left out of
-its rule set's index — counted at the top — and a finding citing it is dropped as `held-by-check`; a rule a check could
-hold, or one held by checks this project does not run, stays and is marked `(checkable: …)`. Which check holds a rule is
+its rule set's index — counted at the top — and a finding citing it is dropped as `held-by-check`; every other rule —
+one a check could hold, one held by checks this project does not run — stays unmarked. Which check holds a rule is
 the holders' own data: the factory's `workflow/holders.md` (its gate checks, run on every story) and a `holders.md`
 beside the skill that carries a rule suite (its rules run where the project's selection runs them — read where the
 profile's `ruleSets:`, `rulesOff:` and `experimentalRules:` say). Where the factory cannot tell, the rule stays."""
@@ -132,11 +132,10 @@ class HeldRulesCase(unittest.TestCase):
         self.assertIn("testing/seen-red | ", shipped)
         self.assertNotIn("not reviewed", shipped)
 
-    def test_a_rule_held_by_a_check_the_project_does_not_run_stays_and_is_marked(self):
+    def test_a_rule_held_by_a_check_the_project_does_not_run_stays_unmarked(self):
         team = self.index("team-rules")
         # experimental without the project's opt-in: the suite does not run it
-        self.assertIn("team-rules/typed-id | An id has its own type. (checkable: held by ARCH-ID-001 — ARCH-ID-001 "
-                      "not run in this project)", team)
+        self.assertIn("team-rules/typed-id | An id has its own type.\n", team)
         # its set is not selected
         self.assertIn("team-rules/no-cross-import | ", team)
         self.write("config/rules.properties", SELECTION + "experimental = true\nsets = tactical, strategic\n")
@@ -159,12 +158,13 @@ class HeldRulesCase(unittest.TestCase):
         # the gate's checks hold on every project
         self.assertNotIn("testing/seen-red |", self.index("testing", {"carrier.test": "testing"}))
 
-    def test_a_rule_a_check_could_hold_is_marked_with_how_and_judgement_is_plain(self):
+    def test_a_rule_a_check_could_hold_stands_as_written_its_how_stays_in_the_table(self):
         testing = self.index("testing")
-        self.assertRegex(testing, r"testing/no-sleep \| No test sleeps\. \(checkable: [^)]+\)")
+        self.assertIn("testing/no-sleep | No test sleeps.\n", testing)
         self.assertIn("testing/existing-helper | A test reuses the helper that exists.\n", testing)
-        self.assertIn("team-rules/good-names | Names say what they hold. (checkable: a name lint over the domain)",
-                      self.index("team-rules"))
+        self.assertIn("team-rules/good-names | Names say what they hold.\n", self.index("team-rules"))
+        self.assertNotIn("checkable", testing + self.index("team-rules"))
+        self.assertEqual(read_table(SUITE).rows[3].how, Detail("a name lint over the domain"))
 
     def test_a_finding_citing_a_held_rule_is_dropped_as_held_by_check(self):
         anchors = ProjectAnchors(self.root, PROFILE)
@@ -198,10 +198,9 @@ class HeldRulesCase(unittest.TestCase):
                 HolderRow(Detail("a/three"), ())]
         holding = holding_of(rows, {Detail("X-1")})
         self.assertEqual(holding.holders_of(Detail("a/one")), ())
-        self.assertIn("X-2 not run in this project", holding.how_of(Detail("a/one")).value)
         self.assertEqual(holding.holders_of(Detail("a/two")), (Detail("X-1"),))
-        self.assertEqual(holding.how_of(Detail("a/two")), Detail(""))
-        self.assertEqual((holding.holders_of(Detail("a/three")), holding.how_of(Detail("a/three"))), ((), Detail("")))
+        self.assertEqual(holding.holders_of(Detail("a/three")), ())
+        self.assertEqual([row.rule for row in holding.held], [Detail("a/two")])
 
     def test_the_tables_reach_the_project_the_factorys_and_each_installed_skills(self):
         paths = [path for path, _table in holder_tables(self.root)]

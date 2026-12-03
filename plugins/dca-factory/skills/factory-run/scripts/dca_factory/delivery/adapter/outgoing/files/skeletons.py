@@ -188,8 +188,8 @@ review — {folder}/reviews/review.md (one review process per story), sifted int
   carry whose rules carry ids `{{#<skill>/<slug>}}`, a project's own as much as a published one, so what is checked is
   what was loaded —, each as its rule index (`{evidence}/brief/rules/<rule set>.md`, written by the runner from the
   skill as installed: one line per rule id, `applies_to:` at its top, a rule a check this project runs holds left out
-  and counted there, one a check could hold marked `(checkable: <how>)`; the skill itself opened only to understand
-  one rule), in the review skill's report format, which the gate reads as:
+  and counted there; the skill itself opened only to understand one rule), in the review skill's report format, which
+  the gate reads as:
 {review_form()}
 - the reviewer reads the diff (`{evidence}/story.diff`), the story, plan.md, tests.md, build.md and the product and
   technical description; it opens a file only where the diff's context does not carry the question; it changes nothing

@@ -7,9 +7,8 @@ skill as the project installs it — a published rule set or the project's own, 
 text in both places, so the two are the same bytes.
 
 For a project's review the runner gives the index what the project's checks hold (`holder_tables.project_holding`):
-a rule a check this project runs holds is left out — the check is its judge — and counted at the top with its id, and
-a rule a check could hold is marked `(checkable: <how>)`, a candidate the review's report or a lesson may collect. The
-shipped `rules.md` knows no project and leaves nothing out.
+a rule a check this project runs holds is left out — the check is its judge — and counted at the top with its id;
+every other rule stands as the skill writes it. The shipped `rules.md` knows no project and leaves nothing out.
 
 A rule is the declaration's line and its continuation lines — indented under it, up to the next item, table row,
 heading, blank line or fence. A table row keeps its cells (a checklist's question and fix). Bold markup and a
@@ -115,15 +114,14 @@ def index_text(skill: str, sources: typing.Sequence[typing.Tuple[str, str]],
                holding: typing.Optional[Holding] = None) -> typing.Optional[str]:
     """The index of the skill <skill> from its Markdown files <sources> — (path in the skill folder, text), `SKILL.md`
     first —, or None where it declares no rule. With a project's <holding>, a rule its checks hold is left out and
-    counted at the top, and a rule a check could hold is marked."""
+    counted at the top."""
     sections = [(path, declared_rules(text, skill)) for path, text in sources]
     sections = [(path, rules) for path, rules in sections if rules]
     if not sections:
         return None
     left_out = [rule for _path, rules in sections for rule, _words in rules
                 if holding is not None and holding.holders_of(Detail(rule))]
-    sections = [(path, [(rule, marked(words, rule, holding)) for rule, words in rules if rule not in left_out])
-                for path, rules in sections]
+    sections = [(path, [(rule, words) for rule, words in rules if rule not in left_out]) for path, rules in sections]
     sections = [(path, rules) for path, rules in sections if rules]
     skill_text = next((text for path, text in sources if path == SKILL_FILE), "")
     named = applies_to(skill_text)
@@ -145,12 +143,6 @@ def index_text(skill: str, sources: typing.Sequence[typing.Tuple[str, str]],
         body += ["", f"## {path}", ""]
         body += [f"{rule} | {words}" for rule, words in rules]
     return "\n".join(head + body) + "\n"
-
-
-def marked(words: str, rule: str, holding: typing.Optional[Holding]) -> str:
-    """A rule's words, with how a check could hold it where the project's <holding> names a way."""
-    how = holding.how_of(Detail(rule)).value if holding is not None else ""
-    return f"{words} (checkable: {how})" if how else words
 
 
 def skill_sources(folder: str) -> typing.List[typing.Tuple[str, str]]:
@@ -175,7 +167,7 @@ def rule_set_indexes(cwd: str, sets: typing.Sequence[str], folders: typing.Seque
     """(rule set, its folder from the project root, its index) for each of the rule sets <sets> of the project at <cwd>,
     read where the first of the tools' skill folders <folders> holds it with rule ids — a published rule set or the
     project's own alike; one that declares no rule there is left out. With the project's <holding>, each index leaves
-    out what the project's checks hold and marks what a check could."""
+    out what the project's checks hold."""
     found: typing.List[typing.Tuple[str, str, str]] = []
     for skill in sets:
         for folder in folders:

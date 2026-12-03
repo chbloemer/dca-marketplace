@@ -368,7 +368,7 @@ skill with rule ids no carrier line names —, each loaded as its rule index (`b
 story's evidence folder, written by the runner from the skill as installed before the review: one line per rule id,
 `<id> | <the rule>`, the skill's `applies_to:` at its top — the skill itself is opened only to understand one rule;
 the same text a published skill ships as `rules.md`, except that a rule a check this project runs holds is left out and
-counted at the top, and a rule a check could hold is marked `(checkable: <how>)` — the holder tables say which:
+counted at the top — the holder tables say which, and keep how a check could hold the rest, looked up by rule id:
 `workflow/holders.md` for the gate's checks, a skill's `holders.md` beside the rule suite it carries, whose rules hold
 where the profile's `ruleSets:`, `rulesOff:` and `experimentalRules:` show the project's selection running them), in the review skill's report format, the one the gate reads:
 `## Findings`, then one block per finding (`- place: <path>:<line>`, `anchor:`, `severity: must-fix | should-fix`,
