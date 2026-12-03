@@ -1,5 +1,6 @@
 ---
 name: dca-discipline
+applies_to: [domain, application, adapter]
 description: |
   Applies Domain-Centric Architecture invariants while writing or editing
   Java/Spring or .NET/C# code: framework-free domain, dependency inversion (interfaces in

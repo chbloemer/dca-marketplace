@@ -1,5 +1,6 @@
 ---
 name: dca-modelling
+applies_to: [domain, application]
 description: The craft of building tactical DDD types — aggregates, entities, value objects, ids, domain and integration events, domain services, factories, specifications, repositories, stores and named failures. Use when designing or implementing a new domain concept, or when a delivery stage needs the project's implementation craft. Reads the project's conventions and existing types first and adapts to them; it builds, it does not review.
 ---
 
