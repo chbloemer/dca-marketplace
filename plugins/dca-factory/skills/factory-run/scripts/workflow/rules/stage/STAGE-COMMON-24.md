@@ -12,9 +12,10 @@ order: 24
 
 # STAGE-COMMON-24
 
-*Review the change …* names the review skill, the rule sets loaded beside it, the diff, its inputs and the report
-path. Apply the skill with every rule set to the diff; open a whole file only where the diff's context does not carry
-the question. Write the report in the skill's report format — the one the gate reads; change no file and no code.
+*Review the change …* names the review skill, the rule sets' indexes loaded beside it, the diff, its inputs and the
+report path. Apply the skill with every rule set's index to the diff, each to the files of the parts its `applies_to:`
+names; open a rule set's skill only to understand one of its rules, and a whole file only where the diff's context
+does not carry the question. Write the report in the skill's report format — the one the gate reads; change no file and no code.
 
 - **None is a good result.** No number of findings is asked for.
 - **No duplicates.** A finding `findings.md` beside the story already holds open is not written again.

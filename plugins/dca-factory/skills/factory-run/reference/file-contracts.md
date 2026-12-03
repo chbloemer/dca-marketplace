@@ -364,7 +364,10 @@ One file per story, written by the one review process: the `review` skill with t
 it — the skills plan, test, build and tidy carry (`carrier.<stage>:`, the guard, the frontend craft, the knowledge)
 whose rules carry ids `{#<skill>/<slug>}`, a published craft skill or the project's own in its skill folder, read
 alike; no list names them, so what is checked is what the stages loaded, and `setup --check` proposes every installed
-skill with rule ids no carrier line names —, in the review skill's report format, the one the gate reads:
+skill with rule ids no carrier line names —, each loaded as its rule index (`brief/rules/<rule set>.md` in the
+story's evidence folder, written by the runner from the skill as installed before the review: one line per rule id,
+`<id> | <the rule>`, the skill's `applies_to:` at its top — the skill itself is opened only to understand one rule;
+the same text a published skill ships as `rules.md`), in the review skill's report format, the one the gate reads:
 `## Findings`, then one block per finding (`- place: <path>:<line>`, `anchor:`, `severity: must-fix | should-fix`,
 `defect:`), or `none`. No nits, no other section read. The anchor is where the project writes the rule down: a line
 of a project document (`<file>:<line>` — the agent instructions, a conventions document, a decision record, a glossary,

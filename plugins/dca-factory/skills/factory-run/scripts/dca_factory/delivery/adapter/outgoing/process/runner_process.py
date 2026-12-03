@@ -81,8 +81,12 @@ from ..files.brief_files import brief_dir, EVERY_STAGE, given_digest, write_brie
 #: The one review process of a story — its unit, its journal window, its stream's name —, and the brief it is told.
 REVIEW_PROCESS = "review"
 REVIEW_BRIEF = "review.md"
+#: The folder of the brief folder that holds the rule sets' indexes the reviewer loads, one `<rule set>.md` each.
+RULE_INDEXES = "rules"
 from ..files.request_files import default_by, REQUEST_JOURNAL, requests_dir
 from ..files.review_report_files import KEPT_FILE, ProjectAnchors, refused_reviews
+from ..files.rule_index import rule_set_indexes
+from ..files.skill_rules import SKILL_FOLDERS
 from ....domain.model.review_report import REVIEW_REPORT
 from ....application.requests.list_requests import target_text
 from ..files.run_readers import contradiction_in, needs_human_lines, open_decision_files, verdict_of_story
@@ -1025,7 +1029,9 @@ class Run(ProfileSource):
         """One review process per story: the review skill with the project's rule sets loaded beside it — the skills with
         rule ids the stages that write the change carry, so what is checked is what was loaded —, writing
         reviews/review.md in the skill's format; the gate then keeps the findings that hold in reviews.md, which tidy and
-        the judge read."""
+        the judge read. A rule set reaches the reviewer as its rule index, written into the story's brief folder from
+        the skill as the project installs it — a published rule set or the project's own alike —, never stale; the
+        skill itself is opened only to understand one of its rules."""
         self.profile()
         profile = read_profile(resolve_profile(None, os.getcwd()))
         anchors = ProjectAnchors(os.getcwd(), profile)
@@ -1040,10 +1046,19 @@ class Run(ProfileSource):
         # The reviewer is told what reaches it by name (`processes: [review]`), not what every stage is told; the form
         # of its report is the review skill's, the one the gate reads.
         every = f"{posix(brief_dir(self.runs, story))}/{REVIEW_BRIEF}"
+        indexes = [(skill, folder, f"{posix(brief_dir(self.runs, story))}/{RULE_INDEXES}/{skill}.md", text)
+                   for skill, folder, text in rule_set_indexes(os.getcwd(), sets, SKILL_FOLDERS)]
         if not dry:
             write_file(every, self.cases.told_to(self, REVIEW_PROCESS).value.rstrip() + "\n")
-        loaded = (f"with the rule sets {', '.join(f'`{s}`' for s in sets)} loaded beside it — check the change against "
-                  f"each, a finding citing its rule as `rule:<skill>/<slug>`; another skill's rule anchors nothing here"
+            for _skill, _folder, path, text in indexes:
+                write_file(path, text)
+        loaded = (f"with the rule sets {', '.join(f'`{s}`' for s in sets)} loaded beside it as their rule indexes — "
+                  f"{', '.join(path for _skill, _folder, path, _text in indexes)}: one line per rule, its id and its "
+                  f"words, and at the top `applies_to:`, the parts of a change the rule set is about — check each changed "
+                  f"file against the rule sets that apply to its part, a finding citing its rule as "
+                  f"`rule:<skill>/<slug>`; open a skill itself "
+                  f"({', '.join(f'`{folder}/`' for _skill, folder, _path, _text in indexes)}) only to understand one of "
+                  f"its rules; another skill's rule anchors nothing here"
                   if sets
                   else "with no rule set — no stage that writes the change carries a skill with rule ids — check the "
                        "change against the project's written rules")

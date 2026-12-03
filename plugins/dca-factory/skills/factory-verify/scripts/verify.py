@@ -1593,6 +1593,14 @@ def verify_runner(runner, verbose=False):
               and "rule sets `testing`, `review-ddd`, `review-hexagonal`, `clean-code`, `team-conventions` loaded "
                   "beside it" in named,
               [l[:240] for l in named.splitlines() if "review" in l][:3] or named[-400:])
+        reviewing = next((l for l in named.splitlines() if "would run (review)" in l), "")
+        check("reviews: the reviewer loads each rule set's index from the story's brief folder — a project's own skill "
+              "among them —, never a SKILL.md; a skill's folder is named only to understand one rule",
+              all(f".dca-factory/evidence/STORY-1/brief/rules/{s}.md" in reviewing
+                  for s in ("testing", "review-ddd", "review-hexagonal", "clean-code", "team-conventions"))
+              and "SKILL.md" not in reviewing and "`.claude/skills/team-conventions/`" in reviewing
+              and "applies_to:" in reviewing,
+              reviewing[:600])
         briefs = {stage: run_runner(runner, root, "brief", "STORY-1", stage)[1]
                   for stage in ("plan", "test", "build", "tidy")}
         loads = {stage: set(re.findall(r"^- [a-z]+: the `([^`]+)` skill$", text, re.M)) for stage, text in briefs.items()}

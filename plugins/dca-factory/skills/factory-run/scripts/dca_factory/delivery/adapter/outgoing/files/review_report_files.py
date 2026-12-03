@@ -43,6 +43,7 @@ from .delivery_files import glossary_files
 from .diff_lines import added_lines
 from .journal_files import journal_events
 from .signals import journal_signal, latest_signal
+from ..git.change import pipeline_owned
 from .skill_rules import SKILL_FOLDERS, SKILL_RULE_ID, folder_rules, skill_rules  # noqa: F401 — read here and beside
 
 #: The findings tidy and the judge read, beside the story's other hand-overs; written by the sift alone.
@@ -71,8 +72,9 @@ REVIEW_RULES = """\
   - `<file>:<line>` — a non-blank line of a project document from the project root: the agent instructions, a
     conventions document, a decision record, a glossary, a node of the knowledge catalog; never a skill's own file;
   - `rule:<id>` — a rule the project's rule suites name: the knowledge catalog's rule nodes, a `rules.json`; or a rule
-    one of the rule sets you check against names beside it as `{#<id>}` (`rule:clean-code/decision-once`) — a skill's
-    rule is cited by its id, never by its line, and a skill outside those rule sets anchors nothing;
+    of one of the rule sets you check against, by the id its index lists (`rule:clean-code/decision-once`) — a skill's
+    rule is cited by its id, never by a line of the skill or of its index, and a skill outside those rule sets anchors
+    nothing;
   - `term:<word>` — a term a glossary of the project heads (`term:<glossary file>#<word>` names the glossary).
 - severity: must-fix or should-fix. A nit is no finding: style no anchor names is left out.
 - No other section is read — no strengths, no summary, no follow-ups. A report not in this form goes back to the
@@ -267,6 +269,10 @@ class ProjectAnchors:
         catalog = self.catalog()
         if rel.startswith("/") or ".." in rel.split("/"):
             return AnchorStanding.UNRESOLVED, f"{rel} is outside the project"
+        if pipeline_owned()(rel):
+            return AnchorStanding.UNRESOLVED, (f"{rel} is the factory's own file — a run's protocol, a brief or a rule "
+                                               f"set's index —, not where the project writes a rule down; a rule set's "
+                                               f"rule is cited by its id, `rule:<skill>/<slug>`")
         if any(rel.startswith(folder + "/") for folder in SKILL_FOLDERS) \
                 and not (catalog and below(path, catalog)):
             return AnchorStanding.UNRESOLVED, (f"{rel} is a skill's own file — a skill's rule is cited by its id, "
