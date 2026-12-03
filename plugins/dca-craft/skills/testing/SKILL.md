@@ -1,5 +1,6 @@
 ---
 name: testing
+applies_to: [tests]
 description: The craft of writing tests that hold — the level a criterion is tested at (unit, port, adapter, end to end), a fresh and visible fixture per test, one behaviour named after what it proves, a test seen red before it is trusted, no logic in a test, state over interaction, an injected clock, no sleeps, no flaky test left standing, locators by stable marker — and the two ways of writing one, test first (TDD) and scenario first (BDD, Given/When/Then from the criteria to the test). Answers with one table row per criterion, clause and invariant (the test as Class#method, its level, the clause it asserts; an adapter test's name says the state it shows). Use when writing, planning or reviewing tests, when a test is flaky or green too early, when implementing behaviour test first, when turning acceptance criteria into tests, or when a delivery stage needs the project's testing craft ("write the tests for this story", "TDD this", "why is this test flaky", "/testing"). Stack-neutral; Java and .NET examples.
 ---
 

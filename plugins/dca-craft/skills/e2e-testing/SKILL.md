@@ -1,5 +1,6 @@
 ---
 name: e2e-testing
+applies_to: [tests, frontend]
 description: The craft of end-user browser tests — Page Object Pattern, stable data-test selectors, one flow per test, explicit waits instead of sleeps, and a diagnosis-first protocol when a test breaks — and a setup mode that puts a browser runner into a project that has none, ending in a smoke test shown to fail. Use when adding or extending an end-user test, when fixing a flaky one, when a delivery stage needs the project's end-user testing craft, or to set up a browser runner where there is none ("set up Playwright", "add browser tests to this project", "we have no end-user tests yet"). Library-agnostic discipline; Playwright as the default when the project has no runner yet.
 ---
 

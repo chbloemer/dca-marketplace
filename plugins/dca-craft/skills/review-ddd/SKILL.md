@@ -1,5 +1,6 @@
 ---
 name: review-ddd
+applies_to: [domain, application]
 description: The DDD rule set, from outside any one method: aggregate design and real invariants versus anemic records, entity versus value object, aggregate boundaries a transaction can hold, ubiquitous language without synonym drift, domain-event hygiene, repository versus store, named failures versus argument guards — each rule citable by its id. Load it beside the `review` skill to review a change from the model's point of view; `review` holds the procedure and the report.
 ---
 

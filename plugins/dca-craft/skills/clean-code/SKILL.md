@@ -1,5 +1,6 @@
 ---
 name: clean-code
+applies_to: [domain, application, adapter, tests]
 description: |
   Applies Clean Code, Pragmatic Programmer and Refactoring principles during code edits: meaningful names, small
   functions, no comment smell, SLAP (Single Level of Abstraction), SOLID, code smells with their refactorings, DRY

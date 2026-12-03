@@ -55,6 +55,9 @@ class, two of two runs; 2 KB saved, a judge round lost.
 - `SKILL.md` or a reference file it names; the same markup in both.
 - A skill with ids is a rule set: `review` checks a change against it once the project names it — a project's own
   skill (team conventions, in any tool's skill folder) as much as a published one.
+- A rule set names the parts of a change its rules are about in its front matter, so a review per part loads it only
+  there: `applies_to: [domain, application, adapter, frontend, tests]` — any of those words; `[]` for rules about
+  documents alone. Without the line it applies to every part.
 
 ## Size
 

@@ -1,5 +1,6 @@
 ---
 name: review-hexagonal
+applies_to: [domain, application, adapter]
 description: The hexagonal rule set, from outside any one method: do dependencies point inward, are ports declared inside and implemented in adapters, port granularity, framework leaks into inner layers, command/query/result shape of input ports, translation at the edge, each failure answered once per context, refusals thrown or returned uniformly per context — each rule citable by its id. Load it beside the `review` skill to review a change from the ports-and-adapters point of view; `review` holds the procedure and the report.
 ---
 

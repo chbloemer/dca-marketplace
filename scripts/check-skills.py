@@ -423,6 +423,32 @@ def citation_findings(text, declared):
     return problems
 
 
+#: The parts of a change a rule set may name under `applies_to:` in its front matter (skill-writing) — a review runs one
+#: process per part and loads a rule set only where it applies.
+APPLIES_TO_WORDS = ("domain", "application", "adapter", "frontend", "tests")
+
+
+def check_applies_to(root):
+    """Every `applies_to:` line a skill's front matter carries is a one-line list of the words a review knows, each once
+    — a misspelt part would silently keep a rule set from every review."""
+    problems = []
+    for path in sorted(glob.glob(os.path.join(root, "plugins", "*", "skills", "*", "SKILL.md"))):
+        where = os.path.relpath(path, os.path.join(root, "plugins"))
+        value = front_matter(path).get("applies_to")
+        if value is None:
+            continue
+        if not (value.startswith("[") and value.endswith("]")):
+            problems.append(f"{where}: `applies_to:` is a one-line list, `[domain, tests]` — got `{value}`")
+            continue
+        words = [w.strip() for w in value[1:-1].split(",") if w.strip()]
+        for word in words:
+            if word not in APPLIES_TO_WORDS:
+                problems.append(f"{where}: `applies_to:` names `{word}` — one of {', '.join(APPLIES_TO_WORDS)}")
+        if len(set(words)) != len(words):
+            problems.append(f"{where}: `applies_to:` names a part twice")
+    return problems
+
+
 def check_rule_ids(root):
     """Every rule id the skills of every plugin declare: (problems, how many ids)."""
     problems, declared = [], []
@@ -576,6 +602,12 @@ def main():
     print("check-skills: no factory skill writes a record's answer or a story's state by hand — the verbs do"
           if not by_hand else f"check-skills: {len(by_hand)} hand-write problem(s)")
     problems += by_hand
+    applies = check_applies_to(ROOT)
+    for problem in applies:
+        print(f"check-skills: {problem}", file=sys.stderr)
+    print(f"check-skills: every `applies_to:` names parts of a change a review knows ({', '.join(APPLIES_TO_WORDS)})"
+          if not applies else f"check-skills: {len(applies)} applies-to problem(s)")
+    problems += applies
     rule_ids, declared = check_rule_ids(ROOT)
     for problem in rule_ids:
         print(f"check-skills: {problem}", file=sys.stderr)

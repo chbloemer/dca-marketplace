@@ -1,5 +1,6 @@
 ---
 name: adr
+applies_to: []
 description: |
   Creates and manages Architecture Decision Records (ADRs) in Michael Nygard format. Use when making a non-trivial
   architectural decision (choice of framework, pattern, integration style, deprecation), superseding an old decision,

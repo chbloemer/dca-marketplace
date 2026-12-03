@@ -1,5 +1,6 @@
 ---
 name: ubiquitous-language
+applies_to: [domain, application]
 description: |
   Maintains a per-bounded-context Ubiquitous Language glossary (`glossary.md` per context) and checks code naming for
   consistency. Use when adding a new domain concept, renaming an existing one, or auditing naming drift, and as the

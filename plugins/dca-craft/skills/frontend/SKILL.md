@@ -1,5 +1,6 @@
 ---
 name: frontend
+applies_to: [frontend]
 description: The craft of a maintainable web frontend, carried out the way the project's description decides — design principles, cascade layers and one owner per style in the styling method the project chose (native @scope, BEM, scoped styles, utility classes or a component library), state in attributes, tokens in three tiers with themes and light/dark, scales with floors, intrinsic layouts with container queries and named widths, components with a contract, landmarks, WCAG 2.2 AA, a gallery with fixtures, and the checks that keep it. Use when building or changing a page, component, layout, template or stylesheet, when a delivery stage needs the frontend craft, or when a frontend has drifted ("make the spacing consistent", "add a theme", "/frontend"). Stack-neutral: server templates, React, Vue, Svelte or plain HTML.
 ---
 
