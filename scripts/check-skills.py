@@ -503,8 +503,7 @@ def check_rule_indexes(root):
             expected = module.skill_index(folder, skill)
             shipped = None
             if os.path.isfile(path):
-                with open(path, encoding="utf-8", newline="") as handle:
-                    shipped = handle.read()
+                shipped = module.read_text(path)
             if expected is None:
                 if shipped is not None:
                     problems.append(f"{where}: the skill declares no rule id — no index; run "
