@@ -43,11 +43,12 @@ dca-marketplace/
 │   ├── skills/{dca-describe,dca-new,dca-add}/   # describe → new → init → add
 │   ├── skills/dca-init/                   # installs the published packages, one architecture test, the AGENTS.md section
 │   │   ├── reference/archunit-rule-catalog.md   # GENERATED — see below
+│   │   ├── holders.md                     # which rule of the suite holds which review rule in full (`held by`, `## Holders`: set + maturity), and how a check could hold the rest — the factory leaves a held rule out of a project's review where its selection runs every holder
 │   │   └── templates/
 │   ├── skills/dca-knowledge/catalog/      # GENERATED mirror of dca-knowledge-catalog/bundle — never hand-edit
 │   └── skills/{dca-modelling,dca-discipline,dca-audit}/
 ├── plugins/dca-factory/                   # delivery pipeline: backlog contract, stages and their briefs, story gate
-│   ├── skills/factory-run/                # orchestrator + scripts/{workflow/stages/ (one Markdown file per stage) and workflow/rules/ (one per gate and runner rule), installed beside the package, dca_factory/ (the package, built in DCA layers — `docs/context-map.md`: building_blocks.py, the contexts delivery/, spec/, discovery/, rulebook/ and learning/ with domain/application/adapter, sharedkernel/, web/, infrastructure/, contract.py as the version stamp, the only module at its top), story-gate.py (decides) and factory-cli.py (shows, coordinates) as its entry points, factory.sh} + templates (profile, backlog, decision record, hook) + reference
+│   ├── skills/factory-run/                # orchestrator + scripts/{workflow/stages/ (one Markdown file per stage) and workflow/rules/ (one per gate and runner rule), workflow/holders.md (which review rule a gate check holds — left out of every review), installed beside the package, dca_factory/ (the package, built in DCA layers — `docs/context-map.md`: building_blocks.py, the contexts delivery/, spec/, discovery/, rulebook/ and learning/ with domain/application/adapter, sharedkernel/, web/, infrastructure/, contract.py as the version stamp, the only module at its top), story-gate.py (decides) and factory-cli.py (shows, coordinates) as its entry points, factory.sh} + templates (profile, backlog, decision record, hook) + reference
 │   ├── skills/{factory-setup,factory-backlog,factory-decisions,factory-status,factory-help,factory-update}/   # set the factory up; write the backlog; the decision inbox; where the pipeline stands; the factory explained; update a project
 │   └── skills/factory-verify/                    # scripts/verify.py — the gate, the runner and the installer against fixtures
 ├── plugins/dca-factory-cockpit/           # Claude Code only, optional: the factory cycle as a cockpit (function hooks)
@@ -59,7 +60,7 @@ dca-marketplace/
 ├── scripts/render-rule-catalog.py         # renders the rule catalog reference from the sibling rules.json files
 ├── scripts/render-rule-index.py           # writes `rules.md`, the rule index, beside every skill that declares rule ids
 ├── .github/workflows/check.yml            # syntax, manifests, skill front matter, factory-verify (Linux, macOS, Windows/Git Bash)
-├── scripts/check-skills.py                # every skill folder has a SKILL.md with name and description, under 500 lines and ~5,000 tokens (warns past 300 / ~3,000) and 32 KiB; dca-craft names no DCA artifact; every rule id `{#<skill>/<slug>}` is well-formed, named after its skill and declared once; every skill with ids carries its rule index as generated (--self-test)
+├── scripts/check-skills.py                # every skill folder has a SKILL.md with name and description, under 500 lines and ~5,000 tokens (warns past 300 / ~3,000) and 32 KiB; dca-craft names no DCA artifact; every rule id `{#<skill>/<slug>}` is well-formed, named after its skill and declared once; every skill with ids carries its rule index as generated; every holder table names declared rules once and holders that exist — gate checks, and suite rules with their set and maturity as `../dca-java`/`../dca-dotnet` `rules.json` say where checked out beside (--self-test)
 └── MULTI-HARNESS-PORTABILITY-2026-09-03.md  # superseded plan, kept as history — see its header
 ```
 
@@ -144,6 +145,8 @@ interfaces are aliased to the library ones or kept and declared through `DcaLayo
 | Change elsewhere | Update here |
 |---|---|
 | Rule added/changed in `dca-java` / `dca-dotnet` (`rules.json`) | `python3 scripts/render-rule-catalog.py`; `dca-audit/reference/checklist.md` if the rule has a semantic counterpart; `dca-discipline/SKILL.md` layer table if it names rules; a dca-core skill line stating the same rule names the `DCA-…` id beside it — one rule, one id: a `{#<skill>/<slug>}` stays only for what the rule cannot check (an id is never renamed or reused) |
+| A rule's maturity or set changes in `dca-java` / `dca-dotnet`, or a released rule now checks a review rule in full | `dca-init/holders.md` — the holder's row under `## Holders`, the review rule's `held by` (a checkable row moves to held by naming its holders); `check-skills.py` refuses a holder whose set or maturity differs from a `rules.json` beside |
+| A gate check of the factory now holds a review rule in full | `dca-factory/skills/factory-run/scripts/workflow/holders.md` — the rule's `held by` names the `GATE-*` id |
 | Consumer API of the libraries (`DcaLayout` options, `DcaArchitectureTest`, `dca-archunit.properties` keys, package coordinates) | `dca-init/SKILL.md`, its templates and `reference/*`; `dca-add` for the rule modules and freezing |
 | Building-block marker added/renamed | `dca-new` templates, `dca-modelling`, `dca-discipline`, `dca-audit` (both language examples) — never the dca-craft skills |
 | Naming convention or package/namespace structure in the guide | `dca-audit/reference/naming-conventions.md`, `dca-new/SKILL.md` + templates, `dca-discipline/SKILL.md` |

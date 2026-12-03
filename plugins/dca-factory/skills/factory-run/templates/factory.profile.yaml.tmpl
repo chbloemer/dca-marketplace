@@ -195,6 +195,12 @@
 # experimentalRules  where the project's rule selection opts in to the experimental rules, as `<glob> :: <pattern>`
 #              whose first group is the opt-in (`all`, `true`, or the rule ids) — a governance preset writes it.
 #              The plan skeleton names the bare types the rule suite then refuses, and the plan gate holds them
+# ruleSets     where the project's rule selection names the sets it runs, as `<glob> :: <pattern>` whose first
+#              group lists them (a selection file without the line runs every set) — a governance preset writes it
+# rulesOff     where the selection switches rules or sets off or only warns, as `<glob> :: <pattern>` whose first
+#              group lists them. With both lines a rule of a rule set that a rule of the suite holds in full (the
+#              suite skill's `holders.md`) is left out of the review where the selection runs that rule; without them
+#              the factory cannot tell and the review keeps it
 # refusedTypes.<rule id>  a rule of the suite that refuses a bare type, as `<maturity> :: <what the plan names
 #              instead>` (maturity `released` or `experimental`) — a governance preset writes it; without these lines
 #              the plan names no refused type

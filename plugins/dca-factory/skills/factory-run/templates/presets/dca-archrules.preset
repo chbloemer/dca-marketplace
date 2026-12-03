@@ -2,5 +2,7 @@ kind: governance
 order: 20
 detect.contains: **/*.csproj **/*.props :: DomainCentric\.ArchRules
 experimentalRules: **/dca-archunit.properties :: ^\s*dca\.rules\.experimental\s*=\s*(\S+)
+ruleSets: **/dca-archunit.properties :: ^\s*dca\.rules\.sets\s*=\s*(.+?)\s*$
+rulesOff: **/dca-archunit.properties :: ^\s*dca\.rules\.(?:off|warn|warn\.sets)\s*=\s*(.+?)\s*$
 refusedTypes.DCA-TAC-025: experimental :: a bare primitive, text or point in time in a domain type — each such field gets a value type
 refusedTypes.DCA-USE-022: experimental :: a bare primitive or text as a use case's result

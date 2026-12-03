@@ -1041,13 +1041,16 @@ class Run(ProfileSource):
         folder = f"{self.runs}/{story}/reviews"
         report = f"{folder}/{REVIEW_REPORT}.md"
         against = ", ".join(sets) or "the project's written rules alone"
-        print(f"   review: {against} — one process; the gate keeps the "
+        # A rule a check this project runs holds is the check's to judge: its rule set's index leaves it out.
+        holding = anchors.holding()
+        held = f", {len(holding.held)} rule(s) held by checks this project runs left out" if holding.held else ""
+        print(f"   review: {against} — one process{held}; the gate keeps the "
               f"findings that hold in {self.runs}/{story}/{KEPT_FILE}")
         # The reviewer is told what reaches it by name (`processes: [review]`), not what every stage is told; the form
         # of its report is the review skill's, the one the gate reads.
         every = f"{posix(brief_dir(self.runs, story))}/{REVIEW_BRIEF}"
         indexes = [(skill, folder, f"{posix(brief_dir(self.runs, story))}/{RULE_INDEXES}/{skill}.md", text)
-                   for skill, folder, text in rule_set_indexes(os.getcwd(), sets, SKILL_FOLDERS)]
+                   for skill, folder, text in rule_set_indexes(os.getcwd(), sets, SKILL_FOLDERS, holding)]
         if not dry:
             write_file(every, self.cases.told_to(self, REVIEW_PROCESS).value.rstrip() + "\n")
             for _skill, _folder, path, text in indexes:

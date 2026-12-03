@@ -6,6 +6,11 @@ stale or missing), and the runner writes one per rule set into a story's brief f
 skill as the project installs it — a published rule set or the project's own, read alike. One function makes the
 text in both places, so the two are the same bytes.
 
+For a project's review the runner gives the index what the project's checks hold (`holder_tables.project_holding`):
+a rule a check this project runs holds is left out — the check is its judge — and counted at the top with its id, and
+a rule a check could hold is marked `(checkable: <how>)`, a candidate the review's report or a lesson may collect. The
+shipped `rules.md` knows no project and leaves nothing out.
+
 A rule is the declaration's line and its continuation lines — indented under it, up to the next item, table row,
 heading, blank line or fence. A table row keeps its cells (a checklist's question and fix). Bold markup and a
 parenthesis that quotes code (an example) are left out; the rule's words stay as the skill writes them."""
@@ -18,6 +23,8 @@ import typing
 
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text, split_front
 from .....sharedkernel.adapter.outgoing.platform.paths import posix
+from ....domain.model.held_rule import Holding
+from ....domain.model.story_words import Detail
 
 #: The index's name beside a skill's `SKILL.md`.
 INDEX_FILE = "rules.md"
@@ -104,13 +111,20 @@ def applies_to(text: str) -> str:
     return ""
 
 
-def index_text(skill: str, sources: typing.Sequence[typing.Tuple[str, str]]) -> typing.Optional[str]:
+def index_text(skill: str, sources: typing.Sequence[typing.Tuple[str, str]],
+               holding: typing.Optional[Holding] = None) -> typing.Optional[str]:
     """The index of the skill <skill> from its Markdown files <sources> — (path in the skill folder, text), `SKILL.md`
-    first —, or None where it declares no rule."""
+    first —, or None where it declares no rule. With a project's <holding>, a rule its checks hold is left out and
+    counted at the top, and a rule a check could hold is marked."""
     sections = [(path, declared_rules(text, skill)) for path, text in sources]
     sections = [(path, rules) for path, rules in sections if rules]
     if not sections:
         return None
+    left_out = [rule for _path, rules in sections for rule, _words in rules
+                if holding is not None and holding.holders_of(Detail(rule))]
+    sections = [(path, [(rule, marked(words, rule, holding)) for rule, words in rules if rule not in left_out])
+                for path, rules in sections]
+    sections = [(path, rules) for path, rules in sections if rules]
     skill_text = next((text for path, text in sources if path == SKILL_FILE), "")
     named = applies_to(skill_text)
     head = [
@@ -121,6 +135,8 @@ def index_text(skill: str, sources: typing.Sequence[typing.Tuple[str, str]]) -> 
         "",
         f"applies_to: {named}" if named else "applies_to: every part of a change (the skill names none)",
         "",
+        *([f"{len(left_out)} rules held by checks this project runs — not reviewed: {', '.join(left_out)}", ""]
+          if left_out else []),
         "One line per rule, `<id> | <the rule>`; a checklist's row keeps its cells. Cite a rule as `rule:<id>`. Read the "
         "skill's file a section is headed with only to understand one of its rules.",
     ]
@@ -129,6 +145,12 @@ def index_text(skill: str, sources: typing.Sequence[typing.Tuple[str, str]]) -> 
         body += ["", f"## {path}", ""]
         body += [f"{rule} | {words}" for rule, words in rules]
     return "\n".join(head + body) + "\n"
+
+
+def marked(words: str, rule: str, holding: typing.Optional[Holding]) -> str:
+    """A rule's words, with how a check could hold it where the project's <holding> names a way."""
+    how = holding.how_of(Detail(rule)).value if holding is not None else ""
+    return f"{words} (checkable: {how})" if how else words
 
 
 def skill_sources(folder: str) -> typing.List[typing.Tuple[str, str]]:
@@ -148,22 +170,25 @@ def skill_sources(folder: str) -> typing.List[typing.Tuple[str, str]]:
     return sorted(found, key=lambda source: (source[0] != SKILL_FILE, source[0]))
 
 
-def rule_set_indexes(cwd: str, sets: typing.Sequence[str],
-                     folders: typing.Sequence[str]) -> typing.List[typing.Tuple[str, str, str]]:
+def rule_set_indexes(cwd: str, sets: typing.Sequence[str], folders: typing.Sequence[str],
+                     holding: typing.Optional[Holding] = None) -> typing.List[typing.Tuple[str, str, str]]:
     """(rule set, its folder from the project root, its index) for each of the rule sets <sets> of the project at <cwd>,
     read where the first of the tools' skill folders <folders> holds it with rule ids — a published rule set or the
-    project's own alike; one that declares no rule there is left out."""
+    project's own alike; one that declares no rule there is left out. With the project's <holding>, each index leaves
+    out what the project's checks hold and marks what a check could."""
     found: typing.List[typing.Tuple[str, str, str]] = []
     for skill in sets:
         for folder in folders:
-            text = skill_index(os.path.join(cwd, folder, skill), skill)
+            text = skill_index(os.path.join(cwd, folder, skill), skill, holding)
             if text is not None:
                 found.append((skill, f"{folder}/{skill}", text))
                 break
     return found
 
 
-def skill_index(folder: str, skill: typing.Optional[str] = None) -> typing.Optional[str]:
-    """The index of the skill in <folder> — named <skill>, else after the folder —, or None where it declares no rule."""
+def skill_index(folder: str, skill: typing.Optional[str] = None,
+                holding: typing.Optional[Holding] = None) -> typing.Optional[str]:
+    """The index of the skill in <folder> — named <skill>, else after the folder —, or None where it declares no rule;
+    with a project's <holding> as `index_text` renders it."""
     name = skill or os.path.basename(os.path.normpath(folder))
-    return index_text(name, skill_sources(folder))
+    return index_text(name, skill_sources(folder), holding)

@@ -109,6 +109,8 @@ SWITCHES = {
     "browser": "the plan takes browser tests for a page",
     "guarded": "a stage changes these only where its plan announces it; the acceptance shows the diff",
     "experimentalRules": "the plan skeleton names the bare types the rule suite refuses, and the plan gate holds them",
+    "ruleSets": "a rule a check of the suite holds is left out of the review where the selection runs it",
+    "rulesOff": "a rule a check of the suite holds is left out of the review where the selection runs it",
     "mutation": "after the judge, the story's tests are measured by the mutants they kill — informational",
 }
 #: What decides whether a gate is green, beside the profile itself — proposed as `guarded:`. The commit hook's

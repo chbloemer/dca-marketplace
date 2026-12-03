@@ -18,7 +18,9 @@ a rule set of the project names beside its rule (`{#<skill>/<slug>}`, the skill 
 the project — a published rule set or the project's own, read alike), a term a glossary of the project heads. The rule
 sets are the skills the stages that write the change carry (their `carrier.<stage>:`, the guard, the frontend craft,
 the knowledge) that declare rule ids — what is checked is what was loaded. A rule of an installed skill no such stage
-carries is a rule this project does not write by: the finding goes with `not-a-stage-carrier`. A skill's rule is cited by its id, never by its line: any line of a skill would anchor
+carries is a rule this project does not write by: the finding goes with `not-a-stage-carrier`. A rule a check this
+project runs holds (`holder_tables`) is judged by that check, not by a review: the finding goes with `held-by-check`. A
+skill's rule is cited by its id, never by its line: any line of a skill would anchor
 anything, a named rule only what breaks it. No branch per language, per tool or per project: every source is found the
 same way in every project."""
 
@@ -35,12 +37,14 @@ from .....sharedkernel.adapter.outgoing.platform.paths import below, posix
 from .....sharedkernel.adapter.outgoing.profile.profile_files import evidence_dir
 from ....application.profile.profile_rules import written_carriers_of
 from ....application.shared.review_reports import ReviewReports
+from ....domain.model.held_rule import Holding
 from ....domain.model.review_report import (
     REVIEW_REPORT, AnchorStanding, PlaceStanding, ReportForm, ReviewFinding, ReviewReport, ReviewSift, WeighedFinding)
 from ....domain.model.story import StoryId
 from ....domain.model.story_words import Detail
 from .delivery_files import glossary_files
 from .diff_lines import added_lines
+from .holder_tables import project_holding
 from .journal_files import journal_events
 from .signals import journal_signal, latest_signal
 from ..git.change import pipeline_owned
@@ -74,7 +78,7 @@ REVIEW_RULES = """\
   - `rule:<id>` — a rule the project's rule suites name: the knowledge catalog's rule nodes, a `rules.json`; or a rule
     of one of the rule sets you check against, by the id its index lists (`rule:clean-code/decision-once`) — a skill's
     rule is cited by its id, never by a line of the skill or of its index, and a skill outside those rule sets anchors
-    nothing;
+    nothing; a rule the index leaves out is held by a check this project runs, which judges it — no anchor;
   - `term:<word>` — a term a glossary of the project heads (`term:<glossary file>#<word>` names the glossary).
 - severity: must-fix or should-fix. A nit is no finding: style no anchor names is left out.
 - No other section is read — no strengths, no summary, no follow-ups. A report not in this form goes back to the
@@ -170,6 +174,13 @@ class ProjectAnchors:
         self._rule_ids: typing.Optional[typing.Set[str]] = None
         self._skill_rules: typing.Optional[typing.Dict[str, typing.Set[str]]] = None
         self._terms: typing.Dict[str, typing.Set[str]] = {}
+        self._holding: typing.Optional[Holding] = None
+
+    def holding(self) -> Holding:
+        """What the checks the project runs hold of its rule sets' rules (`project_holding`), read once."""
+        if self._holding is None:
+            self._holding = project_holding(self._cwd, self._profile)
+        return self._holding
 
     def catalog(self) -> typing.Optional[str]:
         """The knowledge skill's catalog folder (the profile's `knowledge:`), where a tool's skill folder holds it."""
@@ -254,6 +265,9 @@ class ProjectAnchors:
         skill = rule.partition("/")[0]
         if rule in self.skill_rules().get(skill, set()):
             if skill in self._carried:
+                holders = self.holding().holders_of(Detail(rule))
+                if holders:
+                    return AnchorStanding.HELD, f"held by {', '.join(h.value for h in holders)}"
                 return AnchorStanding.RESOLVES, ""
             return AnchorStanding.NOT_CARRIED, (f"{skill} is installed but no stage that writes the change carries it — "
                                                 f"name it in a `carrier.<stage>:`")

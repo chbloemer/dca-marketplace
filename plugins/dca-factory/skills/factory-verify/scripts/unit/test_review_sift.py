@@ -168,10 +168,11 @@ class ReviewSiftCase(unittest.TestCase):
 
     def test_a_skills_rule_anchors_by_its_id_and_never_by_its_line(self):
         self.write(".claude/skills/clean-code/SKILL.md", CLEAN_CODE)
-        self.write(".agents/skills/testing/reference/unit.md", "- {#testing/seen-red} Seen red first.\n")
+        self.write(".agents/skills/testing/reference/unit.md", "- {#testing/existing-helper} Reuse the helper.\n")
         self.write(".codex/skills/testing/SKILL.md", "- {#clean-code/borrowed} Declared under another skill's name.\n")
         anchors = ProjectAnchors(self.root, self.profile)
-        for anchor in ("rule:clean-code/decision-once", "rule:clean-code/no-flag-parameter", "rule:testing/seen-red"):
+        for anchor in ("rule:clean-code/decision-once", "rule:clean-code/no-flag-parameter",
+                       "rule:testing/existing-helper"):
             self.assertIs(anchors.resolve(anchor)[0], AnchorStanding.RESOLVES, anchor)
         for anchor in ("rule:clean-code/no-such-rule", "rule:clean-code/borrowed", "rule:<id>", "rule:testing",
                        ".claude/skills/clean-code/SKILL.md:5", ".agents/skills/testing/reference/unit.md:1"):

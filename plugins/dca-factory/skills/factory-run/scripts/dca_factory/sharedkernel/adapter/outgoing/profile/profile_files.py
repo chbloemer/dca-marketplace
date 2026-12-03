@@ -297,6 +297,9 @@ PROFILE_KEYS = frozenset((
     "symbolDefinition",
     # where the rule selection opts in to experimental rules, `<glob> :: <pattern>` — the plan's facts (WP-243)
     "experimentalRules",
+    # where the rule selection names the sets it runs and the rules or sets it switches off or only warns,
+    # `<glob> :: <pattern>` — which rules a check of the project holds, left out of its review (WP-235)
+    "ruleSets", "rulesOff",
     # the platforms the gate hosts run on — a criterion only another platform can prove is a release question (WP-243)
     "gate.platforms",
     # the tool a run starts its units with where `--tool` names none (WP-95); `tool.<unit>` per unit

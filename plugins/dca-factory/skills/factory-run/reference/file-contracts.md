@@ -367,7 +367,10 @@ alike; no list names them, so what is checked is what the stages loaded, and `se
 skill with rule ids no carrier line names —, each loaded as its rule index (`brief/rules/<rule set>.md` in the
 story's evidence folder, written by the runner from the skill as installed before the review: one line per rule id,
 `<id> | <the rule>`, the skill's `applies_to:` at its top — the skill itself is opened only to understand one rule;
-the same text a published skill ships as `rules.md`), in the review skill's report format, the one the gate reads:
+the same text a published skill ships as `rules.md`, except that a rule a check this project runs holds is left out and
+counted at the top, and a rule a check could hold is marked `(checkable: <how>)` — the holder tables say which:
+`workflow/holders.md` for the gate's checks, a skill's `holders.md` beside the rule suite it carries, whose rules hold
+where the profile's `ruleSets:`, `rulesOff:` and `experimentalRules:` show the project's selection running them), in the review skill's report format, the one the gate reads:
 `## Findings`, then one block per finding (`- place: <path>:<line>`, `anchor:`, `severity: must-fix | should-fix`,
 `defect:`), or `none`. No nits, no other section read. The anchor is where the project writes the rule down: a line
 of a project document (`<file>:<line>` — the agent instructions, a conventions document, a decision record, a glossary,
@@ -381,8 +384,8 @@ The runner starts the review once the build gate passed, before tidy (before the
 one process — a `review` window in the journal with its cost; a session starts one subagent where the tool has them.
 Then the gate sifts the report (`story-gate.py --reviews --story <id>`, `GATE-REVIEW-ANCHORS`): a finding whose
 severity is no must-fix or should-fix, which names no defect, whose anchor is missing or does not resolve in the
-project, which cites a rule of an installed skill no stage that writes the change carries (`not-a-stage-carrier`), or
-whose place is no line the story's diff adds or changes is dropped; what holds is written to
+project, which cites a rule of an installed skill no stage that writes the change carries (`not-a-stage-carrier`), which
+cites a rule a check this project runs holds (`held-by-check` — the check is its judge), or whose place is no line the story's diff adds or changes is dropped; what holds is written to
 `.dca-factory/runs/<story>/reviews.md` — each row with its rule set, the skill a `rule:<skill>/<slug>` anchor names,
 `project` for the project's own rules —, and every finding, kept or dropped with its reason, is journaled as a
 `signal reviews` group. A report not in the form is refused and goes back to the reviewer once (`RUN-REVIEWS-1`);

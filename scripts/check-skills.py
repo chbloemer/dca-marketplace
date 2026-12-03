@@ -25,6 +25,13 @@ A skill that declares rule ids carries its rule index `rules.md` beside SKILL.md
 (`scripts/render-rule-index.py`, with the function the delivery pipeline renders a project's rule sets with): a review
 loads the index instead of the skill, so a stale or missing one checks a change against rules the skill no longer says.
 
+A holder table `holders.md` — which check holds which rule of a rule set, beside the holder: the factory's workflow
+for its gate checks, the skill that carries a rule suite for the suite's rules — names only what exists: every rule it
+cites is declared by a skill, once across the tables; every gate check is a rule of the factory's gate; every rule of a
+suite has its set and maturity under `## Holders`, as the rule libraries' `rules.json` say where their checkouts sit
+beside this one (else that lookup is skipped, with a note). dca-craft carries none: what holds a craft rule is the
+holder's to say.
+
 No factory skill tells a model to write a decision record's `## Answer` or to set a story's state: the verbs
 (`factory.sh answer`, `accept`, `reopen`, `confirm-owned`, `backlog release|supersede|prove`) write, commit and land
 the event.
@@ -545,6 +552,166 @@ def rule_index_self_test():
     return failures
 
 
+#: A holder table's name and the rule libraries whose `rules.json` give a suite's rules their set and maturity.
+HOLDER_TABLE = "holders.md"
+RULE_LIBRARIES = ("dca-java", "dca-dotnet")
+SUITE_RULE = re.compile(r"\b[A-Z]{2,}(?:-[A-Z]{2,})*-\d{3}\b")
+
+
+def holder_tables_module():
+    """The pipeline's holder-table reader (`read_table`, `table_rows`) — the one reading of the tables."""
+    if FACTORY_SCRIPTS not in sys.path:
+        sys.path.insert(0, FACTORY_SCRIPTS)
+    from dca_factory.delivery.adapter.outgoing.files import holder_tables
+    return holder_tables
+
+
+def library_rules(root):
+    """{library: {rule id: (set, maturity)}} of each rule library checked out beside <root>."""
+    import json
+    found = {}
+    for name in RULE_LIBRARIES:
+        path = os.path.join(os.path.dirname(root), name, "rules.json")
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as handle:
+                found[name] = {r["id"]: (r.get("set", ""), r.get("maturity", "released"))
+                               for r in json.load(handle).get("rules", []) if isinstance(r, dict) and r.get("id")}
+    return found
+
+
+def declared_rule_ids(root):
+    """Every rule id a skill of a plugin under <root> declares under its own name."""
+    declared = set()
+    for path in glob.glob(os.path.join(root, "plugins", "*", "skills", "*", "**", "*.md"), recursive=True):
+        skill = os.path.relpath(path, os.path.join(root, "plugins")).split(os.sep)[2]
+        with open(path, encoding="utf-8") as handle:
+            for line in unfenced(handle.read()):
+                declared |= {f"{m.group(1)}/{m.group(2)}" for m in RULE_ID_DECLARED.finditer(line) if m.group(1) == skill}
+    return declared
+
+
+def check_holder_tables(root, libraries=None):
+    """(problems, notes) of every holder table under <root> — the factory's beside its workflow and each skill's."""
+    module = holder_tables_module()
+    from dca_factory.sharedkernel.adapter.outgoing.profile.profile_files import PROFILE_KEYS
+    libraries = library_rules(root) if libraries is None else libraries
+    notes = [] if libraries else [f"no {' or '.join(RULE_LIBRARIES)} checkout beside — a suite's holders are not "
+                                  f"looked up in its rules.json"]
+    paths = sorted(glob.glob(os.path.join(root, "plugins", "*", "skills", "*", HOLDER_TABLE)))
+    paths += [p for p in [os.path.join(root, WORKFLOW, HOLDER_TABLE)] if os.path.isfile(p)]
+    declared = declared_rule_ids(root) if paths else set()
+    gate = {name[:-3] for name in os.listdir(os.path.join(root, WORKFLOW, "rules", "gate"))
+            if name.endswith(".md")} if os.path.isdir(os.path.join(root, WORKFLOW, "rules", "gate")) else set()
+    problems, seen = [], {}
+    for path in paths:
+        where = os.path.relpath(path, root)
+        if where.startswith(os.path.join("plugins", BOUNDARY_PLUGIN) + os.sep):
+            problems.append(f"{where}: {BOUNDARY_PLUGIN} stands alone — what holds a craft rule is the holder's to say, "
+                            f"in a table beside it")
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        table = module.read_table(text)
+        written = module.table_rows(text, "Rules")
+        if len(written) != len(table.rows):
+            problems.append(f"{where}: {len(written) - len(table.rows)} row(s) under `## Rules` cite no rule as "
+                            f"`rule:<skill>/<slug>`")
+        if not table.rows:
+            problems.append(f"{where}: no row under `## Rules`")
+        if table.runs_with and table.runs_with not in PROFILE_KEYS:
+            problems.append(f"{where}: `runs_with: {table.runs_with}` is no key of the stack profile")
+        named = set()
+        for row in table.rows:
+            rule = row.rule.value
+            if rule not in declared:
+                problems.append(f"{where}: `rule:{rule}` — no skill declares it")
+            if rule in seen:
+                problems.append(f"{where}: `rule:{rule}` has a row in {seen[rule]} too — one row per rule")
+            seen.setdefault(rule, where)
+            if not row.holders and not row.how.value:
+                problems.append(f"{where}: `rule:{rule}` names neither a holder nor how a check could hold it")
+            for holder in (h.value for h in row.holders):
+                named.add(holder)
+                if table.runs_with and holder not in table.holders:
+                    problems.append(f"{where}: {holder} holds `rule:{rule}` but has no row under `## Holders`")
+                elif not table.runs_with and holder not in gate:
+                    problems.append(f"{where}: {holder} holds `rule:{rule}` but is no check of the gate "
+                                    f"({WORKFLOW}/rules/gate)")
+        for holder, (rule_set, maturity) in sorted(table.holders.items()):
+            if holder not in named:
+                problems.append(f"{where}: {holder} under `## Holders` holds no rule")
+            if maturity not in ("released", "experimental"):
+                problems.append(f"{where}: {holder} has the maturity `{maturity}` — released or experimental")
+            for library, rules in sorted(libraries.items()):
+                if holder not in rules:
+                    problems.append(f"{where}: {holder} is no rule of {library}")
+                elif rules[holder] != (rule_set, maturity):
+                    problems.append(f"{where}: {holder} is `{rule_set}`, {maturity} here but `{rules[holder][0]}`, "
+                                    f"{rules[holder][1]} in {library}")
+        known = set().union(*libraries.values()) if libraries else set()
+        for rule in sorted(set(SUITE_RULE.findall(text)) - known - gate) if libraries and table.runs_with else ():
+            problems.append(f"{where}: {rule} is named but no rule of {', '.join(sorted(libraries))}")
+    return problems, notes
+
+
+#: A table under test: a rule set and its holders, one gate check.
+SELF_TEST_HOLDERS = """---
+runs_with: architecture
+---
+
+## Rules
+
+| rule | held by | how |
+|---|---|---|
+| `rule:team-rules/one` | DCA-TAC-001 | |
+| `rule:team-rules/two` | | a lint |
+
+## Holders
+
+| holder | set | maturity |
+|---|---|---|
+| DCA-TAC-001 | tactical | released |
+"""
+
+
+def holder_self_test():
+    """A table naming what exists passes; an undeclared rule, a holder no library or gate has, a mismatched maturity, a
+    rule in two rows and a table in dca-craft are refused."""
+    failures = []
+    library = {"dca-java": {"DCA-TAC-001": ("tactical", "released")}}
+    with tempfile.TemporaryDirectory() as root:
+        def write(rel, text):
+            os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+            with open(os.path.join(root, rel), "w", encoding="utf-8") as handle:
+                handle.write(text)
+        write("plugins/team/skills/team-rules/SKILL.md", "- {#team-rules/one} One.\n- {#team-rules/two} Two.\n")
+        write(f"{WORKFLOW}/rules/gate/GATE-ONE.md", "---\nid: GATE-ONE\n---\n")
+        write("plugins/team/skills/team-suite/holders.md", SELF_TEST_HOLDERS)
+        if check_holder_tables(root, library)[0]:
+            failures.append(f"holders: a table naming what exists is refused: {check_holder_tables(root, library)[0]}")
+        cases = (
+            ("an undeclared rule", SELF_TEST_HOLDERS.replace("team-rules/two", "team-rules/three"), library, "declares"),
+            ("a holder no library has", SELF_TEST_HOLDERS, {"dca-java": {}}, "no rule of dca-java"),
+            ("a mismatched maturity", SELF_TEST_HOLDERS.replace("| released |", "| experimental |"), library, "in dca-java"),
+            ("a holder without its set", SELF_TEST_HOLDERS.replace("| DCA-TAC-001 | tactical", "| DCA-TAC-009 | tactical"),
+             library, "no row under `## Holders`"),
+        )
+        for what, text, libraries, said in cases:
+            write("plugins/team/skills/team-suite/holders.md", text)
+            if not any(said in p for p in check_holder_tables(root, libraries)[0]):
+                failures.append(f"holders: {what} is not refused: {check_holder_tables(root, libraries)[0]}")
+        write("plugins/team/skills/team-suite/holders.md", SELF_TEST_HOLDERS)
+        write(f"{WORKFLOW}/holders.md", "## Rules\n\n| rule | held by | how |\n|---|---|---|\n"
+                                        "| `rule:team-rules/one` | GATE-TWO | |\n")
+        problems = check_holder_tables(root, library)[0]
+        if not any("one row per rule" in p for p in problems) or not any("no check of the gate" in p for p in problems):
+            failures.append(f"holders: a rule in two tables or an unknown gate check is not refused: {problems}")
+        os.remove(os.path.join(root, WORKFLOW, "holders.md"))
+        write(f"plugins/{BOUNDARY_PLUGIN}/skills/craft/holders.md", "## Rules\n")
+        if not any("stands alone" in p for p in check_holder_tables(root, library)[0]):
+            failures.append("holders: a holder table in dca-craft is not refused")
+    return failures
+
+
 def check_rule_ids(root):
     """Every rule id the skills of every plugin declare: (problems, how many ids)."""
     problems, declared = [], []
@@ -644,14 +811,14 @@ def main():
     read = dca_java_types(ROOT)
     patterns = boundary_patterns(read)
     failures = self_test(patterns) + self_test(boundary_patterns()) + budget_self_test() + hand_self_test() \
-        + rule_id_self_test() + rule_index_self_test()
+        + rule_id_self_test() + rule_index_self_test() + holder_self_test()
     for failure in failures:
         print(f"check-skills: self-test: {failure}", file=sys.stderr)
     if "--self-test" in sys.argv[1:]:
         print(f"check-skills: self-test {'failed' if failures else 'passed'} "
               f"({len(SELF_TEST_RED)} red and {len(SELF_TEST_GREEN)} green lines, "
               f"with and without the dca-java type list; {len(SELF_TEST_BUDGET)} budget cases, "
-              f"{len(SELF_TEST_HAND)} hand-write cases, {len(SELF_TEST_RULE_IDS) + 6} rule-id cases, 4 rule-index cases)")
+              f"{len(SELF_TEST_HAND)} hand-write cases, {len(SELF_TEST_RULE_IDS) + 6} rule-id cases, 4 rule-index cases, 8 holder-table cases)")
         return 1 if failures else 0
     problems, counted = [], 0
     for plugin in sorted(os.listdir(os.path.join(ROOT, "plugins"))):
@@ -717,6 +884,14 @@ def main():
     print("check-skills: every skill with rule ids carries its rule index as generated from it, and no other skill one"
           if not indexes else f"check-skills: {len(indexes)} rule-index problem(s)")
     problems += indexes
+    holders, holder_notes = check_holder_tables(ROOT)
+    for note in holder_notes:
+        print(f"check-skills: note: {note}", file=sys.stderr)
+    for problem in holders:
+        print(f"check-skills: {problem}", file=sys.stderr)
+    print("check-skills: every holder table names rules a skill declares, once, held by checks that exist"
+          if not holders else f"check-skills: {len(holders)} holder-table problem(s)")
+    problems += holders
     sizes, (size, where) = check_skill_sizes(ROOT)
     for problem in sizes:
         print(f"check-skills: {problem}", file=sys.stderr)

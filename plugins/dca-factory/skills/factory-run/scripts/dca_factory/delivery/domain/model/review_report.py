@@ -3,7 +3,8 @@ place on the story's change, the anchor it breaks, its severity and the defect i
 process writes it, against the project's rule sets — the skills with rule ids the stages that write the change carry; a
 finding's rule set is read off its anchor. A finding without an anchor that resolves, citing a rule of a skill no such
 stage carries, or on a line the story did not write, is taste, a rule this project does not write by or someone else's:
-it is dropped, with the reason, before tidy and the judge read the findings."""
+it is dropped, with the reason, before tidy and the judge read the findings. So is one citing a rule a check this
+project runs holds (`held-by-check`): the check is that rule's judge, the review checks only what no machine checks."""
 
 from __future__ import annotations
 
@@ -49,6 +50,7 @@ class AnchorStanding(enum.Enum):
     RESOLVES = "resolves"
     UNRESOLVED = "unresolved"
     NOT_CARRIED = "not-carried"    # a rule an installed skill names, but no stage that writes the change carries it
+    HELD = "held"                  # a rule a check this project runs holds — the check judges it, not a review
     ABSENT = "absent"
 
 
@@ -60,6 +62,7 @@ class Dropped(enum.Enum):
     NO_ANCHOR = "no-anchor"
     UNRESOLVED = "unresolved-anchor"
     NOT_A_STAGE_CARRIER = "not-a-stage-carrier"
+    HELD_BY_CHECK = "held-by-check"
     NO_PLACE = "no-place"
     NO_CHANGE = "no-change"
     OFF_CHANGE = "off-change"
@@ -72,6 +75,7 @@ DROPPED_SAID = {
     Dropped.NO_ANCHOR: "it cites no anchor",
     Dropped.UNRESOLVED: "its anchor does not resolve",
     Dropped.NOT_A_STAGE_CARRIER: "it cites a rule of a skill no stage that writes the change carries",
+    Dropped.HELD_BY_CHECK: "it cites a rule a check this project runs holds — the check is its judge",
     Dropped.NO_PLACE: "its place is no `<path>:<line>`",
     Dropped.NO_CHANGE: "the story's change is not recorded",
     Dropped.OFF_CHANGE: "its line is not one the story's diff adds or changes",
@@ -114,6 +118,8 @@ class WeighedFinding(Value):
             return Dropped.UNRESOLVED
         if self.anchor is AnchorStanding.NOT_CARRIED:
             return Dropped.NOT_A_STAGE_CARRIER
+        if self.anchor is AnchorStanding.HELD:
+            return Dropped.HELD_BY_CHECK
         return {PlaceStanding.UNREADABLE: Dropped.NO_PLACE, PlaceStanding.UNRECORDED: Dropped.NO_CHANGE,
                 PlaceStanding.OFF_CHANGE: Dropped.OFF_CHANGE}.get(self.place)
 
@@ -122,7 +128,8 @@ class WeighedFinding(Value):
         reason = self.dropped()
         if reason is None:
             return Detail("")
-        extra = f" ({self.said.value})" if reason in (Dropped.UNRESOLVED, Dropped.NOT_A_STAGE_CARRIER) \
+        extra = f" ({self.said.value})" if reason in (Dropped.UNRESOLVED, Dropped.NOT_A_STAGE_CARRIER,
+                                                       Dropped.HELD_BY_CHECK) \
             and self.said.value else ""
         return Detail(DROPPED_SAID[reason] + extra)
 

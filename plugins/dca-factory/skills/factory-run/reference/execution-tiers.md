@@ -43,7 +43,8 @@ variant ran.
 gate kept of the story's one review report — `.dca-factory/runs/<story>/reviews/review.md`, written by the `review`
 skill with the project's rule sets loaded beside it — the carriers with rule ids of plan, test, build and tidy
 (`## The skills you load` in their briefs), so what is checked is what they loaded —, each as its rule index (one line
-per rule id, `applies_to:` at its top; the runner writes it into the story's brief folder from the skill as installed),
+per rule id, `applies_to:` at its top, a rule a check this project runs holds left out; the runner writes it into the
+story's brief folder from the skill as installed),
 in that skill's report format (`--contract review`) —
 instead of reviewing in their own context. The runner starts one tool process and waits for it
 before tidy (an adoption gets none: nothing was built); it is the `review` window in the journal with its cost. In a
