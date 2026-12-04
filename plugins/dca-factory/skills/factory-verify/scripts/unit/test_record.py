@@ -177,7 +177,7 @@ class Prune(unittest.TestCase):
             with mock.patch.dict(profiles.PLACES, clear=True):     # the default places, whatever a case before set
                 run.keep_upkeep(story_record.keep_streams(p.runs))
             self.assertFalse(story_record.raw_material(profiles.evidence_dir(p.runs, "S-1")))
-            self.assertIn("pruned", git("show", "HEAD:" + os.path.relpath(journal, p.root)))
+            self.assertIn("pruned", git("show", "HEAD:" + os.path.relpath(journal, p.root).replace(os.sep, "/")))
             self.assertEqual(git("status", "--porcelain", "--", journal), "")
 
     def test_the_days_come_from_the_profile(self):
