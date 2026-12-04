@@ -13,6 +13,8 @@ namespace {{rootNamespace}}.ArchitectureTests;
 /// Which rules run, and how strictly, is decided in <c>dca-archunit.properties</c> next to the test assembly
 /// (the base) and in <see cref="AdditionalSelection"/> (applied on top). Only the file shapes the report —
 /// theory names and the test count — so a decision that should be visible there belongs in the file.
+/// Every run writes its result as SARIF to <c>TestResults/dca/rules.sarif</c> in this project's directory
+/// (<c>dca.sarif.path</c> in the file moves it, <c>dca.sarif.enabled=false</c> switches it off).
 /// </remarks>
 public sealed class ArchitectureTest : DcaArchitectureTest
 {

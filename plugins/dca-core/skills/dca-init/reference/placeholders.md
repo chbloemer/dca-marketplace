@@ -21,4 +21,5 @@
 | `{{catalogPathLine}}` | decision G: `catalog_path: {{catalogPath}}` with a live catalog, else empty | `catalog_path: ~/…/bundle` |
 | `{{language}}`, `{{basePackageOrNamespace}}`, `{{frameworkPreset}}`, `{{frameworkOrigin}}`, `{{injectableFqn}}`, `{{transactionalFqn}}`, `{{transactionMode}}`, `{{operationContainers}}` | the resolved preset report | `java`, `com.acme.shop`, `spring`, `detected`, `org.springframework.stereotype.Service`, `…Transactional`, `declarative`, (empty) |
 | `{{useCaseSuffix}}`, `{{inputPortSuffix}}`, `{{repositorySuffix}}`, `{{controllerSuffix}}`, `{{restControllerSuffix}}` | decision D, or the existing `DcaLayout` | `UseCase`, `InputPort`, `Repository`, `Controller`, `Resource` |
+| `{{rulesSarif}}` | build system — where the rule suite writes its run as SARIF: Gradle `build/dca/rules.sarif`, Maven `target/dca/rules.sarif` (both relative to the module holding the architecture test), .NET `tests/{{solutionName}}.ArchitectureTests/TestResults/dca/rules.sarif` | `build/dca/rules.sarif` |
 | `{{failureSuffix}}` | decision D (INIT-FAILURE-SUFFIX, or the existing failures; default `Exception`) | `Exception` / `none` |

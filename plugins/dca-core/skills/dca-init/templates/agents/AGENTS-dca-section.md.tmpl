@@ -4,6 +4,7 @@
 This project follows DCA. The architecture rules run with `{{verifyCommand}}`; every change — by hand or in a
 delivery pipeline — keeps them green.
 
+- the run: `{{rulesSarif}}` — written by every run, green or red: each rule with its state, each violation with its rule id, file and line (SARIF 2.1.0); read it instead of the test report
 - configuration: `dca.profile.yaml` — layout, suffixes, allowed imports, the resolved framework configuration, the places of the description
 
 Before constructing anything (aggregate, use case, adapter, event, context), look it up in the DCA knowledge

@@ -11,6 +11,9 @@ import dev.domaincentric.dca.archunit.junit.DcaArchitectureTest;
  *
  * <p>Which rules run, and how strictly, is decided in {@code dca-archunit.properties} on the test
  * class path (the base) and in {@link #additionalSelection()} (applied on top).
+ *
+ * <p>Every run writes its result as SARIF to {@code {{rulesSarif}}} ({@code dca.sarif.path} in
+ * {@code dca-archunit.properties} moves it, {@code dca.sarif.enabled=false} switches it off).
  */
 class ArchitectureTest extends DcaArchitectureTest {
 
