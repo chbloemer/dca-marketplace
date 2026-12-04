@@ -167,8 +167,9 @@ class RunnerRequestSkill(RequestSkill):
             f"not guess and do not ask here: write the question as one decision record with `request: {request['id']}` "
             f"in its front matter and its file name without `.md` as its `id:` — beside the story it concerns, else as "
             f"{topic_file} — and end. The factory shows it "
-            f"and runs this request again once it is answered. Start no stage and no `factory.sh run`, commit nothing: "
-            f"the factory commits what this request wrote.",
+            f"and runs this request again once it is answered. Start no stage and no `factory.sh run`, and make no `git "
+            f"commit` of your own: a factory verb the skill names commits what it writes, the factory commits the rest "
+            f"this request wrote.",
             f"Now is {stamp_utc()} (UTC) — the time a field such as `created:` takes.",
         ]
         if request.get("words"):
