@@ -137,8 +137,11 @@ Beside a rule: `DCA-…` when the suite checks it, `rule:<skill>/<slug>` when an
   cross-aggregate); otherwise a static factory method on the aggregate.
 
 ### Specifications
-- `Specification<T>` with `boolean isSatisfiedBy(T)` (`DCA-ADV-017`); `.and/.or/.not` if the marker hierarchy has
-  them; for rules reused across queries, validations, filters.
+- `Specification<T>` with `boolean isSatisfiedBy(T)` (`DCA-ADV-017`), a type of its own whose state is values (value
+  objects, ids) — never a lambda, so an outgoing adapter can map it to a query predicate.
+- Combine with the building blocks' `and`/`or`/`not`/`allOf`/`anyOf` (.NET: `Specifications.And/Or/Not/AllOf/AnyOf`);
+  never write combinators of your own. A repository or store method may take a `Specification<T>`; its adapter walks
+  the composites, maps each leaf type it owns, and refuses a leaf it cannot translate by name — no load-all fallback.
 
 ### Failures
 - A refusing rule gets its own named type (`rule:review-ddd/named-domain-failure`); the refusal style (thrown |

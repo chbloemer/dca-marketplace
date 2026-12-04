@@ -60,7 +60,10 @@ Evans, Vernon. Procedure, anchors and report are `review`'s; a finding cites a r
   keep sitting in a use case → finding (a missed aggregate: root, repository, version). Where it lies — one file,
   several, one row of a file — is the adapter's and decides nothing. Where the model is cut into one package per
   aggregate, the same test decides the package: a package of values that holds state written back as a whole is a
-  missed aggregate.
+  missed aggregate. Many entries decide nothing — orders are many aggregates. A store fits when the single entry has
+  no identity that matters and no lifecycle (appended, then counted, checked, searched); a rule over the set that may
+  be slightly off under concurrency (block after five failures) stays a store and a query, one that must hold strictly
+  on every change (no seat booked twice) makes the set itself the aggregate.
 
 **Domain services, factories, specifications**
 - {#review-ddd/service-takes-facts} Service: stateless, in the domain; logic that belongs in an aggregate is a smell.
@@ -69,6 +72,12 @@ Evans, Vernon. Procedure, anchors and report are `review`'s; a finding cites a r
   domain service.
 - Factory: prefer `Order.create(...)` unless construction crosses aggregates. Scattered `if (order.status == ...)` →
   suggest a specification. Both advice, never a finding.
+- {#review-ddd/specification-leaf-is-data} A specification is a type of its own whose state is values (value
+  objects, ids): an outgoing adapter maps each leaf type to a query predicate and walks the generic combinators
+  (and, or, not, all-of, any-of) to translate the tree. A leaf built from a lambda, a function-typed field or a
+  captured closure cannot be translated → finding. A combinator the project writes itself where the building blocks
+  carry one → finding. An adapter that answers a leaf it cannot translate by loading everything and filtering in
+  memory → finding (refuse it by name instead).
 
 **Named failures**
 - {#review-ddd/named-domain-failure} A broken business rule raises a named domain failure (subtype of the project's
