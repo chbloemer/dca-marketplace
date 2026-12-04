@@ -93,7 +93,8 @@ Beside a rule: `DCA-…` when the suite checks it, `rule:<skill>/<slug>` when an
 
 ### Domain Events
 - `DomainEvent` marker; past tense (`OrderPlaced`); record or immutable class (`DCA-ADV-001`,
-  `rule:review-ddd/event-shape`), in `{context}/domain/model/` or `/domain/event/` (`DCA-ADV-002`).
+  `rule:review-ddd/event-shape`), in the package of the aggregate that raises it, `{context}/domain/model/<aggregate>/` (`DCA-ADV-002`,
+  `DCA-TAC-032`).
 - {#dca-modelling/event-carries-ids-and-values} An event carries ids and value objects — what its readers need,
   the aggregate's id among them — never the aggregate, an entity or a snapshot of it.
 - Fields per convention, typically `UUID eventId`, `Instant occurredOn` (`DCA-ADV-008`); `now(...)` factory

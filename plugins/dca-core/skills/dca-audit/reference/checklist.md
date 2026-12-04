@@ -80,7 +80,7 @@ and should-fix findings, never the nits. A finding names the rule beside its che
 
 ---
 
-## Domain — Events (`domain/event/`)
+## Domain — Events (`domain/model/<aggregate>/`)
 
 - [ ] Past-tense name (`OrderPlaced`, not `PlaceOrder`) — reviewed as language, `Sent` is valid —
   `rule:review-ddd/event-shape`
@@ -92,7 +92,7 @@ and should-fix findings, never the nits. A finding names the rule beside its che
 - [ ] Carries domain types (`ProductId`, `Money`), not the aggregate itself —
   `rule:dca-modelling/event-carries-ids-and-values`
 - [ ] No framework annotation (`@Component`, `@EventListener`) — data, not a bean — `DCA-ADV-004`
-- [ ] In `domain/event/` (or its sub-package) — `DCA-ADV-002`
+- [ ] In the package of the aggregate that raises it — `DCA-ADV-002`, `DCA-TAC-032` (experimental)
 
 ## Published — Integration Events (`{context}/events/`)
 

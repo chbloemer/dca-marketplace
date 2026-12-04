@@ -20,8 +20,7 @@ layout. A context the map lacks → `dca-describe`, never added silently.
    ```
    {basePackage}/{context}/
      domain/
-       event/                # empty package — events live here when created by Mode aggregate
-       model/                # aggregates, value objects, IDs
+       model/                # one package per aggregate (root, entities, values, factory, events, exceptions)
        service/              # domain services (optional, only when needed — Mode domainservice)
      application/
        shared/               # shared output ports across use cases (Repository, etc.)
@@ -172,13 +171,13 @@ Map between `Command`/`Query`/`Result` and DTOs, `@Entity` types, messages **at 
 
 ### Generated files
 
-In `src/main/java/{basePackage}/{context}/domain/model/` (C#: `Domain/Model/`):
+In the aggregate package `src/main/java/{basePackage}/{context}/domain/model/{aggregate}/` (C#: `Domain/Model/{Aggregates}/`, plural):
 
 | File (Java / C#) | Notes |
 |---|---|
 | `{Name}.java` / `{Name}.cs` | `extends BaseAggregateRoot<{Name}, {Name}Id>` / `: AggregateRootBase<{Name}, {Name}Id>`. Has `id()` / `Id`, factory `create(...)` / `Create(...)`, and a TODO for business methods. The C# aggregate is synchronous — the domain never awaits. |
 | `{Name}Id.java` / `{Name}Id.cs` | Java record `implements Id` / C# `readonly record struct : IId`. Type matches the chosen ID type (UUID/Long/String — `Guid`/`long`/`string`). |
-| `{Name}Created` (in `domain/event/` / `Domain/Event/`) | Record implementing `DomainEvent` / `IDomainEvent`. Has `aggregateId`, `occurredAt` (C#: `EventId`, `OccurredOn`, `AggregateId` + `Now(...)` factory). |
+| `{Name}Created` (beside the root) | Record implementing `DomainEvent` / `IDomainEvent`. Has `aggregateId`, `occurredAt` (C#: `EventId`, `OccurredOn`, `AggregateId` + `Now(...)` factory). |
 
 In `src/main/java/{basePackage}/{context}/application/shared/` (C#: `Application/Shared/`):
 

@@ -118,7 +118,7 @@ none). Per `reference/element-modes.md` § Mode usecase:
 Parameters: context, name in PascalCase (a glossary term — a new one enters via `ubiquitous-language` first), ID
 type (ask), optional fields. Per `reference/element-modes.md` § Mode aggregate:
 
-1. **Generated files** — root, id, `{Name}Created` in `domain/model/` and `domain/event/`; repository port in
+1. **Generated files** — root, id and `{Name}Created` in the aggregate package `domain/model/{aggregate}/` (C#: `Domain/Model/{Aggregates}/`); repository port in
    `application/shared/`; lombok or explicit accessors per convention.
 2. **The domain type itself is `dca-modelling`'s** — call it where invariants/behaviour are named; this mode writes
    no business method, setter or exception type.

@@ -69,7 +69,6 @@ Each file's DCA layer from its path:
 
 ```
 **/domain/model/**         → domain.model
-**/domain/event/**         → domain.event          (domain events, internal to the context)
 **/domain/service/**       → domain.service
 **/domain/gateway/**       → domain.gateway        (DomainGateway interfaces owned by the domain)
 **/domain/readmodel/**     → domain.readmodel      (Value snapshots and read models)

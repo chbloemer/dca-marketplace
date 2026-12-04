@@ -79,7 +79,7 @@ One set of conventions, two spellings; review either against the same checklist.
 of the ubiquitous language such as `PortfolioManager` passes. `*Handler` is a review prompt: usually an application
 concern, not a domain one.
 
-**Packages:** package by domain concept (`domain/model/`, `domain/event/`, `domain/service/`, `domain/gateway/`,
+**Packages:** package by domain concept (`domain/model/<aggregate>/`, `domain/service/`, `domain/gateway/`,
 `domain/readmodel/`) — never technical buckets like `entities/`, `valueobjects/`, `helpers/`, `util/` (`DCA-NAM-009`).
 
 ## Adapter layer

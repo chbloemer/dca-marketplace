@@ -8,6 +8,8 @@
 - `{{featureSegment}}` — empty in a flat context, `{feature}.` in a grouped one (so the package reads
   `application.{{featureSegment}}{{usecasename}}`)
 - `{{Name}}` — PascalCase name (e.g. `PlaceOrder`, `Order`, `TransferPolicy`)
+- `{{aggregate}}` — the aggregate package, lowercase singular, no separator (`order`, `shoppingcart`) (Java)
+- `{{Aggregates}}` — the aggregate namespace, PascalCase plural (`Orders`, `ShoppingCarts`) (C#)
 - `{{commandOrQuery}}` — `Command` or `Query`
 - `{{useCaseImplSuffix}}` — `UseCase` (default) or `ApplicationService` etc.
 - `{{aggregateRootMarker}}` — short class name to use (`BaseAggregateRoot` if available, else `AggregateRoot`)
