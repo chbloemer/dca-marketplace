@@ -58,7 +58,9 @@ Evans, Vernon. Procedure, anchors and report are `review`'s; a finding cites a r
   invariant that must hold on each change, and a transaction of its own. Signs: a store method writing a whole state
   back (`replace(x)`, `write(text)` after a read), the same concept written through two ports, the rule a change must
   keep sitting in a use case → finding (a missed aggregate: root, repository, version). Where it lies — one file,
-  several, one row of a file — is the adapter's and decides nothing.
+  several, one row of a file — is the adapter's and decides nothing. Where the model is cut into one package per
+  aggregate, the same test decides the package: a package of values that holds state written back as a whole is a
+  missed aggregate.
 
 **Domain services, factories, specifications**
 - {#review-ddd/service-takes-facts} Service: stateless, in the domain; logic that belongs in an aggregate is a smell.
