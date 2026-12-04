@@ -4,8 +4,10 @@ line, written once, and the views read the journal alone — so the raw material
 import json
 import os
 import shutil
+import subprocess
 import time
 import unittest
+from unittest import mock
 
 from support import project
 from dca_factory.delivery.adapter.outgoing.files import detail_files as detail
@@ -19,6 +21,7 @@ from dca_factory.delivery.adapter.outgoing.files import windows
 from dca_factory.delivery.adapter.outgoing.files import story_record
 from dca_factory.delivery.adapter.outgoing.files import stream_records
 from dca_factory.delivery.adapter.outgoing.files import status_facts
+from dca_factory.delivery.adapter.outgoing.process import runner_process
 
 STREAMS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fixtures", "streams")
 SECOND = "2026-10-10T10:00:00Z"
@@ -37,7 +40,8 @@ class FrozenStream(unittest.TestCase):
     def test_a_streams_parts_and_denials_are_journal_lines_once(self):
         with project() as p:
             path = window(p)
-            journal = journals.journal_path(p.runs, "S-1")
+            journals.fold_journal(profiles.evidence_dir(p.runs, "S-1"))      # delivered: the journal is committed
+            journal = os.path.join(profiles.evidence_dir(p.runs, "S-1"), "journal.tsv")
             self.assertTrue(stream_records.freeze_stream(journal, path))
             self.assertFalse(stream_records.freeze_stream(journal, path))
             events = journals.journal_events(p.runs, "S-1")
@@ -61,7 +65,8 @@ class FrozenStream(unittest.TestCase):
     def test_a_stream_is_frozen_only_once_its_process_has_ended_by_the_journal_never_by_its_file_time(self):
         with project() as p:
             path = window(p)
-            journal = journals.journal_path(p.runs, "S-1")
+            journals.fold_journal(profiles.evidence_dir(p.runs, "S-1"))      # delivered: the journal is committed
+            journal = os.path.join(profiles.evidence_dir(p.runs, "S-1"), "journal.tsv")
             os.utime(path, (time.time() + 3600, time.time() + 3600))      # a move or a copy sets it anew
             journals.journal_append(p.runs, "S-1", "stage-start", "builder", "tool=claude")
             stream_records.freeze_streams(journal)
@@ -154,6 +159,27 @@ class Prune(unittest.TestCase):
             self.assertEqual(story_record.prune_raw(p.runs, p.epics, days=0), [])
             self.assertTrue(story_record.raw_material(profiles.evidence_dir(p.runs, "S-1")))
 
+    def test_the_runners_upkeep_commits_the_committed_journals_it_writes(self):
+        with project() as p:
+            def git(*args):
+                done = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=p.root,
+                                      capture_output=True, text=True)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                return done.stdout
+            git("init", "-q")
+            delivered_story(p, "S-1", days_ago=8)
+            material(p)
+            journals.fold_journal(profiles.evidence_dir(p.runs, "S-1"))      # delivered: the journal is committed
+            journal = os.path.join(profiles.evidence_dir(p.runs, "S-1"), "journal.tsv")
+            git("add", "-f", "--", journal, p.epics)
+            git("commit", "-q", "-m", "delivered")
+            run = runner_process.Run.__new__(runner_process.Run)
+            with mock.patch.dict(profiles.PLACES, clear=True):     # the default places, whatever a case before set
+                run.keep_upkeep(story_record.keep_streams(p.runs))
+            self.assertFalse(story_record.raw_material(profiles.evidence_dir(p.runs, "S-1")))
+            self.assertIn("pruned", git("show", "HEAD:" + os.path.relpath(journal, p.root)))
+            self.assertEqual(git("status", "--porcelain", "--", journal), "")
+
     def test_the_days_come_from_the_profile(self):
         self.assertEqual(story_record.keep_days({}), 7)
         self.assertEqual(story_record.keep_days({"evidence.keepDays": "30"}), 30)
@@ -193,7 +219,8 @@ class ResumedBuilder(unittest.TestCase):
     def test_a_stream_an_older_reading_froze_is_frozen_again_and_read_once(self):
         with project() as p:
             path = p.evidence("S-1", "builder.100000.out", resumed_builder(*RESUMED))
-            journal = journals.journal_path(p.runs, "S-1")
+            journals.fold_journal(profiles.evidence_dir(p.runs, "S-1"))      # delivered: the journal is committed
+            journal = os.path.join(profiles.evidence_dir(p.runs, "S-1"), "journal.tsv")
             journals.journal_append(p.runs, "S-1", "usage", "builder", "tool=claude")
             # what 0.90.0 wrote: one part, the stream line without a version
             journals.journal_append(p.runs, "S-1", "stream", "builder.100000.out", "process=builder", "parts=0", "denied=0")

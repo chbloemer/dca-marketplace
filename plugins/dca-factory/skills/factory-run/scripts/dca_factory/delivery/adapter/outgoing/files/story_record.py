@@ -15,7 +15,7 @@ from .story_layout import delivered_on, is_delivered, story_files, story_folder,
 from .....sharedkernel.adapter.outgoing.profile.profile_files import journals_under, evidence_dir, JOURNAL, place, read_profile, resolve_profile
 from .journal_files import append_event, fold_journal, Event, journal_path, read_events
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError, read_front_matter, read_text
-from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
+from .....sharedkernel.adapter.outgoing.platform.files import read_utf8, write_utf8
 from ....application.status.texts import parse_time
 from .hand_over_files import story_hand_over
 from .signals import journal_signal, latest_signal, plan_left_open, record_judge_signal
@@ -200,12 +200,22 @@ def ignore_journals_in(cwd: str, evidence: str) -> bool:
     return True
 
 
-def keep_streams(runs: str) -> None:
+def keep_streams(runs: str) -> typing.List[str]:
     """The ended processes' streams frozen into their journals and the old raw streams pruned — the runner's upkeep
     before it takes the checkout; never a window's usage, which its ender records. Never fails the command it rides
-    on."""
-    for journal in journals_under(evidence_dir(runs)):
+    on. The journals it changed: a delivered story's journal is committed evidence, so its caller commits them."""
+    journals = list(journals_under(evidence_dir(runs)))
+    before = {j: _content(j) for j in journals}
+    for journal in journals:
         with contextlib.suppress(OSError, GateError, ValueError):
             freeze_streams(journal)
     with contextlib.suppress(OSError, GateError, ValueError):
         prune_raw(runs, place("epics"))
+    return [j for j in journals if _content(j) != before[j]]
+
+
+def _content(path: str) -> typing.Optional[str]:
+    try:
+        return read_utf8(path, errors="replace")
+    except OSError:
+        return None

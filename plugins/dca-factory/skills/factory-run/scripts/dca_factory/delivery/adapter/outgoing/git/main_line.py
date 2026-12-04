@@ -61,6 +61,12 @@ def commit_on_main_line(home: str, paths: typing.Sequence[str], message: str) ->
         return Committed("", str(held))
 
 
+def tracked_file(path: str) -> bool:
+    """Whether git tracks the file in its checkout — committed evidence, not a working file."""
+    folder = os.path.dirname(os.path.abspath(path))
+    return git(folder, "ls-files", "--error-unmatch", "--", os.path.basename(path))[0] == 0
+
+
 def take_back(paths: typing.Sequence[str]) -> None:
     """What a refused commit leaves of the pipeline's own writes, taken back: a file it made is removed, a tracked
     file it removed is restored — nothing is left that reads as a person's change."""

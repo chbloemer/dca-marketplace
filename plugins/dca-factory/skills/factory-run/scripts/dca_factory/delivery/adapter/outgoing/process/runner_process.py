@@ -36,7 +36,7 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     kept_places, place, PROFILE_FILE, read_profile, resolve_profile, set_places)
 from ..files.story_layout import find_story, is_delivered, story_kind
-from ..git.main_line import commit_on_main_line
+from ..git.main_line import commit_on_main_line, tracked_file
 from ..git.main_line_lock import MainLineLockFolder
 from ....application.shared.main_line_lock import MainLineHeld
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_front_matter, read_text
@@ -466,11 +466,20 @@ class Run(ProfileSource):
         """Take or renew the checkout's claim — one per main checkout, so a worktree renews its home's — after the
         ended processes' streams are kept. 3 when another worker holds it; 1 when the claim cannot be written."""
         self.profile()
-        keep_streams(place("runs"))
+        self.keep_upkeep(keep_streams(place("runs")))
         try:
             return claim(os.getcwd(), self.worker, say, self.checkouts)
         except (OSError, ValueError):
             return 1
+
+    def keep_upkeep(self, changed: typing.List[str]) -> None:
+        """The committed journals the upkeep wrote — a frozen stream, a `pruned` line — committed at once, those paths
+        only: left in the working tree, they would hold up a person's commit. A journal git does not track yet is a
+        running story's, which its own commit takes."""
+        tracked = [j for j in changed if tracked_file(j)]
+        if tracked:
+            commit_on_main_line(os.path.dirname(tracked[0]), tracked,
+                                "chore(factory): keep the delivered stories' streams in their journals\n")
 
     def take_lock(self) -> int:
         """The main line's one lock (`MainLineLockFolder`), beside the run folder: integrate holds it from its merge
