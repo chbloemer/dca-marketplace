@@ -60,7 +60,6 @@ com.company.project.order/ (module)
 
 **Triggers for Refactoring:**
 - **>10 files in internal/** suggests subdivision
-- **>3 domain events** suggests `internal/domain/event/` package
 - **>2 adapter types** suggests `internal/adapter/incoming/` and `/outgoing/` packages
 
 **Structure:**
@@ -71,12 +70,12 @@ com.company.project.order/
 └── internal/
     ├── domain/
     │   ├── model/
-    │   │   ├── Order.java
-    │   │   ├── OrderLine.java
-    │   │   └── Money.java
-    │   ├── event/
-    │   │   ├── OrderCreated.java (Domain Event - internal)
-    │   │   └── OrderCancelled.java
+    │   │   ├── Money.java
+    │   │   └── order/
+    │   │       ├── Order.java
+    │   │       ├── OrderLine.java
+    │   │       ├── OrderCreated.java (Domain Event - internal)
+    │   │       └── OrderCancelled.java
     │   └── service/
     │       └── PricingService.java
     ├── application/

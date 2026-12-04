@@ -258,12 +258,16 @@ On every port:
 
 - [ ] **Cohesion check:** all methods serve the same use case or aggregate concern; a port mixing `findById`,
   `sendNotification` and `calculateTax` is three ports — `rule:review-hexagonal/god-port`
-- [ ] **Anti-pattern flag — God port:** the port's methods fall into groups used by disjoint sets of use cases, or it
-  mirrors an implementation (header interface) — `rule:review-hexagonal/god-port`
+- [ ] **Anti-pattern flag — God port:** the port's methods fall into groups whose signatures share no domain type
+  (unrelated concepts), or it mirrors an implementation (header interface) — `rule:review-hexagonal/god-port`; the
+  concept groups of an output port are `DCA-HEX-022` (experimental), the purpose and the header interface stay with
+  this review
   - Symptom: `OrderPort` has `findById`, `save`, `delete`, `findByCustomer`, `searchByDateRange`, `exportToCsv`,
     `archive`, `restore`.
-  - Fix: split along the caller groups — `OrderRepository` (findById, save), `OrderSearchPort` (findByCustomer,
-    searchByDateRange), `OrderArchivePort` (archive, restore, exportToCsv).
+  - Fix: split along the concepts — the order's persistence and its finders stay one `OrderRepository` (findById,
+    save, delete, findByCustomer, searchByDateRange, archive, restore); the export, a document format and not the
+    order, becomes `OrderExportPort` (exportToCsv). Not along the callers: one use case per task gives every finder
+    its own caller.
   - Why: every adapter implements methods it does not need; unrelated use cases couple.
 - [ ] **Anti-pattern flag — Anemic port:** generic, domain-meaningless name (`*DataAccessor`, `*PersistenceHandler`,
   `*Gateway` when not a real gateway pattern) — `rule:review-hexagonal/port-in-domain-terms`
@@ -346,6 +350,12 @@ On every port:
   - Symptom: methods named `save`, `delete`, `deleteById`; `findById` alone is valid for a Store.
   - Fix: stored type has identity → rename to `*Repository`, stored type extends `AggregateRoot`; otherwise
     rewrite methods to `record(...)`, `count(...)`, `exists(...)`, `reset(...)`.
+- [ ] **Anti-pattern flag — one root written through two ports:** a second repository, a store or a gateway that
+  takes or returns an aggregate root whole — `DCA-TAC-035` (experimental), `rule:review-ddd/missed-aggregate`
+  - Symptom: the root (unwrapped from `Optional`/`List`/`Task`) appears in the signatures of more than one output port,
+    or of a port that is no repository.
+  - Fix: keep the root in its repository; give the other port the root's id or the values it needs. A concept kept
+    behind a store and not marked a root is outside the rule — the review's missed-aggregate test decides it.
 - [ ] **Naming clarity:** the port name tells without opening the file whether it manages an aggregate (`*Repository`)
   or records operational data (`*Store`).
 

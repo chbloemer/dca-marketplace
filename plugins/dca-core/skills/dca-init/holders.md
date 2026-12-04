@@ -25,7 +25,7 @@ table names what holds them.
 | `rule:review-hexagonal/dependencies-inward` | DCA-HEX-001, DCA-HEX-002, DCA-LAY-002, DCA-LAY-003, DCA-ONI-002 |  |
 | `rule:review-hexagonal/plain-adapter-type` |  | output port with no application-side caller → flag (ArchUnit over callers); identity-port exception needs a marker |
 | `rule:review-hexagonal/no-transaction-port` |  | partial: DCA-LAY-008 (exp.) covers transaction APIs only; add: no OutputPort with begin/commit/rollback or *UnitOfWork/*Transaction name |
-| `rule:review-hexagonal/god-port` |  | cluster a port's methods by caller sets; disjoint groups → finding (ArchUnit over call graph) |
+| `rule:review-hexagonal/god-port` |  | partial: DCA-HEX-022 (exp.) holds an output port whose methods share no domain type across groups; one purpose per group and the header interface stay with the review |
 | `rule:review-hexagonal/port-owned-by-application` | DCA-HEX-002, DCA-HEX-009, DCA-HEX-010 |  |
 | `rule:review-hexagonal/adapter-direction` |  | partial: DCA-HEX-006/013 hold the call direction; DCA-HEX-018/019 (exp.) placement — switch them on |
 | `rule:review-hexagonal/no-bypass` |  | partial: DCA-HEX-003, DCA-TAC-002 hold two of three; DCA-HEX-021 (exp.) holds the third — release it |
@@ -47,6 +47,7 @@ table names what holds them.
 | `rule:review-ddd/typed-id` |  | partial: DCA-TAC-025 (exp.) — release it; add: *Id-named String/UUID parameters in application |
 | `rule:review-ddd/event-shape` |  | partial: DCA-ADV-001/008 hold immutability + timestamp; add: domain event name in past tense (suffix lint) |
 | `rule:review-ddd/repository-for-roots` | DCA-TAC-016, DCA-TAC-017, DCA-TAC-018, DCA-TAC-021 |  |
+| `rule:review-ddd/missed-aggregate` |  | partial: DCA-TAC-035 (exp.) holds the sign "the same concept written through two ports" for a declared root; a concept kept behind a store and never marked a root, and the store writing a whole state back, stay with the review |
 | `rule:review-ddd/store-failure-in-application` |  | partial: DCA-ERR-009 (exp.) — release it; add: not-found failure types in application only |
 | `rule:clean-code/primitive-obsession` |  | partial: DCA-TAC-025 (exp.) for domain types — release it; outside domain judgement |
 | `rule:ubiquitous-language/no-technical-suffix-in-domain` |  | partial: DCA-NAM-010 holds Helper/Util/Impl; extend list with Dto/Entity/Manager (DCA-USE-010 holds DTO) |
