@@ -132,8 +132,9 @@ class _WindowsJobs:
     def __init__(self) -> None:
         import ctypes
         from ctypes import wintypes
-        self.kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        self.ntdll = ctypes.WinDLL("ntdll")
+        load: typing.Any = getattr(ctypes, "WinDLL")      # ctypes has WinDLL on Windows alone; the checker reads Linux
+        self.kernel32: typing.Any = load("kernel32", use_last_error=True)
+        self.ntdll: typing.Any = load("ntdll")
         self.kernel32.CreateJobObjectW.restype = wintypes.HANDLE
         self.kernel32.CreateJobObjectW.argtypes = (wintypes.LPVOID, wintypes.LPCWSTR)
         self.kernel32.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
