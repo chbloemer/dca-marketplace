@@ -39,9 +39,10 @@ a port, not distance. Use cases call output ports; an incoming adapter may use t
   could fetch and hand in an immutable snapshot → finding. The exception is narrow, read-only, in domain language; one
   that writes or is held as an aggregate field → finding. A pure strategy passed as a parameter is not a lookup.
 - {#review-hexagonal/god-port} One purpose per port — an output port: one aggregate's persistence or one external
-  capability; an input port: one use case. God port: its methods fall into groups used by disjoint sets of callers,
-  or it mirrors an implementation's public methods (header interface) → split along the caller groups. More than
-  about 10 methods: look at the caller groups — a prompt, never a verdict.
+  capability; an input port: one use case. God port: an output port's methods fall into groups whose signatures
+  share no domain type (unrelated concepts), or it mirrors an implementation's public methods (header interface) →
+  split along the concept groups. Not along the callers: one use case per task gives every finder its
+  own caller. More than about 10 methods: look at the concepts — a prompt, never a verdict.
 - {#review-hexagonal/port-in-domain-terms} Anemic port (`save(Object)`, `*DataAccessor`, `*PersistenceHandler`) →
   domain name. Leaky signature (`ResultSet`, `KafkaMessage`) → domain terms.
 - {#review-hexagonal/port-owned-by-application} Port declared by an adapter → application owns it.
