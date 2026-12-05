@@ -187,7 +187,7 @@ Stop the run and hand back to the human when:
   structural decision, not a story: a decision record, answered through `/factory-decisions`, which
   also brings the designed map in line;
 - a business term in the criteria is neither in the project's glossary nor marked as a proposal;
-- three rounds did not converge;
+- the rounds did not converge — three, or up to six while the judge's findings shrink and none comes again;
 - a stage's block names a record under `needs_human:`;
 - the judge stage returned `story-conflict`;
 - a stage would have to add a test framework, a dependency or a build-file change to do its work.

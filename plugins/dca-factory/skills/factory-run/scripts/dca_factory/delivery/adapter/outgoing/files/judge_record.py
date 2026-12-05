@@ -28,7 +28,9 @@ from .hand_over_files import story_hand_over
 from ..pipeline.stage_rows import stage_of
 from ....domain.model.stage import Role
 from .signals import DOMAIN_CODE, SignalItem, journal_signal, latest_signal
-from ....domain.model.judge_rows import Closure, NextSeen, outcome_of, weighed
+from ....domain.model.judge_rows import Closure, FindingOutcome, NextSeen, outcome_of, weighed
+from ....domain.model.story_state import JudgeProgress
+from ....domain.model.story_words import Count
 
 #: How much of a defect's text a journal line keeps.
 DEFECT_KEPT = 160
@@ -157,3 +159,23 @@ def record_outcomes(story_path: str, story_id: str, front: typing.Mapping[str, t
              if key not in have and fields.get("outcome") != "repeated"]
     append_findings(story_path, story_id, front, added)
     return len(added)
+
+
+def judge_progress(runs: str, story_id: str) -> typing.Optional[JudgeProgress]:
+    """What the newest verdict did to the one before, from the journal's `judge` signals: the blocking findings of the
+    one before raised again, and the blocking findings of each — None before any verdict."""
+    events = journal_events(runs, story_id)
+    heads = [e for e in events if e["kind"] == "signal" and e["name"] == "judge"]
+    if not heads:
+        return None
+
+    def items(head: typing.Mapping[str, typing.Any], kind: str) -> typing.List[typing.Mapping[str, typing.Any]]:
+        run = head["fields"].get("run")
+        return [e["fields"] for e in events if e["kind"] == kind and e["fields"].get("run") == run]
+
+    def blocking(head: typing.Mapping[str, typing.Any]) -> int:
+        return sum(1 for fields in items(head, "finding") if fields.get("blocks") == "yes")
+
+    repeated = sum(1 for fields in items(heads[-1], "outcome") if fields.get("outcome") == FindingOutcome.REPEATED.value)
+    return JudgeProgress(Count(repeated), Count(blocking(heads[-1])),
+                         Count(blocking(heads[-2])) if len(heads) > 1 else None)

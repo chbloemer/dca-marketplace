@@ -3,6 +3,7 @@ story."""
 
 from __future__ import annotations
 
+from .judge_record import judge_progress
 from ....domain.model.stage import Role
 from ..pipeline.stage_rows import stage_of
 
@@ -305,7 +306,8 @@ class StageEvidenceFiles(StageEvidence):
         if not os.path.isfile(path):
             return None
         try:
-            return RoundsRecord(Place(path), Rounds(int(read_text(path).strip() or "0")))
+            return RoundsRecord(Place(path), Rounds(int(read_text(path).strip() or "0")),
+                                judge_progress(self._runs, story.value))
         except (ValueError, GateError):
             return RoundsRecord(Place(path), None)
 

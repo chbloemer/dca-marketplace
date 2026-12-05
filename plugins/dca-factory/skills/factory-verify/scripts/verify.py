@@ -2318,7 +2318,7 @@ def verify_runner(runner, verbose=False):
         code, output, starts, delivered, paths = verifier_run(verdict="changes-requested")
         check("shared verifier: a judge that asks for changes goes back to the build stage, and no document is written",
               code == 1 and not delivered and starts.count("verifier") == 3 and starts.count("build") == 3
-              and "three rounds did not converge" in output and not paths,
+              and "3 rounds did not converge" in output and not paths,
               f"exit {code}; starts {starts}; {output.strip().splitlines()[-2:]}")
         code, output, starts, delivered, paths = verifier_run(builder=True)
         stage_lines = [l.split("  (")[0][3:] for l in output.splitlines() if l.startswith("── stage ")]

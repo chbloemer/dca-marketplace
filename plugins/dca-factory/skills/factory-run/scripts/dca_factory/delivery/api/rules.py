@@ -20,7 +20,7 @@ from ..adapter.outgoing.files.gate_reports import story_findings
 from ..adapter.outgoing.files.journal_files import journal_events
 from ..adapter.outgoing.files.run_marks import run_stories
 from ..adapter.outgoing.files.story_layout import find_story, story_kind
-from ..domain.model.story_state import MAX_ROUNDS
+from ..domain.model.story_state import ROUND_CAP
 from ...sharedkernel.adapter.outgoing.markdown.front_matter import MarkdownError, read_front_matter
 from ..adapter.outgoing.process import runner_process  # noqa: F401
 from ..adapter.outgoing.tools import tool_choice  # noqa: F401
@@ -157,8 +157,8 @@ def delete_after(cwd: str) -> int:
 
 
 def round_limit() -> int:
-    """How many rounds a story runs before it stops for a person."""
-    return MAX_ROUNDS
+    """How many rounds a story runs at most before it stops for a person."""
+    return ROUND_CAP
 
 
 #: The journal lines a reading of a story's route needs: the gates, the jumps and restarts the runner writes, the

@@ -9,7 +9,7 @@ from ..model.stage import StoryKind
 from ..model.story import StorySource, ReleaseState, Story
 from ..model.backlog_facts import OPEN_ROW
 from ..model.profile_facts import ContractNumber
-from ..model.story_state import MAX_ROUNDS
+from ..model.story_state import ROUND_CAP
 from ..model.verdict import CheckName, Findings, Said
 
 STORY = CheckName("story")
@@ -133,11 +133,12 @@ class StoryChecks(DomainService):
         if record.rounds is None:
             return (ROUNDS.fail(Said(f"{record.place.value}: not a number")),)
         rounds = record.rounds.value
-        if rounds >= MAX_ROUNDS:
+        stopped = record.rounds.converged(record.progress)
+        if stopped:
             return (ROUNDS.fail(Said(
-                f"{record.place.value}: {rounds} rounds without convergence — stop and escalate. A loop that finds "
-                f"the same thing three times finds it the fourth time too.")),)
-        return (ROUNDS.ok(Said(f"round {rounds + 1} of at most {MAX_ROUNDS}")),)
+                f"{record.place.value}: {rounds} rounds without convergence ({stopped.value}) — stop and escalate. A "
+                f"loop that finds the same thing again finds it once more too.")),)
+        return (ROUNDS.ok(Said(f"round {rounds + 1} of at most {ROUND_CAP}")),)
 
     @staticmethod
     def owned(story: Story, evidence: StageEvidence) -> Findings:

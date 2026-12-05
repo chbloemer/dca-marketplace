@@ -422,6 +422,9 @@ class Stages:
     def record_judge_round(self, story):
         pass
 
+    def judge_progress(self, story):
+        return None
+
     def in_worktree(self):
         return False
 
@@ -559,7 +562,7 @@ class Run(unittest.TestCase):
         stages = Stages(refusals=("tidy", "tidy", "tidy"), changing=True)
         code, said = run(stages, "tidy")
         self.assertEqual((code, stages.rounds), (1, 3))
-        self.assertIn("factory: gate 'tidy' refused in round 3 — three rounds did not converge. needs-human.", said)
+        self.assertIn("factory: gate 'tidy' refused in round 3 — 3 rounds did not converge. needs-human.", said)
         self.assertEqual(stages.recorded, ["tidy", "tidy", "tidy"])
         self.assertNotIn("fresh tidy", stages.lines)
 

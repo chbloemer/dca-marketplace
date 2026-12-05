@@ -6,7 +6,7 @@ import enum
 import typing
 
 from ....building_blocks import Value
-from .story_words import Detail as Detail, StatusWord as StatusWord
+from .story_words import Count, Detail as Detail, StatusWord as StatusWord
 from .decision_record import RecordId
 from .hand_over import HandOverBlock
 from .stage import StageName
@@ -16,8 +16,10 @@ from .verdict import CheckName, Finding, Said
 #: The schedule's states of a story that can run now: not started, begun, or stopped where it can continue.
 RUNNABLE = ("ready", "in-progress", "resumable")
 
-#: Rounds of judge and build a story may take before it stops as not converging.
+#: Rounds of judge and build a story takes before it stops as not converging — unless the judge's findings still
+#: shrink (`JudgeProgress.converging`); then it runs on up to ROUND_CAP, the gate's hard limit.
 MAX_ROUNDS = 3
+ROUND_CAP = 6
 
 ENVIRONMENT = "gate:fail environment"
 #: A refusal on the main line's spec, broken before the story: no stage of the story can mend it.
@@ -190,15 +192,32 @@ class GateReport(Value):
         return tuple(names)
 
 
+class JudgeProgress(Value):
+    """What the newest verdict did to the one before: how many of its blocking findings came again, and how many
+    blocking findings it has against the one before (`before` None for a first verdict)."""
+
+    repeated: Count
+    blocking: Count
+    before: typing.Optional[Count]
+
+    def converging(self) -> bool:
+        """No finding of the verdict before came again, and fewer block now than then."""
+        return self.repeated.value == 0 and self.before is not None and self.blocking.value < self.before.value
+
+
 class Rounds(Value):
     """How many rounds of judge and build the story took."""
 
     value: int
 
-    def converged(self) -> typing.Optional[Detail]:
-        """Where the rounds did not converge, why — None while another round may run."""
-        if self.value >= MAX_ROUNDS:
-            return Detail(f"{MAX_ROUNDS} rounds did not converge")
+    def converged(self, progress: typing.Optional[JudgeProgress] = None) -> typing.Optional[Detail]:
+        """Where the rounds did not converge, why — None while another round may run: below MAX_ROUNDS always, up to
+        ROUND_CAP while the judge's findings still shrink."""
+        if self.value >= ROUND_CAP:
+            return Detail(f"{ROUND_CAP} rounds, the most a story takes")
+        if self.value >= MAX_ROUNDS and not (progress is not None and progress.converging()):
+            why = " — the judge's findings did not shrink" if progress is not None else ""
+            return Detail(f"{self.value} rounds did not converge{why}")
         return None
 
 

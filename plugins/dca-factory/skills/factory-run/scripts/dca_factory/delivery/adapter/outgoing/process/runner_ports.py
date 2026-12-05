@@ -33,14 +33,14 @@ from ....application.shared.request_skill import HandedFileRead, SkillRun
 from ....application.shared.backlog_schedule import ScheduleRead
 from ....domain.model.jump import Jumped, Restarted
 from ....domain.model.stage import RefusalClass, StageName, StoryKind
-from ....domain.model.story_state import GateReport, Judged, Rounds
+from ....domain.model.story_state import GateReport, Judged, JudgeProgress, Rounds
 from ..files.run_marks import backlog_digest, judged_of, round_ran
 from ..files.story_layout import find_story
 from ..files.review_files import review_facts
 from ....domain.model.story_review import ReviewStanding
 from ....application.shared.reread_journal import RereadAsked
 from ..files.judge_rows_files import judge_rows, keep_judged_diff
-from ..files.judge_record import answered_places, record_judge_round, record_verdict
+from ..files.judge_record import answered_places, judge_progress, record_judge_round, record_verdict
 from ....domain.model.judge_rows import JudgeRow
 from ..files.round_files import mark_fresh, record_round, refusal_history as journal_refusals
 from ....domain.model.refusal_history import RefusalHistory
@@ -342,6 +342,9 @@ class RunnerStages(StoryRunJournal, StageSteps):
 
     def record_judge_round(self, story: str) -> None:
         record_judge_round(self._run.runs, story)
+
+    def judge_progress(self, story: str) -> typing.Optional[JudgeProgress]:
+        return judge_progress(self._run.runs, story)
 
     def in_worktree(self) -> bool:
         return bool(os.environ.get("FACTORY_HOME"))

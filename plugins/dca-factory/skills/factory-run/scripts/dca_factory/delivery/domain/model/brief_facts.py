@@ -5,16 +5,18 @@ from __future__ import annotations
 import typing
 
 from ....building_blocks import Value
-from .story_state import Detail, Rounds
+from .story_state import Detail, JudgeProgress, Rounds
 from .story_words import Place
 from .verdict import CheckName, Findings, Said
 
 
 class RoundsRecord(Value):
-    """The rounds a story ran without converging, as its counter holds them — None where the counter is no number."""
+    """The rounds a story ran without converging, as its counter holds them — None where the counter is no number —,
+    and what its newest verdict did to the one before (None before any)."""
 
     place: Place
     rounds: typing.Optional[Rounds]
+    progress: typing.Optional[JudgeProgress] = None
 
 
 class OwnedPart(Value):

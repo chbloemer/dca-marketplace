@@ -10,7 +10,7 @@ from ...domain.model.jump import Jumped, Restarted
 from ...domain.model.refusal_history import RefusalHistory
 from ...domain.model.stage import RefusalClass, StageName, StoryKind
 from ...domain.model.judge_rows import JudgeRow
-from ...domain.model.story_state import GateReport, Judged, Rounds
+from ...domain.model.story_state import GateReport, Judged, JudgeProgress, Rounds
 
 
 class StoryRunJournal(Store, typing.Protocol):
@@ -100,6 +100,10 @@ class StoryRunJournal(Store, typing.Protocol):
 
     def record_judge_round(self, story: str) -> None:
         """A line in the round record for a verdict that sent the story back."""
+        ...
+
+    def judge_progress(self, story: str) -> typing.Optional[JudgeProgress]:
+        """What the newest verdict did to the one before — None before any verdict."""
         ...
 
     def in_worktree(self) -> bool:

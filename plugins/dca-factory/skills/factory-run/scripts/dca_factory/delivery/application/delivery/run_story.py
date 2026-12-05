@@ -13,7 +13,7 @@ from ...domain.model.stage import RefusalClass, Role, StageName, StoryKind, Trai
 from ...domain.model.refusal_history import Repetition
 from ...domain.model.route import Around, Move
 from ...domain.model.judge_rows import weighed
-from ...domain.model.story_state import Judged, Rounds
+from ...domain.model.story_state import Judged, JudgeProgress, Rounds
 from ...domain.service.backlog_checks import REVIEW
 from ..shared.reread_journal import Reread
 from ..shared.run_lines import RunLines
@@ -376,7 +376,7 @@ class RunStoryUseCase(RunStoryInputPort):
         if judged is Judged.AGAIN:
             self._journal.record_judge_round(story)
             self._journal.keep_judged(story)
-            rounds = self._round(story, "judge verdict 'changes-requested'")
+            rounds = self._round(story, "judge verdict 'changes-requested'", self._journal.judge_progress(story))
             if rounds is None:
                 return RunOutcome.FAILED
             named = Target((self._journal.refusal(story, role_of(Role.JUDGES)) or RefusalClass.CODE_DEFECT).value)
@@ -504,12 +504,14 @@ class RunStoryUseCase(RunStoryInputPort):
         for line in self._journal.report(story, stage.value).refusals():
             self._lines.err(f"factory:   {line.value}")
 
-    def _round(self, story: str, what: str) -> typing.Optional[Rounds]:
-        """One more round counted — None where the rounds did not converge (`Rounds.converged`): <what> said, the run
-        ends for a person."""
+    def _round(self, story: str, what: str,
+               progress: typing.Optional[JudgeProgress] = None) -> typing.Optional[Rounds]:
+        """One more round counted — None where the rounds did not converge (`Rounds.converged`, judged by the judge's
+        findings where a verdict sent the story back): <what> said, the run ends for a person."""
         rounds = self._journal.bump(story)
-        if rounds.converged():
-            self._lines.err(f"factory: {what} in round {rounds.value} — three rounds did not converge. needs-human.")
+        stopped = rounds.converged(progress)
+        if stopped:
+            self._lines.err(f"factory: {what} in round {rounds.value} — {stopped.value}. needs-human.")
             return None
         return rounds
 
