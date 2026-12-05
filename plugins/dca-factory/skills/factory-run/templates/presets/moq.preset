@@ -1,0 +1,4 @@
+kind: double
+order: 20
+detect.contains: **/*.csproj :: "Moq"
+testDouble: "new Mock<<T>>; Mock.Of<<T>>"

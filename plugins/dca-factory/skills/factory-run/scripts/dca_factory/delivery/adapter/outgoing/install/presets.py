@@ -86,7 +86,7 @@ def carried_by(profile: Values) -> typing.Set[str]:
 
 
 #: The order presets apply in; a later kind's value replaces an earlier one's, an empty value takes it back.
-KINDS = ("stack", "browser", "format", "governance", "stub", "integration", "unit", "mutation")
+KINDS = ("stack", "browser", "format", "governance", "stub", "integration", "unit", "mutation", "double")
 #: Folders no detection looks into: build output, dependencies, tool state. Bounded in depth as well, so a detection
 #: never walks a whole disk from a mistaken directory.
 PRUNED = {".git", ".gradle", ".idea", ".vs", "build", "bin", "obj", "target", "dist", "out",
@@ -115,6 +115,7 @@ SWITCHES = {
     "rulesOff": "a rule a check of the suite holds is left out of the review where the selection runs it",
     "ruleRuns": "what the suite's last run ran and failed is read from its SARIF, before the selection lines",
     "mutation": "after the judge, the story's tests are measured by the mutants they kill — informational",
+    "testDouble": "the test gate refuses a test that doubles what its plan says produces the scenario's observation",
 }
 #: What decides whether a gate is green, beside the profile itself — proposed as `guarded:`. The commit hook's
 #: folders; the architecture suite's rule-selection files — by name, or a project file that carries the suite's

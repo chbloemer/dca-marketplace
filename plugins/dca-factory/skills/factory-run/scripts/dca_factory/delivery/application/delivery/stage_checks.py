@@ -14,6 +14,7 @@ from ...domain.model.story_words import Count, Place, ScenarioKey, Selector
 from ...domain.model.test_facts import MappedTest, TestTable
 from ...domain.model.story import StoryId
 from ...domain.model.verdict import CheckName, Said
+from ...domain.service.double_checks import DoubleChecks
 from ...domain.service.adopt_checks import AdoptChecks
 from ...domain.service.guard_checks import GuardChecks
 from ...domain.service.kept_checks import KeptChecks
@@ -341,6 +342,11 @@ def _plan_kept(run: Run) -> None:
 @check("tests-assert-then", stages=("test",), kinds=frozenset((StoryKind.STORY,)), rule="GATE-TESTS-ASSERT-THEN")
 def _tests_assert_then(run: Run) -> None:
     run.result.take(ThenChecks.asserted(run.story, mapped(run), run.evidence))
+
+
+@check("stub-read-back", stages=("test",), kinds=frozenset((StoryKind.STORY,)), rule="GATE-STUB-READ-BACK")
+def _stub_read_back(run: Run) -> None:
+    run.result.take(DoubleChecks.read_back(run.story, mapped(run), run.evidence))
 
 
 @check("red-proof", stages=listing, kinds=TESTED_KINDS, rule="GATE-RED-PROOF")

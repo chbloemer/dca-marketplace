@@ -1,0 +1,4 @@
+kind: double
+order: 10
+detect.contains: **/*.csproj :: NSubstitute
+testDouble: "Substitute.For<<T>>"

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import enum
+import re
 import typing
 
 from ....building_blocks import Value
@@ -297,3 +298,28 @@ class SpecTests(Value):
     absent_moved: typing.Tuple[Detail, ...]
     wanted: Count
     missing: typing.Tuple[Detail, ...]
+
+
+class ProducedBy(Value):
+    """The types the plan names as producing what a scenario observes (`produced by: <Type>, …` on its plan line) —
+    the code its test may not replace with a double."""
+
+    key: ScenarioKey
+    types: typing.Tuple[Detail, ...]
+
+
+class DoublePattern(Value):
+    """How the project's test code writes a double of a type, `<T>` standing for the type (`mock(<T>.class)`,
+    `Substitute.For<<T>>`) — the profile's `testDouble:`, one stack's words."""
+
+    value: str
+
+    def doubles(self, type_name: Detail, source: TestSource) -> bool:
+        """Whether <source> makes a double of <type_name> — the simple name, or the name with its package."""
+        head, _, tail = self.value.partition("<T>")
+        if not _:
+            return False
+        name = re.escape(type_name.value.rsplit(".", 1)[-1])
+        before, after = (re.escape(part).replace("\\ ", "\\s+") for part in (head, tail))   # a blank: any white space
+        return re.search(before + r"(?:[\w.]+\.)?" + name + r"\b" + after, source.value) is not None
+

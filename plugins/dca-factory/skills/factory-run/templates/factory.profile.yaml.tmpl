@@ -197,6 +197,9 @@
 #              The plan skeleton names the bare types the rule suite then refuses, and the plan gate holds them
 # ruleSets     where the project's rule selection names the sets it runs, as `<glob> :: <pattern>` whose first
 #              group lists them (a selection file without the line runs every set) — a governance preset writes it
+# testDouble   how the test code writes a double of a type, `<T>` the type, `;` between the forms
+#              (`mock(<T>.class); @Mock <T>`) — a preset writes it. Where a plan line names `produced by: <Type>`,
+#              the test gate refuses a test of that scenario that doubles the type: it would assert its own stub
 # ruleRuns     where the rule suites write the SARIF 2.1.0 of their run, one or more globs — a governance preset
 #              writes it. Where a run left one, it decides what ran (a rule `enabled` in it) and which rules a red
 #              architecture run failed (its `error` results); the selection lines below are then not read

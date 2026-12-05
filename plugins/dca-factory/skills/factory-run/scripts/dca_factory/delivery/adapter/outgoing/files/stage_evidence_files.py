@@ -54,6 +54,7 @@ from ....domain.model.story_words import (
     Clause, Count, EventName, Place, RowId, ScenarioClauses, ScenarioKey, ScenarioTitle, Selector)
 from ....domain.model.suite_run import CommandKey
 from ....domain.model.test_facts import (
+    DoublePattern, ProducedBy,
     AssertionAt, AssertionFact, ChangedTest, ClauseRow, DeduplicatedTest, KeptTests, MappedTest, MovedTest, PlannedTestChange, RedProof,
     Rename,
     RenamedTest, SpecDelta, SpecShape, SpecTests, SymbolName, TestChange, TestDiff, TestEdit, TestSource)
@@ -92,7 +93,7 @@ from ..claims.remote_claims import claim_config_here
 from ..git.integration import (
     CONFLICT_MARKER, integration_target, lost_text, MAIN_TESTS, main_tests_adapted, main_tests_lost, main_tests_waiver,
     merge_target)
-from .test_files import locate_tests, plan_levels, scenario_titles, stage_bytes, unfinished_levels
+from .test_files import TEST_DOUBLE, locate_tests, plan_levels, plan_producers, scenario_titles, stage_bytes, unfinished_levels
 from .....spec.api import (
     delta_problems, derived, placement_problems, read_delta, rule_problems, story_entries, task_delta_lines,
     task_delta_problems, touches, context_files, cross_move_problems, cross_moves, lint_context, read_context)
@@ -526,6 +527,14 @@ class StageEvidenceFiles(StageEvidence):
                                                                  markers, suffixes))
         except (OSError, UnicodeDecodeError):
             return ()
+
+    def produced_by(self, story: StoryId) -> typing.Tuple[ProducedBy, ...]:
+        return tuple(ProducedBy(ScenarioKey(key), tuple(Detail(t) for t in types))
+                     for key, types in plan_producers(self._runs, story.value))
+
+    def test_doubles(self) -> typing.Tuple[DoublePattern, ...]:
+        said = str(self._profile.get(TEST_DOUBLE, "") or "")
+        return tuple(DoublePattern(part.strip().strip("`")) for part in said.split(";") if "<T>" in part)
 
     def test_source(self, test: Place) -> typing.Optional[TestSource]:
         try:

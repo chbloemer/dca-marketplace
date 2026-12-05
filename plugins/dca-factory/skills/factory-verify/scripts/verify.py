@@ -6867,6 +6867,21 @@ def run_groups(args):
               "test", 0, must_pass=("tests-real",)),
          dict(extra_sources=(("src/test-pages/java/com/example/WidgetPageTest.java", "class WidgetPageTest { @MockitoBean private WidgetRepository widgets; @DisplayName(\"Shows the thing\") void showsTheThing() {} }\n"),
                              ("src/test/java/com/example/WidgetUnitTest.java", "class WidgetUnitTest { @Mock ShowWidgetInputPort port; void showsNothingWhenEmpty() {} }\n")))),
+        # WP-243 #44: a test that doubles what its plan says produces the observation asserts its own stub
+        (Case("stub-read-back: a test that mocks its scenario's producer is refused, naming the test and the type",
+              "test", 1, must_fail=("stub-read-back",), text=("shows-the-thing", "doubles WidgetCount")),
+         dict(profile=PROFILE + "testDouble: \"mock(<T>.class); @Mock <T>\"\n",
+              extra_sources=(("src/test-pages/java/com/example/WidgetPageTest.java", "class WidgetPageTest { WidgetCount count = mock(WidgetCount.class); @DisplayName(\"Shows the thing\") void showsTheThing() {} }\n"),
+                             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Acceptance criteria\n"
+                              "- shows-the-thing  →  level: integration (port) — the count, produced by: WidgetCount\n"
+                              "- shows-nothing-when-empty  →  level: e2e\n")))),
+        (Case("stub-read-back: a test that uses the producer real and doubles what lies below it passes",
+              "test", 0, must_pass=("stub-read-back",)),
+         dict(profile=PROFILE + "testDouble: \"mock(<T>.class); @Mock <T>\"\n",
+              extra_sources=(("src/test-pages/java/com/example/WidgetPageTest.java", "class WidgetPageTest { WidgetCount count = new WidgetCount(mock(WidgetRepository.class)); @DisplayName(\"Shows the thing\") void showsTheThing() {} }\n"),
+                             (".dca-factory/runs/STORY-1/plan.md", "# Plan\n\n## Acceptance criteria\n"
+                              "- shows-the-thing  →  level: integration (port) — the count, produced by: WidgetCount\n"
+                              "- shows-nothing-when-empty  →  level: e2e\n")))),
         # WP-186: a criterion's test says the text its `Then` quotes as shown — the bench's count a port test proved
         # as a number while the scenario said a sentence is shown; a form's name is an element, not a text shown
         (Case("tests-assert-then: a text the `Then` quotes, in no test of its criterion, is refused naming both", "test", 1,

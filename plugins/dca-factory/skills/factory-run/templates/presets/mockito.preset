@@ -1,0 +1,4 @@
+kind: double
+order: 10
+detect.contains: **/*.gradle **/*.gradle.kts **/pom.xml :: mockito|spring-boot-starter-test
+testDouble: "mock(<T>.class); @Mock <T>; @Mock private <T>; @MockitoBean <T>; @MockitoBean private <T>; @MockBean <T>; @MockBean private <T>"

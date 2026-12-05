@@ -33,6 +33,17 @@ def plan_levels(runs: str, story_id: str) -> typing.Set[str]:
                                             plan_text(runs, story_id), re.M)}
 
 
+#: The profile line with the project's patterns for a test double, `;` between them, `<T>` the type.
+TEST_DOUBLE = "testDouble"
+PRODUCED = re.compile(r"^\s*-\s+([a-z0-9][a-z0-9-]*)\b[^\n]*?produced by:\s*([^\n]+?)\s*$", re.M)
+
+
+def plan_producers(runs: str, story_id: str) -> typing.List[typing.Tuple[str, typing.List[str]]]:
+    """(key, [type, …]) for every plan line that names `produced by: <Type>, …` — last on its line."""
+    return [(m.group(1), [t.strip().strip("`") for t in m.group(2).split(",") if t.strip().strip("`")])
+            for m in PRODUCED.finditer(plan_text(runs, story_id))]
+
+
 def unfinished_levels(runs: str, story_id: str) -> typing.List[str]:
     """The keys the skeleton's plan lines still give no level."""
     return [m.group(1) for m in re.finditer(r"^\s*-\s+([a-z0-9][a-z0-9-]*)\s+→\s+level:\s*$",

@@ -26,7 +26,8 @@ from ..model.profile_facts import ContractNumber, GateRelease, InstructionFile, 
 from ..model.story_words import Count, Place, RowId, Selector
 from ..model.suite_run import CommandKey
 from ..model.test_facts import (
-    AssertionFact, ClauseRow, KeptTests, MappedTest, PlannedTestChange, RedProof, SpecDelta, SpecShape, SpecTests, TestSource)
+    AssertionFact, ClauseRow, DoublePattern, KeptTests, MappedTest, PlannedTestChange, ProducedBy, RedProof, SpecDelta,
+    SpecShape, SpecTests, TestSource)
 from ..model.story import StoryId
 from ..model.story_state import Detail
 from ..model.strange_word import StrangeWord
@@ -163,6 +164,14 @@ class StageEvidence(DomainGateway, typing.Protocol):
 
     def doubles(self, test: Place) -> typing.Tuple[PortName, ...]:
         """The input ports a test file declares as doubles."""
+        ...
+
+    def produced_by(self, story: StoryId) -> typing.Tuple[ProducedBy, ...]:
+        """The producers the plan names per scenario — () where it names none or there is no plan."""
+        ...
+
+    def test_doubles(self) -> typing.Tuple[DoublePattern, ...]:
+        """How the project writes a double — the profile's `testDouble:`, () where it says nothing."""
         ...
 
     def test_source(self, test: Place) -> typing.Optional[TestSource]:

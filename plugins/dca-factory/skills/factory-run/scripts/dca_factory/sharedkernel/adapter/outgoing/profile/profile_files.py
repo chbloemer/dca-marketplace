@@ -303,6 +303,7 @@ PROFILE_KEYS = frozenset((
     # where the rule suites write the SARIF of their run, globs — what ran and what failed, read before the
     # selection lines (WP-252)
     "ruleRuns",
+    "testDouble",
     # the platforms the gate hosts run on — a criterion only another platform can prove is a release question (WP-243)
     "gate.platforms",
     # the tool a run starts its units with where `--tool` names none (WP-95); `tool.<unit>` per unit
