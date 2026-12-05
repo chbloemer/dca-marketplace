@@ -127,13 +127,25 @@ def report_cases(paths: typing.Iterable[str]) -> typing.List[typing.Tuple[str, s
     return [case for case in found if case[1]]
 
 
+#: A method's reported name with what a runner appends to it: its parameter types (`counts(int)`) or an invocation's
+#: index (`counts[1]`) — an identifier directly followed by `(` or `[`. A name with anything else before them (a
+#: display name, a scenario's title with a space) is the test's whole name.
+INVOCATION = re.compile(r"^([A-Za-z_$][\w$]*)[(\[]")
+
+
+def test_name(reported: str) -> str:
+    """The test a reported case belongs to: a method's invocation folded into the method, every other name as it is."""
+    method = INVOCATION.match(reported)
+    return method.group(1) if method else reported
+
+
 def executed_tests(paths: typing.Iterable[str]) -> typing.Dict[typing.Tuple[str, str], str]:
     """{(container, name): outcome} for every case a report says ran — the report's own names, a parametrised case
     folded into its test (`counts[1]`, `counts(int)`), failed winning. A report is the only artefact that states what
     was *executed*: an exit code says how a process ended, and a message says what a process printed."""
     ran: typing.Dict[typing.Tuple[str, str], str] = {}
     for container, name, outcome, _failure in report_cases(paths):
-        key = (container, re.split(r"[(\[]", name, maxsplit=1)[0])
+        key = (container, test_name(name))
         if OUTCOME_RANK[outcome] >= OUTCOME_RANK.get(ran.get(key, ""), -1):
             ran[key] = outcome
     return ran
@@ -147,7 +159,7 @@ ASSERTION_RED = re.compile(r"expect\(|AssertionError|AssertionFailedError|Expect
 def timed_out_cases(paths: typing.Iterable[str]) -> typing.FrozenSet[typing.Tuple[str, str]]:
     """The failed cases whose own failure in the report is a timeout with no expectation in sight — read from that
     case's failure, never from a run's output that holds every test's."""
-    return frozenset((container, re.split(r"[(\[]", name, maxsplit=1)[0])
+    return frozenset((container, test_name(name))
                      for container, name, outcome, failure in report_cases(paths)
                      if outcome == "failed" and TIMEOUT_RED.search(failure) and not ASSERTION_RED.search(failure))
 

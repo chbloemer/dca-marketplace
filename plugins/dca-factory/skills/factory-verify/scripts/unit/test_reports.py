@@ -96,6 +96,14 @@ class ExecutedTests(Reports):
         self.assertEqual(ran[("com.example.WidgetTest", "counts")], "failed")
         self.assertNotIn(("com.example.WidgetTest", "counts[1]"), ran)
 
+    def test_a_title_holding_a_bracket_is_the_whole_name_an_invocation_folds_into_its_method(self):
+        xml = ('<testsuite><testcase classname="Shop" name="shows the price (with tax)"/>'
+               '<testcase classname="Shop" name="lists [newest first]"/>'
+               '<testcase classname="Shop" name="counts(int)"/><testcase classname="Shop" name="counts[2]"/></testsuite>')
+        ran = test_reports.executed_tests([self.file("TEST-shop.xml", xml)])
+        self.assertEqual({("Shop", "shows the price (with tax)"), ("Shop", "lists [newest first]"), ("Shop", "counts")},
+                         set(ran))
+
     def test_trx_names_split_into_class_and_method(self):
         ran = test_reports.executed_tests([self.file("run.trx", TRX)])
         self.assertEqual(ran, {("Example.Widgets.WidgetTests", "ShowsIt"): "passed",
