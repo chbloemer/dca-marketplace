@@ -179,3 +179,14 @@ def judge_progress(runs: str, story_id: str) -> typing.Optional[JudgeProgress]:
     repeated = sum(1 for fields in items(heads[-1], "outcome") if fields.get("outcome") == FindingOutcome.REPEATED.value)
     return JudgeProgress(Count(repeated), Count(blocking(heads[-1])),
                          Count(blocking(heads[-2])) if len(heads) > 1 else None)
+
+
+def open_findings(runs: str, story_id: str) -> typing.List[str]:
+    """The blocking findings of the newest verdict, one line each — `<file>: <defect> (<severity>)`."""
+    events = journal_events(runs, story_id)
+    heads = [e for e in events if e["kind"] == "signal" and e["name"] == "judge"]
+    if not heads:
+        return []
+    run = heads[-1]["fields"].get("run")
+    return [f"{f.get('file', '')}: {f.get('defect', '')} ({f.get('severity', '')})" for e in events
+            if e["kind"] == "finding" and (f := e["fields"]).get("run") == run and f.get("blocks") == "yes"]

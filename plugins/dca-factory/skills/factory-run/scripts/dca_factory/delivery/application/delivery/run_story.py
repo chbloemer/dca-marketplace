@@ -301,7 +301,7 @@ class RunStoryUseCase(RunStoryInputPort):
 
     def _sent_back(self, story: str, kind: StoryKind, named: RefusalClass) -> Ended:
         """The build stage named a refusal class: a round, where RUN-BACK-1 and the stage table send it."""
-        rounds = self._round(story, "the build stage sent the story back")
+        rounds = self._round(story, role_of(Role.BUILDS).value, "the build stage sent the story back")
         if rounds is None:
             return RunOutcome.FAILED
         went = workflow().chosen(kind, role_of(Role.BUILDS), jump("RUN-BACK-1"), Target(named.value))
@@ -376,7 +376,7 @@ class RunStoryUseCase(RunStoryInputPort):
         if judged is Judged.AGAIN:
             self._journal.record_judge_round(story)
             self._journal.keep_judged(story)
-            rounds = self._round(story, "judge verdict 'changes-requested'", self._journal.judge_progress(story))
+            rounds = self._round(story, role_of(Role.JUDGES).value, "judge verdict 'changes-requested'", self._journal.judge_progress(story))
             if rounds is None:
                 return RunOutcome.FAILED
             named = Target((self._journal.refusal(story, role_of(Role.JUDGES)) or RefusalClass.CODE_DEFECT).value)
@@ -408,7 +408,7 @@ class RunStoryUseCase(RunStoryInputPort):
             return RunOutcome.RAN_THROUGH
         if self._environment(story, role_of(Role.ADOPTS).value):
             return RunOutcome.FAILED
-        rounds = self._round(story, "gate 'adopt' refused")
+        rounds = self._round(story, role_of(Role.ADOPTS).value, "gate 'adopt' refused")
         if rounds is None:
             self._name_refusal(story, role_of(Role.ADOPTS))
             return RunOutcome.FAILED
@@ -457,7 +457,7 @@ class RunStoryUseCase(RunStoryInputPort):
                             f"the round record names each round. needs-human.")
             self._name_refusal(story, stage)
             return RunOutcome.FAILED
-        rounds = self._round(story, what)
+        rounds = self._round(story, stage.value, what)
         if rounds is None:
             self._name_refusal(story, stage)
             return RunOutcome.FAILED
@@ -504,7 +504,7 @@ class RunStoryUseCase(RunStoryInputPort):
         for line in self._journal.report(story, stage.value).refusals():
             self._lines.err(f"factory:   {line.value}")
 
-    def _round(self, story: str, what: str,
+    def _round(self, story: str, stage: str, what: str,
                progress: typing.Optional[JudgeProgress] = None) -> typing.Optional[Rounds]:
         """One more round counted — None where the rounds did not converge (`Rounds.converged`, judged by the judge's
         findings where a verdict sent the story back): <what> said, the run ends for a person."""
@@ -512,6 +512,9 @@ class RunStoryUseCase(RunStoryInputPort):
         stopped = rounds.converged(progress)
         if stopped:
             self._lines.err(f"factory: {what} in round {rounds.value} — {stopped.value}. needs-human.")
+            asked = self._journal.ask_how_on(story, stage, f"{what} in round {rounds.value} — {stopped.value}")
+            if asked:
+                self._lines.err(f"factory:   the record {asked} asks how on: one more go, or the story corrected.")
             return None
         return rounds
 

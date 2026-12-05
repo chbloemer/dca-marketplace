@@ -425,6 +425,9 @@ class Stages:
     def judge_progress(self, story):
         return None
 
+    def ask_how_on(self, story, stage, why):
+        return ""
+
     def in_worktree(self):
         return False
 

@@ -106,6 +106,11 @@ class StoryRunJournal(Store, typing.Protocol):
         """What the newest verdict did to the one before — None before any verdict."""
         ...
 
+    def ask_how_on(self, story: str, stage: str, why: str) -> str:
+        """A decision record beside the story for a person, where its rounds did not converge: the judge's open
+        findings, one more go or the story corrected — its id, "" where it could not be kept."""
+        ...
+
     def in_worktree(self) -> bool:
         """The story runs in its worktree, integrated once delivered."""
         ...

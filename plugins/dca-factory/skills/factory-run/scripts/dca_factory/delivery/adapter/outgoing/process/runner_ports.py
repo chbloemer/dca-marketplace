@@ -23,7 +23,9 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import MarkdownErr
 from ..claims.remote_claims import claim_config_here
 from ..git.integration import lost_text, main_tests_lost
 from ..tools.agents import TOOL
-from ..tools.tool_processes import TIMED_OUT, utc
+from ..tools.tool_processes import TIMED_OUT, err, utc
+from ..files.how_on_record_files import how_on_record
+from .....sharedkernel.adapter.outgoing.markdown.front_matter import GateError
 from ..files.request_files import out_path, prune_outputs, stamp_utc
 from ....domain.model.reach import Reach
 from .factory_process import FACTORY_FILE, ROLE_REQUESTS, own_file, read_json, running_page
@@ -345,6 +347,18 @@ class RunnerStages(StoryRunJournal, StageSteps):
 
     def judge_progress(self, story: str) -> typing.Optional[JudgeProgress]:
         return judge_progress(self._run.runs, story)
+
+    def ask_how_on(self, story: str, stage: str, why: str) -> str:
+        try:
+            rid, refusal = how_on_record(os.path.join(self._run.home, place("epics")), self._run.runs, story, stage, why,
+                                       utc())
+        except (GateError, OSError) as failed:
+            err(f"factory: the record for {story} could not be written — {failed}")
+            return ""
+        if refusal:
+            err(f"factory: the record {rid} could not be committed — {refusal}")
+            return ""
+        return rid
 
     def in_worktree(self) -> bool:
         return bool(os.environ.get("FACTORY_HOME"))
