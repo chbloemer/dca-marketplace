@@ -161,6 +161,15 @@ class NotADraft(DomainException):
         super().__init__(f"{story.value} is {status.value or 'without a status'} — only a draft is released")
 
 
+class CriterionNotRemovable(DomainException):
+    """An answer removes a criterion the story has, and never the story's last one or its happy path: a story without
+    either is no longer one the plan gate takes — that change is the backlog skill's, with the person."""
+
+    def __init__(self, story: StoryId, key: ScenarioKey, why: str) -> None:
+        super().__init__(f"{story.value}: criterion `{key.value}` — {why}")
+        self.story = story
+
+
 class NotDelivered(DomainException):
     """Only a delivered story is taken back or proven: an open story runs as it is."""
 
@@ -599,6 +608,25 @@ class Story(AggregateRoot[StoryId]):
                    f"them — the plan split them into the adopted story `{into.value}`"), PLAN_ADOPT))
         self.register_event(ScenariosSplitOff(self._id, into, tuple(scenarios), at))
         return split
+
+    def remove_criterion(self, key: ScenarioKey, record: Detail) -> None:
+        """An answered decision record takes criterion <key> out of the story: its scenario and a rule left without
+        one go, and an answered assumption says which record decided it."""
+        if self._status is StoryStatus.DELIVERED:
+            raise AlreadyDelivered(self._id, self._delivery.by if self._delivery else BY_NOBODY_KNOWN)
+        kept = self._content
+        if key not in kept.criteria:
+            raise CriterionNotRemovable(self._id, key, "the story has no such criterion")
+        if key in kept.happy_paths:
+            raise CriterionNotRemovable(self._id, key, "it is the story's happy path")
+        if len(kept.criteria) == 1:
+            raise CriterionNotRemovable(self._id, key, "it is the story's last criterion")
+        self._content = dataclasses.replace(
+            kept, criteria=tuple(k for k in kept.criteria if k != key),
+            clauses=tuple(c for c in kept.clauses if c.key != key))
+        self._split_off = self._split_off + (key,)
+        self._assumptions.append(Assumption.answered(
+            Detail(f"criterion `{key.value}` is removed"), record))
 
     @property
     def superseded_by(self) -> typing.Optional[StoryId]:

@@ -10,12 +10,14 @@ import typing
 CRITERIA = re.compile(r"^##\s+acceptance criteria\s*$", re.I)
 RULE = re.compile(r"^###\s")
 SCENARIO = re.compile(r"^####\s+([a-z0-9][a-z0-9-]*)")
+#: A criterion in the line form, `- <key>: …` or `- <key> (happy path): …`, outside a scenario.
+LINE = re.compile(r"^[-*]\s+`?([a-z0-9][a-z0-9-]*)`?(?:\s+\(happy path\))?\s*:")
 
 
 def split_off(lines: typing.List[str], keys: typing.Collection[str]
               ) -> typing.Tuple[typing.List[str], typing.List[str]]:
-    """The story's lines without the scenarios `keys`, and those scenarios under their rules. A rule left without a
-    scenario goes with them."""
+    """The story's lines without the criteria `keys`, and those criteria under their rules — a scenario with its
+    steps, a criterion in the line form as its line. A rule left without a criterion goes with them."""
     start = next((i for i, l in enumerate(lines) if CRITERIA.match(l.strip())), None)
     if start is None:
         return lines, []
@@ -53,6 +55,13 @@ def split_off(lines: typing.List[str], keys: typing.Collection[str]
         if found:
             close_scenario()
             key = found.group(1)
+        one = LINE.match(line) if key is None else None
+        if one:
+            close_scenario()
+            key = one.group(1)
+            current.append(line)
+            close_scenario()
+            continue
         current.append(line)
     close_rule()
     return lines[:start + 1] + kept + lines[end:], moved

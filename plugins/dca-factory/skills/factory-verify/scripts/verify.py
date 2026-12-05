@@ -11391,6 +11391,39 @@ def run_groups(args):
                              f"{done.returncode}/{offered.returncode}/{unknown.returncode}/{again.returncode}; "
                              f"{done.stdout}{done.stderr}{offered.stderr}{again.stderr}; {shown}"))
 
+    # WP-243 #53: an option that names a change to its story is applied by the answer, in the answer's commit — the
+    # story cannot be left saying what the person decided against; one the story cannot take refuses the answer
+    def removing(root, key):
+        text = open(os.path.join(root, record_file("STORY-1-01")), encoding="utf-8").read().replace(
+            "- b: archived things are hidden", f"- b: drop the criterion, remove-criterion {key}")
+        write_file(root, record_file("STORY-1-01"), text)
+        subprocess.run(["git", "commit", "-qam", "option", "--no-verify"], cwd=root, capture_output=True)
+
+    for root in throwaway():
+        verb_project(root)
+        removing(root, "shows-the-thing")
+        done = verb(root, "answer", "STORY-1-01", "b")
+        kept = open(story_file(root), encoding="utf-8").read()
+        shown = last_commit(root)
+        expectations.append(("answer: an option naming `remove-criterion <key>` takes the criterion out of the story, an "
+                             "answered assumption cites the record, story and record in one commit",
+                             done.returncode == 0 and "shows-the-thing:" not in kept
+                             and "shows-nothing-when-empty (happy path)" in kept
+                             and "criterion `shows-the-thing` is removed (STORY-1-01)" in kept
+                             and "story.md" in shown and "decisions/01.md" in shown,
+                             f"{done.returncode}; {done.stderr}; {shown}; {kept[-400:]}"))
+
+    for root in throwaway():
+        verb_project(root)
+        removing(root, "shows-nothing-when-empty")
+        happy = verb(root, "answer", "STORY-1-01", "b")
+        record = open(os.path.join(root, record_file("STORY-1-01")), encoding="utf-8").read()
+        kept = open(story_file(root), encoding="utf-8").read()
+        expectations.append(("answer: an option that would remove the story's happy path is refused, nothing written",
+                             happy.returncode == 1 and "it is the story's happy path" in happy.stderr
+                             and "## Answer" not in record and "shows-nothing-when-empty (happy path)" in kept,
+                             f"{happy.returncode}; {happy.stderr}"))
+
     # WP-243 #16: the route per kind is the one answer to whether a stage exists for a story — an answer applying at a
     # stage the story's kind does not run is refused, nothing written; none is mapped onto another stage
     for root in throwaway():

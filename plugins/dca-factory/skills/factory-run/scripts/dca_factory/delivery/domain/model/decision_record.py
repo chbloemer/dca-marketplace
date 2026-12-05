@@ -12,7 +12,7 @@ from .person import Person
 from .question_tag import QuestionTag
 from .stage import StageName
 from .story import StoryId
-from .story_words import Detail, Place
+from .story_words import Detail, Place, ScenarioKey
 
 
 class RecordId(Id):
@@ -40,6 +40,16 @@ class OptionLine(Value):
 
     key: OptionKey
     line: Detail
+
+    def removes_criterion(self) -> typing.Optional[ScenarioKey]:
+        """The criterion key the option takes out of its story where it says so — `remove-criterion <key>` in its
+        line —, else None: such an option is applied to the story by the verb that writes the answer."""
+        named = REMOVES.search(self.line.value)
+        return ScenarioKey(named.group(1)) if named else None
+
+
+#: An option that changes its story names the change in its line: `remove-criterion <key>`.
+REMOVES = re.compile(r"\bremove-criterion\s+`?([\w.-]+)`?")
 
 
 #: An answer that names an option by its label: `a`, `B`, `option b`, `(c)`.
