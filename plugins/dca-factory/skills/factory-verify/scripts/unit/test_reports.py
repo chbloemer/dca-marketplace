@@ -9,6 +9,7 @@ from support import write
 from dca_factory.delivery.application.status import texts
 from dca_factory.delivery.adapter.outgoing.tools import streams
 from dca_factory.delivery.adapter.outgoing.stack import test_reports
+from dca_factory.delivery.adapter.outgoing.install import presets
 from dca_factory.delivery.domain.model.story_state import Detail
 from dca_factory.delivery.domain.model.story_words import Selector
 from dca_factory.delivery.domain.model.test_identity import Match, TestIdentity
@@ -61,6 +62,20 @@ NEXTEST_JUNIT = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
+#: The shape the JUnit Platform writes (`junit-platform-reporting`, events 0.2.0), the host lines left out.
+OPEN_TEST_REPORT = """<?xml version="1.0" ?>
+<e:events xmlns="https://schemas.opentest4j.org/reporting/core/0.2.0" xmlns:e="https://schemas.opentest4j.org/reporting/events/0.2.0" xmlns:java="https://schemas.opentest4j.org/reporting/java/0.2.0" xmlns:junit="https://schemas.junit.org/open-test-reporting">
+<e:started id="1" name="JUnit Jupiter" time="2026-12-05T15:51:53Z"><metadata><junit:uniqueId>[engine:junit-jupiter]</junit:uniqueId><junit:type>CONTAINER</junit:type></metadata></e:started>
+<e:started id="2" name="ShopTest" parentId="1" time="2026-12-05T15:51:53Z"><metadata><junit:type>CONTAINER</junit:type></metadata><sources><java:classSource className="dev.example.ShopTest"/></sources></e:started>
+<e:started id="3" name="Shows the price (with tax)" parentId="2" time="2026-12-05T15:51:53Z"><metadata><junit:type>TEST</junit:type></metadata><sources><java:methodSource className="dev.example.ShopTest" methodName="showsPrice" methodParameterTypes=""/></sources></e:started>
+<e:finished id="3" time="2026-12-05T15:51:53Z"><result status="SUCCESSFUL"/></e:finished>
+<e:started id="4" name="[1] 3" parentId="2" time="2026-12-05T15:51:53Z"><metadata><junit:type>TEST</junit:type></metadata><sources><java:methodSource className="dev.example.ShopTest" methodName="counts" methodParameterTypes="int"/></sources></e:started>
+<e:finished id="4" time="2026-12-05T15:51:53Z"><result status="FAILED"><java:throwable type="org.opentest4j.AssertionFailedError">expected 3</java:throwable></result></e:finished>
+<e:finished id="2" time="2026-12-05T15:51:53Z"><result status="SUCCESSFUL"/></e:finished>
+</e:events>
+"""
+
+
 class Reports(unittest.TestCase):
 
     def setUp(self):
@@ -103,6 +118,20 @@ class ExecutedTests(Reports):
         ran = test_reports.executed_tests([self.file("TEST-shop.xml", xml)])
         self.assertEqual({("Shop", "shows the price (with tax)"), ("Shop", "lists [newest first]"), ("Shop", "counts")},
                          set(ran))
+
+    def test_open_test_reporting_names_a_test_by_its_method_and_its_display_name(self):
+        ran = test_reports.executed_tests([self.file("open-test-report.xml", OPEN_TEST_REPORT)])
+        self.assertEqual("passed", ran[("dev.example.ShopTest", "showsPrice")])
+        self.assertEqual("passed", ran[("dev.example.ShopTest", "Shows the price (with tax)")])
+        self.assertEqual("failed", ran[("dev.example.ShopTest", "counts")])
+        self.assertNotIn(("dev.example.ShopTest", "ShopTest"), ran)          # a container is no test
+
+    def test_setup_names_a_jvm_build_that_writes_no_test_events(self):
+        self.file("build.gradle", "test { useJUnitPlatform() }")
+        self.assertTrue(presets.lacks_open_test_reporting(self.folder.name, ["gradle"]))
+        self.assertFalse(presets.lacks_open_test_reporting(self.folder.name, ["dotnet"]))
+        self.file("build.gradle", 'test { systemProperty("junit.platform.reporting.open.xml.enabled", "true") }')
+        self.assertFalse(presets.lacks_open_test_reporting(self.folder.name, ["gradle"]))
 
     def test_trx_names_split_into_class_and_method(self):
         ran = test_reports.executed_tests([self.file("run.trx", TRX)])

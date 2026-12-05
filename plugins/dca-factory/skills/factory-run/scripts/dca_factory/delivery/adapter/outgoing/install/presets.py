@@ -13,11 +13,13 @@ about what was found:
 
 from __future__ import annotations
 
+import glob
 import os
 import re
 import sys
 import typing
 
+from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .....sharedkernel.adapter.outgoing.platform.files import read_utf8, write_utf8
 from .....sharedkernel.adapter.outgoing.platform.paths import posix
 from .....sharedkernel.adapter.outgoing.profile.profile_files import retired_profile_key
@@ -498,6 +500,23 @@ def said_uncarried(uncarried: typing.Sequence[str], optional: typing.Collection[
                      else " declare rule ids and no stage carries them")
 
 
+#: The switch that makes the JUnit Platform write Open Test Reporting events — the one test report that keeps a test's
+#: method beside its display name; JUnit XML keeps the display name alone.
+OPEN_TEST_REPORTING = "junit.platform.reporting.open.xml.enabled"
+#: Where a JVM build would set it.
+JVM_BUILD_FILES = ("**/build.gradle", "**/build.gradle.kts", "**/pom.xml", "**/gradle.properties",
+                   "**/junit-platform.properties", "**/gradle/**/*.gradle")
+
+
+def lacks_open_test_reporting(root: str, applied: typing.Sequence[str]) -> bool:
+    """A Gradle or Maven project whose build files nowhere switch Open Test Reporting on."""
+    if not any(name.startswith(("gradle", "maven")) for name in applied):
+        return False
+    files = {path for pattern in JVM_BUILD_FILES for path in glob.glob(os.path.join(root, pattern), recursive=True)
+             if os.path.isfile(path) and "/build/" not in posix(path)}
+    return not any(OPEN_TEST_REPORTING in read_text(path) for path in files)
+
+
 def check_profile(values: Values, applied: typing.List[str], rest: typing.List[str],
                   detection: typing.Optional[Detection] = None) -> int:
     profile = active(rest[0])
@@ -527,6 +546,8 @@ def check_profile(values: Values, applied: typing.List[str], rest: typing.List[s
     browser_out = bool(browser) and browser != "none" and bool(required) and "e2eTest" not in required
     # A key an earlier contract read is named until the line goes: the gate would read past it without a word.
     retired = [(key, why) for key in sorted(profile) if (why := retired_profile_key(key)) is not None]
+    # A display-named test is found in a JUnit XML report by its display name alone; the event report keeps both.
+    no_events = lacks_open_test_reporting(os.getcwd(), applied)
     if rest[1:] == ["brief"]:
         for key, why in retired:
             print(f"factory: profile — `{key}:` is read no more: {why}")
@@ -539,6 +560,9 @@ def check_profile(values: Values, applied: typing.List[str], rest: typing.List[s
         if browser_out:
             print("factory: profile — the browser suite (e2eTest) is not in `required:`, so no gate runs it whole "
                   "(factory.sh setup --check)")
+        if no_events:
+            print("factory: profile — the JVM tests write no Open Test Reporting events, so a display-named test "
+                  "is found by its display name alone (factory.sh setup --check)")
         if uncarried:
             print(f"factory: profile — {said_uncarried(uncarried, optional)} — add "
                   f"{' and '.join(f'`{line}`' for line in carrying)}? (factory.sh setup --check)")
@@ -570,6 +594,14 @@ def check_profile(values: Values, applied: typing.List[str], rest: typing.List[s
               f"`dca-add integration-tests`), then setup --write")
         print(f"        {label('or decide')}   `integration: none` in the profile — the scenarios then take the next "
               "level the project has\n")
+    if no_events:
+        print("    " + paint("? test events", "33") + "   the JUnit Platform writes no Open Test Reporting events")
+        print(f"        {label('why')}   JUnit XML names a display-named test by its display name alone, so a test "
+              "the plan names by its method is not found")
+        print(f"        {label('to add it')}   `testRuntimeOnly(\"org.junit.platform:junit-platform-reporting\")` and "
+              f"`systemProperty(\"{OPEN_TEST_REPORTING}\", \"true\")` on the test tasks")
+        print(f"        {label('')}   (Maven: the dependency and the property in the Surefire/Failsafe "
+              "configuration)\n")
     if browser_out:
         print("    " + paint("? e2eTest in required", "33") + "   the browser suite runs only story by story — no gate "
               "runs it whole")

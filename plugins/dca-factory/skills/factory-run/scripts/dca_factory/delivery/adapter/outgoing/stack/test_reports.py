@@ -25,7 +25,7 @@ from ....domain.model.test_identity import Match, ReportedCase, TestIdentity
 
 #: Where test runners leave a report of what they actually executed. These are file-format
 #: conventions rather than knowledge about any one tool: JUnit XML (Gradle, Maven, most JVM
-#: runners) and TRX (the .NET test platform). A project whose reports live elsewhere says so with
+#: runners), the JUnit Platform's Open Test Reporting events where a build writes them below its test results, and TRX (the .NET test platform). A project whose reports live elsewhere says so with
 #: `testReport: <glob>`.
 REPORT_GLOBS = (
     "**/build/test-results/**/*.xml",
@@ -93,15 +93,52 @@ def trx_outcome(raw: str) -> str:
     return "passed" if raw == "passed" else "skipped" if raw in ("notexecuted", "skipped") else "failed"
 
 
+#: An Open Test Reporting result's status as a case's outcome.
+OTR_OUTCOME = {"SUCCESSFUL": "passed", "SKIPPED": "skipped", "ABORTED": "skipped", "FAILED": "failed",
+               "ERRORED": "failed"}
+
+
+def local(element: ElementTree.Element) -> str:
+    return element.tag.rsplit("}", 1)[-1]
+
+
+def open_test_cases(root: ElementTree.Element) -> typing.List[typing.Tuple[str, str, str, str]]:
+    """The tests of an Open Test Reporting event file (the JUnit Platform's `open-test-report.xml`) — each under both
+    identities it carries: its method (`java:methodSource`'s class and method) and its display name (`name`)."""
+    started: typing.Dict[str, typing.Tuple[str, str, str]] = {}
+    found: typing.List[typing.Tuple[str, str, str, str]] = []
+    for event in root:
+        kind = local(event)
+        if kind == "started":
+            test = any(local(e) == "type" and (e.text or "").strip() == "TEST" for e in event.iter())
+            source = next((e for e in event.iter() if local(e) == "methodSource"), None)
+            if test and source is not None:
+                started[event.get("id") or ""] = ((source.get("className") or "").strip(),
+                                                  (source.get("methodName") or "").strip(),
+                                                  (event.get("name") or "").strip())
+        elif kind == "finished" and (event.get("id") or "") in started:
+            container, method, shown = started[event.get("id") or ""]
+            result = next((e for e in event.iter() if local(e) == "result"), None)
+            outcome = OTR_OUTCOME.get((result.get("status") or "") if result is not None else "", "failed")
+            failure = " ".join(e.text or "" for e in event.iter() if local(e) == "throwable")
+            found.append((container, method, outcome, failure))
+            if shown and shown != method:
+                found.append((container, shown, outcome, failure))
+    return found
+
+
 def report_cases(paths: typing.Iterable[str]) -> typing.List[typing.Tuple[str, str, str, str]]:
     """(container, name, outcome, failure text) of every case the reports hold, as the format names it: a JUnit case's
-    `classname` and `name`; a TRX result's test method — its class and name from the run's test definitions, the
+    `classname` and `name`; an Open Test Reporting test under its method and its display name; a TRX result's test method — its class and name from the run's test definitions, the
     result's `testName` as a dotted path where a run carries none."""
     found: typing.List[typing.Tuple[str, str, str, str]] = []
     for path in paths:
         try:
             root = ElementTree.parse(path).getroot()
         except (ElementTree.ParseError, OSError):
+            continue
+        if local(root) == "events":
+            found.extend(open_test_cases(root))
             continue
         methods: typing.Dict[str, typing.Tuple[str, str]] = {}
         for element in root.iter():
