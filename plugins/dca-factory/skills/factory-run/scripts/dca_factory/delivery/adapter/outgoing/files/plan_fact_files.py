@@ -7,7 +7,8 @@ the plan gate — never told to the stage in prose:
   refuse a bare type is the profile's family `refusedTypes.<rule id>: <maturity> :: <what the plan names instead>`,
   written by the rule library's governance preset — the factory knows no rule of it; where the selection sits and how
   it reads is the profile's `experimentalRules: <glob> :: <pattern>`, its first group the opt-in (`all`, `true`, or
-  the rule ids). A project without the family renders no refused type.
+  the rule ids). Where the suite's last run left its SARIF where `ruleRuns:` says, that run decides instead: a
+  refusing rule counts where the run lists it `enabled`. A project without the family renders no refused type.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .....sharedkernel.adapter.outgoing.markdown.sections import section_of
 from .....sharedkernel.adapter.outgoing.profile.profile_files import (
     factory_home, METHOD_PROFILE, place, read_flat, shown)
+from .rule_run_files import ENABLED, rule_states
 
 #: The profile family that names the rules refusing a bare type: `refusedTypes.<rule id>: <maturity> :: <what>`.
 REFUSED_TYPES = "refusedTypes."
@@ -96,8 +98,10 @@ def rendered_facts(cwd: str, profile: typing.Mapping[str, typing.Any], context: 
     if style:
         lines.append(f"refusals: {style} — {shown(place('tech'))}")
     every, ids = opted_in(cwd, profile)
+    states = rule_states(cwd, profile)
     for rule, maturity, what in refusing_rules(profile):
-        if maturity == "released" or every or rule in ids:
+        runs = states.get(rule) == ENABLED if states is not None else maturity == "released" or every or rule in ids
+        if runs:
             lines.append(f"refused by the rule suite: {what} ({rule})")
     return lines
 

@@ -300,6 +300,9 @@ PROFILE_KEYS = frozenset((
     # where the rule selection names the sets it runs and the rules or sets it switches off or only warns,
     # `<glob> :: <pattern>` — which rules a check of the project holds, left out of its review (WP-235)
     "ruleSets", "rulesOff",
+    # where the rule suites write the SARIF of their run, globs — what ran and what failed, read before the
+    # selection lines (WP-252)
+    "ruleRuns",
     # the platforms the gate hosts run on — a criterion only another platform can prove is a release question (WP-243)
     "gate.platforms",
     # the tool a run starts its units with where `--tool` names none (WP-95); `tool.<unit>` per unit

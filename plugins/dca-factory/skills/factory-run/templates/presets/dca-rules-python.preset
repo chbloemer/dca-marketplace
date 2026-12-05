@@ -5,6 +5,7 @@ kind: governance
 order: 22
 detect.contains: pyproject.toml :: ^\[tool\.dca\]
 architecture: {python} -m dca_rules && {python} -m mypy
+ruleRuns: .dca/rules.sarif
 experimentalRules: pyproject.toml :: ^\s*experimental\s*=\s*(.+)$
 refusedTypes.DCA-TAC-025: experimental :: a bare primitive, text or point in time in a domain type — each such field gets a value type
 refusedTypes.DCA-USE-022: experimental :: a bare primitive or text as a use case's result

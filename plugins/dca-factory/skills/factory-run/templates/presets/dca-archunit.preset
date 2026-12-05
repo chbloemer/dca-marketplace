@@ -2,6 +2,7 @@
 kind: governance
 order: 10
 detect.contains: **/*.gradle **/*.gradle.kts **/pom.xml :: dca-archunit
+ruleRuns: **/build/dca/rules.sarif
 experimentalRules: **/dca-archunit.properties :: ^\s*dca\.rules\.experimental\s*=\s*(\S+)
 ruleSets: **/dca-archunit.properties :: ^\s*dca\.rules\.sets\s*=\s*(.+?)\s*$
 rulesOff: **/dca-archunit.properties :: ^\s*dca\.rules\.(?:off|warn|warn\.sets)\s*=\s*(.+?)\s*$

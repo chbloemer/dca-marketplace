@@ -111,6 +111,7 @@ SWITCHES = {
     "experimentalRules": "the plan skeleton names the bare types the rule suite refuses, and the plan gate holds them",
     "ruleSets": "a rule a check of the suite holds is left out of the review where the selection runs it",
     "rulesOff": "a rule a check of the suite holds is left out of the review where the selection runs it",
+    "ruleRuns": "what the suite's last run ran and failed is read from its SARIF, before the selection lines",
     "mutation": "after the judge, the story's tests are measured by the mutants they kill — informational",
 }
 #: What decides whether a gate is green, beside the profile itself — proposed as `guarded:`. The commit hook's

@@ -1,6 +1,7 @@
 kind: governance
 order: 20
 detect.contains: **/*.csproj **/*.props :: DomainCentric\.ArchRules
+ruleRuns: **/TestResults/dca/rules.sarif
 experimentalRules: **/dca-archunit.properties :: ^\s*dca\.rules\.experimental\s*=\s*(\S+)
 ruleSets: **/dca-archunit.properties :: ^\s*dca\.rules\.sets\s*=\s*(.+?)\s*$
 rulesOff: **/dca-archunit.properties :: ^\s*dca\.rules\.(?:off|warn|warn\.sets)\s*=\s*(.+?)\s*$

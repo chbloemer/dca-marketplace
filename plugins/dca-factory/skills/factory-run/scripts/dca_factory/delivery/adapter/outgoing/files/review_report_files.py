@@ -31,6 +31,7 @@ import os
 import re
 import typing
 
+from .rule_run_files import rule_states
 from .....sharedkernel.adapter.outgoing.markdown.front_matter import MarkdownError, parse_front, read_text
 from .....sharedkernel.adapter.outgoing.platform.files import write_utf8
 from .....sharedkernel.adapter.outgoing.platform.paths import below, posix
@@ -204,7 +205,7 @@ class ProjectAnchors:
 
     def rule_ids(self) -> typing.Set[str]:
         """Every rule id the project names itself: a catalog node of `type: Rule` with its `id:`, an entry of a
-        `rules.json`'s `rules` list with its `id`."""
+        `rules.json`'s `rules` list with its `id`, a rule the suites' last run lists in its SARIF (`ruleRuns:`)."""
         if self._rule_ids is None:
             self._rule_ids = set()
             for root, dirs, files in os.walk(self._cwd):
@@ -215,6 +216,7 @@ class ProjectAnchors:
                     except (ValueError, AttributeError, UnicodeDecodeError):
                         continue
                     self._rule_ids |= {str(r["id"]).strip() for r in listed if isinstance(r, dict) and r.get("id")}
+            self._rule_ids |= set(rule_states(self._cwd, self._profile) or {})
             catalog = self.catalog()
             for root, _dirs, files in os.walk(catalog) if catalog else ():
                 for name in files:

@@ -15,6 +15,9 @@ suite that profile command runs, and they run in this project only where
 - a released holder, or an experimental one the selection opts in to (`experimentalRules:`, as the plan's facts read
   it).
 
+Where the suite's last run left its SARIF where `ruleRuns:` says (`rule_run_files`), that run decides instead: a
+holder runs where the run lists it `enabled`, and the selection lines are not read.
+
 Where the factory cannot tell — no command, no selection line in the profile, no selection file, a holder without its
 row under `## Holders` — the holder does not run, and its rule stays in the review. A table without `runs_with:` holds
 by the factory's gate: a holder runs where the gate has its rule. One reading for every project; the factory knows no
@@ -33,6 +36,7 @@ from ....domain.model.held_rule import HolderRow, Holding, holding_of
 from ....domain.model.story_words import Detail
 from ..workflow.rule_files import FOLDER as RULES_FOLDER, FOLDERS as RULE_FOLDERS
 from .plan_fact_files import opted_in
+from .rule_run_files import ENABLED, rule_states
 from .skill_rules import SKILL_FOLDERS
 
 #: A holder table's name, beside a skill's `SKILL.md` or the factory's workflow.
@@ -145,6 +149,9 @@ def suite_runs(cwd: str, profile: typing.Mapping[str, typing.Any],
     """Which holders of a suite's table <table> run in the project at <cwd> (module docstring)."""
     root = factory_home() or cwd
     command = str(profile.get(table.runs_with, "") or "").strip()
+    states = rule_states(cwd, profile) if command else None
+    if states is not None:
+        return lambda holder: holder in table.holders and states.get(holder.upper()) == ENABLED
     sets = selection_texts(root, str(profile.get(RULE_SETS, "") or ""))
     off = selection_texts(root, str(profile.get(RULES_OFF, "") or ""))
     if not command or sets is None or off is None:

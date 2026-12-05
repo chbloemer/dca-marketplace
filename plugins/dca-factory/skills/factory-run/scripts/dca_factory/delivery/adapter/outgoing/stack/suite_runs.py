@@ -16,7 +16,8 @@ from .....sharedkernel.adapter.outgoing.markdown.front_matter import read_text
 from .....sharedkernel.adapter.outgoing.profile.profile_files import journals_under, evidence_dir, evidence_rel, JOURNAL, runs_top
 from ..files.journal_files import append_event, journal_path, read_events
 from ....domain.model.story_words import Count, Selector
-from ....domain.model.suite_run import CommandKey, CommandRun, Retried, SuiteCommands, SuiteRule, SuiteRun
+from ....domain.model.suite_run import CommandKey, CommandRun, Retried, SuiteCommands, SuiteRule, SuiteRun, SUITE_RULE_FORM
+from ..files.rule_run_files import failing_rules
 from ....domain.model.suite import FLAKY_LIMIT, SuiteJudged
 from ....domain.model.story_state import Detail
 from ..files.delivery_files import SKIP_DIRS, TEST_FILE
@@ -193,11 +194,15 @@ def suite_run(cwd: str, profile: Profile, key: str, command: str, owner: typing.
 
 def command_run(cwd: str, command: str, profile: typing.Optional[Profile] = None) -> CommandRun:
     """A profile command run — or the runner's record of it on this tree. A red run names the suite rules of the
-    failing cases in the test reports it wrote (a rule suite run as tests: `DCA-TAC-025` from a case `dca_tac_025`);
-    a command that writes no report names none."""
+    failing cases in the test reports it wrote (a rule suite run as tests: `DCA-TAC-025` from a case `dca_tac_025`),
+    or — where the run wrote a SARIF where `ruleRuns:` says — the rules of its `error` results; a command that writes
+    neither names none."""
+    started = time.time()
     with this_runs_reports(cwd, profile or {}) as written:
         code, output, _ran, reused, _timed_out = recorded_run(command, cwd)
-        rules = SuiteRule.named_in(Detail(name) for name in failing_cases(written())) if code else ()
+        sarif = failing_rules(cwd, profile or {}, started) if code else None
+        rules = (tuple(SuiteRule(r) for r in sarif if SUITE_RULE_FORM.fullmatch(r)) if sarif is not None
+                 else SuiteRule.named_in(Detail(name) for name in failing_cases(written())) if code else ())
     return CommandRun(Detail(command), Count(code), Detail(tail(output)), Detail(reused), rules)
 
 
