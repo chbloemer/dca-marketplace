@@ -23,7 +23,7 @@ carries the reason and the fix; an entry adds only what the rule does not say.
 | Foreign failure thrown as the unexpected, own infrastructure's returned as a refusal | an `@ExternalUpstream` client's timeout escaping; an `OutputPortException` for the own database | `rule:review-hexagonal/foreign-failure-translated` |
 | "None" refused on a "which one, if any" query | `…NotFound` for "no active session" | `rule:review-ddd/none-is-an-answer`, `rule:review-hexagonal/empty-not-refusal` |
 | Status derived from the base type | every `DomainException` one status, every `UseCaseException` another | `rule:review-hexagonal/status-follows-failure` |
-| Domain gateway without a rationale | a `DomainGateway` where a snapshot would do, or one that writes — legitimate with a recorded reason | `rule:review-hexagonal/no-domain-lookup`, `rule:review-ddd/service-takes-facts` |
+| Domain gateway without a rationale | a `DomainGateway` where a snapshot would do, or one that writes — legitimate only for a recorded one of two reasons: the facts are too many to load up front, or which are needed is known only during the computation | `rule:review-hexagonal/no-domain-lookup`, `rule:review-ddd/service-takes-facts` |
 | Transaction outside the application layer | `@Transactional` on a domain class or incoming adapter | `rule:review-hexagonal/transaction-placement` |
 | Controller reaching past the use case | a `*Controller`/`*Resource` injects a `*Repository` | `rule:review-hexagonal/no-bypass` |
 | Technical names in the domain | `*Helper`/`*Util`/`*Impl` in `domain/`; bucket packages `entities/`, `util/` | `DCA-NAM-010`, `DCA-NAM-009`, `rule:ubiquitous-language/no-technical-suffix-in-domain` |
