@@ -1,6 +1,7 @@
 """A person's words stay words (WP-184): a request's prompt gives them in a frame of their own, as the request's data,
 and a marker typed into them cannot close that frame early."""
 
+import json
 import os
 import tempfile
 import types
@@ -96,7 +97,9 @@ class ARunReadsOnlyInsideItsFolders(unittest.TestCase):
     """Claude's file tools and its shell's reading verbs stop at the working folders (WP-184, probed with 2.1.318)."""
 
     def test_claude_is_started_with_reads_held_to_its_working_folders(self):
-        self.assertIn('{"permissions":{"blockReadsOutsideWorkingDirectories":true}}', isolation_args(TOOL["claude"]))
+        argv = isolation_args(TOOL["claude"])
+        settings = json.loads(argv[argv.index("--settings") + 1])   # the person's kept hooks may sit beside it
+        self.assertEqual({"blockReadsOutsideWorkingDirectories": True}, settings["permissions"])
 
     def test_a_linked_skill_folder_is_given_by_its_target_and_an_inside_one_is_not(self):
         with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as away:

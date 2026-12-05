@@ -22,6 +22,12 @@ NOT_YET_HELD = {
     "DCA-USE-021": "RunBacklogUseCase keeps the skipped stories in self between calls",
     "DCA-USE-022": "19 use cases answer with an exit code or a bare string — the outcomes of WP-192 step 9a for "
                    "the rest",
+    # WP-247/WP-248 (2026-12-05): port type cohesion, the model cut and roots only in their repository; each finding
+    # is cut by the person: notes/factory-dca-cut-findings-2026-12-05.md.
+    "DCA-HEX-022": "14 output ports carry method groups that share no domain type",
+    "DCA-TAC-030": "delivery's aggregates import each other's modules (DecisionRecord, Request -> Story; Request -> "
+                   "DecisionRecord; Workflow -> WorkflowRule)",
+    "DCA-TAC-035": "Story and DecisionRecord also pass through StoryFacts, ContextSpec through ContextSpecs",
 }
 
 #: The rules that select nothing in the package, each with why — a statement about the factory, not a waiver (WP-191).
@@ -37,6 +43,9 @@ ALLOW_EMPTY = (
     ("DCA-ADV-016", "no factory: every aggregate is built by its own class"),
     ("DCA-ADV-017", "no specification: a rule of the model is a method of the object it is about"),
     ("DCA-ADV-018", "no specification: a rule of the model is a method of the object it is about"),
+    ("DCA-TAC-033", "no specification: a rule of the model is a method of the object it is about"),
+    ("DCA-TAC-034", "no factory: every aggregate is built by its own class"),
+    ("DCA-TAC-029", "no entity below an aggregate root: each aggregate is its root alone"),
     ("DCA-HEX-017", "no event listener: a domain event is journalled by its publisher, no listener reacts to it"),
     ("DCA-HEX-014", "no router framework: the page runs on http.server, which registers no handler by decorator"),
     ("DCA-HEX-018", "no router framework: the page runs on http.server, which registers no handler by decorator"),
@@ -76,6 +85,7 @@ def findings():
             base_package="dca_factory",
             building_blocks=("dca_factory.building_blocks",),
             timestamp_types=("Moment",),   # the factory's own time value; a domain event carries one
+            model="model",                 # every context keeps its model in domain/model/
             experimental="all",
             allow_empty=ALLOW_EMPTY,
         )
