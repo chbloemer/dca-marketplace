@@ -119,6 +119,12 @@ class Reach(Value):
             or not any(word in variable.value.upper() for word in SECRET_WORDS)
 
     @property
+    def reads_fresh(self) -> bool:
+        """Whether its skill may have a story read in contexts of its own — the fresh readers of a review, which a
+        request's skill starts as a session would."""
+        return self.kind is RunKind.REQUEST
+
+    @property
     def offline(self) -> bool:
         return self.network is Network.NONE
 

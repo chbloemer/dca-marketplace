@@ -51,6 +51,8 @@ class Tool(typing.NamedTuple):
     credentials: typing.Tuple[str, ...] = ()  #: the variables it signs in with — kept for a run that gets no other
                               #: secret (a story whose text came from outside), or the tool could not start
     session_key: str = ""     #: the field of its stream that names the session (`stream_session`)
+    readers: str = ""         #: the tool that starts a fresh context of its own (a subagent) — given to a request's run,
+                              #: whose skill has a story read by fresh readers; "" — the tool has none
     reports_session: bool = False  #: a process that continued a session reports usage for the whole session — read
                               #: by `update` where it corrects the journal of a runner that resumed tidy
                               #: (`resumed_usage`); no runner resumes a session now
@@ -81,7 +83,7 @@ TOOLS = (
          add_dirs="all", deny=True, allow_list=True, effort=("--effort", "{level}"), default_model="opus",
          plugins=True, plugin_home=".claude/plugins",
          credentials=("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"),
-         session_key="session_id", reports_session=True),
+         session_key="session_id", readers="Agent", reports_session=True),
     # The user's config.toml (MCP servers, profiles, a model) stays out; the login does not. stdin is closed by the
     # runner: `codex exec` also reads a prompt from stdin, and an unattended run has none.
     Tool("codex", ("codex", "exec", "--json", *codex_profile()),
@@ -157,11 +159,17 @@ def empty_folder() -> str:
     return tempfile.mkdtemp(prefix="dca-factory-empty-")
 
 
+def run_tools(tool: Tool, web: bool = False, readers: bool = False) -> str:
+    """The built-in tools a run gets: a stage's, the web's for a run that researches it, the fresh readers' tool for a
+    request's run."""
+    return STAGE_TOOLS + ("," + WEB_TOOLS if web else "") + ("," + tool.readers if readers and tool.readers else "")
+
+
 def has_flag(help_text: str, flag: str) -> bool:
     return re.search(r"(^|[\s,])" + re.escape(flag) + r"([\s,=<\[]|$)", help_text, re.M) is not None
 
 
-def isolation_args(tool: Tool, web: bool = False) -> typing.List[str]:
+def isolation_args(tool: Tool, web: bool = False, readers: bool = False) -> typing.List[str]:
     """The isolation flags this binary knows: an older one refuses a flag it does not know and the stage would not
     start, so each is passed only where the help names it — or every one where there is no binary to ask."""
     if os.environ.get("FACTORY_ISOLATION", "on") == "off":
@@ -170,7 +178,7 @@ def isolation_args(tool: Tool, web: bool = False) -> typing.List[str]:
     words = []
     for group in tool.isolation:
         if not help_text or has_flag(help_text, group[0]):
-            words += [word.replace("{stage_tools}", STAGE_TOOLS + ("," + WEB_TOOLS if web else "")) for word in group]
+            words += [word.replace("{stage_tools}", run_tools(tool, web, readers)) for word in group]
     return with_kept_hooks(words)
 
 
@@ -293,10 +301,12 @@ def tool_command(tool: Tool, model: str = "", writable: typing.Sequence[str] = (
                  protected: typing.Sequence[str] = (), allowed: str = "",
                  effort: str = "", offline: bool = False,
                  web: bool = False, guarded: typing.Sequence[str] = (),
-                 walled: typing.Sequence[str] = ()) -> typing.Tuple[typing.Dict[str, str], typing.List[str]]:
+                 walled: typing.Sequence[str] = (),
+                 readers: bool = False) -> typing.Tuple[typing.Dict[str, str], typing.List[str]]:
     """What starts one stage with this tool: the variables it is started with and its arguments, the prompt not
     among them — the caller appends it. `offline`: a request's run, which gets no network; `web`: one that researches
-    the web, a discovery's, which gets the tools for it (WP-184); `guarded`: the files and globs that judge a stage,
+    the web, a discovery's, which gets the tools for it (WP-184); `readers`: a request's run, which gets the tool's
+    fresh contexts for the readers of a story's review; `guarded`: the files and globs that judge a stage,
     absolute, refused to every editing tool as the protected folders are; `walled`: the main checkout outside the
     stage's own (`checkout_walls`), refused to every editing tool — a tool whose sandbox already confines writes to its working folders (codex) needs none."""
     # a variable the person set is theirs and wins — a config folder that carries their local providers, say
@@ -310,14 +320,15 @@ def tool_command(tool: Tool, model: str = "", writable: typing.Sequence[str] = (
         env[tool.permission_env] = block
     argv = list(tool.command) + list(tool.offline if offline else tool.online)
     if tool.allow_list:
-        argv += ["--allowed-tools", f"Read,Write,Edit,Glob,Grep,Skill,{WEB_TOOLS + ',' if web else ''}{allowed}"]
+        fresh = f"{tool.readers}," if readers and tool.readers else ""
+        argv += ["--allowed-tools", f"Read,Write,Edit,Glob,Grep,Skill,{WEB_TOOLS + ',' if web else ''}{fresh}{allowed}"]
     if tool.add_dirs in ("all", "writable"):
         for folder in [*writable, *(readable if tool.add_dirs == "all" else ())]:
             argv += ["--add-dir", folder]
     if tool.deny and (protected or guarded or walled):
         argv += ["--disallowedTools", ",".join([*(f"Edit(//{d.lstrip('/')}/**)" for d in protected),
                                                 *(f"Edit(//{g.lstrip('/')})" for g in (*guarded, *walled))])]
-    argv += isolation_args(tool, web)
+    argv += isolation_args(tool, web, readers)
     if model:
         argv += [tool.model_flag, model]
     if effort and tool.effort:

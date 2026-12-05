@@ -172,6 +172,7 @@ class ToolProcesses:
                                        protected=[*host.protected_dirs(), *reach], allowed=choice.allowed_commands(stage),
                                        effort=level,
                                        offline=allowed.offline, web=allowed.researches,
+                                       readers=allowed.reads_fresh,
                                        guarded=host.guarded_walls(story) if hasattr(host, "guarded_walls") else [],
                                        walled=host.checkout_walls() if hasattr(host, "checkout_walls") else [])
         env.update(variables)

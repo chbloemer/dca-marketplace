@@ -195,3 +195,23 @@ class WordsCarryWhatAPersonTypes(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ARequestStartsFreshReaders(unittest.TestCase):
+    """A request's skill has a story read by fresh readers, as a session would — the run gets the tool's subagents;
+    a stage does not, so every stage keeps one tool list and its shared prompt prefix."""
+
+    def test_a_request_reads_fresh_and_a_stage_does_not(self):
+        self.assertTrue(Reach.request(Network.NONE).reads_fresh)
+        self.assertFalse(Reach.stage().reads_fresh)
+
+    def test_claude_gets_its_subagent_tool_only_for_a_request(self):
+        os.environ.pop("FACTORY_ISOLATION", None)
+        request = tool_command(TOOL["claude"], offline=True, readers=True)[1]
+        stage = tool_command(TOOL["claude"])[1]
+        tools = lambda argv: argv[argv.index("--tools") + 1].split(",")  # noqa: E731
+        allowed = lambda argv: argv[argv.index("--allowed-tools") + 1].split(",")  # noqa: E731
+        self.assertIn("Agent", tools(request))
+        self.assertIn("Agent", allowed(request))
+        self.assertNotIn("Agent", tools(stage))
+        self.assertNotIn("Agent", allowed(stage))
