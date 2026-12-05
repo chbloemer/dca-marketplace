@@ -72,6 +72,7 @@ public Task<Result> ExecuteAsync(Command cmd, CancellationToken ct = default) =>
 - Configured operation containers do not change the flat/grouped consistency requirement.
 - Validate invariants again at aggregate entry points when default construction, deserialization or reconstitution
   can bypass a value constructor (`rule:review-ddd/every-entry-checked`).
-- Retrieve external facts in the use case, hand immutable snapshots to domain services; no lookup hidden in aggregate
+- Retrieve external facts in the use case, hand immutable snapshots to domain services (a read-only domain gateway
+  only when facts are too many to load or known only during the computation); no lookup hidden in aggregate
   callbacks (`rule:review-ddd/service-takes-facts`, `rule:review-ddd/no-hidden-lookup`). TAC-002 checks fields only —
   callback review stays manual.

@@ -67,8 +67,9 @@ Evans, Vernon. Procedure, anchors and report are `review`'s; a finding cites a r
 
 **Domain services, factories, specifications**
 - {#review-ddd/service-takes-facts} Service: stateless, in the domain; logic that belongs in an aggregate is a smell.
-  Facts come in as parameters (snapshots the use case fetched), not via a lookup it reaches out with; a domain-owned
-  read interface is the exception and carries a recorded reason. An external calculation receives immutable facts in a
+  By default facts come in as parameters (snapshots the use case fetched), not via a lookup it reaches out with. A
+  domain-owned read-only interface is allowed for one of two named reasons — the facts are too many to load up front,
+  or which facts are needed is known only during the computation — and the reason is recorded. An external calculation receives immutable facts in a
   domain service.
 - Factory: prefer `Order.create(...)` unless construction crosses aggregates. Scattered `if (order.status == ...)` →
   suggest a specification. Both advice, never a finding.

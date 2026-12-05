@@ -127,7 +127,8 @@ Beside a rule: `DCA-…` when the suite checks it, `rule:<skill>/<slug>` when an
 - Only for a rule spanning several aggregates; one aggregate's or value's calculation lives on that type
   (`rule:review-ddd/service-takes-facts`).
 - Takes the aggregates as parameters, not values pulled out of them (`DCA-ADV-020`); facts the domain does not own
-  may come along.
+  may come along. A read-only domain gateway (constructor-injected) only when the facts are too many to load up front
+  or are known only during the computation; it is no output port, its adapter may read through output ports.
 - The application calls it; no aggregate, entity or value constructs or calls one (`DCA-ADV-019`, `DCA-ADV-021`).
 - Stateless (`final` constructor-injected fields only, `DCA-ADV-012`); no container, persistence or transaction
   metadata (`DCA-ADV-011`; unclassified metadata is not forbidden by the role checks); registered in configuration.

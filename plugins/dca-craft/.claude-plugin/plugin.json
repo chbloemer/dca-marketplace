@@ -1,7 +1,7 @@
 {
   "name": "dca-craft",
   "description": "Craft skills and agents independent of the architecture style: the testing craft (test levels, fresh and visible fixtures, one behaviour per test named after what it proves, state over interaction, injected time, stable locators; test first with TDD, scenario first with BDD), Clean Code while writing, Architecture Decision Records, end-user browser tests (Page Objects, stable selectors, setting up a browser runner), a maintainable web frontend (design principles, one owner per style, tokens in three tiers with a theme, scales with floors, intrinsic layouts and container queries, components with a contract, WCAG 2.2 AA, a living gallery with fixtures), the Ubiquitous Language glossary and the strategic context map, product discovery (a problem, its evidence and an observable outcome, with cited sources), writing skills for a model (short, imperative, one job, each rule citable by a stable id, under the published size limits), one review skill that checks a change against rule sets — every craft skill whose rules carry ids, the DDD and hexagonal rule sets (review-ddd, review-hexagonal) and a project's own — with anchored findings only, plus thin reviewer and E2E agents around them. An outside view: it reads what any project has — code, glossary, context map, AGENTS.md — and names no DCA artifact. Pairs with dca-core, which adds the DCA method.",
-  "version": "0.20.1",
+  "version": "0.20.2",
   "license": "MIT",
   "author": {
     "name": "Christoph Bloemer"
