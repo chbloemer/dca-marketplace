@@ -539,6 +539,11 @@ class Reader:
         them per project folder; [] otherwise."""
         return []
 
+    def failure(self, raw: str) -> typing.Optional[Json]:
+        """Why the tool itself says the process ended in an error — {"status": the API's status code or None, "text":
+        what the tool said} — else None: a tool whose output names no reason answers None."""
+        return None
+
     def limit(self, raw: str) -> typing.Optional[Json]:
         """Where the process stopped at the tool's usage limit: {"until": the reset as epoch seconds, or None where the
         output names none; "text": what the tool said} — else None. Only a tool whose output at the limit was recorded
@@ -600,6 +605,16 @@ class ClaudeReader(Reader):
                             "duration_ms": event.get("duration_ms"), "output": output, "denied": denied,
                             "failed": str(event.get("subtype")) if event.get("is_error") else "", "at": at})
         return out
+
+    def failure(self, raw: str) -> typing.Optional[Json]:
+        # Recorded 2026-12-05 (`claude -p --output-format stream-json`, a login without access): the result carries
+        # `is_error: true`, `terminal_reason: api_error`, `api_error_status: 403` and the tool's sentence in `result`.
+        result = next((e for e in reversed(_json_lines(raw)) if e.get("type") == "result"), None)
+        if not result or not result.get("is_error"):
+            return None
+        status = result.get("api_error_status")
+        return {"status": status if isinstance(status, int) else None,
+                "text": str(result.get("result") or result.get("subtype") or "").strip()}
 
     def limit(self, raw: str) -> typing.Optional[Json]:
         # Recorded 2026-10-13 (`claude -p --output-format stream-json`): the result carries `api_error:
@@ -780,6 +795,15 @@ def stream_limit(path: str, fmt: typing.Optional[str] = None) -> typing.Optional
     except (OSError, GateError):
         return None
     return reader_of(raw, fmt).limit(raw)
+
+
+def stream_failure(path: str, fmt: typing.Optional[str] = None) -> typing.Optional[Json]:
+    """Why the tool says one process ended in an error, as `Reader.failure` reads it — None where it names none."""
+    try:
+        raw = read_text(path)
+    except (OSError, GateError):
+        return None
+    return reader_of(raw, fmt).failure(raw)
 
 
 def stream_session(path: str, keys: typing.Iterable[str]) -> str:

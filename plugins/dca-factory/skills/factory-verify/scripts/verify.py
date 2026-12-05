@@ -13115,6 +13115,27 @@ def verify_worktrees(runner, verbose=False):
               and not read(root, ".dca-factory/evidence/STORY-1/.rounds").strip(),
               f"exit {code}; plans {len(plans)}; kept {kept}; {output.strip()[-400:]}")
 
+    # WP-243 row 56: a tool process that ends in an error names why, as the tool said it — journaled and on screen
+    for root in throwaway():
+        log, env = fixture(root, [])
+        script = read(root, "stand-in.sh").replace(
+            'mkdir -p "$d"\n',
+            'mkdir -p "$d"\n'
+            'if [ "$FACTORY_STAGE" = plan ]; then\n'
+            "  printf '%s\\n' '{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"m\",\"session_id\":\"s\"}' "
+            "'{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":true,\"api_error_status\":403,"
+            "\"result\":\"Your organization has disabled access\",\"session_id\":\"s\"}'\n"
+            '  exit 1\n'
+            'fi\n', 1)
+        with open(os.path.join(root, "stand-in.sh"), "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(script)
+        code, output = run_runner(runner, root, "run", "--story", "STORY-1", env=env)
+        journal = read(root, os.path.relpath(live_journal(os.path.join(root, ".dca-factory/evidence/STORY-1/journal.tsv")), root))
+        check("tool error: a process that ended in an error names the tool's own reason and status, beside the stop",
+              code != 0 and not story_delivered(root) and "\ttool-error\tplan\t" in journal and "status=403" in journal
+              and "stopped during plan: Your organization has disabled access" in output,
+              f"exit {code}; {output.strip()[-400:]}")
+
     # #161: the stop file ends the wait; the stage did not finish and the run says so
     for root in throwaway():
         log, env = fixture(root, [])

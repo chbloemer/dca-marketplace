@@ -20,7 +20,7 @@ from .....sharedkernel.adapter.outgoing.platform.processes import (DEVNULL, Proc
                                                                     child_environment, spawnable, start, stop_tree)
 from .agents import TOOL, tool_command
 from ....domain.model.reach import Reach, VariableName
-from .streams import stream_limit, usage_lines
+from .streams import stream_failure, stream_limit, usage_lines
 from .tool_choice import seconds_of, ToolChoice
 from ....application.shared.run_stop import SIGNAL_EXITS, Stopped  # noqa: F401 — raised by the processes, caught by the runner
 
@@ -104,6 +104,8 @@ class ToolProcesses:
             fmt = self._choice.usage_format(tool)
             limited = stream_limit(raw, None if fmt == "none" else fmt) if raw != os.devnull else None
             if not limited:
+                if code != 0 and raw != os.devnull:
+                    self.name_failure(story, stage, tool, stream_failure(raw, None if fmt == "none" else fmt))
                 return code
             attempt += 1
             kept = f"{raw[:-len('.out')]}-limit{attempt}.out" if raw.endswith(".out") else f"{raw}.limit{attempt}"
@@ -115,6 +117,17 @@ class ToolProcesses:
             if attempt == 1:
                 prompt += (" An earlier process of this stage stopped at the tool's usage limit before it finished: "
                            "read the files as they are and go on from there.")
+
+    def name_failure(self, story: typing.Optional[str], stage: str, tool: str,
+                     failed: typing.Optional[typing.Mapping[str, typing.Any]]) -> None:
+        """What the tool said when its process ended in an error — journaled and on screen beside the runner's stop, so
+        a stop the person must settle (a login without access, an expired one) names its cause."""
+        if not failed or not failed.get("text"):
+            return
+        status = f"\tstatus={failed['status']}" if failed.get("status") else ""
+        text = " ".join(str(failed["text"]).split())
+        self._host.journal_line(story, f"{utc()}\ttool-error\t{stage}\ttool={tool}{status}\ttext={text[:300]}")
+        err(f"factory: {tool} stopped during {stage}: {text}")
 
     def wait_for_limit(self, story: typing.Optional[str], stage: str, tool: str, limited: typing.Mapping[str, typing.Any]) -> bool:
         """Until a minute past the reset the tool named — or FACTORY_LIMIT_WAIT (30m) where it named none, or one past.
